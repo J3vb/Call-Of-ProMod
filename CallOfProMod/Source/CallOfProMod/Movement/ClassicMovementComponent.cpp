@@ -4,7 +4,7 @@
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
 
-namespace
+namespace ClassicRequest
 {
 	constexpr uint8 Sprint = FSavedMove_Character::FLAG_Custom_0;
 	constexpr uint8 Prone = FSavedMove_Character::FLAG_Custom_1;
@@ -61,7 +61,7 @@ void UClassicMovementComponent::ConfigureClassicMovement(bool bEnabled)
 {
 	bUseClassicMovement = bEnabled;
 	GetNavAgentPropertiesRef().bCanCrouch = bEnabled;
-	SetCrouchedHalfHeight(bEnabled ? CrouchHalfHeight : 40.f);
+	SetCrouchedHalfHeight(bEnabled ? ClassicRequest::CrouchHalfHeight : 40.f);
 	// Bound integration error during acceleration and allow a 125 ms network move.
 	MaxSimulationTimeStep = bEnabled ? 1.f / 120.f : 0.05f;
 	MaxSimulationIterations = bEnabled ? 16 : 8;
@@ -69,19 +69,19 @@ void UClassicMovementComponent::ConfigureClassicMovement(bool bEnabled)
 
 void UClassicMovementComponent::SetSprintHeld(bool bHeld)
 {
-	RequestFlags = bHeld ? RequestFlags | Sprint : RequestFlags & ~Sprint;
+	RequestFlags = bHeld ? RequestFlags | ClassicRequest::Sprint : RequestFlags & ~ClassicRequest::Sprint;
 }
 
 void UClassicMovementComponent::SetLowStance(bool bCrouch, bool bProne)
 {
 	bWantsToCrouch = bCrouch || bProne;
-	RequestFlags = bProne ? RequestFlags | Prone : RequestFlags & ~Prone;
+	RequestFlags = bProne ? RequestFlags | ClassicRequest::Prone : RequestFlags & ~ClassicRequest::Prone;
 }
 
 void UClassicMovementComponent::SetLeanInput(int8 Direction)
 {
-	RequestFlags &= ~LeanMask;
-	RequestFlags |= Direction < 0 ? LeanLeft : Direction > 0 ? LeanRight : 0;
+	RequestFlags &= ~ClassicRequest::LeanMask;
+	RequestFlags |= Direction < 0 ? ClassicRequest::LeanLeft : Direction > 0 ? ClassicRequest::LeanRight : 0;
 }
 
 bool UClassicMovementComponent::WantsSprint() const
@@ -90,7 +90,7 @@ bool UClassicMovementComponent::WantsSprint() const
 	{
 		return bProxySprinting;
 	}
-	return bUseClassicMovement && (RequestFlags & Sprint) && !(RequestFlags & LeanMask);
+	return bUseClassicMovement && (RequestFlags & ClassicRequest::Sprint) && !(RequestFlags & ClassicRequest::LeanMask);
 }
 
 bool UClassicMovementComponent::WantsCrouch() const
@@ -100,7 +100,7 @@ bool UClassicMovementComponent::WantsCrouch() const
 
 bool UClassicMovementComponent::WantsProne() const
 {
-	return bUseClassicMovement && bWantsToCrouch && (RequestFlags & Prone);
+	return bUseClassicMovement && bWantsToCrouch && (RequestFlags & ClassicRequest::Prone);
 }
 
 bool UClassicMovementComponent::IsProne() const
@@ -118,7 +118,7 @@ int8 UClassicMovementComponent::GetLeanDirection() const
 	{
 		return 0;
 	}
-	return (RequestFlags & LeanRight ? 1 : 0) - (RequestFlags & LeanLeft ? 1 : 0);
+	return (RequestFlags & ClassicRequest::LeanRight ? 1 : 0) - (RequestFlags & ClassicRequest::LeanLeft ? 1 : 0);
 }
 
 void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
@@ -146,7 +146,7 @@ void UClassicMovementComponent::Crouch(bool bClientSimulation)
 		return;
 	}
 	const float PreviousHeight = GetCrouchedHalfHeight();
-	const float TargetHeight = bTargetProne ? ProneHalfHeight : CrouchHalfHeight;
+	const float TargetHeight = bTargetProne ? ClassicRequest::ProneHalfHeight : ClassicRequest::CrouchHalfHeight;
 	SetCrouchedHalfHeight(TargetHeight);
 	Super::Crouch(bClientSimulation);
 	if (!bClientSimulation)
@@ -173,7 +173,7 @@ void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
 	if (bUseClassicMovement && !IsCrouching())
 	{
 		bProneActive = false;
-		SetCrouchedHalfHeight(CrouchHalfHeight);
+		SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
 	}
 }
 
@@ -181,7 +181,7 @@ void UClassicMovementComponent::OnRep_Prone()
 {
 	// bIsCrouched and this subobject may arrive in either order. The character
 	// calls Crouch(true) itself when the low-stance bit arrives last.
-	if (IsCrouching() && GetCrouchedHalfHeight() != (bProneActive ? ProneHalfHeight : CrouchHalfHeight))
+	if (IsCrouching() && GetCrouchedHalfHeight() != (bProneActive ? ClassicRequest::ProneHalfHeight : ClassicRequest::CrouchHalfHeight))
 	{
 		// UE resets the proxy capsule to standing before a simulated crouch.
 		// Smooth only the difference between the two low stances.
@@ -225,10 +225,10 @@ FNetworkPredictionData_Client* UClassicMovementComponent::GetPredictionData_Clie
 void UClassicMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
 {
 	Super::UpdateFromCompressedFlags(Flags);
-	RequestFlags = Flags & (Sprint | Prone | LeanMask);
-	if ((RequestFlags & LeanMask) == LeanMask)
+	RequestFlags = Flags & (ClassicRequest::Sprint | ClassicRequest::Prone | ClassicRequest::LeanMask);
+	if ((RequestFlags & ClassicRequest::LeanMask) == ClassicRequest::LeanMask)
 	{
-		RequestFlags &= ~LeanMask;
+		RequestFlags &= ~ClassicRequest::LeanMask;
 	}
 }
 
