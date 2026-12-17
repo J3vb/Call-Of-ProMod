@@ -22,6 +22,15 @@ The initial project was generated from **Games → First Person → C++**, UE 5.
 
 These 542 binary files matched the installed template sources by SHA-256 at import. Some contain Epic's original source import paths. No engine distribution is included.
 
+## Lockyard
+
+The project authored the [Lockyard kit, layout and tools](tools/maps/lockyard/)
+and [design drawings and previews](docs/maps/lockyard/) for this contribution.
+They are independent work under the [MIT license](LICENSE). Their redistribution
+requires the MIT notice. See the [asset register](docs/maps/lockyard/art.md)
+for the generation process, tool dependencies and engine content referenced
+by locally generated levels.
+
 ## Further imports
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.

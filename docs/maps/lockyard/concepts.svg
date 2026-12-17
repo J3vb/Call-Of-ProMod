@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1420 614" width="1420" height="614" role="img" aria-labelledby="title description">
+  <title id="title">Lockyard · Three ways to cross the village</title>
+  <desc id="description">Top-down route studies. Split Reach divides the teams with a canal. Mill Island wraps routes around a ring. Weir Street, selected for blockout, puts a crossing on the north lane and connects the two sites through a central square.</desc>
+  <defs>
+    <style>
+      text { font-family: "DejaVu Sans", sans-serif; fill: #183330 }
+      .caps { font-size: 15px; font-weight: bold; letter-spacing: 1.5px }
+      .name { font-size: 26px; font-weight: bold }
+      .body { font-size: 17px }
+      .block { fill: #a9ada2; stroke: #f7f5eb; stroke-width: 3 }
+      .route, .link { stroke: #2e5449; fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round }
+      .link { stroke-width: 4; stroke-dasharray: 6 9 }
+      .water { fill: #78b9c9 }
+      .deck { fill: #f7f5eb; stroke: #425956; stroke-width: 2 }
+      .site { fill: #fdd36b; stroke: #183330; stroke-width: 3 }
+      .mark { font-size: 21px; text-anchor: middle; font-weight: bold }
+    </style>
+    <g id="base">
+      <path d="M0 0H420V300H0Z" fill="#e1dfd2"/>
+      <path d="M0 75H420M0 150H420M0 225H420M105 0V300M210 0V300M315 0V300" stroke="#fff" opacity=".6"/>
+    </g>
+    <g id="spawn">
+      <path d="M8 133H34L51 150L34 167H8Z" fill="#af4225" stroke="#f7f5eb" stroke-width="2"/>
+      <path d="M412 133H386L369 150L386 167H412Z" fill="#24528e" stroke="#f7f5eb" stroke-width="2"/>
+      <g text-anchor="middle" font-size="13" font-weight="bold">
+        <text x="27" y="155" style="fill:white">AT</text>
+        <text x="393" y="155" style="fill:white">DF</text>
+      </g>
+    </g>
+    <g id="a"><circle class="site" r="20"/><text class="mark" y="7">A</text></g>
+    <g id="b"><circle class="site" r="20"/><text class="mark" y="7">B</text></g>
+    <g id="mid">
+      <path d="M-25 -14H25V14H-25Z" fill="#183330"/>
+      <text y="6" text-anchor="middle" font-size="16" font-weight="bold" style="fill:#fff">MID</text>
+    </g>
+    <g id="bridge"><path class="deck" d="M-30 -13H30V13H-30Z"/><path d="M-30 -8H30M-30 8H30" stroke="#425956"/></g>
+  </defs>
+
+  <rect width="1420" height="614" fill="#f7f5eb"/>
+  <text x="40" y="66" font-size="46" font-weight="bold" letter-spacing="-2">LOCKYARD</text>
+  <text x="347" y="63" font-size="24">Three ways to cross the village</text>
+  <text x="1380" y="62" text-anchor="end" class="caps">5v5  /  SEARCH &amp; DESTROY</text>
+  <path d="M40 95H1380M40 532H1380" stroke="#979f91"/>
+
+  <g transform="translate(40 165)">
+    <text class="caps" y="-25">01</text>
+    <text class="name" x="46" y="-25">Split Reach</text>
+    <use xlink:href="#base"/>
+    <path class="water" d="M176 0H219V106L229 118V300H185V132L176 123Z"/>
+    <path class="block" d="M0 0H140V25H69V69H0Z M95 79H159V103H130V149H95Z M50 120H72V177H50Z
+      M0 235H37V276H127V300H0Z M91 192H158V219H137V235H91Z M302 0H420V42H358V71H302Z
+      M254 103H312V133H254Z M337 123H368V193H337Z M262 171H298V219H262Z M322 228H420V300H386V258H322Z"/>
+    <use xlink:href="#bridge" x="197" y="54"/>
+    <use xlink:href="#bridge" x="207" y="150"/>
+    <use xlink:href="#bridge" x="207" y="252"/>
+    <path class="route" d="M27 150V96H82V54H275V77H283L301 94H393V150
+      M27 150V110H83V171H146V150H324V110H393V150
+      M27 150V210H69V252H305V211H393V150"/>
+    <path class="link" d="M146 171H171V252M165 54V150M241 150V54M241 150V252"/>
+    <use xlink:href="#spawn"/>
+    <use xlink:href="#a" x="275" y="54"/>
+    <use xlink:href="#b" x="275" y="252"/>
+    <use xlink:href="#mid" x="207" y="150"/>
+    <text class="body" y="336">Three bridges expose every crossing.</text>
+  </g>
+
+  <g transform="translate(500 165)">
+    <text class="caps" y="-25">02</text>
+    <text class="name" x="46" y="-25">Mill Island</text>
+    <use xlink:href="#base"/>
+    <path class="water" fill-rule="evenodd" d="M138 70H282L324 112V188L282 230H138L96 188V112Z
+      M151 98H269L296 125V175L269 202H151L124 175V125Z"/>
+    <path class="block" d="M0 0H101V31H58V84H0Z M159 0H254V19H159Z M319 0H420V58H377V34H319Z
+      M0 217H55V260H91V300H0Z M147 281H254V300H147Z M327 253H371V217H420V300H327Z
+      M137 121H176V148H137Z M176 173H260V195H176Z M232 105H271V141H232Z
+      M45 125H72V177H45Z M348 119H373V168H348Z"/>
+    <use xlink:href="#bridge" x="110" y="164"/>
+    <use xlink:href="#bridge" x="310" y="151"/>
+    <use xlink:href="#bridge" transform="translate(204 84) rotate(90)"/>
+    <path class="route" d="M27 150V113H69L133 45H287L351 101H393V150
+      M27 150V193H84V164H190L225 151H336V192H393V150
+      M27 150V193H69L133 255H287L351 192H393V150"/>
+    <path class="link" d="M204 45V160M84 164V102M336 151V106"/>
+    <use xlink:href="#spawn"/>
+    <use xlink:href="#a" x="254" y="45"/>
+    <use xlink:href="#b" x="161" y="255"/>
+    <use xlink:href="#mid" x="207" y="156"/>
+    <text class="body" y="336">The mill cuts off a direct southern retake.</text>
+  </g>
+
+  <g transform="translate(960 165)">
+    <text class="caps" y="-25">03</text>
+    <text class="name" x="46" y="-25">Weir Street</text>
+    <path d="M292 -49H420V-17H292Z" fill="#fdd36b"/>
+    <text class="caps" x="356" text-anchor="middle" y="-27">SELECTED</text>
+    <use xlink:href="#base"/>
+    <path class="water" d="M0 0H420V25H206V94H167V25H0Z"/>
+    <path class="block" d="M0 29H59V69H0Z M0 214H41V300H0Z M49 118H80V188H49Z
+      M101 82H149V122H101Z M185 102H229V130H185Z M261 84H314V123H261Z
+      M350 27H420V69H350Z M338 122H371V180H338Z M105 162H149V212H105Z
+      M181 200H224V223H181Z M272 186H312V234H272Z M347 239H420V300H347Z
+      M61 271H182V300H61Z M251 271H331V300H251Z"/>
+    <use xlink:href="#bridge" x="187" y="55"/>
+    <path class="route" d="M27 150V92H80V55H328V97H393V150
+      M27 150V103H91V144H169V164H252V149H328V205H393V150
+      M27 150V224H88V246H326V205H393V150"/>
+    <path class="link" d="M159 55V144M245 55V164M165 144V246M247 164V246"/>
+    <use xlink:href="#spawn"/>
+    <use xlink:href="#a" x="229" y="55"/>
+    <use xlink:href="#b" x="233" y="246"/>
+    <use xlink:href="#mid" x="210" y="164"/>
+    <text class="body" y="336">Both flanks feed the village square.</text>
+  </g>
+
+  <g class="body" transform="translate(40 578)">
+    <text font-weight="bold" style="fill:#af4225">AT</text><text x="35">Attack</text>
+    <text x="137" font-weight="bold" style="fill:#24528e">DF</text><text x="172">Defence</text>
+    <circle class="site" cx="307" cy="-6" r="10"/><text x="328">Objective</text>
+    <path class="route" d="M460 -6H508"/><text x="524">Route</text>
+    <path class="link" d="M620 -6H668"/><text x="680">Crosscut</text>
+    <path class="water" d="M816 -16H843V4H816Z"/><text x="857">Canal</text>
+    <text class="caps" x="1340" text-anchor="end">NORTH UP  /  SCHEMATIC</text>
+  </g>
+</svg>
