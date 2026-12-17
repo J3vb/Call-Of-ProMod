@@ -3,6 +3,7 @@
 
 
 #include "CallOfProModPlayerController.h"
+#include "CallOfProModCharacter.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputMappingContext.h"
@@ -15,6 +16,15 @@ ACallOfProModPlayerController::ACallOfProModPlayerController()
 {
 	// set the player camera manager class
 	PlayerCameraManagerClass = ACallOfProModCameraManager::StaticClass();
+}
+
+void ACallOfProModPlayerController::FlushPressedKeys()
+{
+	Super::FlushPressedKeys();
+	if (ACallOfProModCharacter* ControlledPawn = Cast<ACallOfProModCharacter>(GetPawn()))
+	{
+		ControlledPawn->ReleaseMovementKeys();
+	}
 }
 
 void ACallOfProModPlayerController::BeginPlay()

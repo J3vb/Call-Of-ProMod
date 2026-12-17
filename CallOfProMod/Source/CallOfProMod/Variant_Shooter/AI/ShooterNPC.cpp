@@ -13,6 +13,11 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 
+AShooterNPC::AShooterNPC()
+{
+	UseTemplateMovement();
+}
+
 void AShooterNPC::BeginPlay()
 {
 	Super::BeginPlay();

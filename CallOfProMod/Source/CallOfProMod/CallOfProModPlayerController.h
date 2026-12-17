@@ -28,6 +28,7 @@ public:
 
 	/** Constructor */
 	ACallOfProModPlayerController();
+	virtual void FlushPressedKeys() override;
 
 protected:
 

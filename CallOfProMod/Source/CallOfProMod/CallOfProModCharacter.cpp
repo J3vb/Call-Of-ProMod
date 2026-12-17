@@ -7,11 +7,21 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "InputMappingContext.h"
+#include "InputAction.h"
+#include "Movement/ClassicMovementComponent.h"
+#include "Movement/ClassicPose.h"
 #include "InputActionValue.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "CallOfProMod.h"
 
-ACallOfProModCharacter::ACallOfProModCharacter()
+ACallOfProModCharacter::ACallOfProModCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer
+		.SetDefaultSubobjectClass<UClassicMovementComponent>(ACharacter::CharacterMovementComponentName)
+		.SetDefaultSubobjectClass<UClassicPoseMesh>(ACharacter::MeshComponentName))
 {
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 96.0f);
@@ -43,6 +53,26 @@ ACallOfProModCharacter::ACallOfProModCharacter()
 	// Configure character movement
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 	GetCharacterMovement()->AirControl = 0.5f;
+	GetClassicMovement()->ConfigureClassicMovement(true);
+}
+
+UClassicMovementComponent* ACallOfProModCharacter::GetClassicMovement() const
+{
+	return CastChecked<UClassicMovementComponent>(GetCharacterMovement());
+}
+
+void ACallOfProModCharacter::UseTemplateMovement()
+{
+	GetClassicMovement()->ConfigureClassicMovement(false);
+}
+
+void ACallOfProModCharacter::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	// Reapply capsule policy after the existing Blueprint has loaded its component defaults.
+	UClassicMovementComponent* Movement = GetClassicMovement();
+	Movement->ConfigureClassicMovement(Movement->bUseClassicMovement);
+	CurrentEyeHeight = TargetEyeHeight();
 }
 
 void ACallOfProModCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -53,6 +83,11 @@ void ACallOfProModCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 		// Jumping
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACallOfProModCharacter::DoJumpStart);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACallOfProModCharacter::DoJumpEnd);
+		if (GetClassicMovement()->bUseClassicMovement)
+		{
+			EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACallOfProModCharacter::DoJumpEnd);
+			BindMovementKeys(*EnhancedInputComponent);
+		}
 
 		// Moving
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ACallOfProModCharacter::MoveInput);
@@ -67,6 +102,95 @@ void ACallOfProModCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	}
 }
 
+
+void ACallOfProModCharacter::BindMovementKeys(UEnhancedInputComponent& Input)
+{
+	UnbindMovementKeys();
+	const auto* Player = Cast<APlayerController>(Controller);
+	if (!Player)
+	{
+		return;
+	}
+	MovementSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer());
+	if (!MovementSubsystem.IsValid())
+	{
+		return;
+	}
+
+	// Scope this additional context to the possessed pawn. Keep the template IMCs intact.
+	MovementContext = NewObject<UInputMappingContext>(this);
+	auto Map = [this](const FKey& Key)
+	{
+		UInputAction* Action = NewObject<UInputAction>(MovementContext);
+		Action->ValueType = EInputActionValueType::Boolean;
+		MovementContext->MapKey(Action, Key);
+		return Action;
+	};
+	const UInputAction* Sprint = Map(EKeys::LeftShift);
+	const UInputAction* Left = Map(EKeys::Q);
+	const UInputAction* Right = Map(EKeys::E);
+	Input.BindAction(Map(EKeys::C), ETriggerEvent::Started, this, &ACallOfProModCharacter::ToggleLowStance, false);
+	Input.BindAction(Map(EKeys::X), ETriggerEvent::Started, this, &ACallOfProModCharacter::ToggleLowStance, true);
+	for (const ETriggerEvent Event : { ETriggerEvent::Started, ETriggerEvent::Completed, ETriggerEvent::Canceled })
+	{
+		const bool bPressed = Event == ETriggerEvent::Started;
+		Input.BindAction(Sprint, Event, this, &ACallOfProModCharacter::HoldSprint, bPressed);
+		Input.BindAction(Left, Event, this, &ACallOfProModCharacter::HoldLean, true, bPressed);
+		Input.BindAction(Right, Event, this, &ACallOfProModCharacter::HoldLean, false, bPressed);
+	}
+	MovementSubsystem->AddMappingContext(MovementContext, 1);
+}
+
+void ACallOfProModCharacter::ReleaseMovementKeys()
+{
+	if (GetClassicMovement()->bUseClassicMovement)
+	{
+		HoldSprint(false);
+		bLeftHeld = bRightHeld = false;
+		GetClassicMovement()->SetLeanInput(0);
+		StopJumping();
+	}
+}
+
+void ACallOfProModCharacter::UnbindMovementKeys()
+{
+	if (MovementSubsystem.IsValid() && MovementContext)
+	{
+		MovementSubsystem->RemoveMappingContext(MovementContext);
+	}
+	MovementSubsystem.Reset();
+	MovementContext = nullptr;
+}
+
+void ACallOfProModCharacter::DestroyPlayerInputComponent()
+{
+	ReleaseMovementKeys();
+	UnbindMovementKeys();
+	Super::DestroyPlayerInputComponent();
+}
+
+void ACallOfProModCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindMovementKeys();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ACallOfProModCharacter::HoldSprint(bool bPressed)
+{
+	GetClassicMovement()->SetSprintHeld(bPressed);
+}
+
+void ACallOfProModCharacter::HoldLean(bool bLeft, bool bPressed)
+{
+	(bLeft ? bLeftHeld : bRightHeld) = bPressed;
+	GetClassicMovement()->SetLeanInput(int8(bRightHeld) - int8(bLeftHeld));
+}
+
+void ACallOfProModCharacter::ToggleLowStance(bool bProne)
+{
+	UClassicMovementComponent* Movement = GetClassicMovement();
+	Movement->SetLowStance(!bProne && !Movement->WantsCrouch(), bProne && !Movement->WantsProne());
+}
 
 void ACallOfProModCharacter::MoveInput(const FInputActionValue& Value)
 {
@@ -110,6 +234,13 @@ void ACallOfProModCharacter::DoMove(float Right, float Forward)
 
 void ACallOfProModCharacter::DoJumpStart()
 {
+	UClassicMovementComponent* Movement = GetClassicMovement();
+	if (Movement->bUseClassicMovement && (Movement->IsCrouching() || Movement->WantsCrouch() || Movement->WantsProne()))
+	{
+		Movement->SetLowStance(false, false);
+		return;
+	}
+
 	// pass Jump to the character
 	Jump();
 }
@@ -118,4 +249,70 @@ void ACallOfProModCharacter::DoJumpEnd()
 {
 	// pass StopJumping to the character
 	StopJumping();
+}
+
+float ACallOfProModCharacter::TargetEyeHeight() const
+{
+	const UClassicMovementComponent* Movement = GetClassicMovement();
+	return Movement->IsProne() ? ProneEyeHeight : Movement->IsCrouching() ? CrouchEyeHeight : StandingEyeHeight;
+}
+
+FVector ACallOfProModCharacter::ResolveView(float Height, float Lean, float& AllowedLean) const
+{
+	// Sweep up, then sideways. A diagonal sweep alone can miss the edge of a corner at eye level.
+	const FVector Center = GetActorLocation();
+	const float Scale = GetCapsuleComponent()->GetShapeScale();
+	const float Offset = Height * Scale - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(ClassicView), false, this);
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(14.f);
+	auto Clearance = [&](const FVector& Start, const FVector& End)
+	{
+		float Fraction = 1.f;
+		for (const auto Channel : { ECC_Camera, ECC_Pawn })
+		{
+			FHitResult Hit;
+			if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, Channel, Probe, Params))
+			{
+				Fraction = FMath::Min(Fraction, Hit.Time);
+			}
+		}
+		return Fraction;
+	};
+	const FVector Up(0, 0, Offset);
+	const FVector Eye = Center + Up * Clearance(Center, Center + Up);
+	AllowedLean = Lean;
+	if (FMath::IsNearlyZero(Lean))
+	{
+		return Eye;
+	}
+	const FVector Side = GetActorRightVector() * LeanDistance * Scale;
+	AllowedLean *= Clearance(Eye, Eye + Side * Lean);
+	return Eye + Side * AllowedLean;
+}
+
+FVector ACallOfProModCharacter::GetPawnViewLocation() const
+{
+	if (!GetClassicMovement()->bUseClassicMovement || !GetWorld())
+	{
+		return Super::GetPawnViewLocation();
+	}
+	float AllowedLean;
+	return ResolveView(TargetEyeHeight(), GetClassicMovement()->GetLeanDirection(), AllowedLean);
+}
+
+void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (!GetClassicMovement()->bUseClassicMovement)
+	{
+		return;
+	}
+
+	// Smooth relative to the feet so the jump arc remains immediate and capsule resizing never jolts the view.
+	const float Alpha = 1.f - FMath::Exp(-ViewResponse * FMath::Max(0.f, DeltaTime));
+	CurrentEyeHeight = FMath::Lerp(CurrentEyeHeight, TargetEyeHeight(), Alpha);
+	CurrentLean = FMath::Lerp(CurrentLean, float(GetClassicMovement()->GetLeanDirection()), Alpha);
+	float AllowedLean;
+	OutResult.Location = ResolveView(CurrentEyeHeight, CurrentLean, AllowedLean);
+	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
 }

@@ -19,6 +19,8 @@ Close this project's editor and Live Coding. Pass `--engine "D:\Engines\UE_5.9"`
 
 - `CallOfProMod.FirstPerson.StartupMap` checks the startup level, player start, effective game mode, pawn and camera.
 - `CallOfProMod.FirstPerson.DesktopInput` checks the character and controller defaults against Enhanced Input bindings for movement, mouse look and jump.
+- `CallOfProMod.Movement.DesktopKeys` launches a standalone PIE session on the default map, sends simulated key events to the player controller and verifies sprint, focus flush, both leans, crouch, prone, stand and jump. When running it separately, open the default map and stop any existing Play session first.
+- `CallOfProMod.Movement.GroundResponse` and `StrafeJump` exercise the speed and steering rules. `PawnIntegration` uses the real Blueprint pawn in a test world to check displacement at 30–240 Hz, saved movement inputs, collision, the camera, jumping and landing. See the [rendered and network playtest route](movement.md#one-minute-playtest).
 
 The runner requires successful processes and a fresh, complete report. A failed, missing, skipped, duplicate or incomplete required case fails the run. Check warnings separately. NullRHI cannot verify graphics, audio or perceived responsiveness. Use PIE and multi-client checks where relevant. These commands do not package a game.
 

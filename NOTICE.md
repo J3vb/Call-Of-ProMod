@@ -2,7 +2,7 @@
 
 ## Independent work
 
-The [MIT license](LICENSE) applies to independent Call Of ProMod code, tests and scripts, including `tools/`, the automation workflow scripts and `CallOfProMod/Source/CallOfProMod/Tests/`. Retain the MIT copyright and permission notice when redistributing this work. It allows commercial use.
+The [MIT license](LICENSE) applies to independent Call Of ProMod code, tests and scripts, including `tools/`, the automation workflow scripts and the original `Movement/` and `Tests/` files in `CallOfProMod/Source/CallOfProMod/`. Retain the MIT copyright and permission notice when redistributing this work. It allows commercial use.
 
 ## Epic Games
 
