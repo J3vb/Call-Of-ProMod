@@ -25,3 +25,17 @@ These 542 binary files matched the installed template sources by SHA-256 at impo
 ## Further imports
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.
+
+## Field collection
+
+The Call Of ProMod Character & Weapon Art Team authored the Field operator,
+Alder and Kestrel models, motions, texture atlas and renders procedurally with
+Codex for this project. The [MIT license](LICENSE) covers these original works
+in `ArtSource/` and their previews in `docs/art/` as well as the generators in
+`tools/art/`. Commercial use, changes and redistribution are permitted with
+the copyright and permission notice in LICENSE. No separate credit is required.
+
+The historical equipment reference supplied for art direction is excluded.
+No pixels, insignia, game meshes, Epic skeleton data, motion capture or
+third-party texture samples were imported. The bone names support mapping
+to Unreal rigs. Blender and FFmpeg are build tools and are not distributed.
