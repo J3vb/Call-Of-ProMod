@@ -39,3 +39,8 @@ The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or
 third-party texture samples were imported. The bone names support mapping
 to Unreal rigs. Blender and FFmpeg are build tools and are not distributed.
+
+[Concept.png](docs/art/Concept.png) is an AI-generated illustration made
+with OpenAI image generation using the team's Field and Weapons renders as
+visual inputs. It is included under the same terms to the extent rights
+apply. It supplies no game textures, model geometry or motion data.
