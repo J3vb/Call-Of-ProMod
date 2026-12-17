@@ -1,0 +1,105 @@
+// Render sample presentation data without the engine, external fonts or image assets.
+#include "UI/HudLayout.h"
+
+#include <iomanip>
+#include <iostream>
+
+namespace
+{
+void Color(unsigned Rgb)
+{
+	std::cout << '#' << std::hex << std::setw(6) << std::setfill('0') << Rgb << std::dec;
+}
+
+struct FSvgPainter
+{
+	void Rect(float X, float Y, float W, float H, unsigned Rgb) const
+	{
+		std::cout << "<rect x='" << X << "' y='" << Y << "' width='" << W << "' height='" << H << "' fill='";
+		Color(Rgb);
+		std::cout << "'/>\n";
+	}
+
+	void Label(float X, float Y, float MaxWidth, float Size, unsigned Rgb,
+		std::string_view Text, bool bCenter) const
+	{
+		const float FontSize = (std::min)(Size, MaxWidth / (0.72f * Text.size()));
+		std::cout << "<text x='" << X << "' y='" << Y + FontSize * 0.35f << "' font-size='" << FontSize
+			<< "' text-anchor='" << (bCenter ? "middle" : "start") << "' fill='";
+		Color(Rgb);
+		std::cout << "'>";
+		for (char Ch : Text)
+		{
+			if (Ch == '&') std::cout << "&amp;";
+			else if (Ch == '<') std::cout << "&lt;";
+			else std::cout << Ch;
+		}
+		std::cout << "</text>\n";
+	}
+};
+
+ProMod::FHudInput Sample()
+{
+	using namespace ProMod;
+	FHudInput Match;
+	Match.Phase = EHudPhase::Planted;
+	Match.Round = 8;
+	Match.Blue.Score = 4;
+	Match.Orange.Score = 3;
+	Match.bBlueAttacking = false;
+	Match.ActiveSite = EHudSite::B;
+	Match.RemainingMs = 23750;
+	for (std::uint32_t I = 0; I < HudSlotsPerSide; ++I)
+	{
+		Match.Blue.Slots[I] = {101 + I, I != 2};
+		Match.Orange.Slots[I] = {201 + I, I != 0 && I != 3};
+	}
+	return Match;
+}
+}
+
+int main(int argc, char** argv)
+{
+	using namespace ProMod;
+	const std::string Mode = argc == 2 ? argv[1] : "board";
+	if (argc > 2 || (Mode != "board" && Mode != "play" && Mode != "menu"))
+	{
+		std::cerr << "Usage: preview [board|play|menu]\n";
+		return 2;
+	}
+
+	FHudControls Controls;
+	if (Mode == "menu")
+	{
+		Controls.Handle(EHudCommand::ToggleMenu);
+		Controls.Handle(EHudCommand::Previous);
+	}
+	// Abstract scenery is only a contrast fixture. No map data is required.
+	std::cout << R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<title>Call Of ProMod / HUD preview</title>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1">
+  <stop stop-color="#41667a"/><stop offset="1" stop-color="#ffce96"/>
+ </linearGradient>
+ <linearGradient id="ground" x2="0" y2="1">
+  <stop stop-color="#59666a"/><stop offset="1" stop-color="#192a3b"/>
+ </linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+  <path d="M24 0H0V24" fill="none" stroke="#f6eee2" opacity=".11"/>
+ </pattern>
+</defs>
+<path d="M0 0H1280V454H0Z" fill="url(#sky)"/>
+<circle cx="1052" cy="158" r="52" fill="#ffe4af"/>
+<path d="M0 254L208 188 384 289 609 173 797 257 909 209 1280 302V501H0Z" fill="#6a7b80"/>
+<path d="M0 336L373 258 658 354 840 277 1280 346V501H0Z" fill="#485d6b"/>
+<path d="M0 454H1280V720H0Z" fill="url(#ground)"/>
+<path d="M0 60L382 210V459L0 588ZM1280 122L930 234V467L1280 601Z" fill="#293d4d"/>
+<path d="M0 83L359 218V451L0 566ZM1280 145L954 248V450L1280 575Z" fill="#405565"/>
+<path d="M0 0H1280V720H0Z" fill="url(#grid)"/>
+<path d="M0 279L382 342M1280 310L930 350M0 671L404 472M1280 699L882 465" stroke="#eca065" stroke-width="8" opacity=".7"/>
+<g font-family="DejaVu Sans, sans-serif" font-weight="bold">
+)svg";
+	FSvgPainter Painter;
+	RenderHud(Painter, 1280, 720, BuildHudModel(Sample(), 102), Controls, Mode == "board");
+	std::cout << "</g></svg>\n";
+}
