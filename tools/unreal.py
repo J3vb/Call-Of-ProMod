@@ -1,0 +1,140 @@
+"""Build CallOfProMod for Win64 Development and run its editor automation suite."""
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "CallOfProMod" / "CallOfProMod.uproject"
+PREFIX = "CallOfProMod."
+REQUIRED_TESTS = {
+    "CallOfProMod.FirstPerson.StartupMap",
+    "CallOfProMod.FirstPerson.DesktopInput",
+}
+
+
+def engine_dir(root):
+    roots = [root] if root else [
+        base / "Epic Games" / "UE_5.9" for base in (Path(os.environ["ProgramFiles"]), Path.home())
+    ]
+    for candidate in roots:
+        engine = candidate.resolve() / "Engine"
+        version_file = engine / "Build/Build.version"
+        if version_file.is_file():
+            version = json.loads(version_file.read_text(encoding="utf-8-sig"))
+            if (version.get("MajorVersion"), version.get("MinorVersion")) == (5, 9):
+                return engine
+    raise ValueError("Set UE_ROOT or --engine to the UE_5.9 folder containing Engine.")
+
+
+def run(command, timeout):
+    print("+", subprocess.list2cmdline(command), flush=True)
+    process = subprocess.Popen(command, cwd=ROOT)
+    try:
+        code = process.wait(timeout=timeout)
+    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        # Build.bat launches dotnet and compiler children. Stop this tree only.
+        try:
+            subprocess.run(
+                [Path(os.environ["SystemRoot"]) / "System32/taskkill.exe",
+                 "/PID", str(process.pid), "/T", "/F"],
+                timeout=15, check=True,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Could not stop the entire process tree: {error}", file=sys.stderr)
+        finally:
+            if process.poll() is None:
+                process.kill()
+        raise
+    if code:
+        raise subprocess.CalledProcessError(code, command)
+
+
+def verify_report(path, started_ns):
+    if path.stat().st_mtime_ns < started_ns:
+        raise ValueError(f"Stale automation report: {path}")
+    report = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(report, dict) or not isinstance(report.get("tests"), list) or not report["tests"]:
+        raise ValueError("No automation results")
+    # UE 5.9 writes a UTC timestamp with second precision. Copying an old file
+    # into the new session can update its mtime without changing this value.
+    created = datetime.strptime(str(report.get("reportCreatedOn")), "%Y.%m.%d-%H.%M.%S")
+    if created.replace(tzinfo=timezone.utc).timestamp() < started_ns // 1_000_000_000:
+        raise ValueError(f"Stale automation results: {path}")
+
+    passed = set()
+    for test in report["tests"]:
+        if not isinstance(test, dict):
+            raise ValueError("Malformed automation result")
+        name = test.get("fullTestPath")
+        if not isinstance(name, str) or not name.startswith(PREFIX) or name in passed:
+            raise ValueError(f"Unexpected or duplicate test: {name}")
+        if test.get("state") != "Success" or type(test.get("errors")) is not int or test["errors"] != 0:
+            raise ValueError(f"{name}: state={test.get('state')}, errors={test.get('errors')}")
+        passed.add(name)
+
+    missing = REQUIRED_TESTS - passed
+    if missing:
+        raise ValueError("Missing tests: " + ", ".join(sorted(missing)))
+    # UE counts warnings separately and omits skipped cases from the counters.
+    for key in ("succeeded", "succeededWithWarnings", "failed", "notRun", "inProcess"):
+        if type(report.get(key)) is not int or report[key] < 0:
+            raise ValueError(f"Invalid test counter: {key}")
+        if key in ("failed", "notRun", "inProcess") and report[key]:
+            raise ValueError(f"{key}: {report[key]}")
+    if report["succeeded"] + report["succeededWithWarnings"] != len(passed):
+        raise ValueError("Test totals disagree with the individual results")
+    return sorted(passed)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", type=Path, default=os.getenv("UE_ROOT"), help="UE_5.9 directory")
+    parser.add_argument("--timeout", type=int, default=1200, help="Seconds per command (default 1200)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--clean", action="store_true", help="Clean project targets before building")
+    mode.add_argument("--tests-only", action="store_true", help="Use existing editor binaries")
+    args = parser.parse_args()
+    if os.name != "nt" or args.timeout <= 0:
+        parser.error("Use Windows and a positive timeout in seconds.")
+    engine = engine_dir(args.engine)
+    if args.clean and not (engine / "Build/InstalledBuild.txt").is_file():
+        parser.error("Cleaning is supported only with an installed engine.")
+
+    reports = PROJECT.parent / "Saved/Automation"
+    reports.mkdir(parents=True, exist_ok=True)
+    session = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"), dir=reports))
+    print(f"Logs and report: {session}", flush=True)
+    if not args.tests_only:
+        for target in ("CallOfProModEditor", "CallOfProMod"):
+            base = [engine / "Build/BatchFiles/Build.bat", target, "Win64", "Development",
+                    f"-Project={PROJECT}", "-WaitMutex", "-NoEngineChanges"]
+            if args.clean:
+                run([*base, "-Clean", "-CleanGenerated", "-SkipPreBuildTargets",
+                     f"-Log={session}/{target}-Clean.log"], args.timeout)
+                base.extend(["-NoUBTMakefiles", "-NoArtifactReads", "-NoCache"])
+            run([*base, "-NoHotReloadFromIDE", f"-Log={session}/{target}.log"], args.timeout)
+
+    started_ns = time.time_ns()
+    run([
+        engine / "Binaries/Win64/UnrealEditor-Cmd.exe", PROJECT, "-unattended", "-NullRHI",
+        "-NoSound", "-NoSplash", "-NoP4", "-NoLiveCoding", "-stdout",
+        f"-AbsLog={session}/Editor.log", f"-ReportExportPath={session}",
+        f"-ExecCmds=Automation RunTests StartsWith:{PREFIX};Quit",
+    ], args.timeout)
+    for name in verify_report(session / "index.json", started_ns):
+        print(f"PASS {name}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Unreal verification failed: {error}")

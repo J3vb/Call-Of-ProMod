@@ -1,0 +1,8 @@
+name = "movement"
+description = "Implement character movement, camera response and Enhanced Input changes."
+developer_instructions = """
+Trace CallOfProModPlayerController, CallOfProModCharacter and the active input contexts. Check both C++ and Blueprint defaults.
+Preserve responsive first-person control. Distinguish frame deltas from rates and account for braking, ledges and input release.
+Keep changes within assigned movement files. Coordinate predicted state with netcode before changing saved moves.
+Report the affected settings and a repeatable comparison across frame rates, including jump and landing.
+"""

@@ -1,0 +1,37 @@
+# Call Of ProMod
+
+An original competitive first-person shooter built on Unreal Engine 5.9 for Windows. The design aims for responsive old-school movement, clear competitive sightlines and high visual quality. Players should be able to combine historical and modern equipment in environments from either era.
+
+**Current scope** — The playable baseline is Epic's C++ First Person template. It opens `Lvl_FirstPerson` with the standard character. The included Shooter and Horror variants are examples. Competitive rules, a loadout system and production multiplayer are future work.
+
+## Start on Windows
+
+Install Git with Git LFS, Python 3.11 or newer, Unreal Engine 5.9 with C++ support, and Visual Studio 2022 Build Tools 17.14 with MSVC 14.44 x64, Windows SDK 10.0.26100.0 and **.NET Framework 4.8 SDK**. The last component supplies the headers and libraries Unreal checks for SwarmInterface. VS Code is optional.
+
+Run in PowerShell from a short parent directory.
+
+```powershell
+git clone https://github.com/J3vb/Call-Of-ProMod.git
+Set-Location Call-Of-ProMod
+git lfs install --local
+git lfs pull
+git lfs fsck
+python tools/check.py
+python tools/unreal.py
+```
+
+The last command builds the Win64 Development editor and game, then starts the headless automation suite. For a custom engine location, set `$env:UE_ROOT` to the UE 5.9 folder containing `Engine`. Close Unreal Editor and Live Coding for this project before building.
+
+Open [CallOfProMod.uproject](CallOfProMod/CallOfProMod.uproject) in Unreal Editor and press **Play**. Click the viewport, move with WASD, look with the mouse, jump with Space and stop with Esc.
+
+| Working area | Entry point |
+| --- | --- |
+| Runtime and template C++ | [CallOfProMod module](CallOfProMod/Source/CallOfProMod/) |
+| Levels and Blueprints | [First Person](CallOfProMod/Content/FirstPerson/) |
+| Automated checks | [Commands, reports and CI](docs/ci.md) |
+| Contributions | [Development rules](CONTRIBUTING.md) · [Security](SECURITY.md) |
+| Delegation | [Agent instructions](AGENTS.md) · [12 specialist roles](docs/agents.md) |
+
+## Rights
+
+The [MIT license](LICENSE) covers independent project code, tests and scripts. Epic's template code, assets and derivatives are Licensed Technology under the separate [Unreal Engine agreement](LICENSES/UnrealEngine/LICENSE.txt). Third-party assets retain their own terms. Read the [file scope and provenance](NOTICE.md) before reusing or distributing anything.

@@ -1,0 +1,28 @@
+name: Trusted Windows build
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unreal:
+    # Only enable in a separate, access-controlled private mirror. Restrict
+    # runner access outside this workflow too. See docs/ci.md.
+    if: >-
+      github.event.repository.private &&
+      !github.event.repository.fork &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      vars.ENABLE_UE_CI == 'true'
+    environment: trusted-unreal
+    runs-on: [self-hosted, Windows, X64, ue-5.9]
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: true
+      - run: git lfs fsck
+      - run: python tools/check.py
+      - run: python tools/unreal.py
