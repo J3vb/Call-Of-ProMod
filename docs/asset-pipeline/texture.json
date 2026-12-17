@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Materials/Lockyard/T_Lockyard_Sign.png",
+      "type": "texture",
+      "target": "/Game/ProMod/Materials/Lockyard/T_Lockyard_Sign",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Example sign artist",
+        "origin": "Original Lockyard sign drawing",
+        "license": "CC0-1.0",
+        "redistribution": "permitted",
+        "attribution": "None required",
+        "modifications": "Exported to PNG"
+      }
+    }
+  ]
+}
