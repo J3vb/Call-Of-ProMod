@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Characters/Runner/SK_Runner.fbx",
+      "type": "skeletal_mesh",
+      "target": "/Game/ProMod/Characters/Runner/SK_Runner",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Example character artist",
+        "origin": "Original runner model and rig",
+        "license": "CC0-1.0",
+        "redistribution": "permitted",
+        "attribution": "None required",
+        "modifications": "Exported in centimeters"
+      }
+    },
+    {
+      "source": "ArtSource/Weapons/SM_Practice.glb",
+      "type": "static_mesh",
+      "target": "/Game/ProMod/Weapons/SM_Practice",
+      "scale": 100,
+      "references": [],
+      "provenance": {
+        "author": "Example equipment artist",
+        "origin": "Original practice prop",
+        "license": "CC0-1.0",
+        "redistribution": "permitted",
+        "attribution": "None required",
+        "modifications": "Exported in meters"
+      }
+    },
+    {
+      "source": "ArtSource/Environments/Lockyard/SM_Gate.fbx",
+      "type": "static_mesh",
+      "target": "/Game/ProMod/Environments/Lockyard/SM_Gate",
+      "scale": 1,
+      "references": ["/Game/ProMod/Props/Lockyard/SM_Latch"],
+      "provenance": {
+        "author": "Example environment artist",
+        "origin": "Original Lockyard gate",
+        "license": "CC0-1.0",
+        "redistribution": "permitted",
+        "attribution": "None required",
+        "modifications": "Exported in centimeters"
+      }
+    },
+    {
+      "source": "ArtSource/Props/Lockyard/SM_Latch.fbx",
+      "type": "static_mesh",
+      "target": "/Game/ProMod/Props/Lockyard/SM_Latch",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Example prop artist",
+        "origin": "Original Lockyard gate latch",
+        "license": "CC0-1.0",
+        "redistribution": "permitted",
+        "attribution": "None required",
+        "modifications": "Exported in centimeters"
+      }
+    }
+  ]
+}
