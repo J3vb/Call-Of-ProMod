@@ -3,6 +3,7 @@
 
 
 #include "CallOfProModPlayerController.h"
+#include "CallOfProModCharacter.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputMappingContext.h"
@@ -10,11 +11,39 @@
 #include "Blueprint/UserWidget.h"
 #include "CallOfProMod.h"
 #include "Widgets/Input/SVirtualJoystick.h"
+#include "UI/ProModHUD.h"
+#include "Equipment/PracticeEquipment.h"
 
 ACallOfProModPlayerController::ACallOfProModPlayerController()
 {
 	// set the player camera manager class
 	PlayerCameraManagerClass = ACallOfProModCameraManager::StaticClass();
+	CreateDefaultSubobject<UPracticeEquipment>(TEXT("PracticeEquipment"));
+}
+
+bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
+	{
+		if (Display->HandleInput(Params))
+		{
+			return true;
+		}
+	}
+	return Super::InputKey(Params);
+}
+
+void ACallOfProModPlayerController::FlushPressedKeys()
+{
+	Super::FlushPressedKeys();
+	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
+	{
+		Display->ReleaseBoard();
+	}
+	if (ACallOfProModCharacter* ControlledPawn = Cast<ACallOfProModCharacter>(GetPawn()))
+	{
+		ControlledPawn->ReleaseMovementKeys();
+	}
 }
 
 void ACallOfProModPlayerController::BeginPlay()

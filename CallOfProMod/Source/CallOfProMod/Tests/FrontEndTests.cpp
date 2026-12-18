@@ -1,0 +1,390 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Equipment/PracticeEquipment.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/NetworkVersion.h"
+#include "Online/NboSerializer.h"
+#include "PlayInEditorDataTypes.h"
+#include "Servers/ProModLanServers.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
+#include "UnrealClient.h"
+
+// Exercise the real LAN reply parser without opening sockets in PIE.
+struct FLanResponseFixture
+{
+	static void Send(UProModLanServers& Browser, uint32 Address)
+	{
+		FNboSerializeToBuffer Packet(64);
+		Packet << FNetworkVersion::GetLocalNetworkVersion() << Address << 7777u << 2u;
+		Browser.OnResponse(Packet, Packet.GetByteCount());
+	}
+};
+
+namespace
+{
+	class FFrontEndSession : public IAutomationLatentCommand
+	{
+	public:
+		explicit FFrontEndSession(FAutomationTestBase& InTest) : Test(InTest) {}
+
+		virtual bool Update() override
+		{
+			const double Now = FPlatformTime::Seconds();
+			if (Now > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("Front end timed out at step %d, pending %s"), Step, *PendingShot));
+				return true;
+			}
+			if (Now < Next) return false;
+			UWorld* World = GEditor->PlayWorld;
+			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->IsLocalPlayerController()) return false;
+			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+			if (!Test.TestNotNull(TEXT("Startup game mode installed the front end"), HUD)) return true;
+			if (!PendingShot.IsEmpty())
+			{
+				// Do not accept a file left by an earlier capture or switch pages before the draw.
+				auto& Files = IFileManager::Get();
+				if (FScreenshotRequest::IsScreenshotRequested() || Files.GetTimeStamp(*PendingShot) == PreviousStamp
+					|| Files.FileSize(*PendingShot) < 3000) return false;
+				PendingShot.Reset();
+			}
+
+			using EPage = ProMod::EFrontPage;
+			auto Key = [PC](FKey Button, bool bDown)
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+			};
+			auto Check = [&](EPage Page, int32 Selection = INDEX_NONE)
+			{
+				const FString At = FString::Printf(TEXT("Step %d "), Step);
+				Test.TestEqual(At + TEXT("page"), int32(HUD->GetPage()), int32(Page));
+				if (Selection != INDEX_NONE) Test.TestEqual(At + TEXT("selection"), HUD->GetSelection(), Selection);
+				const bool bMenu = Page != EPage::Play;
+				Test.TestEqual(At + TEXT("move lock"), PC->IsMoveInputIgnored(), bMenu);
+				Test.TestEqual(At + TEXT("look lock"), PC->IsLookInputIgnored(), bMenu);
+				Test.TestEqual(At + TEXT("cursor"), PC->ShouldShowMouseCursor(), bMenu);
+				if (bMenu)
+				{
+					Key(EKeys::Tab, true);
+					Test.TestFalse(At + TEXT("Tab cannot show the board in a menu"), HUD->IsBoardVisible());
+					Key(EKeys::Tab, false);
+				}
+			};
+			auto Tap = [&](FKey Button)
+			{
+				if (Test.HasAnyErrors()) return;
+				Key(Button, true);
+				Key(Button, false);
+			};
+			auto CheckEquipment = [&](int32 Expected)
+			{
+				const auto* Equipment = PC->FindComponentByClass<UPracticeEquipment>();
+				if (Test.TestNotNull(TEXT("Local practice equipment"), Equipment))
+				{
+					Test.TestEqual(TEXT("Equipped weapon"), int32(Equipment->GetEquippedIndex()), Expected);
+				}
+			};
+			auto ChangePrimary = [&]()
+			{
+				Tap(EKeys::M);
+				Check(EPage::Home, 0);
+				Tap(EKeys::Down);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 2);
+				Tap(EKeys::Enter);
+				Check(EPage::Loadout, 0);
+				Tap(EKeys::Enter);
+				Tap(EKeys::BackSpace);
+				Check(EPage::Home, 2);
+				Tap(EKeys::M);
+				Check(EPage::Play);
+				Tap(EKeys::One);
+			};
+
+			// Real time also advances when a menu suspends world time.
+			Next = Now + (bScreens ? 0.35 : 0.0);
+			switch (Step++)
+			{
+			case 0:
+				Check(EPage::Home, 0);
+				PC->SetControlRotation(FRotator(-7, 32, 0));
+				Next = Now + (bScreens ? 2.5 : 0.25);
+				break;
+			case 1:
+				Capture(TEXT("StartMenu.png"));
+				break;
+			case 2:
+				Start = Pawn->GetActorLocation();
+				Key(EKeys::Down, true);
+				Next = Now + 0.25;
+				break;
+			case 3:
+				Key(EKeys::Down, false);
+				Check(EPage::Home, 1);
+				Test.TestTrue(TEXT("Arrow navigation leaves pawn still"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
+				Tap(EKeys::Enter);
+				break;
+			case 4:
+				Check(EPage::Servers);
+				Test.TestTrue(TEXT("Browsing leaves the session offline"), World->GetNetMode() == NM_Standalone);
+				Capture(TEXT("Servers.png"));
+				break;
+			case 5:
+			{
+				auto* Browser = World->GetGameInstance()->GetSubsystem<UProModLanServers>();
+				if (!Test.TestNotNull(TEXT("LAN browser service"), Browser)) return true;
+				Tap(EKeys::Down);
+				Tap(EKeys::Down);
+				Tap(EKeys::Enter);
+				Tap(EKeys::Zero);
+				Tap(EKeys::Enter);
+				Check(EPage::Servers, 2);
+				Test.TestFalse(TEXT("Invalid address cannot start travel"), Browser->IsBusy());
+				Tap(EKeys::Gamepad_FaceButton_Right);
+				Check(EPage::Servers, 2);
+				Tap(EKeys::Down);
+				Check(EPage::Servers, 3);
+				FLanResponseFixture::Send(*Browser, 0xCB007101); // documentation-only, outside the LAN
+				FLanResponseFixture::Send(*Browser, 0xC0A80001);
+				FLanResponseFixture::Send(*Browser, 0xC0A80001);
+				Test.TestEqual(TEXT("One unique LAN entry"), Browser->NumServers(), 1);
+				Test.TestEqual(TEXT("LAN endpoint and population"), Browser->ServerLabel(0),
+					FString(TEXT("192.168.0.1:7777   /   2 players")));
+				Tap(EKeys::Enter);
+				Test.TestFalse(TEXT("New results never turn Back into Join"), Browser->IsBusy());
+				Check(EPage::Home, 1);
+				Tap(EKeys::Gamepad_DPad_Down);
+				Check(EPage::Home, 2);
+				Tap(EKeys::Gamepad_FaceButton_Bottom);
+				break;
+			}
+			case 6:
+				Check(EPage::Loadout, 0);
+				Capture(TEXT("Loadout.png"));
+				break;
+			case 7:
+				Tap(EKeys::Gamepad_FaceButton_Right);
+				Check(EPage::Home, 2);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 3);
+				Tap(EKeys::Enter);
+				Check(EPage::Profile, 0);
+				Tap(EKeys::Enter);
+				for (const FKey& Letter : { EKeys::R, EKeys::O, EKeys::O, EKeys::K }) Tap(Letter);
+				Tap(EKeys::Enter);
+				break;
+			case 8:
+				Check(EPage::Profile, 0);
+				Test.TestEqual(TEXT("Saved profile callsign"), HUD->GetCallsign(), FString(TEXT("ROOK")));
+				Capture(TEXT("Profile.png"));
+				break;
+			case 9:
+				Tap(EKeys::Enter);
+				Tap(EKeys::M);
+				Tap(EKeys::RightMouseButton);
+				Check(EPage::Profile, 0);
+				Test.TestEqual(TEXT("Cancelled edit preserves callsign"), HUD->GetCallsign(), FString(TEXT("ROOK")));
+				Tap(EKeys::BackSpace);
+				Check(EPage::Home, 3);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 4);
+				Tap(EKeys::Enter);
+				Check(EPage::Settings, 0);
+				Test.TestEqual(TEXT("Default scale"), HUD->GetScaleIndex(), 0);
+				Tap(EKeys::Enter);
+				break;
+			case 10:
+				Test.TestEqual(TEXT("Larger interface"), HUD->GetScaleIndex(), 1);
+				Capture(TEXT("Settings.png"));
+				break;
+			case 11:
+				Tap(EKeys::Enter);
+				Test.TestEqual(TEXT("Largest interface"), HUD->GetScaleIndex(), 2);
+				Tap(EKeys::Enter);
+				Test.TestEqual(TEXT("Scale wraps"), HUD->GetScaleIndex(), 0);
+				for (int32 I = 0; I < 3; ++I) Tap(EKeys::Down);
+				Check(EPage::Settings, 3);
+				Tap(EKeys::Enter);
+				break;
+			case 12:
+				Check(EPage::Controls);
+				Capture(TEXT("Controls.png"));
+				break;
+			case 13:
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 3);
+				Tap(EKeys::BackSpace);
+				Check(EPage::Home, 4);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 5);
+				Tap(EKeys::Enter);
+				Check(EPage::Quit, 0);
+				Tap(EKeys::BackSpace);
+				Check(EPage::Home, 5);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 0);
+				Tap(EKeys::Enter);
+				if (bScreens) Next = Now + 1.0;
+				break;
+			case 14:
+			{
+				Check(EPage::Play);
+				Test.TestFalse(TEXT("Practice starts without the board"), HUD->IsBoardVisible());
+				const auto* Player = PC->GetPlayerState<APlayerState>();
+				if (Test.TestNotNull(TEXT("Practice player state"), Player))
+				{
+					Test.TestEqual(TEXT("Practice player name"), Player->GetPlayerName(), FString(TEXT("ROOK")));
+				}
+				CheckEquipment(0);
+				Capture(TEXT("Rifle.png"));
+				break;
+			}
+			case 15:
+				Tap(EKeys::Two);
+				break;
+			case 16:
+				CheckEquipment(2);
+				Capture(TEXT("Pistol.png"));
+				break;
+			case 17:
+				Tap(EKeys::Three);
+				break;
+			case 18:
+				CheckEquipment(3);
+				Tap(EKeys::One);
+				break;
+			case 19:
+				CheckEquipment(0);
+				Key(EKeys::Tab, true);
+				break;
+			case 20:
+				Check(EPage::Play);
+				Test.TestTrue(TEXT("Held practice board"), HUD->IsBoardVisible());
+				Capture(TEXT("Practice.png"));
+				break;
+			case 21:
+				Key(EKeys::Tab, false);
+				break;
+			case 22:
+				Test.TestFalse(TEXT("Released practice board"), HUD->IsBoardVisible());
+				Key(EKeys::Tab, true);
+				PC->FlushPressedKeys();
+				Test.TestFalse(TEXT("Focus loss clears a held board"), HUD->IsBoardVisible());
+				Key(EKeys::Tab, false);
+				Tap(EKeys::M);
+				Check(EPage::Home, 0);
+				Start = Pawn->GetActorLocation();
+				Key(EKeys::Up, true);
+				Key(EKeys::W, true);
+				Next = Now + 0.25;
+				break;
+			case 23:
+				Key(EKeys::Up, false);
+				Key(EKeys::W, false);
+				Test.TestTrue(TEXT("Reopened menu consumes movement"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
+				Tap(EKeys::M);
+				Check(EPage::Play);
+				ChangePrimary();
+				break;
+			case 24:
+				CheckEquipment(1);
+				Capture(TEXT("Launcher.png"));
+				break;
+			case 25:
+				ChangePrimary();
+				break;
+			case 26:
+				CheckEquipment(0);
+				HUD->PresentMatch(ProMod::ExampleScoreboard(), 102);
+				Key(EKeys::Tab, true);
+				break;
+			case 27:
+				Test.TestTrue(TEXT("Held match board"), HUD->IsBoardVisible());
+				Capture(TEXT("Match.png"));
+				break;
+			case 28:
+				Key(EKeys::Tab, false);
+				break;
+			default:
+				Check(EPage::Play);
+				Test.TestFalse(TEXT("Released match board"), HUD->IsBoardVisible());
+				return true;
+			}
+			return Test.HasAnyErrors();
+		}
+
+	private:
+		void Capture(const TCHAR* Filename)
+		{
+			if (!bScreens) return;
+			PendingShot = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("FrontEnd") / Filename);
+			IFileManager::Get().MakeDirectory(*FPaths::GetPath(PendingShot), true);
+			PreviousStamp = IFileManager::Get().GetTimeStamp(*PendingShot);
+			FScreenshotRequest::RequestScreenshot(PendingShot, false, false);
+		}
+
+		FAutomationTestBase& Test;
+		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FrontEndScreens"));
+		const double Deadline = FPlatformTime::Seconds() + 90;
+		double Next = 0;
+		int32 Step = 0;
+		FVector Start = FVector::ZeroVector;
+		FString PendingShot;
+		FDateTime PreviousStamp;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontEndTest, "CallOfProMod.UI.FrontEnd",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFrontEndTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Address : { TEXT("127.0.0.1"), TEXT("192.168.10.12:65535") })
+	{
+		TestTrue(Address, UProModLanServers::IsValidAddress(Address));
+	}
+	for (const TCHAR* Address : { TEXT("0.0.0.0"), TEXT("127.00.0.1"), TEXT("224.0.0.1"),
+		TEXT("10.0.0.1:0"), TEXT("10.0.0.1:65536"), TEXT("10.0.0.1?listen"), TEXT("10.0.0.256") })
+	{
+		TestFalse(Address, UProModLanServers::IsValidAddress(Address));
+	}
+	TestTrue(TEXT("Profile accepts safe characters"), ProMod::FPlayerPreferences::IsCallsign(TEXT("ROOK_2-A")));
+	TestFalse(TEXT("Reject empty callsign"), ProMod::FPlayerPreferences::IsCallsign(TEXT("")));
+	TestFalse(TEXT("Reject long callsign"), ProMod::FPlayerPreferences::IsCallsign(TEXT("ABCDEFGHIJKLMNOPQ")));
+	TestFalse(TEXT("Reject control characters"), ProMod::FPlayerPreferences::IsCallsign(TEXT("A\nB")));
+	const UWorld* World = GEditor->GetEditorWorldContext().World();
+	if (!TestTrue(TEXT("Open the default map and stop any active Play session first"),
+		!GEditor->PlayWorld && World && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap()))
+	{
+		return false;
+	}
+
+	FRequestPlaySessionParams Session;
+	Session.bAllowOnlineSubsystem = false;
+	Session.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	Session.EditorPlaySettings->SetPlayNetMode(PIE_Standalone);
+	Session.EditorPlaySettings->SetPlayNumberOfClients(1);
+	Session.EditorPlaySettings->SetRunUnderOneProcess(true);
+	Session.EditorPlaySettings->bLaunchSeparateServer = false;
+	Session.EditorPlaySettings->NewWindowWidth = 1600;
+	Session.EditorPlaySettings->NewWindowHeight = 900;
+	GEditor->RequestPlaySession(Session);
+	ADD_LATENT_AUTOMATION_COMMAND(FFrontEndSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif

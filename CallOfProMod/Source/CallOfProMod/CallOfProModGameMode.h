@@ -17,4 +17,5 @@ class ACallOfProModGameMode : public AGameModeBase
 
 public:
 	ACallOfProModGameMode();
+	virtual void ChangeName(AController* Other, const FString& Name, bool bNameChange) override;
 };
