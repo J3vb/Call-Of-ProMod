@@ -2,7 +2,7 @@
 
 ## Independent work
 
-The [MIT license](LICENSE) applies to independent Call Of ProMod code, tests and scripts, including `tools/`, the automation workflow scripts and `CallOfProMod/Source/CallOfProMod/Tests/`. Retain the MIT copyright and permission notice when redistributing this work. It allows commercial use.
+The [MIT license](LICENSE) applies to independent Call Of ProMod code, tests and scripts, including `tools/`, the automation workflow scripts and the original `Movement/` and `Tests/` files in `CallOfProMod/Source/CallOfProMod/`. Retain the MIT copyright and permission notice when redistributing this work. It allows commercial use.
 
 ## Epic Games
 
@@ -21,6 +21,10 @@ The initial project was generated from **Games → First Person → C++**, UE 5.
 | `TemplateResources/Standard/Weapons/Content` | Weapons | 27 |
 
 These 542 binary files matched the installed template sources by SHA-256 at import. Some contain Epic's original source import paths. No engine distribution is included.
+
+## Front end
+
+The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
 
 ## Further imports
 

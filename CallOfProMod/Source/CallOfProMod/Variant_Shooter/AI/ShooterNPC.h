@@ -23,6 +23,7 @@ class CALLOFPROMOD_API AShooterNPC : public ACallOfProModCharacter, public IShoo
 	GENERATED_BODY()
 
 public:
+	AShooterNPC();
 
 	/** Current HP for this character. It dies if it reaches zero through damage */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Damage")

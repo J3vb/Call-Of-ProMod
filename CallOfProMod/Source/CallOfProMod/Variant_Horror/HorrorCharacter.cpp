@@ -13,6 +13,7 @@
 
 AHorrorCharacter::AHorrorCharacter()
 {
+	UseTemplateMovement();
 	// create the spotlight
 	SpotLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("SpotLight"));
 	SpotLight->SetupAttachment(GetFirstPersonCameraComponent());
