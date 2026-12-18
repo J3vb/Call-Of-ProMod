@@ -1,0 +1,242 @@
+#include "Movement/ClassicMovementComponent.h"
+
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
+#include "Net/UnrealNetwork.h"
+
+namespace ClassicRequest
+{
+	constexpr uint8 Sprint = FSavedMove_Character::FLAG_Custom_0;
+	constexpr uint8 Prone = FSavedMove_Character::FLAG_Custom_1;
+	constexpr uint8 LeanLeft = FSavedMove_Character::FLAG_Custom_2;
+	constexpr uint8 LeanRight = FSavedMove_Character::FLAG_Custom_3;
+	constexpr uint8 LeanMask = LeanLeft | LeanRight;
+
+	constexpr float CrouchHalfHeight = 58.f;
+	constexpr float ProneHalfHeight = 36.f;
+}
+
+class FClassicSavedMove final : public FSavedMove_Character
+{
+	uint8 Requests = 0;
+
+public:
+	virtual void Clear() override
+	{
+		FSavedMove_Character::Clear();
+		Requests = 0;
+	}
+
+	virtual void SetMoveFor(ACharacter* Character, float MoveDelta, const FVector& NewAccel,
+		FNetworkPredictionData_Client_Character& ClientData) override
+	{
+		FSavedMove_Character::SetMoveFor(Character, MoveDelta, NewAccel, ClientData);
+		Requests = CastChecked<UClassicMovementComponent>(Character->GetCharacterMovement())->RequestFlags;
+	}
+
+	// UE compares compressed flags when combining moves and decodes them again on replay.
+	virtual uint8 GetCompressedFlags() const override
+	{
+		return FSavedMove_Character::GetCompressedFlags() | Requests;
+	}
+};
+
+class FClassicPredictionData final : public FNetworkPredictionData_Client_Character
+{
+public:
+	using FNetworkPredictionData_Client_Character::FNetworkPredictionData_Client_Character;
+
+	virtual FSavedMovePtr AllocateNewMove() override
+	{
+		return MakeShared<FClassicSavedMove>();
+	}
+};
+
+UClassicMovementComponent::UClassicMovementComponent()
+{
+	SetIsReplicatedByDefault(true);
+}
+
+void UClassicMovementComponent::ConfigureClassicMovement(bool bEnabled)
+{
+	bUseClassicMovement = bEnabled;
+	GetNavAgentPropertiesRef().bCanCrouch = bEnabled;
+	SetCrouchedHalfHeight(bEnabled ? ClassicRequest::CrouchHalfHeight : 40.f);
+	// Bound integration error during acceleration and allow a 125 ms network move.
+	MaxSimulationTimeStep = bEnabled ? 1.f / 120.f : 0.05f;
+	MaxSimulationIterations = bEnabled ? 16 : 8;
+}
+
+void UClassicMovementComponent::SetSprintHeld(bool bHeld)
+{
+	RequestFlags = bHeld ? RequestFlags | ClassicRequest::Sprint : RequestFlags & ~ClassicRequest::Sprint;
+}
+
+void UClassicMovementComponent::SetLowStance(bool bCrouch, bool bProne)
+{
+	bWantsToCrouch = bCrouch || bProne;
+	RequestFlags = bProne ? RequestFlags | ClassicRequest::Prone : RequestFlags & ~ClassicRequest::Prone;
+}
+
+void UClassicMovementComponent::SetLeanInput(int8 Direction)
+{
+	RequestFlags &= ~ClassicRequest::LeanMask;
+	RequestFlags |= Direction < 0 ? ClassicRequest::LeanLeft : Direction > 0 ? ClassicRequest::LeanRight : 0;
+}
+
+bool UClassicMovementComponent::WantsSprint() const
+{
+	if (CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		return bProxySprinting;
+	}
+	return bUseClassicMovement && (RequestFlags & ClassicRequest::Sprint) && !(RequestFlags & ClassicRequest::LeanMask);
+}
+
+bool UClassicMovementComponent::WantsCrouch() const
+{
+	return bWantsToCrouch && !WantsProne();
+}
+
+bool UClassicMovementComponent::WantsProne() const
+{
+	return bUseClassicMovement && bWantsToCrouch && (RequestFlags & ClassicRequest::Prone);
+}
+
+bool UClassicMovementComponent::IsProne() const
+{
+	return bProneActive && IsCrouching();
+}
+
+int8 UClassicMovementComponent::GetLeanDirection() const
+{
+	if (CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		return ProxyLean;
+	}
+	if (!bUseClassicMovement || !IsMovingOnGround() || IsSprinting())
+	{
+		return 0;
+	}
+	return (RequestFlags & ClassicRequest::LeanRight ? 1 : 0) - (RequestFlags & ClassicRequest::LeanLeft ? 1 : 0);
+}
+
+void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
+{
+	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	// UE handles standing <-> low. Changing between low poses also needs a capsule fit check.
+	if (bUseClassicMovement && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy
+		&& IsMovingOnGround() && IsCrouching() && bWantsToCrouch && WantsProne() != IsProne())
+	{
+		Crouch(false);
+	}
+}
+
+void UClassicMovementComponent::Crouch(bool bClientSimulation)
+{
+	if (!bUseClassicMovement || !HasValidData())
+	{
+		Super::Crouch(bClientSimulation);
+		return;
+	}
+	const bool bTargetProne = bClientSimulation ? bProneActive : WantsProne();
+	// Keep the capsule and eye anchor stable in flight. The saved request survives to landing.
+	if (!bClientSimulation && !IsMovingOnGround())
+	{
+		return;
+	}
+	const float PreviousHeight = GetCrouchedHalfHeight();
+	const float TargetHeight = bTargetProne ? ClassicRequest::ProneHalfHeight : ClassicRequest::CrouchHalfHeight;
+	SetCrouchedHalfHeight(TargetHeight);
+	Super::Crouch(bClientSimulation);
+	if (!bClientSimulation)
+	{
+		if (IsCrouching() && FMath::IsNearlyEqual(CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), TargetHeight))
+		{
+			bProneActive = bTargetProne;
+		}
+		else
+		{
+			// A ceiling blocked expansion from prone. Retry next movement update.
+			SetCrouchedHalfHeight(PreviousHeight);
+		}
+	}
+}
+
+void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
+{
+	if (bUseClassicMovement && !bClientSimulation && IsFalling())
+	{
+		return;
+	}
+	Super::UnCrouch(bClientSimulation);
+	if (bUseClassicMovement && !IsCrouching())
+	{
+		bProneActive = false;
+		SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
+	}
+}
+
+void UClassicMovementComponent::OnRep_Prone()
+{
+	// bIsCrouched and this subobject may arrive in either order. The character
+	// calls Crouch(true) itself when the low-stance bit arrives last.
+	if (IsCrouching() && GetCrouchedHalfHeight() != (bProneActive ? ClassicRequest::ProneHalfHeight : ClassicRequest::CrouchHalfHeight))
+	{
+		// UE resets the proxy capsule to standing before a simulated crouch.
+		// Smooth only the difference between the two low stances.
+		const float PreviousHeight = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		FNetworkPredictionData_Client_Character* ClientData = GetPredictionData_Client_Character();
+		const FVector PreviousOffset = ClientData->MeshTranslationOffset;
+		Crouch(true);
+		const float NewHeight = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		ClientData->MeshTranslationOffset = PreviousOffset + (PreviousHeight - NewHeight) * GetGravityDirection();
+		ClientData->OriginalMeshTranslationOffset = ClientData->MeshTranslationOffset;
+	}
+}
+
+void UClassicMovementComponent::UpdateCharacterStateAfterMovement(float DeltaSeconds)
+{
+	Super::UpdateCharacterStateAfterMovement(DeltaSeconds);
+	if (bUseClassicMovement && CharacterOwner->HasAuthority())
+	{
+		bProxySprinting = IsSprinting();
+		ProxyLean = GetLeanDirection();
+	}
+}
+
+void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProneActive, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxySprinting, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyLean, COND_SimulatedOnly);
+}
+
+FNetworkPredictionData_Client* UClassicMovementComponent::GetPredictionData_Client() const
+{
+	if (bUseClassicMovement && !ClientPredictionData)
+	{
+		const_cast<UClassicMovementComponent*>(this)->ClientPredictionData = new FClassicPredictionData(*this);
+	}
+	return Super::GetPredictionData_Client();
+}
+
+void UClassicMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
+{
+	Super::UpdateFromCompressedFlags(Flags);
+	RequestFlags = Flags & (ClassicRequest::Sprint | ClassicRequest::Prone | ClassicRequest::LeanMask);
+	if ((RequestFlags & ClassicRequest::LeanMask) == ClassicRequest::LeanMask)
+	{
+		RequestFlags &= ~ClassicRequest::LeanMask;
+	}
+}
+
+bool UClassicMovementComponent::ClientUpdatePositionAfterServerUpdate()
+{
+	// As UE does for bWantsToCrouch, retain input sampled since the last saved move.
+	const uint8 LiveRequests = RequestFlags;
+	const bool bReplayed = Super::ClientUpdatePositionAfterServerUpdate();
+	RequestFlags = LiveRequests;
+	return bReplayed;
+}

@@ -17,6 +17,11 @@ PREFIX = "CallOfProMod."
 REQUIRED_TESTS = {
     "CallOfProMod.FirstPerson.StartupMap",
     "CallOfProMod.FirstPerson.DesktopInput",
+    "CallOfProMod.Movement.GroundResponse",
+    "CallOfProMod.Movement.DesktopKeys",
+    "CallOfProMod.Movement.StrafeJump",
+    "CallOfProMod.Movement.PawnIntegration",
+    "CallOfProMod.UI.FrontEnd",
 }
 
 

@@ -17,6 +17,7 @@
 
 AShooterCharacter::AShooterCharacter()
 {
+	UseTemplateMovement();
 	// create the noise emitter component
 	PawnNoiseEmitter = CreateDefaultSubobject<UPawnNoiseEmitterComponent>(TEXT("Pawn Noise Emitter"));
 

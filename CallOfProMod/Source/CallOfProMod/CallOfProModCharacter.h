@@ -12,6 +12,10 @@ class UInputComponent;
 class USkeletalMeshComponent;
 class UCameraComponent;
 class UInputAction;
+class UClassicMovementComponent;
+class UEnhancedInputComponent;
+class UEnhancedInputLocalPlayerSubsystem;
+class UInputMappingContext;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -55,9 +59,53 @@ protected:
 	class UInputAction* MouseLookAction;
 
 public:
-	ACallOfProModCharacter();
+	ACallOfProModCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+	UClassicMovementComponent* GetClassicMovement() const;
+	void ReleaseMovementKeys();
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	virtual FVector GetPawnViewLocation() const override;
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> MovementContext;
+
+	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> MovementSubsystem;
+	bool bLeftHeld = false;
+	bool bRightHeld = false;
+	void BindMovementKeys(UEnhancedInputComponent& Input);
+	void UnbindMovementKeys();
+	void HoldSprint(bool bPressed);
+	void HoldLean(bool bLeft, bool bPressed);
+	void ToggleLowStance(bool bProne);
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View", meta=(ClampMin="0"))
+	float StandingEyeHeight = 164.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View", meta=(ClampMin="0"))
+	float CrouchEyeHeight = 104.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View", meta=(ClampMin="0"))
+	float ProneEyeHeight = 48.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View", meta=(ClampMin="0"))
+	float LeanDistance = 32.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View")
+	float LeanRoll = 7.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Classic View", meta=(ClampMin="1"))
+	float ViewResponse = 20.f;
+
+	float CurrentEyeHeight = 0.f;
+	float CurrentLean = 0.f;
+	float TargetEyeHeight() const;
+	FVector ResolveView(float Height, float Lean, float& AllowedLean) const;
 
 protected:
+	void UseTemplateMovement();
+	virtual void PostInitializeComponents() override;
+	virtual void DestroyPlayerInputComponent() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** Called from Input Actions for movement input */
 	void MoveInput(const FInputActionValue& Value);
