@@ -1,6 +1,6 @@
 # Sprint 1 movement
 
-Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 after [building](../README.md#start-on-windows). Play the default `Lvl_FirstPerson` map and click the viewport. The sprint-first preset uses original values. It rewards a short run-up, sharp reversals and a well-timed change of direction in the air.
+Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 after [building](../README.md#start-on-windows). Play the default `Lvl_FirstPerson` map and select **Play** in the [start menu](ui/front-end.md). The sprint-first preset uses original values. It rewards a short run-up, sharp reversals and a well-timed change of direction in the air.
 
 | Desktop input | Behavior |
 | --- | --- |

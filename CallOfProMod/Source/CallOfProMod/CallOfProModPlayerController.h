@@ -28,6 +28,7 @@ public:
 
 	/** Constructor */
 	ACallOfProModPlayerController();
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	virtual void FlushPressedKeys() override;
 
 protected:

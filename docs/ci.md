@@ -19,6 +19,7 @@ Close this project's editor and Live Coding. Pass `--engine "D:\Engines\UE_5.9"`
 
 - `CallOfProMod.FirstPerson.StartupMap` checks the startup level, player start, effective game mode, pawn and camera.
 - `CallOfProMod.FirstPerson.DesktopInput` checks the character and controller defaults against Enhanced Input bindings for movement, mouse look and jump.
+- `CallOfProMod.UI.FrontEnd` starts a single-player PIE session and exercises the menu, navigation, input isolation, player profile, equipment switches, settings and gameplay-only scoreboard. The [rendered run](ui/front-end.md#capture-the-interface) also records eleven images.
 - `CallOfProMod.Movement.DesktopKeys` launches a standalone PIE session on the default map, sends simulated key events to the player controller and verifies sprint, focus flush, both leans, crouch, prone, stand and jump. When running it separately, open the default map and stop any existing Play session first.
 - `CallOfProMod.Movement.GroundResponse` and `StrafeJump` exercise the speed and steering rules. `PawnIntegration` uses the real Blueprint pawn in a test world to check displacement at 30–240 Hz, saved movement inputs, collision, the camera, jumping and landing. See the [rendered and network playtest route](movement.md#one-minute-playtest).
 

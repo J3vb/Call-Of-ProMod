@@ -44,7 +44,14 @@ namespace
 			const float Roll = PC->PlayerCameraManager->GetCameraRotation().Roll;
 			switch (Step)
 			{
+			case -1:
+				if (!PC->GetHUD()) return false;
+				Key(EKeys::Enter, true);
+				Key(EKeys::Enter, false);
+				WaitingFor = TEXT("practice with gameplay input restored");
+				break;
 			case 0:
+				if (PC->IsMoveInputIgnored() || PC->IsLookInputIgnored()) return false;
 				if (!Move->IsMovingOnGround() || World->GetTimeSeconds() < 0.25) return false;
 				Key(EKeys::W, true);
 				Key(EKeys::LeftShift, true);
@@ -113,7 +120,7 @@ namespace
 
 	private:
 		FAutomationTestBase& Test;
-		int32 Step = 0;
+		int32 Step = -1;
 		double ReleasedAt = 0.0;
 		const TCHAR* WaitingFor = TEXT("possessed grounded player");
 		double Deadline = FPlatformTime::Seconds() + 30.0;

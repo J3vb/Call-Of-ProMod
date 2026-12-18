@@ -1,0 +1,74 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "UI/HudModel.h"
+#include "UI/PlayerPreferences.h"
+#include "ProModHUD.generated.h"
+
+namespace ProMod
+{
+enum class EFrontPage : uint8 { Play, Home, Servers, Loadout, Profile, Settings, Controls, Quit };
+}
+
+/** Local front end and match display. Never advances game state. */
+UCLASS()
+class CALLOFPROMOD_API AProModHUD : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	void PresentMatch(const ProMod::FHudInput& Snapshot, uint32 LocalPlayerId);
+	virtual void DrawHUD() override;
+	bool HandleInput(const FInputKeyEventArgs& Input);
+	void ReleaseBoard() { bTab = bView = false; }
+
+	ProMod::EFrontPage GetPage() const { return Page; }
+	int32 GetSelection() const { return Selection; }
+	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
+	const FString& GetCallsign() const { return Preferences.Callsign; }
+	bool IsBoardVisible() const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	void SetMenuOpen(bool bOpen);
+	void Back();
+	void Activate(int32 Direction = 1);
+	int32 ItemCount() const;
+	int32 BackItem() const;
+	int32 PointerItem() const;
+	void RefreshPractice();
+	void Equip(int32 WeaponIndex);
+	void SavePreferences();
+	void ActivateServer();
+	void EditInput(FKey Key);
+	class UProModLanServers* Servers() const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Background;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Wordmark;
+
+	ProMod::FHudModel Model;
+	ProMod::FHudControls Controls;
+	ProMod::FPlayerPreferences Preferences;
+	ProMod::EFrontPage Page = ProMod::EFrontPage::Play;
+	int32 Selection = 0;
+	int32 HomeSelection = 0;
+	bool bEnteredPlay = false;
+	bool bGamepad = false;
+	bool bMatch = false;
+	bool bTab = false;
+	bool bView = false;
+	bool bEditing = false;
+	bool bEquipOnResume = false;
+	FString Draft;
+	FString EditError;
+	FString LastAddress;
+	double NextPracticeUpdate = 0;
+	FVector2D PreviousPointer = FVector2D(-1, -1);
+};
