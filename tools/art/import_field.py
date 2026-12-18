@@ -77,6 +77,8 @@ def import_asset(path, directory, skeleton=None):
         if clip:
             data.set_editor_property("use_default_sample_rate", True)
         else:
+            if directory == CHAR:
+                data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
             data.set_editor_property("normal_import_method", ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task.set_editor_property("factory", ue.FbxFactory())
         task.set_editor_property("options", options)
@@ -110,6 +112,13 @@ def create_materials(textures):
         node.set_editor_property("parameter_name", key)
         node.set_editor_property("texture", texture)
         node.set_editor_property("sampler_type", sample)
+        if key == "BC":
+            wear = GRAPH.create_material_expression(parent, ue.MaterialExpressionVertexColor, -520, -240)
+            multiply = GRAPH.create_material_expression(parent, ue.MaterialExpressionMultiply, -210, -30)
+            if not (GRAPH.connect_material_expressions(node, "", multiply, "A") and
+                    GRAPH.connect_material_expressions(wear, "", multiply, "B")):
+                raise RuntimeError("Cannot connect Field vertex shading")
+            node = multiply
         for channel, target in outputs:
             if not GRAPH.connect_material_property(node, channel, target):
                 raise RuntimeError(f"Cannot wire {key}/{channel}. Follow the manual material setup.")

@@ -49,7 +49,7 @@ def import_fbx(path, parents):
     scene = bpy.context.scene
     scene.unit_settings.system = 'METRIC'
     scene.unit_settings.scale_length = .01
-    require(bpy.ops.import_scene.fbx(filepath=str(path)) == {'FINISHED'}, f"Invalid FBX {path.name}")
+    require(bpy.ops.import_scene.fbx(filepath=str(path), colors_type='LINEAR') == {'FINISHED'}, f"Invalid FBX {path.name}")
     rig, hierarchy, bind = skeleton()
     require(hierarchy == parents, f"Bone hierarchy changed in {path.name}")
     return rig, bind
@@ -117,7 +117,15 @@ def mesh_state(obj, rig, source):
     mesh.corner_normals.foreach_get("vector", normals)
     normals = normals.reshape((-1, 3)) @ np.linalg.inv(np.asarray(obj.matrix_world)[:3, :3])
     require(np.allclose(np.linalg.norm(normals, axis=1), 1, atol=.001), f"Invalid normals on {obj.name}")
-    return vertices, indices, check_uv(mesh), weights, normals
+    colors = None
+    if obj.name.startswith("SKM_Field"):
+        layer, = mesh.color_attributes
+        require(layer.domain == 'CORNER' and layer.name == "FieldWear", "Missing wear data")
+        colors = np.empty(4 * len(mesh.loops), dtype=np.float32)
+        layer.data.foreach_get("color", colors)
+        require(np.ptp(colors.reshape((-1, 4))[:, :3]) > .12 and colors.min() > 0
+                and colors.max() <= 1, f"Bad vertex shading on {obj.name}")
+    return vertices, indices, check_uv(mesh), weights, normals, colors
 
 
 def sample(rig, action, clip):
@@ -165,6 +173,62 @@ def check_mount(clip, poses, weapon, bind, names):
         sight = weapon[-1] @ (33, -12, 146, 1)
         require(sight[0] > lens[0] and np.linalg.norm(sight[1:3] - lens[1:3]) < 3,
                 "World ADS sight line misses the right eyepiece")
+
+
+def check_stride(samples, bind):
+    """Cancel forward travel and test the planted heel or toe in world space."""
+    for clip, speed, reach, frames in (("Walk", 490, 38, 6), ("Sprint", 695, 33, 4)):
+        for bone, side, offset in (("foot_l", 1, 0), ("foot_r", -1, DURATIONS[clip] // 2)):
+            keys = samples[clip][offset:offset + frames, sorted(bind).index(bone)]
+            for frame, delta in enumerate(keys @ np.linalg.inv(bind[bone])):
+                pivot = -7 if delta[2, 0] > 0 else 19
+                x, _, z, _ = delta @ (pivot, 12 * side, 0, 1)
+                close((x + frame * speed / 30 - pivot, z), (reach, 0),
+                      f"{clip} slide at {bone}, frame {frame + offset + 1}", .1)
+
+
+def check_floor(rig):
+    """Sample deformed surfaces, including the actual tread and belt pouches."""
+    scene = bpy.context.scene
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    modules = objects('MESH')
+    body, = [obj for obj in modules if obj.name.endswith("_Body")]
+    for clip, plants in (("Walk", 6), ("Sprint", 4), ("Prone", 0)):
+        rig.animation_data.action = bpy.data.actions["AN_Field_" + clip]
+        for offset in range(DURATIONS[clip] + 1):
+            scene.frame_set(offset + 1)
+            for obj in modules:
+                vertices = obj.evaluated_get(depsgraph).data.vertices
+                coords = np.empty(3 * len(vertices), dtype=np.float32)
+                vertices.foreach_get("co", coords)
+                height = coords[2::3].min()
+                where = f"{clip} frame {offset + 1} {obj.name} at Z {height:.2f} cm"
+                require(height >= -.3, f"Floor penetration in {where}")
+                if obj == body and offset % (DURATIONS[clip] // 2) < plants:
+                    require(height <= .9, f"Unplanted boot in {where}")
+
+
+def check_reload(actor, gun, name):
+    """Compare hand and moving-part contact points from separate baked tracks."""
+    _, bind, tracks = actor
+    _, rest, parts = gun
+    clip = "Reload" + name
+    # Inclusive grasp intervals, converted to zero-based Python slices.
+    if name == "Alder":
+        frames, hand, bone = slice(5, 25), "hand_r", "bolt"
+        palm, contact = (33, -12, 134, 1), (1.81, -5.64, 3.89, 1)
+    else:
+        frames, hand, bone = slice(9, 27), "hand_l", "magazine"
+        palm, contact = (54, -12, 136.3, 1), (13, 0, -14.5, 1)
+    hardware = parts[name, clip][frames, sorted(rest).index(bone)] @ np.linalg.inv(rest[bone])
+    target = hardware @ contact
+    target[:, :3] += bind["weapon_r"][:3, 3]
+    for view in ("Field", "FieldFP"):
+        poses = tracks[view, clip][frames]
+        wrist = poses[:, sorted(bind).index(hand)] @ np.linalg.inv(bind[hand])
+        mount = poses[:, sorted(bind).index("weapon_r")] @ np.linalg.inv(bind["weapon_r"])
+        expected = np.einsum("ijk,ik->ij", mount, target)
+        close(wrist @ palm, expected, f"{view} lost contact with {bone}", .01)
 
 
 def check_contacts(samples, bind, first_person):
@@ -218,13 +282,18 @@ def verify(name):
         samples = {clip: sample(rig, bpy.data.actions[f"AN_{kind}_{clip}"], clip) for clip in clips}
         if field:
             check_contacts(samples, bind, first_person=kind == "FieldFP")
+            if kind == "Field":
+                check_stride(samples, bind)
+                check_floor(rig)
         sequences.update({(kind, clip): poses for clip, poses in samples.items()})
-    for model, (vertices, indices, uvs, weights, normals) in meshes.items():
+    for model, (vertices, indices, uvs, weights, normals, colors) in meshes.items():
         rig, imported = import_fbx(folder / f"{model}.fbx", parents)
         for bone in bind:
             close(imported[bone], bind[bone], f"{model} rest matrix {bone}")
         obj, = objects('MESH')
-        got, imported_indices, uv, skin, imported_normals = mesh_state(obj, rig, False)
+        got, imported_indices, uv, skin, imported_normals, wear = mesh_state(obj, rig, False)
+        if colors is not None:
+            close(wear, colors, f"{model} wear colors", 1e-5)
         close(got, vertices, f"{model} vertex positions")
         require(np.array_equal(indices, imported_indices), f"{model} connectivity changed")
         dot = np.einsum("ij,ij->i", normals, imported_normals)
@@ -232,21 +301,36 @@ def verify(name):
         close(uv, uvs, f"{model} trim coordinates", 1e-6)
         require(weights == skin, f"{model} skin changed")
         print(f"  {len(got)} vertices, {len(uv)} triangles, {len(bind)} bones")
+        if field:
+            lod = model + "_LOD1"
+            rig, imported = import_fbx(folder / "LOD1" / f"{lod}.fbx", parents)
+            for bone in bind:
+                close(imported[bone], bind[bone], f"{lod} rest matrix {bone}")
+            obj, = objects('MESH')
+            require(obj.name == lod, f"Unexpected LOD object {obj.name}")
+            points, _, coords, *_ = mesh_state(obj, rig, False)
+            require(len(coords) <= len(uvs), f"Higher poly count in {lod}")
+            for edge in (np.min, np.max):
+                close(edge(vertices, axis=0), edge(points, axis=0), f"{lod} bounds", 2)
     for (kind, clip), source in sequences.items():
         rig, _ = import_fbx(folder / "Animations" / f"AS_{kind}_{clip}.fbx", parents)
         require(not objects('MESH'), f"Unexpected geometry in {clip}")
         action, = bpy.data.actions
-        close(sample(rig, action, clip), source, f"{kind} {clip} animated joints", .01)
+        imported = sample(rig, action, clip)
+        close(imported, source, f"{kind} {clip} animated joints", .01)
+        sequences[kind, clip] = imported
         print(f"  {len(source)} samples at 30 Hz")
-    return parents, bind
+    return parents, bind, sequences
 
 
 if __name__ == "__main__":
-    modern, modern_bind = verify("FieldModern")
-    heritage, heritage_bind = verify("FieldHeritage")
-    require(modern == heritage, "Inconsistent Field hierarchy")
-    for joint in modern:
-        close(modern_bind[joint], heritage_bind[joint], f"Outfit mismatch at {joint}")
-    verify("Alder")
-    verify("Kestrel")
+    modern = verify("FieldModern")
+    heritage = verify("FieldHeritage")
+    require(modern[0] == heritage[0], "Inconsistent Field hierarchy")
+    for joint in modern[1]:
+        close(modern[1][joint], heritage[1][joint], f"Outfit mismatch at {joint}")
+    for name in ("Alder", "Kestrel"):
+        gun = verify(name)
+        for actor in (modern, heritage):
+            check_reload(actor, gun, name)
     print("Field source and FBX checks passed.")

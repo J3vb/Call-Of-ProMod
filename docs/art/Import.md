@@ -18,7 +18,8 @@ different asset names. The helper does not change project settings.
 The script checks file signatures and requires all five destination
 folders below to be absent. Under `/Game/ProMod` it imports 12 meshes,
 three skeletons, 30 sequences and three textures, then saves the new folders
-including a parent material and two instances. Inspect the Output Log and
+including a parent material and two instances. Add [world detail levels](#world-detail-levels)
+separately after either import path. Inspect the Output Log and
 confirm counts before wiring anything into a pawn. An interrupted run can
 leave partial packages. Inspect those in Content Browser before continuing
 manually or retry in a fresh copy. The script does not delete or overwrite
@@ -38,7 +39,9 @@ across the whole set before proceeding.
 1. In `Characters/Field` import
    `ArtSource/Characters/SKM_FieldModern_Body.fbx` as a skeletal mesh
    with a new skeleton. Import normals and compute MikkTSpace tangents.
-   Keep the bind pose, all bones and UV0. Disable import of animations,
+   Keep the bind pose, all bones and UV0. Set **Vertex Color Import Option**
+   to **Replace** on the ten operator meshes to retain the linear FieldWear
+   colors. Disable import of animations,
    textures, materials and automatic physics asset generation. Use the same
    skeleton for all nine remaining character modules, including Heritage.
    Check for one `root` and the complete arm and finger chains.
@@ -62,17 +65,37 @@ across the whole set before proceeding.
 
 | Texture | Compression | sRGB | Material inputs |
 | --- | --- | --- | --- |
-| T_Field_BC | Default | On | RGB → Base Color |
+| T_Field_BC | Default | On | RGB × Vertex Color RGB → Base Color |
 | T_Field_N | Normalmap | Off | RGB → Normal, enable Flip Green Channel once on this texture |
 | T_Field_ORM | Masks | Off | R → Ambient Occlusion, G → Roughness, B → Metallic |
 
-Use the equivalent lit inputs if Substrate is active. The packed AO
+Use the equivalent lit inputs if Substrate is active. Verify that the
+kit shows subtle color variation near folds, seams and boots. The weapon
+FBXs have no vertex colors. Check for the default white multiplier on both
+weapons. If the importer supplies black, set the vertex override to white
+for those two meshes and reimport them. The packed AO
 represents small surface cavities. UV0 deliberately reuses atlas cells
 across pieces. Keep mipmaps and inspect tile bleed at distance. Create
 `MI_Field_Kit` next to the parent for all operator meshes and
 `MI_Field_Hardware` in `Materials/Weapons/Field` for both weapons. Assign
 the corresponding instance to the only material slot on each mesh.
 Reopen the project and check for shader warnings or fallback materials.
+
+## World detail levels
+
+Open each of the ten operator meshes in the Skeletal Mesh Editor. Select
+**Import LOD 1** and choose the matching file from
+[ArtSource/Characters/LOD1](../../ArtSource/Characters/LOD1/). For example,
+use `SKM_FieldModern_Arms_LOD1.fbx` on `SKM_FieldModern_Arms`. Keep the
+same import scale, normals, vertex colors, skeleton and single material slot.
+These files belong to the existing meshes. Importing them as new Content
+Browser assets would leave the original meshes without an LOD1.
+
+Preview the transition on the assembled character. Inspect the scarf,
+coat hem, sleeves and glove seams in motion. Confirm that vertex shading
+remains visible and attachments stay aligned when all modules switch.
+Keep the local first-person component at LOD0. See the [performance
+plan](Performance.md#scaling-in-unreal) for thresholds and later reductions.
 
 ## Assembly and acceptance
 
@@ -108,6 +131,11 @@ Reopen the project and check for shader warnings or fallback materials.
   authority with movement. The prototype `UClassicPoseMesh` on
   `feature/sprint-1-movement` applies stance transforms after animation.
   Avoid applying that correction and the corresponding authored stance twice.
+
+When updating from the first shoulder-fit revision, reimport both outfits,
+all operator clips and the three textures together. Update the parent
+material with the vertex multiplier, check the vertex color option on
+reimport and add the world LODs. Atlas cell 10 now belongs to the scarf.
 
 When upgrading the initial Field set, update both wardrobes and animations
 together. The fitted gloves change finger rest transforms. Test with a fresh
