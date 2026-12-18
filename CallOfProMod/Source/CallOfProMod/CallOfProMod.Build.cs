@@ -24,7 +24,7 @@ public class CallOfProMod : ModuleRules
 
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "UnrealEd" });
+			PrivateDependencyModuleNames.Add("UnrealEd");
 		}
 
 		PublicIncludePaths.AddRange(new string[] {
@@ -37,8 +37,11 @@ public class CallOfProMod : ModuleRules
 			"CallOfProMod/Variant_Shooter/Weapons"
 		});
 
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] {
+			"SlateCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings"
+		});
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Lockyard.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Wordmark.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

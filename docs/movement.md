@@ -1,0 +1,36 @@
+# Sprint 1 movement
+
+Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 after [building](../README.md#start-on-windows). Play the default `Lvl_FirstPerson` map and select **Play** in the [start menu](ui/front-end.md). The sprint-first preset uses original values. It rewards a short run-up, sharp reversals and a well-timed change of direction in the air.
+
+| Desktop input | Behavior |
+| --- | --- |
+| WASD, mouse | Move relative to facing and look around. Diagonals share the same speed budget. |
+| Hold Left Shift | Sprint forward, including W+A or W+D. Sideways, backward and low movement cannot sprint. |
+| Space | Jump once on the ground. From either low stance, request standing first. Press again to jump. |
+| C or X | Toggle crouch or prone. Switch directly with the other key. Airborne changes wait for the ground. A blocked rise retries when clear. |
+| Hold Q or E | Lean left or right while grounded. Lean cancels sprint. Holding both centers the view. |
+| Esc | Stop Play in Editor. |
+
+## One-minute playtest
+
+1. From the yellow starting platform face the cylinder ahead. Tap A and D, reverse a full strafe, then release. Compare W with W + Left Shift. Try Shift with D alone.
+2. Run forward with Shift for at least 0.15 s. Press Space near the edge. Once airborne release W, hold D and turn the mouse smoothly right. Compare with jumping immediately from rest and with holding W all the way. Repeat to the left. Release movement to stop on landing.
+3. At a wall, try C, X, Q and E. Compare eye heights and check that leaning toward the wall stops short. Use Space to stand. Jump, tap C in the air and check the stance after landing. Try losing focus during sprint, then returning with keys released.
+4. For a second view, use **Play → Multiplayer Options**, two players and **Play As Client** with a dedicated server. Check both players can see the other crouch, go prone and lean. Repeat from opposite sides and watch for corrections on turns. Restore your usual Play options afterward.
+
+## Tuning
+
+Select the Character Movement component of `/Game/FirstPerson/Blueprints/BP_FirstPersonCharacter`. Edit **Classic Movement → Motion** in class defaults. Use identical defaults on client and server. Disable **Enable Sprint** for a walk-only ruleset. Adjust the **Classic View** settings on the character for eye heights, response and lean. The template's generic Max Walk Speed and Air Control do not set these speeds.
+
+| Default | Effect |
+| --- | --- |
+| Walk 490, sprint 695, crouch 290, prone 120 cm/s | Sprint requires forward alignment of at least 0.65. |
+| Acceleration 4800, counter 9300, braking 8400 cm/s² | A reversal cancels opposing momentum before accelerating in the new direction. |
+| Jump 405 cm/s | At 980 cm/s² gravity a level jump rises about 84 cm and lasts 0.83 s. |
+| Air acceleration 1050 cm/s², projection limit 200 cm/s | Input adds speed only along its direction up to the projection limit. A perpendicular strafe from full sprint reaches about 723 cm/s. |
+| Air cap 790 cm/s, landing retention 79% | A landing removes speed once. Repeating jumps requires another run-up for full speed. |
+| Eye heights 164 / 104 / 48 cm, lean 32 cm and 7° | View angles ease in. Camera and pawn collision channels limit the eye path. |
+
+[ClassicMotion](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMotion.cpp) holds the horizontal equations. Unreal Character Movement owns floor contact, gravity, collision, prediction and server correction. Saved moves carry requests for sprint, low stance and lean. The server resolves the allowed motion and replicates the resulting pose to observers. The upright capsule shrinks for crouch and prone. The visible body is a prototype, with no separate limb hitboxes or weapon aiming.
+
+Run `python tools/unreal.py` with the editor closed. The [movement tests](ci.md#unreal-results) include a Play in Editor key sequence and measure real pawn displacement at 30–240 Hz. Keep rendered input and two-client checks in the playtest above.
