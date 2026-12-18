@@ -17,7 +17,7 @@ different asset names. The helper does not change project settings.
 
 The script checks file signatures and requires all five destination
 folders below to be absent. Under `/Game/ProMod` it imports 12 meshes,
-three skeletons, 16 sequences and three textures, then saves the new folders
+three skeletons, 30 sequences and three textures, then saves the new folders
 including a parent material and two instances. Inspect the Output Log and
 confirm counts before wiring anything into a pawn. An interrupted run can
 leave partial packages. Inspect those in Content Browser before continuing
@@ -49,7 +49,8 @@ across the whole set before proceeding.
    offset. Check the grip at the mesh origin and the `sight` bone 12 cm up.
 3. In `Animations/Field` import every FBX in both source `Animations`
    directories as animation only. Choose the character skeleton for
-   `AS_Field_*`, Alder for `AS_Alder_*` and Kestrel for `AS_Kestrel_*`.
+   `AS_Field_*` and `AS_FieldFP_*`. Use Alder for `AS_Alder_*` and Kestrel
+   for `AS_Kestrel_*`.
    Use the exported time range and 30 fps. Keep root motion disabled.
    Match each weapon's reload to the corresponding operator clip from
    the same start time, at the same rate. Check that the bolt or magazine
@@ -76,7 +77,8 @@ Reopen the project and check for shader warnings or fallback materials.
 ## Assembly and acceptance
 
 - Test on a separate preview actor. Use Body as Leader Pose Component for
-  Arms, Helmet, Vest and Gear. Keep the followers at identity. Equip either
+  the world Arms, Helmet, Vest and Gear. Play `AS_Field_*` on Body and
+  keep the followers at identity. Equip either
   weapon with either uniform. The weapon has its own animation player.
 - Add a socket to `weapon_r` at zero offset. Correct its relative rotation
   for the imported bone axes so the weapon's component axes match the
@@ -86,11 +88,19 @@ Reopen the project and check for shader warnings or fallback materials.
   to the socket without inheriting non-unit scale. Reserve `kit_back` for
   equipment and `support_l` for the support-hand target.
 - For the owner, render a second Arms component and weapon with Only Owner
-  See and First Person primitive type. Use the same action and timing.
+  See and First Person primitive type. Give these arms their own animation
+  player and attach the local weapon to their own corrected `weapon_r` socket.
+  Play `AS_FieldFP_*` with the same suffix and normalized time as the world
+  clip. Following Body with Leader Pose here would replace the camera pose.
   Hide every world module and world weapon from the owner. Check that other
   players see a complete operator, that pose updates continue when the world
   body is hidden and that the local arms do not cast duplicate shadows.
-- Compare Idle, ADS and reload against the Blender reference at horizontal
+- Check world Idle and the last ADS frame in side view against
+  [low ready](Mixed.png) and [aim](Shoulder.png). The stock should stay
+  seated as the barrel levels. Check the right eyepiece, wrist bends and
+  support hand with both weapons. Inspect the reload release and recovery
+  and test the transition through crouch, lean and prone.
+- Compare first-person Idle, ADS and reload against the Blender reference at horizontal
   FOV 70°, standing eye (9, 0, 164) cm and near plane 5 cm. The template's
   camera offset, first-person scale and first-person animation Blueprint
   require separate alignment. Check sight clearance through the entire motion
@@ -98,6 +108,11 @@ Reopen the project and check for shader warnings or fallback materials.
   authority with movement. The prototype `UClassicPoseMesh` on
   `feature/sprint-1-movement` applies stance transforms after animation.
   Avoid applying that correction and the corresponding authored stance twice.
+
+When upgrading the initial Field set, update both wardrobes and animations
+together. The fitted gloves change finger rest transforms. Test with a fresh
+Field skeleton in a separate project copy before replacing any existing
+skeleton references. Switch the owner to the new `AS_FieldFP_*` set.
 
 For subsequent iterations use **Reimport** on the existing assets with
 matching skeletons and stable source names. Review material bindings, import

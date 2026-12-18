@@ -2,14 +2,25 @@
 
 ![Heritage operator with Alder and Modern operator with Kestrel, rendered from the source meshes](Field.png)
 
-Field is one masked operator with two wardrobes and a shared set of motions. The left silhouette reads through a flared steel brim, twin goggle cups, wool coat and belt pouches. The right uses a close helmet, continuous visor, high carrier and knee protection. Amber eye protection, a dark cuff and a small analog watch carry across eras. Keep the two kits recognizable in backlight and at the size of a distant player.
+Field is one masked operator with two wardrobes and paired world and first-person motions. The left silhouette reads through a flared steel brim, twin goggle cups, wool coat and belt pouches. The right uses a close helmet, continuous visor, high carrier and knee protection. Amber eye protection, a dark cuff and a small analog watch carry across eras. Keep the two kits recognizable in backlight and at the size of a distant player.
 
-[Turntable with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
+[Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
+
+## Inspect both operators in Blender
+
+With Blender 4.3.2 and hydrated sources, run this from the repository root. Choose a new output file outside the checkout.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/art/showcase.py -- ../Field-Operators.blend
+```
+
+Open the packed scene and press Space. Both operators alternate between low ready, aiming and a reload over four seconds. Use the timeline markers to pause at a transition. Orbit for a side view and press Numpad 0 to return to the camera. The NLA strips play the original world clips. Each weapon follows its own operator's `weapon_r` bone. Keep this review scene separate from the FBX export sources.
 
 ## Art review
 
 - Start with a grey silhouette at 180, 90 and 45 pixels tall. Look for an uninterrupted head contour, daylight between the forearms and torso, and a clear difference between the two helmets. Keep radio and pouch details close to the body.
 - Place warm values in leather, webbing and walnut. Let the metal carry cool highlights. Reserve brighter edges for moving hardware, fasteners and the sight picture. Keep woven surfaces broad and matte. Avoid faction emblems and borrowed markings.
+- In a side view, check that the stock sits against the right shoulder and that the rear edge clears the goggles. The support hand cups the fore-end, the extended index finger runs along the receiver and the elbows stay close to the ribs. During ADS, the head settles toward the stock as the shoulder lifts.
 - Inspect the support hand, knuckles and cuff at a 70° horizontal field of view. The center must stay clear in ready stance. In ADS the front post must meet the center of the rear aperture or notch. Check the transition at quarter speed for slips and sleeve separation.
 - Use the [concept study](Concept.png) for future wear, cuff and fold work. This illustration was generated from our renders. The other images on this page show the actual geometry under Blender studio lighting. Inspect material response again under the map's exposure in Unreal.
 
@@ -17,13 +28,15 @@ Field is one masked operator with two wardrobes and a shared set of motions. The
 
 **Alder** combines a continuous walnut fore-end, a carved grip and a small brass accent on the rear cap. **Kestrel** repeats a diagonal cut in the butt, receiver and ventilated shroud. Both have an independent root at the grip and separate skin groups for the bolt, trigger and magazine. The same geometry serves both views. The models are exterior game props.
 
-![Modern sleeves with the historical Alder](Mixed.png)
+| Low ready · Alder | Aimed · Kestrel |
+| --- | --- |
+| ![Support hand under the wooden fore-end](Mixed.png) | ![Shoulder and glove contact from the firing side](Shoulder.png) |
 
 ## Asset structure
 
 | Source | Purpose |
 | --- | --- |
-| [FieldModern](../../ArtSource/Characters/FieldModern.blend) and [FieldHeritage](../../ArtSource/Characters/FieldHeritage.blend) | Five meshes per outfit, one common 55-bone hierarchy, all 14 operator actions |
+| [FieldModern](../../ArtSource/Characters/FieldModern.blend) and [FieldHeritage](../../ArtSource/Characters/FieldHeritage.blend) | Five meshes per outfit, one common 55-bone hierarchy, 14 world actions and 14 corresponding owner actions |
 | [Alder](../../ArtSource/Weapons/Alder.blend) and [Kestrel](../../ArtSource/Weapons/Kestrel.blend) | Seven bones each, grip origin and staggered mechanical motion |
 | [Characters](../../ArtSource/Characters/) and [Weapons](../../ArtSource/Weapons/) | One skeletal FBX per module or weapon and one FBX per clip in each Animations folder |
 | [Materials](../../ArtSource/Materials/) | Three shared 4096² RGB sources with no dependencies on external libraries of artwork |
@@ -37,9 +50,16 @@ The attachment on `weapon_r` follows a corrected hand transform. The socket can 
 
 ## Motion contract
 
-All actions are in place, sampled at 30 Hz with an inclusive last key. The table counts intervals. For example, ADS spans frames 1–8 and takes 7/30 seconds. The owner and world models share animation timing. Clips only present movement and equipment state.
+All actions are in place, sampled at 30 Hz with an inclusive last key. The table counts intervals. For example, ADS spans frames 1–8 and takes 7/30 seconds. The owner and world models share timing and a bind pose. Clips only present movement and equipment state.
 
-| AS_Field suffix | Intervals | Playback |
+| View | Blender action | FBX sequence | Pose reference |
+| --- | --- | --- | --- |
+| Complete operator | `AN_Field_*` | `AS_Field_*` | Right shoulder, stock pad and right eyepiece |
+| Local arms only | `AN_FieldFP_*` | `AS_FieldFP_*` | First-person camera and sight axis |
+
+Drive both sets from the same clock. A camera-framed pose raises the stock toward the face when played on a full actor. The world pose starts at low ready with the muzzle angled down, weight over the leading foot and a slight turn through the chest. The first-person pose keeps the action visible at the bottom of the screen. Both sets use the same weapon animation for a given reload.
+
+| Clip suffix | Intervals | Playback |
 | --- | ---: | --- |
 | Idle | 90 | Standing loop with quiet breathing |
 | Walk / Sprint | 20 / 16 | Forward loops, authored for 490 / 695 cm/s |
@@ -52,7 +72,7 @@ All actions are in place, sampled at 30 Hz with an inclusive last key. The table
 
 [Standing ready](Idle.png) · [Alder ADS](AlderADS.png) · [Kestrel ADS](ADS.png) · [Alder bolt](ReloadAlder.png) · [Kestrel magazine](ReloadKestrel.png)
 
-The movement reference is [aad5672](https://github.com/J3vb/Call-Of-ProMod/tree/aad56720ce2b5c19fbe9d37c02a6c76807211f71). Its standing, crouched and prone view heights are 164, 104 and 48 cm. The lean target is 32 cm at 7° roll before obstruction tests. Let movement resolve the actual camera. The prototype already adjusts bones in `UClassicPoseMesh`. Choose a single owner of the low and lean pose when integrating. The supplied clips cover individual states. Blending simultaneous states, directional locomotion, camera compensation, interrupts, reload inventory events and final shoulder contact belong to the in-engine animation pass.
+The movement reference is [aad5672](https://github.com/J3vb/Call-Of-ProMod/tree/aad56720ce2b5c19fbe9d37c02a6c76807211f71). Its standing, crouched and prone view heights are 164, 104 and 48 cm. The lean target is 32 cm at 7° roll before obstruction tests. Let movement resolve the actual camera. The prototype already adjusts bones in `UClassicPoseMesh`. Choose a single owner of the low and lean pose when integrating. The supplied clips cover individual states. Blending simultaneous states, directional locomotion, camera compensation, interrupts, reload inventory events and final checks of shoulder contact under blending belong to the in-engine animation pass.
 
 ## Materials
 
@@ -82,7 +102,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/art/verify.py
 blender -b --factory-startup --python-exit-code 1 -P tools/art/budget.py
 ```
 
-Generate an optional lower-resolution copy with `python tools/art/textures.py --size 2048 --out <separate-directory>`. The rig and mesh checks read each source, reimport all FBXs and compare triangle connectivity, weights, trim coordinates, skeletons and sampled bone matrices. They check loop seams, return poses, grip and sight alignment. Run [Unreal acceptance](Import.md) separately.
+For a character-only rebuild, append `-- characters` to the build command. Generate an optional lower-resolution copy with `python tools/art/textures.py --size 2048 --out <separate-directory>`. The rig and mesh checks read each source, reimport all FBXs and compare triangle connectivity, weights, trim coordinates, skeletons and sampled bone matrices. They check loop seams, return poses, hand contact, stock proximity to the shoulder and both sight lines. The joint checks allow a hand to leave the grip during its own reload. Inspect soft surfaces, finger clearance and intermediate blends visually. Run [Unreal acceptance](Import.md) separately.
 
 4. Rebuild stills and movies with the commands below. Add `-- quick pair hands` to the still command for a low-sample proof that replaces those views. Re-render final views before staging. Compare against the previous lighting, poses and FOV. Expect timestamps and binary serialization to vary between builds.
 

@@ -26,8 +26,9 @@ def sources():
         yield SOURCE / "Weapons" / f"SKM_{gun}.fbx", GUN, gun
     clips = ("Idle Walk Sprint Jump Land Crouch Prone LeanL LeanR Equip Switch "
              "ReloadAlder ReloadKestrel ADS")
-    for clip in clips.split():
-        yield SOURCE / "Characters/Animations" / f"AS_Field_{clip}.fbx", ANIM, "Field"
+    for kind in ("Field", "FieldFP"):
+        for clip in clips.split():
+            yield SOURCE / "Characters/Animations" / f"AS_{kind}_{clip}.fbx", ANIM, "Field"
     for gun in ("Alder", "Kestrel"):
         yield SOURCE / "Weapons/Animations" / f"AS_{gun}_Reload{gun}.fbx", ANIM, gun
 

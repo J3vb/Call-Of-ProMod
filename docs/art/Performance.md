@@ -21,6 +21,8 @@ The check opens four Blender files, counts triangulated meshes, bones, vertex in
 | First person with weapon | 41,000 | 2 | 2 | 64 + 8 | — |
 | Third person with weapon | 63,000 | 6 | 6 | 64 + 8 | — |
 
+The current peak measured in Blender is 36,524 triangles for the local arms with Kestrel. The heaviest world combination uses the Modern body, helmet, vest and arms, Heritage gear and Kestrel at 59,082 triangles. With 15 world operators at this peak plus the local view, the meshes total 922,754 triangles. Both clip sets use the same meshes. Budget a separate local pose evaluation and measure animation memory after Unreal compression.
+
 The operator budget reserves nearly half the triangles for the closest surfaces in first person. Keep a single opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Verify bone palettes and section splits on the target RHI.
 
 ## Scaling in Unreal

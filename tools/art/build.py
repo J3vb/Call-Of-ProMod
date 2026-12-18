@@ -146,16 +146,17 @@ def build(name):
     # Export an untextured slot. Resolve the common atlas once in the editor.
     for obj in meshes:
         export(folder / (obj.name + ".fbx"), [rig, obj])
-    kind = name if name in GUNS else "Field"
-    actions = motion.create_actions(rig, kind)
-    for clip, action in actions.items():
-        rig.animation_data.action = action
-        scene.frame_end = int(action.frame_range[1])
-        scene.frame_set(1)
-        if name != "FieldHeritage":  # Same hierarchy and tracks as FieldModern.
-            export(folder / "Animations" / f"AS_{kind}_{clip}.fbx", [rig], animated=True)
+    kinds = (name,) if name in GUNS else ("Field", "FieldFP")
+    for kind in kinds:
+        for clip, action in motion.create_actions(rig, kind).items():
+            rig.animation_data.action = action
+            scene.frame_end = int(action.frame_range[1])
+            scene.frame_set(1)
+            if name != "FieldHeritage":  # Same hierarchy and tracks as FieldModern.
+                export(folder / "Animations" / f"AS_{kind}_{clip}.fbx", [rig], animated=True)
     shade(material)
-    rig.animation_data.action = next(iter(actions.values()))
+    default = "AN_" + name + "_Reload" + name if name in GUNS else "AN_Field_Idle"
+    rig.animation_data.action = bpy.data.actions[default]
     scene.frame_end = int(rig.animation_data.action.frame_range[1])
     scene.frame_set(1)
     bpy.ops.object.select_all(action='DESELECT')
@@ -191,5 +192,6 @@ def build(name):
 
 
 if __name__ == "__main__":
-    for asset in (*GUNS, *OUTFITS):
+    targets = OUTFITS if "characters" in sys.argv else (*GUNS, *OUTFITS)
+    for asset in targets:
         build(asset)

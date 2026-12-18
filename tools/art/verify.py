@@ -142,20 +142,54 @@ def sample(rig, action, clip):
     return poses
 
 
-def check_contacts(samples, bind):
+def check_mount(clip, poses, weapon, bind, names):
+    """Measure the common stock in the posed skeleton, independent of the motion solver."""
+    if clip not in ("Equip", "Switch", "ReloadAlder", "ReloadKestrel"):
+        # Both stock pads are centred about 27 cm behind and 3 cm above weapon_r.
+        pad = weapon @ (6, -12, 137, 1)
+        shoulder = poses[:, names.index("upperarm_r"), :3, 3]
+        gap = np.linalg.norm(pad[:, :3] - shoulder, axis=1)
+        require(gap.max() <= 12, f"{clip} frame {gap.argmax() + 1} stock is "
+                f"{gap.max():.2f} cm from the shoulder joint")
+    if clip == "Idle":
+        require(np.all(weapon[:, 2, 0] < 0), "Idle must carry the muzzle below horizontal")
+        # Vertical clearance proxy for the top of the stock and the goggle line.
+        head = poses[:, names.index("head")] @ np.linalg.inv(bind["head"])
+        eye = head @ (9, 0, 164, 1)
+        top = weapon @ (6, -12, 143, 1)
+        require(np.all(top[:, 2] < eye[:, 2]), "Idle stock reaches eye level")
+    elif clip == "ADS":
+        close(weapon[-1, :3, 0], (1, 0, 0), "World ADS must point forward")
+        head = poses[-1, names.index("head")] @ np.linalg.inv(bind["head"])
+        lens = head @ (10, -4, 164, 1)
+        sight = weapon[-1] @ (33, -12, 146, 1)
+        require(sight[0] > lens[0] and np.linalg.norm(sight[1:3] - lens[1:3]) < 3,
+                "World ADS sight line misses the right eyepiece")
+
+
+def check_contacts(samples, bind, first_person):
     """Check independent bone tracks against the shared two-handed bind pose."""
     names = sorted(bind)
     grip = "weapon_r"
     for clip, poses in samples.items():
         weapon = poses[:, names.index(grip)] @ np.linalg.inv(bind[grip])
-        for hand, release in (("hand_l", "ReloadKestrel"), ("hand_r", "ReloadAlder")):
-            if clip != release:
-                close(poses[:, names.index(hand)], weapon @ bind[hand],
-                      f"{hand} lost the grip in {clip}", .01)
-        if clip == "ADS":
+        for side, release in (("l", "ReloadKestrel"), ("r", "ReloadAlder")):
+            # One hand may leave the grip, but it must start and finish closed.
+            frames = [0, -1] if clip == release else slice(None)
+            fingers = ("thumb", "index", "middle", "ring", "pinky")
+            joints = [f"hand_{side}"] + [f"{digit}_03_{side}" for digit in fingers]
+            for joint in joints:
+                close(poses[frames, names.index(joint)], weapon[frames] @ bind[joint],
+                      f"{joint} lost the grip in {clip}", .01)
+        if not first_person:
+            check_mount(clip, poses, weapon, bind, names)
+        elif clip == "ADS":
             for x in (0, 39, 76):
                 sight = weapon[-1] @ (33 + x, -12, 146, 1)
                 close(sight[1:3], (0, 164), "Sight is off the camera axis", .01)
+    for clip in ("ADS", "Crouch", "Prone", "LeanL", "LeanR", "ReloadAlder",
+                 "ReloadKestrel", "Switch", "Jump"):
+        close(samples[clip][0], samples["Idle"][0], f"Discontinuous start of {clip}", .01)
     close(samples["Jump"][-1], samples["Land"][0], "Jump to Land discontinuity", .01)
     for clip in ("Land", "Switch", "Equip", "ReloadAlder", "ReloadKestrel"):
         close(samples[clip][-1], samples["Idle"][0], f"Discontinuous return from {clip}", .01)
@@ -163,7 +197,6 @@ def check_contacts(samples, bind):
 
 def verify(name):
     field = name.startswith("Field")
-    kind = "Field" if field else name
     folder = SOURCE / ("Characters" if field else "Weapons")
     bpy.ops.wm.open_mainfile(filepath=str(folder / f"{name}.blend"), load_ui=False, use_scripts=False)
     close(bpy.context.scene.unit_settings.scale_length, .01, "Expected centimetres", 1e-6)
@@ -179,10 +212,13 @@ def verify(name):
     expected = {f"SKM_{name}_{m}" for m in MODULES} if field else {f"SKM_{name}"}
     meshes = {obj.name: mesh_state(obj, rig, True) for obj in objects('MESH')}
     require(meshes.keys() == expected, f"Unexpected modules in {name}")
-    clips = DURATIONS if field else ["Reload" + kind]
-    samples = {clip: sample(rig, bpy.data.actions[f"AN_{kind}_{clip}"], clip) for clip in clips}
-    if field:
-        check_contacts(samples, bind)
+    sequences = {}
+    for kind in (("Field", "FieldFP") if field else (name,)):
+        clips = DURATIONS if field else ["Reload" + name]
+        samples = {clip: sample(rig, bpy.data.actions[f"AN_{kind}_{clip}"], clip) for clip in clips}
+        if field:
+            check_contacts(samples, bind, first_person=kind == "FieldFP")
+        sequences.update({(kind, clip): poses for clip, poses in samples.items()})
     for model, (vertices, indices, uvs, weights, normals) in meshes.items():
         rig, imported = import_fbx(folder / f"{model}.fbx", parents)
         for bone in bind:
@@ -196,7 +232,7 @@ def verify(name):
         close(uv, uvs, f"{model} trim coordinates", 1e-6)
         require(weights == skin, f"{model} skin changed")
         print(f"  {len(got)} vertices, {len(uv)} triangles, {len(bind)} bones")
-    for clip, source in samples.items():
+    for (kind, clip), source in sequences.items():
         rig, _ = import_fbx(folder / "Animations" / f"AS_{kind}_{clip}.fbx", parents)
         require(not objects('MESH'), f"Unexpected geometry in {clip}")
         action, = bpy.data.actions

@@ -71,7 +71,7 @@ def reload_parts(name, t):
     return {}
 
 
-def weapon_pose(name, t):
+def view_weapon_pose(name, t):
     """Independent damped sight motion, authored around the grip."""
     phase = tau * t
     pos = Vector((40, -11, 148))
@@ -124,13 +124,72 @@ def weapon_pose(name, t):
     return at(pos, angle, GRIP)
 
 
+# Rear face of the recoil pad in the operator bind space. Both props use
+# this point, even when the grip and support hands travel during a reload.
+PAD = GRIP + Vector((-27, 0, 3))
+
+
+def world_weapon_pose(name, t, deltas):
+    """Swing around the front of the right shoulder, independently of camera FOV."""
+    phase = tau * t
+    spine = deltas["spine_01"]
+    seat = Vector((11.5, -14.6, 140.4))
+    angles = Vector((-6, 16, 10))
+    if name == "Idle":
+        angles += Vector((.45, -.6, .35)) * sin(phase)
+    elif name in ("Walk", "Sprint"):
+        sprint = name == "Sprint"
+        if sprint:
+            angles += Vector((-17, 8, 15))
+            seat.x += 1
+        sway = 2 if sprint else 1
+        angles += sway * Vector((1.6 * sin(phase), 1.8 * cos(2 * phase - .5), 2 * sin(phase)))
+    elif name in ("Jump", "Land"):
+        air = pulse(t, 0, .27, .49, 1) if name == "Jump" else 0
+        fall = ease(t, .5, 1) if name == "Jump" else 1 - ease(t, 0, .45)
+        impact = pulse(t, 0, .3, .32, 1) if name == "Land" else 0
+        angles += Vector((-4 * air, 3 * air - 2 * fall + 6 * impact, 4 * air))
+    elif name in ("Crouch", "Prone", "LeanL", "LeanR", "ADS"):
+        # Draw up into the pocket before leveling the barrel.
+        aim = ease(t)
+        roll = {"LeanL": -7, "LeanR": 7}.get(name, 0)
+        angles = angles.lerp(Vector((roll, 0, 0)), aim)
+        # Guide the pad into the lifted shoulder. Align with the right
+        # eyepiece as the head tips into the comb. Keep the muzzle level.
+        eye = deltas["neck_01"] @ Vector((10, -4, 164))
+        offset = Vector((8.5, 2.4, 9.6))
+        if name == "Prone":
+            offset.z += 2
+        if name == "LeanL":
+            offset.y += 1.5
+        offset = at((0, 0, 0), (roll, 0, 0)) @ offset
+        return at((spine @ seat).lerp(eye - offset, aim), angles, PAD)
+    elif name in ("Equip", "Switch"):
+        lower = 1 - ease(t) if name == "Equip" else pulse(t, 0, .46, .54, 1)
+        seat += Vector((4, -3, -5)) * lower
+        angles += Vector((-18, 19, 8)) * lower
+        angles.y -= 2 * pulse(t, .7, .86, .87, 1)
+    elif name.startswith("Reload"):
+        ready = pulse(t, 0, .22, .73, 1)
+        if name == "ReloadKestrel":
+            angles += Vector((48, -22, 4)) * ready
+        else:
+            angles += Vector((-19, -15, 2)) * ready
+        seat += Vector((3, -1, -3)) * ready
+        angles.y += 2 * pulse(t, .62, .73, .75, .84)
+    return at(spine @ seat, angles, PAD)
+
+
 def foot_pose(name, t, side):
     """Plant through contact, lift the heel through swing and land in place."""
-    p = Vector((8 * side, 12 * side, 9))
+    p = Vector((15 * side, 16.5 * side, 9))
+    turn = 6 if side > 0 else -26
     pitch = 0
     if name in ("Walk", "Sprint"):
         sprint = name == "Sprint"
         phase = (t + (0.5 if side < 0 else 0)) % 1
+        turn = side * 4
+        p.y = 11 * side
         # Bound planted travel to the measured leg reach at default speed.
         contact = 0.21 if sprint else 0.24
         stride = (695 if sprint else 490) * DURATIONS[name] / 30 * contact
@@ -152,10 +211,10 @@ def foot_pose(name, t, side):
         p.x += (14 if side > 0 else -22) * air
         p.z += (18 if side > 0 else 28) * air
         pitch = (18 if side > 0 else 42) * air
-    return p, (0, pitch, 0)
+    return p, (0, pitch, turn)
 
 
-def torso(name, t, rest):
+def torso(name, t, rest, first_person):
     phase = tau * t
     crouch = ease(t) if name == "Crouch" else 0
     prone = ease(t) if name == "Prone" else 0
@@ -181,24 +240,40 @@ def torso(name, t, rest):
     elif name == "Jump":
         tilt += 5 * sin(phase / 2)
 
-    hip = at(pelvis, (0, 90 * prone, -twist), rest["pelvis"].translation)
+    # Load the leading foot while standing and release the stagger in prone.
+    stance = 0 if first_person or name in ("Walk", "Sprint") else 1 - prone
+    held = max(aim, abs(lean), crouch, prone)
+    hip_yaw = -twist - 12 * stance
+    if not first_person:
+        pelvis += Vector((1, 1.7, -2.7)) * stance
+        tilt += (7 + 4 * aim) * stance
+        twist -= (14 - 4 * held) * (1 - prone)
+    hip = at(pelvis, (0, 90 * prone, hip_yaw), rest["pelvis"].translation)
     lumbar = rest["spine_01"].translation
     spine = at(hip @ lumbar, (-25 * lean, tilt, twist), lumbar)
     neck = rest["neck_01"].translation
-    head = at(spine @ neck, (-7 * lean - 8 * aim, 8 * prone + 6 * aim, 0), neck)
-    return {"pelvis": hip, "spine_01": spine, "neck_01": head}
+    roll = -18 * lean + 4 + 15 * held
+    nod = 4 + 14 * held - 10 * prone
+    head = at(spine @ neck, (roll, nod, -3 * held), neck)
+    deltas = {"pelvis": hip, "spine_01": spine, "neck_01": head, "clavicle_r": spine}
+    if not first_person:
+        anchor = rest["clavicle_r"].translation
+        lift = -18 * held - 3 * prone
+        forward = 5 * held + 6 * crouch + 12 * prone
+        deltas["clavicle_r"] = spine @ at(anchor, (lift, 0, forward), anchor)
+    return deltas
 
 
-def field_pose(name, t, rest):
-    deltas = torso(name, t, rest)
-    gun = weapon_pose(name, t)
+def field_pose(name, t, rest, first_person=False):
+    deltas = torso(name, t, rest, first_person)
+    gun = view_weapon_pose(name, t) if first_person else world_weapon_pose(name, t, deltas)
     parts = reload_parts(name, t)
     prone = ease(t) if name == "Prone" else 0
     for side, suffix in ((1, "_l"), (-1, "_r")):
         thigh, calf, foot = [key + suffix for key in ("thigh", "calf", "foot")]
         target, angles = foot_pose(name, t, side)
         deltas[thigh] = deltas["pelvis"]
-        knee_pole = (1 - prone, side * (0.22 + prone), -0.5 * prone)
+        knee_pole = (1 - prone, side * (.28 + prone) - .16 * (1 - prone), -.5 * prone)
         ankle = solve(deltas, rest, (thigh, calf, foot), target, knee_pole)
         deltas[foot] = at(ankle, angles, rest[foot].translation)
 
@@ -214,10 +289,15 @@ def field_pose(name, t, rest):
             knob = parts["bolt"] @ Vector((1.81, -5.64, 3.89))
             palm = palm @ translate(knob * grasp)
 
-        deltas[arm] = deltas["spine_01"]
+        deltas[arm] = deltas["clavicle_r" if side < 0 else "spine_01"]
         wrist = rest[hand].translation
         goal = palm @ wrist
-        reach = solve(deltas, rest, (arm, elbow, hand), goal, (-0.3, 0.8 * side, -1))
+        pole = (-.3, .8 * side, -1)
+        if not first_person:
+            # Tuck both elbows. Open the support elbow as the operator
+            # settles onto the ground, keeping the forearm off the floor.
+            pole = (-.20, side * (.47 + .31 * prone), -1 + .23 * prone)
+        reach = solve(deltas, rest, (arm, elbow, hand), goal, pole)
         deltas[hand] = translate(reach - goal) @ palm
     # Break contact before travelling and close the fingers again on arrival.
     for side in ("_l", "_r"):
@@ -245,7 +325,8 @@ def field_pose(name, t, rest):
 def create_actions(rig, kind):
     """Return one independent Action per clip, without mutating the current pose."""
     rest = {b.name: b.matrix_local for b in rig.data.bones}
-    clips = DURATIONS if kind == "Field" else ["Reload" + kind]
+    field = kind in ("Field", "FieldFP")
+    clips = DURATIONS if field else ["Reload" + kind]
     actions = {}
     for name in clips:
         action = bpy.data.actions.new(f"AN_{kind}_{name}")
@@ -255,7 +336,7 @@ def create_actions(rig, kind):
         previous = {}
         for step in range(DURATIONS[name] + 1):
             t = step / DURATIONS[name]
-            deltas = field_pose(name, t, rest) if kind == "Field" else reload_parts(name, t)
+            deltas = field_pose(name, t, rest, kind == "FieldFP") if field else reload_parts(name, t)
             deltas["root"] = Matrix.Identity(4)
             for key, delta in deltas.items():
                 bone = rig.pose.bones[key]

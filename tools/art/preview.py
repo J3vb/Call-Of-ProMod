@@ -30,7 +30,7 @@ def append(name):
 
 def pose(body, weapon, clip, frame, placement, fp=False):
     body.matrix_world = placement
-    body.animation_data.action = bpy.data.actions["AN_Field_" + clip]
+    body.animation_data.action = bpy.data.actions[("AN_FieldFP_" if fp else "AN_Field_") + clip]
     if clip.startswith("Reload"):
         weapon.animation_data.action = bpy.data.actions["AN_" + weapon.data.name[3:] + "_" + clip]
     else:
@@ -95,9 +95,9 @@ def weapons():
     render("Weapons")
 
 
-def pair():
-    studio((0, 0, 91), (480, 0, 139), 245, (1440, 1188), 36)
-    profile = [(220, 0), (-90, 0)]
+def pair_stage():
+    scene = studio((0, 0, 89), (480, 0, 111), 268, (1600, 1200), 48)
+    profile = [(475, 0), (-90, 0)]
     profile += [(-90 - 80 * sin(i * tau / 64), 80 - 80 * cos(i * tau / 64)) for i in range(1, 17)]
     profile.append((-170, 400))
     surface = bpy.data.meshes.new("Cyclorama")
@@ -113,16 +113,41 @@ def pair():
     ambient = nodes.new("ShaderNodeAmbientOcclusion")
     ambient.inputs["Distance"].default_value = 40
     ambient.samples = 8
-    ambient.inputs["Color"].default_value = (.20, .26, .32, 1)
+    # A graduated backdrop separates dark kit and boots from the sweep.
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    xyz = nodes.new("ShaderNodeSeparateXYZ")
+    connect(geometry.outputs["Position"], xyz.inputs[0])
+    gradient = nodes.new("ShaderNodeMapRange")
+    gradient.inputs["From Max"].default_value = 205
+    connect(xyz.outputs["Z"], gradient.inputs["Value"])
+    colors = nodes.new("ShaderNodeValToRGB")
+    ramp = colors.color_ramp
+    ramp.elements[0].color = (.10, .145, .19, 1)
+    ramp.elements[1].color = (.055, .085, .12, 1)
+    ramp.elements.new(.44).color = (.255, .33, .39, 1)
+    ramp.interpolation = 'B_SPLINE'
+    connect(gradient.outputs[0], colors.inputs[0])
+    connect(colors.outputs[0], ambient.inputs["Color"])
     emission = nodes.new("ShaderNodeEmission")
     connect(ambient.outputs["Color"], emission.inputs["Color"])
     connect(emission.outputs[0], nodes.get("Material Output").inputs["Surface"])
     surface.materials.append(mat)
     bpy.context.collection.objects.link(bpy.data.objects.new("Cyclorama", surface))
-    for outfit, rifle, offset, yaw in (("FieldHeritage", "Alder", -48, 32),
-                                       ("FieldModern", "Kestrel", 55, 42)):
-        pose(append(outfit), append(rifle), "Idle", 1,
-             MOVE((0, offset, 0)) @ Matrix.Rotation(radians(yaw), 4, 'Z'))
+    return scene
+
+
+def load_pair():
+    for kit, rifle, offset, yaw in (("FieldHeritage", "Alder", -62, 33),
+                                    ("FieldModern", "Kestrel", 47, 54)):
+        placement = MOVE((0, offset, 0)) @ Matrix.Rotation(radians(yaw), 4, 'Z')
+        yield append(kit), append(rifle), placement
+
+
+def pair():
+    pair_stage()
+    # All rigs share one scene clock. Evaluate both sockets on the same frame.
+    for (body, weapon, placement), clip in zip(load_pair(), ("Idle", "ADS")):
+        pose(body, weapon, clip, 8, placement)
     render("Field")
 
 
@@ -135,9 +160,15 @@ def hands():
 
 
 def detail():
-    studio((39, -5, 147), (106, 170, 239), 88, (1320, 880), 32)
+    studio((32, -5, 132), (146, 195, 175), 122, (1400, 1050), 36)
     pose(append("FieldModern"), append("Alder"), "Idle", 1, Matrix.Identity(4))
     render("Mixed")
+
+
+def shoulder():
+    studio((42, -5, 134), (103, -290, 155), 130, (1400, 980), 40)
+    pose(append("FieldModern"), append("Kestrel"), "ADS", 8, Matrix.Identity(4))
+    render("Shoulder")
 
 
 def alder():
@@ -157,18 +188,21 @@ def encode(folder, name, rate):
 
 
 def turntable():
-    scene = studio((0, 0, 91), (480, 0, 120), 356, (864, 500), 6)
+    scene = studio((0, 0, 91), (480, 0, 120), 364, (904, 516), 6)
     scene.render.use_persistent_data = True
-    models = [(append("FieldHeritage"), append("Kestrel"), -82, 25),
-              (append("FieldModern"), append("Alder"), 76, 43)]
+    models = [(append("FieldHeritage"), append("Kestrel"), -87, 30),
+              (append("FieldModern"), append("Alder"), 82, 45)]
     with TemporaryDirectory(dir=DEST) as temp:
-        for i in range(90):
+        # Raise and lower twice at the authored rate, seen from either side.
+        for i in range(120):
+            phase = i % 60
+            frame = 1 + max(0, min(7, phase - 5, 41 - phase))
             for body, gun, y, pivot in models:
-                rotation = Matrix.Rotation(tau * (i / 90 + .10), 4, 'Z')
+                rotation = Matrix.Rotation(tau * (i / 120 + .10), 4, 'Z')
                 placement = MOVE((0, y, 0)) @ rotation @ MOVE((-pivot, 6, 0))
-                pose(body, gun, "Idle", 1 + i, placement)
+                pose(body, gun, "ADS", frame, placement)
             render(str(Path(temp) / f"{i:04d}"))
-        encode(Path(temp), "Turntable", 24)
+        encode(Path(temp), "Turntable", 30)
 
 
 def handling():
@@ -189,7 +223,7 @@ def handling():
 
 
 if __name__ == "__main__":
-    views = (weapons, pair, hands, detail, alder, turntable, handling)
+    views = (weapons, pair, hands, detail, shoulder, alder, turntable, handling)
     requested = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for view in views:
         if view.__name__ in requested or not requested and view not in (turntable, handling):
