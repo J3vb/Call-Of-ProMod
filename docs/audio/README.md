@@ -1,6 +1,6 @@
 # Audio review and playback
 
-The [listener mixer](../../CallOfProMod/Source/CallOfProMod/Audio/ListenerMix.h) is isolated from gameplay and the front end. It accepts a preloaded SoundWave and an event for one eligible local listener. The only built-in caller is an explicit solo PIE test command. No bank loads at startup.
+The [game audio subsystem](../../CallOfProMod/Source/CallOfProMod/Audio/GameAudio.cpp) connects the five source banks to one eligible local listener per world. [Runtime setup and tests](Runtime.md) cover packaging, online movement and server-confirmed shots. The commands below are optional authoring checks.
 
 ## Local checks and previews
 
@@ -65,9 +65,9 @@ Set `UE_ROOT` to the installed UE 5.9 directory for this command. Compare actual
 
 After importing Movement, run `ProMod.Audio.Step left`, `right`, `near` or `far` as separate console commands in solo PIE, one second apart. Each call plays the reviewed `Movement.Concrete.Walk01` once and retries its event to check duplicate rejection. Face an unobstructed lane, then a wall within two metres. The test uses a fixed world point relative to the starting listener.
 
-## Existing solo audio
+## Replaced solo audio
 
-On the initial audio baseline, `CallOfProModPlayerController` drives `Equipment/PracticeEquipment.cpp` in Training and Wawa. [FieldCombat.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldCombat.cpp) gates input to local, authoritative, standalone play with the practice weapon and view active. `FieldPractice::PlayCue` uses five generated 24 kHz mono buffers. Each call queues a new procedural wave, calls `SpawnSound2D` and schedules a stop 20 ms after the samples end. There is no spatial source or replication in this path.
+The original Training and Wawa path used five generated 24 kHz mono buffers. [FieldCombat.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldCombat.cpp) retains the same standalone authority, practice weapon and view guards. These legacy cues and trigger times are recorded here for comparison.
 
 | Cue | Trigger | Gain |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ On the initial audio baseline, `CallOfProModPlayerController` drives `Equipment/
 | Release | Cross 25% of Kestrel reload or 24% of Alder action | 0.19 |
 | Seat | Cross 72% or 70% respectively, including automatic bolt cycling | 0.19 |
 
-Retire each old trigger when its replacement is connected. A complete reload recording plays once at the start. Use separate timed events only for split clips. Fire one contact per pawn from grounded travel, excluding correction jumps and duplicate view/body animation notifies.
+The replacement plays each complete reload or bolt recording once at action start. It no longer fires release and seat separately.
 
 ## Integration contract
 
@@ -87,12 +87,12 @@ Retire each old trigger when its replacement is connected. A complete reload rec
 * Share the same positive epoch, source/layer stream and sequence across prediction, authority confirmation, host callbacks and retries. Allocate stable streams locally from trusted state, never per sound variation. The gate tracks 128 streams per epoch. One-shots tolerate reordering within 64 sequence numbers. Loop changes require a strictly newer sequence on a dedicated stream. Use `StopLoop` for cancellation, even if the start has yet to arrive.
 * Call `Reset` with a higher epoch on round changes, restart, listener changes or travel. It stops voices and drops old history, retaining bus levels. Reject old epochs and rebuild current loops from eligible state. On disconnect destroy the mixer. Keep the existing `UI/SettingsMenu.cpp` device master as the only master. `SetLevel` scales one bus between 0 and 1. Reissue authorized loops with a new sequence after muting or loss of the device.
 
-Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) values are for listening tests. Spatial profiles fall linearly from the inner distance to silence at the outer distance. Sources blend from centered within 20 cm to directional at 80 cm. Simple visibility occlusion targets 0.38 gain and 1600 Hz over 60 ms.
+Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) values are for listening tests. Spatial profiles fall linearly from the inner distance to silence at the outer distance. Sources blend from centered within 20 cm to directional at 80 cm. Each spatial one-shot samples simple visibility at its onset, ignoring pawn capsules. Cover applies 0.38 gain and a 1600 Hz low-pass filter.
 
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
 | Weapons | Fire 3–120, handling 1–12 | 4 | 0.115 | 3 |
-| Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 4 | 0.060 | 4 |
+| Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 2 | 0.070 | 5 |
 | Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
 | Interface | Local 2D | 2 | 0.036 | 2 |

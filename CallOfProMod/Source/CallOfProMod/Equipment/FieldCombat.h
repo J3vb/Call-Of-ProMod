@@ -49,6 +49,8 @@ private:
 	bool bPressed = false;
 	bool bAimDown = false;
 	bool bReloadRequested = false;
+	bool bRaiseSound = false;
+	bool bSwitchSound = false;
 
 	float BaseFOV = 90.f;
 	TWeakObjectPtr<UCameraComponent> Camera;

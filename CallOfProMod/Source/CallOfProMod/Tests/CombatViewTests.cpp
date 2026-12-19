@@ -3,6 +3,9 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Audio/GameAudio.h"
+#include "CallOfProModPlayerController.h"
+#include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldShot.h"
@@ -43,6 +46,7 @@ class FSession final : public IAutomationLatentCommand
 {
 	FAutomationTestBase& Test;
 	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("CombatScreens"));
+	const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 	double Deadline = FPlatformTime::Seconds() + 150.;
 	double Next = 0.;
 	int32 Step = 0;
@@ -151,6 +155,11 @@ public:
 		}
 		if (Step == 15)
 		{
+			if (bAudio)
+				Test.TestFalse(TEXT("Breath released after elimination"),
+					CastChecked<ACallOfProModPlayerController>(Client[1])->InjuryVoice.IsValid());
+			if (bAudio) for (auto* PC : Client)
+				PC->GetWorld()->GetSubsystem<UGameAudio>()->bMuteAmbienceForTest = true;
 			Capture(Client[0], TEXT("04_Kill.png"));
 			Next = Now + 1.4;
 			Step = 9;
@@ -231,6 +240,18 @@ public:
 			return false;
 		}
 		case 14:
+			if (bAudio)
+			{
+				for (int32 I = 0; I < 2; ++I)
+				{
+					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
+					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(TEXT("Weapons.Kestrel.ShotWorld")), 1);
+					Test.TestEqual(TEXT("One audible public wood impact"), Started.FindRef(TEXT("Environment.Wood.Impact")), 1);
+					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(TEXT("Weapons.Kestrel.ShotLocal")), int32(I == 0));
+					Test.TestEqual(TEXT("No audible ProMod hit through wood"), Started.FindRef(TEXT("Match.Combat.Hit")), 0);
+					Test.TestEqual(TEXT("Only victim receives injury cue"), Started.FindRef(TEXT("Match.Combat.Damage")), I);
+				}
+			}
 			Capture(Client[0], TEXT("00_Cover.png"));
 			Step = 13;
 			return false;
@@ -287,6 +308,18 @@ public:
 				FieldFeedback::NeedsBreath(Health->GetHealth()) && FieldFeedback::EdgeOpacity(22.f, Health->GetDamageAge()) > 0.f);
 			Test.TestTrue(TEXT("Incoming shot from the right"), FieldFeedback::DirectionOpacity(Health->GetDamageAge()) > 0.f &&
 				FMath::Abs(FRotator::NormalizeAxis(Health->GetDamageYaw() - Client[1]->GetControlRotation().Yaw) - 25.f) < 2.f);
+			if (bAudio)
+			{
+				for (int32 I = 0; I < 2; ++I)
+				{
+					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
+					Test.TestEqual(TEXT("Direct hit heard only by shooter"), Started.FindRef(TEXT("Match.Combat.Hit")), int32(I == 0));
+					Test.TestEqual(TEXT("One flash sound per client"), Started.FindRef(TEXT("Field.Flash")), 1);
+					const auto* Voice = CastChecked<ACallOfProModPlayerController>(Client[I])->InjuryVoice.Get();
+					Test.TestEqual(TEXT("Only victim has a playing critical breath"), Voice && Voice->IsPlaying(), I == 1);
+				}
+				Test.AddInfo(TEXT("Direct hit tone only. Both clients started wood and flash audio. Only victim started breathing."));
+			}
 			Capture(Client[1], TEXT("03_Wounded.png"));
 			Tap(EKeys::LeftMouseButton);
 			break;
@@ -311,6 +344,11 @@ bool FCombatViewTest::RunTest(const FString& Parameters)
 	P.bAllowOnlineSubsystem = false;
 	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
 	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+	{
+		P.EditorPlaySettings->EnableGameSound = true;
+		P.EditorPlaySettings->SoloAudioInFirstPIEClient = false;
+	}
 	P.EditorPlaySettings->SetPlayNumberOfClients(2);
 	P.EditorPlaySettings->SetRunUnderOneProcess(true);
 	P.EditorPlaySettings->SetServerPort(17959);

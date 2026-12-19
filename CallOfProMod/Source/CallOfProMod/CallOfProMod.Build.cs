@@ -3,6 +3,7 @@
 
 using UnrealBuildTool;
 using System.IO;
+using EpicGames.Core;
 using System.Text.RegularExpressions;
 
 public class CallOfProMod : ModuleRules
@@ -49,9 +50,30 @@ public class CallOfProMod : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
-			"SlateCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore"
+			"SlateCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore", "Json", "AudioExtensions"
 		});
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/*.png", StagedFileType.UFS);
+
+		// Copy only manifest entries into ignored build output. Both targets use
+		// the same UFS paths, without maintaining a second set of source assets.
+		string AudioRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../ArtSource/Audio"));
+		foreach (string Bank in new[] { "Movement", "Weapons", "Match", "Interface", "Environment" })
+		{
+			string Manifest = Path.Combine(AudioRoot, Bank, "manifest.json");
+			string Output = "$(ProjectDir)/Binaries/ProModAudio/" + Bank + "/";
+			ExternalDependencies.Add(Manifest);
+			RuntimeDependencies.Add(Output + "manifest.json", Manifest, StagedFileType.UFS);
+			JsonObject Library = JsonObject.Read(new FileReference(Manifest));
+			foreach (JsonObject Cue in Library.GetObjectArrayField("cues"))
+			{
+				string Name = Cue.GetStringField("file");
+				if (!Regex.IsMatch(Name, @"\A(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.wav\z"))
+				{
+					throw new BuildException("Invalid audio path in " + Bank);
+				}
+				RuntimeDependencies.Add(Output + Name, Path.Combine(AudioRoot, Bank, Name), StagedFileType.UFS);
+			}
+		}
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

@@ -1,0 +1,167 @@
+#include "Audio/Footsteps.h"
+
+#include "CallOfProModCharacter.h"
+#include "Components/StaticMeshComponent.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInterface.h"
+#include "Movement/ClassicMovementComponent.h"
+
+namespace ProMod::FieldAudio
+{
+const TCHAR* StepSurface(const FHitResult& Hit)
+{
+	const auto* Component = Hit.GetComponent();
+	if (!Component) return TEXT("Concrete");
+
+	// The current maps have named materials but no physical surface table.
+	// A simple box on a multi-material mesh has no meaningful material slot zero.
+	int32 Section = INDEX_NONE;
+	const auto* Material = Hit.FaceIndex >= 0 ? Component->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section)
+		: Component->GetNumMaterials() == 1 ? Component->GetMaterial(0) : nullptr;
+	const auto* Static = Cast<UStaticMeshComponent>(Component);
+	const FName Mesh = Static && Static->GetStaticMesh() ? Static->GetStaticMesh()->GetFName() : NAME_None;
+	if (Material)
+	{
+		using FieldImpacts::EFinish;
+		switch (FieldImpacts::Finish(Material->GetName(), Mesh.ToString(), Hit.ImpactNormal.Z))
+		{
+		case EFinish::Wood: return TEXT("Wood");
+		case EFinish::Metal: return TEXT("Metal");
+		case EFinish::Earth: return TEXT("Gravel");
+		case EFinish::Stone: return TEXT("Concrete");
+		default: break;
+		}
+	}
+
+	// Only footfalls can use the movement floor's simple collision as a fallback.
+	if (Mesh.IsNone()) return TEXT("Concrete");
+	static const TSet<FName> Wood{
+		TEXT("SM_PineStep"), TEXT("SM_CoveredPallet"), TEXT("SM_PineCrate"), TEXT("SM_FreightBox"), TEXT("SM_Pallets")};
+	static const TSet<FName> Metal{
+		TEXT("SM_Tail"), TEXT("SM_Nose"), TEXT("SM_Dumpster"), TEXT("SM_GoldSedan"), TEXT("SM_GreenSedan"),
+		TEXT("SM_RedSedan"), TEXT("SM_BurntWreck"), TEXT("SM_GreenWreck"), TEXT("SM_BlueDrum"), TEXT("SM_WhiteDrum"),
+		TEXT("SM_TallCage"), TEXT("SM_WireCage"), TEXT("SM_SlattedCage"), TEXT("SM_CoveredCage"), TEXT("SM_DrapedStack"),
+		TEXT("SM_OpenBin"), TEXT("SM_CoveredBin"), TEXT("SM_SteelBin"), TEXT("SM_SteelSkip")};
+	if (Wood.Contains(Mesh)) return TEXT("Wood");
+	if (Metal.Contains(Mesh)) return TEXT("Metal");
+	if (Hit.ImpactNormal.Z > .5 && (Mesh == TEXT("SM_Court") || Mesh == TEXT("SM_SandBasket"))) return TEXT("Gravel");
+	return TEXT("Concrete");
+}
+
+namespace
+{
+void Contact(ACallOfProModCharacter& Pawn, FVector Feet, const TCHAR* Action, EProfile Profile, FFootsteps::FEmit Emit)
+{
+	// Resolve the face only on a real contact. Keep a little clearance for the occlusion ray.
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(Footstep), true, &Pawn);
+	Params.bReturnFaceIndex = true;
+	FHitResult Hit;
+	const bool bHit = Pawn.GetWorld()->LineTraceSingleByChannel(Hit, Feet + FVector(0,0,20),
+		Feet - FVector(0,0,40), ECC_Pawn, Params);
+	const TCHAR* Surface = StepSurface(bHit ? Hit : Pawn.GetClassicMovement()->CurrentFloor.HitResult);
+	Emit(Pawn, FString::Printf(TEXT("Movement.%s.%s"), Surface, Action), Profile, Feet + FVector(0,0,6));
+}
+}
+
+void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
+{
+	if (World.GetNetMode() == NM_DedicatedServer || !FMath::IsFinite(DeltaTime) || DeltaTime <= 0.f || DeltaTime > .25f)
+	{
+		Reset();
+		return;
+	}
+
+	auto Observe = [&](ACallOfProModCharacter& Pawn)
+	{
+		if (!Pawn.HasActorBegunPlay() || Pawn.IsHidden() || !Pawn.GetActorEnableCollision()) return;
+		const auto& Move = *Pawn.GetClassicMovement();
+		if (!Move.bUseClassicMovement || !Move.IsActive() || (!Move.IsMovingOnGround() && !Move.IsFalling())) return;
+		const auto* Health = Pawn.FindComponentByClass<UFieldHealthComponent>();
+		if (Health && !Health->IsAlive()) return;
+
+		FTrack& Track = Tracks.FindOrAdd(&Pawn);
+		const FVector Feet = Move.GetActorFeetLocation();
+		const FVector Previous = Track.Feet;
+		const FVector Delta = Feet - Previous;
+		const bool bGrounded = Move.IsMovingOnGround();
+		const bool bWasGrounded = Track.bGrounded;
+		const bool bNew = !bWasGrounded && Track.AirSeconds == 0.f;
+		// New listeners, spawn drops and discontinuities must first establish ground.
+		if (bNew || Delta.SizeSquared() > FMath::Square(1000.f * FMath::Max(.15f, DeltaTime)))
+		{
+			Track = FTrack{};
+			Track.bObserved = true;
+			Track.bGrounded = bGrounded;
+			Track.Feet = Feet;
+			return;
+		}
+		Track.bObserved = true;
+		Track.bGrounded = bGrounded;
+		Track.Feet = Feet;
+		if (!bGrounded)
+		{
+			Track.AirSeconds += DeltaTime;
+			if (bWasGrounded && Move.Velocity.Z > 100 && Delta.Z > 0)
+				Contact(Pawn, Previous, TEXT("Jump"), EProfile::Step, Emit);
+			return;
+		}
+		if (!bWasGrounded)
+		{
+			if (Track.AirSeconds >= .12f) Contact(Pawn, Feet, TEXT("Land"), EProfile::Heavy, Emit);
+			Track.AirSeconds = Track.PendingSeconds = Track.Phase = 0.f;
+			return;
+		}
+
+		// A listen host may see several frames between moves. Bound the observed
+		// travel by elapsed time and velocity, ignoring backward corrections.
+		const double Speed = Move.Velocity.Size2D();
+		if (Speed < 2.)
+		{
+			Track.PendingSeconds = 0.f;
+			return;
+		}
+		Track.PendingSeconds = FMath::Min(.15f, Track.PendingSeconds + DeltaTime);
+		if (Delta.SizeSquared2D() < UE_SMALL_NUMBER) return;
+		const double Travel = FMath::Min(Speed * Track.PendingSeconds, Delta | Move.Velocity.GetSafeNormal2D());
+		Track.PendingSeconds = 0.f;
+		if (Travel <= 0.) return;
+
+		const bool bCrawl = Move.IsProne();
+		const bool bSoft = Move.IsCrouching();
+		const bool bSprint = !bSoft && Move.IsSprinting();
+		const float Stride = bCrawl ? 62.f : bSoft ? 106.f : bSprint ? 695.f / 3.75f : 490.f / 3.f;
+		Track.Phase += float(Travel) / Stride;
+		if (Track.Phase < 1.f) return;
+		Track.Phase = FMath::Frac(Track.Phase);
+		if (bCrawl) Emit(Pawn, TEXT("Movement.Stance.Crawl"), EProfile::Soft, Feet + FVector(0,0,6));
+		else if (bSoft) Contact(Pawn, Feet, TEXT("Soft"), EProfile::Soft, Emit);
+		else if (bSprint) Contact(Pawn, Feet, TEXT("Sprint"), EProfile::Heavy, Emit);
+		else Contact(Pawn, Feet, TEXT("Walk"), EProfile::Step, Emit);
+	};
+
+	if (World.GetNetMode() == NM_Standalone)
+	{
+		for (ACallOfProModCharacter* Pawn : TActorRange<ACallOfProModCharacter>(&World)) Observe(*Pawn);
+	}
+	else if (const auto* Game = World.GetGameState())
+	{
+		for (const APlayerState* State : Game->PlayerArray)
+		{
+			if (!IsValid(State) || State->IsInactive() || State->IsSpectator() || State->IsOnlyASpectator()) continue;
+			auto* Pawn = State->GetPawn<ACallOfProModCharacter>();
+			if (IsValid(Pawn) && Pawn->GetPlayerState() == State) Observe(*Pawn);
+		}
+	}
+	for (auto It = Tracks.CreateIterator(); It; ++It)
+	{
+		if (!It.Value().bObserved) It.RemoveCurrent();
+		else It.Value().bObserved = false;
+	}
+}
+}

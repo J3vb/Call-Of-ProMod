@@ -9,6 +9,9 @@
 
 class UInputMappingContext;
 class UUserWidget;
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+namespace CombatView { class FSession; }
+#endif
 
 /**
  *  Simple first person Player Controller
@@ -22,6 +25,7 @@ class CALLOFPROMOD_API ACallOfProModPlayerController : public APlayerController
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 	friend class FCallOfProModDesktopInputTest;
+	friend class CombatView::FSession;
 #endif
 
 public:

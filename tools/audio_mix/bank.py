@@ -61,7 +61,7 @@ def _wave_info(path):
             if end > size:
                 raise ValueError("Incomplete WAV chunk")
             if tag == b"fmt ":
-                if channels or length < 16:
+                if channels or length != 16:
                     raise ValueError("Invalid WAV format chunk")
                 codec, channels, rate, speed, align, bits = struct.unpack("<HHIIHH", stream.read(16))
                 if (codec != 1 or channels not in (1, 2) or rate != 48000 or bits != 16
@@ -71,6 +71,9 @@ def _wave_info(path):
                 if not channels or frames or not length or length % (2 * channels):
                     raise ValueError("Expected one nonempty WAV data chunk with complete frames")
                 frames = length // (2 * channels)
+            else:
+                # The staged game loader uses a fixed 44-byte PCM header.
+                raise ValueError("Unexpected WAV chunk outside the playback format")
             stream.seek(end)
         if not frames:
             raise ValueError("Missing WAV data")

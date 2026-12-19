@@ -1,4 +1,7 @@
 #include "Equipment/FieldGrenade.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Audio/GameAudio.h"
+#endif
 
 #include "CallOfProModCharacter.h"
 #include "Components/AudioComponent.h"
@@ -50,7 +53,9 @@ namespace FieldGrenadeFX
 
 	void Play(const AFieldGrenade& Source)
 	{
-		if (!GEngine || !GEngine->UseSound() || GIsAutomationTesting) return;
+		if (!GEngine || !GEngine->UseSound()) return;
+		if (GIsAutomationTesting && !(FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")) &&
+			FParse::Param(FCommandLine::Get(), TEXT("MuteAudio")))) return;
 		static const auto Thump = Burst(true);
 		static const auto Crack = Burst(false);
 		const auto& Pcm = Source.IsFrag() ? Thump : Crack;
@@ -67,6 +72,13 @@ namespace FieldGrenadeFX
 			FRotator::ZeroRotator, .65f, 1.f, 0.f, Spatial))
 		{
 			Player->StopDelayed(Wave->Duration + .02f);
+#if WITH_DEV_AUTOMATION_TESTS
+			if (GIsAutomationTesting && Player->IsPlaying())
+			{
+				if (auto* AudioState = Source.GetWorld()->GetSubsystem<UGameAudio>())
+					++AudioState->Started.FindOrAdd(Source.IsFrag() ? TEXT("Field.Frag") : TEXT("Field.Flash"));
+			}
+#endif
 		}
 	}
 

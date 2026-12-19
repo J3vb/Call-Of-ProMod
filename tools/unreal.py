@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "CallOfProMod" / "CallOfProMod.uproject"
 PREFIX = "CallOfProMod."
 REQUIRED_TESTS = {
+    "CallOfProMod.Audio.Bank",
+    "CallOfProMod.Audio.Footsteps",
+    "CallOfProMod.Audio.Network",
+    "CallOfProMod.Audio.Presentation",
     "CallOfProMod.FirstPerson.StartupMap",
     "CallOfProMod.FirstPerson.DesktopInput",
     "CallOfProMod.Impacts.Crash",
