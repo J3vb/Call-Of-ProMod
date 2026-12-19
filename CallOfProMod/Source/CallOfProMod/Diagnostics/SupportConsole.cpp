@@ -14,7 +14,7 @@ constexpr const TCHAR* Commands[] = {
 	TEXT("help"), TEXT("version"), TEXT("status"), TEXT("ping"), TEXT("logs")
 };
 constexpr int32 CommandCount = UE_ARRAY_COUNT(Commands);
-constexpr const TCHAR* Help = TEXT("help     version     status     ping     logs");
+constexpr const TCHAR* SupportCommandList = TEXT("help     version     status     ping     logs");
 }
 
 bool FSupportConsole::Handle(const FInputKeyEventArgs& Input, APlayerController& Player)
@@ -28,7 +28,7 @@ bool FSupportConsole::Handle(const FInputKeyEventArgs& Input, APlayerController&
 		if (!bToggle) return false;
 		Player.FlushPressedKeys();
 		bOpen = true;
-		Reply = Help;
+		Reply = SupportCommandList;
 		return true;
 	}
 	if (bToggle || Key == EKeys::Escape || Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_FaceButton_Right)
@@ -70,7 +70,7 @@ bool FSupportConsole::Handle(const FInputKeyEventArgs& Input, APlayerController&
 
 void FSupportConsole::Run(APlayerController& Player)
 {
-	if (Draft == TEXT("help")) Reply = Help;
+	if (Draft == TEXT("help")) Reply = SupportCommandList;
 	else if (Draft == TEXT("version")) Reply = TEXT("Call Of ProMod  ") TEXT(PROMOD_GAME_VERSION);
 	else if (Draft == TEXT("status"))
 	{
