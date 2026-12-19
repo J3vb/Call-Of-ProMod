@@ -124,6 +124,7 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 				}
 			}
 		}
+		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}
 	Super::FinalizeBoneTransform();
 }
@@ -259,6 +260,13 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	}
 	Driver->Sample(Clip, Time, Dt, Adjustment);
 	Weapon->SetPosition(bReload ? Time / Length * Mechanics[Mounted]->GetPlayLength() : 0.f, false);
+}
+
+void UFieldView::UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down)
+{
+	Driver->SetReaction(Stagger, Side, Down);
+	// Stop the breathing clock on death. The fall has its own timeline.
+	Update(Down > 0.f ? 0.f : DeltaSeconds, Slot, 0.f, 0.f, 0.f, FieldPose::Idle);
 }
 
 void UFieldView::Clear()

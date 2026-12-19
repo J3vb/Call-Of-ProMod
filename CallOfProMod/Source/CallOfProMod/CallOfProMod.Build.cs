@@ -2,12 +2,23 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 using UnrealBuildTool;
+using System.IO;
+using System.Text.RegularExpressions;
 
 public class CallOfProMod : ModuleRules
 {
 	public CallOfProMod(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		string VersionFile = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../GameVersion.txt"));
+		ExternalDependencies.Add(VersionFile);
+		string GameVersion = File.ReadAllText(VersionFile);
+		if (!Regex.IsMatch(GameVersion, @"\A(?:(?:0|[1-9][0-9]{0,3})\.){3}[1-9][0-9]{0,8}(?:\r?\n)?\z"))
+		{
+			throw new BuildException("GameVersion.txt must contain major.minor.patch.build with a unique positive build number.");
+		}
+		PrivateDefinitions.Add("PROMOD_GAME_VERSION=\"" + GameVersion.TrimEnd('\r', '\n') + "\"");
 
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core",

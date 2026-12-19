@@ -1,0 +1,497 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Equipment/FieldView.h"
+#include "Equipment/PracticeEquipment.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "Tests/PlayViewportCapture.h"
+#include "UI/PracticeLevels.h"
+
+// Supply a replicated-state snapshot without depending on the optional match mode in practice builds.
+struct FLoadoutTestAccess
+{
+	static void Present(AProModHUD& HUD, const ProMod::FClassMenu& State) { HUD.UpdateClassMenu(State); }
+	static int32 Pending(const AProModHUD& HUD) { return HUD.PendingClass; }
+	static const ProMod::FLoadouts& Slots(const AProModHUD& HUD) { return HUD.Preferences.Loadouts; }
+};
+
+namespace LoadoutTests
+{
+	using namespace ProMod;
+	using EPage = EFrontPage;
+	using L = FLoadoutLayout;
+
+	void Tap(APlayerController& PC, FKey Key)
+	{
+		PC.InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+		PC.InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+	}
+
+	void OpenLoadouts(APlayerController& PC, bool bSolo)
+	{
+		for (int32 I = 0; I < UE_ARRAY_COUNT(HomeItems); ++I)
+		{
+			if (HomeItem(I, bSolo).Page == EPage::Loadout) break;
+			Tap(PC, EKeys::Down);
+		}
+		Tap(PC, EKeys::Enter);
+	}
+
+	void CheckSlots(FAutomationTestBase& Test, const FLoadouts& Slots)
+	{
+		const FLoadouts Defaults;
+		for (int32 I = 0; I < Slots.Count; ++I)
+		{
+			const auto& Slot = Slots.Presets[I];
+			const auto Original = Defaults.Presets[I].Choice;
+			Test.TestEqual(TEXT("Independent name"), Slot.Name, FString::Printf(TEXT("KIT %d"), I + 1));
+			Test.TestEqual(TEXT("Independent weapon"), int32(Slot.Choice.Weapon), Original.Weapon ^ 1);
+			Test.TestEqual(TEXT("Independent outfit"), int32(Slot.Choice.Outfit), Original.Outfit ^ 1);
+		}
+	}
+
+	void CheckGear(FAutomationTestBase& Test, UPracticeEquipment& Gear, bool bAlder, bool bHeritage)
+	{
+		Test.TestEqual(TEXT("Equipped slot"), Gear.GetEquippedIndex(), bAlder ? 1 : 0);
+		Test.TestEqual(TEXT("Equipped outfit"), Gear.IsHeritage(), bHeritage);
+		const auto* View = Gear.GetFieldView();
+		if (!Test.TestNotNull(TEXT("Field view"), View) || !Test.TestNotNull(TEXT("Arms"), View->GetDriver()) ||
+			!Test.TestNotNull(TEXT("Weapon"), View->GetWeapon())) return;
+		const FName Arms = GetFNameSafe(View->GetDriver()->GetSkeletalMeshAsset());
+		const FName Weapon = GetFNameSafe(View->GetWeapon()->GetSkeletalMeshAsset());
+		Test.TestEqual(TEXT("Actual weapon"), Weapon, FName(bAlder ? TEXT("SKM_Alder") : TEXT("SKM_Kestrel")));
+		Test.TestEqual(TEXT("Actual arms"), Arms, FName(bHeritage ? TEXT("SKM_FieldHeritage_Arms") : TEXT("SKM_FieldModern_Arms")));
+		Test.AddInfo(FString::Printf(TEXT("Mounted %s / %s, ammo %d / %d"), *Weapon.ToString(), *Arms.ToString(),
+			Gear.GetCombat().Ammo, Gear.GetCombat().Reserve));
+	}
+
+	class FSession final : public IAutomationLatentCommand
+	{
+	public:
+		FSession(FAutomationTestBase& InTest, const FString& Path, bool bKeep, bool bRead)
+			: Test(InTest), Ini(Path), bKeepProfile(bKeep), bReadback(bRead) {}
+
+		~FSession()
+		{
+			FPlayerPreferences::SetTestProfile({});
+			GConfig->UnloadFile(Ini);
+			if (!bKeepProfile) IFileManager::Get().Delete(*Ini);
+		}
+
+		bool Update() override
+		{
+			const double Now = FPlatformTime::Seconds();
+			if (Now > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("Loadout PIE timed out at step %d, pending %s"), Step, *Shot.PendingPath()));
+				return true;
+			}
+			if (Now < Next || Shot.IsPending()) return false;
+			UWorld* World = nullptr;
+			for (const auto& Context : GEditor->GetWorldContexts())
+			{
+				if (Context.WorldType == EWorldType::PIE) World = Context.World();
+			}
+			if (!World || !World->HasBegunPlay() || UGameplayStatics::GetCurrentLevelName(World, true) != Expected) return false;
+			auto* PC = World->GetFirstPlayerController();
+			if (!PC || !PC->GetPawn() || !PC->GetPawn()->HasActorBegunPlay()) return false;
+			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+			auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Front end"), HUD) || !Test.TestNotNull(TEXT("Equipment"), Gear)) return true;
+
+			auto Press = [&](FKey Key) { if (!Test.HasAnyErrors()) Tap(*PC, Key); };
+			auto Check = [&](EPage Page, int32 Row = INDEX_NONE)
+			{
+				const FString At = FString::Printf(TEXT("Step %d "), Step);
+				Test.TestEqual(At + TEXT("page"), int32(HUD->GetPage()), int32(Page));
+				Test.TestEqual(At + TEXT("move lock"), PC->IsMoveInputIgnored(), Page != EPage::Play);
+				Test.TestEqual(At + TEXT("look lock"), PC->IsLookInputIgnored(), Page != EPage::Play);
+				if (Row != INDEX_NONE) Test.TestEqual(At + TEXT("selection"), HUD->GetSelection(), Row);
+			};
+			const auto& Slots = FLoadoutTestAccess::Slots(*HUD);
+			Next = Now + (bScreens ? .35 : 0);
+			switch (Step++)
+			{
+			case 0:
+				Check(EPage::Home);
+				PC->SetControlRotation(FRotator(-7, 32, 0));
+				if (bReadback)
+				{
+					CheckSlots(Test, Slots);
+					Test.TestEqual(TEXT("Active preset across editor restart"), Slots.Active, 1);
+					Press(EKeys::Enter);
+					Step = 12;
+					Next = Now + 1.5;
+					break;
+				}
+				OpenLoadouts(*PC, true);
+				Check(EPage::Loadout, 0);
+				Next = Now + (bScreens ? 2 : 0);
+				break;
+			case 1:
+				Capture(TEXT("Standard.png"));
+				break;
+			case 2:
+			{
+				const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+				for (int32 I = 0; I < Slots.Count; ++I)
+				{
+					Check(EPage::Loadout, I);
+					Press(EKeys::Gamepad_DPad_Right);
+					Check(EPage::Loadout, L::Name);
+					Press(EKeys::Gamepad_FaceButton_Bottom);
+					if (I == 0)
+					{
+						Press(EKeys::Enter);
+						Press(EKeys::Gamepad_DPad_Right);
+						Press(EKeys::Gamepad_FaceButton_Right);
+						Test.TestEqual(TEXT("Empty and cancelled drafts preserve name"), Slots.Current().Name, FString(TEXT("VANGUARD")));
+						Press(EKeys::Enter);
+					}
+					for (FKey Key : { EKeys::K, EKeys::I, EKeys::T, EKeys::SpaceBar, Numbers[I], EKeys::Enter }) Press(Key);
+					Press(EKeys::Down);
+					Press(EKeys::Gamepad_DPad_Left);
+					Press(EKeys::Down);
+					Press(EKeys::Right);
+					Press(EKeys::Up);
+					Press(EKeys::Up);
+					Press(EKeys::Left);
+					Check(EPage::Loadout, I);
+					if (I + 1 < Slots.Count) Press(EKeys::Gamepad_DPad_Down);
+				}
+				CheckSlots(Test, Slots);
+				if (bScreens)
+				{
+					int32 W, H;
+					PC->GetViewportSize(W, H);
+					const L Layout(W, H);
+					const FVector2D Point = (Layout.Origin + Layout.Row(false, 4).GetCenter()) * Layout.Scale;
+					PC->SetMouseLocation(FMath::RoundToInt(Point.X), FMath::RoundToInt(Point.Y));
+					Press(EKeys::LeftMouseButton);
+				}
+				else
+				{
+					Press(EKeys::Up);
+					Press(EKeys::Enter);
+				}
+				Test.TestEqual(TEXT("Selected fifth preset"), Slots.Active, 4);
+				Test.TestEqual(TEXT("Menu cannot fire"), Gear->GetCombat().ShotCount, 0);
+				break;
+			}
+			case 3:
+				Check(EPage::Loadout, 4);
+				Capture(TEXT("Custom.png"));
+				break;
+			case 4:
+				Press(EKeys::RightMouseButton);
+				Check(EPage::Home);
+				for (int32 I = HUD->GetSelection(); I > 0; --I) Press(EKeys::Up);
+				Press(EKeys::Enter);
+				Check(EPage::Play);
+				Next = Now + 1.5;
+				break;
+			case 5:
+				CheckGear(Test, *Gear, true, true);
+				Capture(TEXT("AlderHeritage.png"));
+				break;
+			case 6:
+				Press(EKeys::LeftMouseButton);
+				Next = Now + .2;
+				break;
+			case 7:
+				Test.TestEqual(TEXT("Alder fired"), Gear->GetCombat().Ammo, 4);
+				Reserve = Gear->GetCombat().Reserve;
+				Press(EKeys::M);
+				OpenLoadouts(*PC, true);
+				Check(EPage::Loadout, 4);
+				for (int32 I = 0; I < 3; ++I) Press(EKeys::Up);
+				Press(EKeys::Enter);
+				Test.TestEqual(TEXT("Change active while playing"), Slots.Active, 1);
+				Press(EKeys::BackSpace);
+				Press(EKeys::M);
+				Check(EPage::Play);
+				Next = Now + .6;
+				break;
+			case 8:
+				CheckGear(Test, *Gear, true, true);
+				Test.TestEqual(TEXT("No magazine refill"), Gear->GetCombat().Ammo, 4);
+				Test.TestEqual(TEXT("No reserve refill"), Gear->GetCombat().Reserve, Reserve);
+				Test.TestTrue(TEXT("Flush isolated profile to disk"), GConfig->Flush(true, Ini));
+				GConfig->LoadFile(Ini);
+				Press(EKeys::M);
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Check(EPage::Levels, 0);
+				Press(EKeys::Down);
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Expected = TEXT("Lvl_Wawa");
+				break;
+			case 9:
+				Check(EPage::Play);
+				CheckSlots(Test, Slots);
+				Test.TestEqual(TEXT("Active after disk reload and map travel"), Slots.Active, 1);
+				Next = Now + 1.5;
+				break;
+			case 10:
+				CheckGear(Test, *Gear, false, false);
+				Capture(TEXT("WawaKestrelModern.png"));
+				break;
+			case 11:
+				// A late profile change must also discard an open rename even with a confirmed kit.
+				Press(EKeys::M);
+				OpenLoadouts(*PC, true);
+				Press(EKeys::Right);
+				Press(EKeys::Enter);
+				Press(EKeys::Z);
+				ClassState.Confirmed = 0;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Play);
+				CheckSlots(Test, Slots);
+				ClassState.Confirmed = INDEX_NONE;
+				ClassState.bTeam = true;
+				for (bool& Value : ClassState.Available) Value = true; // UI must still reject the unfinished kits.
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Classes, 0);
+				Capture(TEXT("Classes.png"));
+				Step = 13;
+				break;
+			case 12:
+				Check(EPage::Play);
+				CheckGear(Test, *Gear, false, false);
+				Test.AddInfo(TEXT("Fresh editor process restored the six edited presets and mounted the saved pair."));
+				return true;
+			case 13:
+				Press(EKeys::BackSpace);
+				Check(EPage::Classes, 0);
+				for (int32 I = 1; I < 4; ++I)
+				{
+					Press(EKeys::Down);
+					Press(EKeys::Enter);
+					Check(EPage::Classes, I);
+					Test.TestEqual(TEXT("Unfinished class never requested"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				}
+				Capture(TEXT("SniperPending.png"));
+				break;
+			case 14:
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Press(EKeys::M);
+				Check(EPage::Classes, 0);
+				Test.TestEqual(TEXT("Wait for server"), FLoadoutTestAccess::Pending(*HUD), 0);
+				ClassState.bRejected = true;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Classes);
+				Test.TestEqual(TEXT("Rejection allows retry"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				ClassState.bTeam = false;
+				ClassState.bRejected = false;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Press(EKeys::Gamepad_FaceButton_Bottom);
+				Check(EPage::Classes);
+				ClassState.Confirmed = 0;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Play);
+				for (FKey Key : { EKeys::Two, EKeys::Three, EKeys::One })
+				{
+					Press(Key);
+					Test.TestEqual(TEXT("Fixed class ignores practice slots"), Gear->GetEquippedIndex(), 0);
+				}
+				Press(EKeys::M);
+				OpenLoadouts(*PC, true);
+				Check(EPage::Classes, 0);
+				Capture(TEXT("Duel.png"));
+				break;
+			default:
+				CheckSlots(Test, Slots);
+				Test.TestEqual(TEXT("ProMod preserved active preset"), Slots.Active, 1);
+				Press(EKeys::BackSpace);
+				Check(EPage::Home);
+				return true;
+			}
+			return Test.HasAnyErrors();
+		}
+
+	private:
+		void Capture(const TCHAR* File)
+		{
+			if (bScreens) Shot.Request(FString(TEXT("Loadouts")) / File);
+		}
+
+		FAutomationTestBase& Test;
+		FString Ini;
+		bool bKeepProfile;
+		bool bReadback;
+		bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("LoadoutScreens"));
+		double Deadline = FPlatformTime::Seconds() + 120;
+		double Next = 0;
+		int32 Step = 0;
+		int32 Reserve = 0;
+		FString Expected = TEXT("Lvl_FirstPerson");
+		FPlayViewportCapture Shot;
+		FClassMenu ClassState;
+	};
+
+	class FClients final : public IAutomationLatentCommand
+	{
+	public:
+		explicit FClients(FAutomationTestBase& InTest) : Test(InTest) {}
+
+		bool Update() override
+		{
+			if (FPlatformTime::Seconds() > Deadline)
+			{
+				Test.AddError(TEXT("Dedicated PIE server and two clients did not become ready"));
+				return true;
+			}
+			int32 Servers = 0;
+			TArray<APlayerController*> Clients;
+			for (const auto& Context : GEditor->GetWorldContexts())
+			{
+				UWorld* World = Context.World();
+				if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay()) continue;
+				if (World->GetNetMode() == NM_DedicatedServer && World->GetNumPlayerControllers() == 2) ++Servers;
+				auto* PC = World->GetFirstPlayerController();
+				if (World->GetNetMode() == NM_Client && PC && PC->IsLocalPlayerController() && PC->PlayerState &&
+					PC->GetPawn() && Cast<AProModHUD>(PC->GetHUD())) Clients.Add(PC);
+			}
+			if (Servers != 1 || Clients.Num() != 2) return false;
+			auto* First = CastChecked<AProModHUD>(Clients[0]->GetHUD());
+			auto* Other = CastChecked<AProModHUD>(Clients[1]->GetHUD());
+			auto* Gear = Clients[0]->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Template preview"), Gear)) return true;
+			auto* OtherGear = Clients[1]->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Second template preview"), OtherGear)) return true;
+			if (Original != INDEX_NONE)
+			{
+				Test.TestEqual(TEXT("No client-side template weapon swap"), Gear->GetEquippedIndex(), Original);
+				Test.TestEqual(TEXT("Second client kit unchanged"), OtherGear->GetEquippedIndex(), OtherOriginal);
+				Test.AddInfo(TEXT("Dedicated server plus two remote PIE players. Local preset change left both live kits alone."));
+				return true;
+			}
+			Original = Gear->GetEquippedIndex();
+			OtherOriginal = OtherGear->GetEquippedIndex();
+			Tap(*Clients[0], EKeys::M);
+			OpenLoadouts(*Clients[0], false);
+			Test.TestTrue(TEXT("Client opened loadout menu"), First->GetPage() == EPage::Loadout);
+			Tap(*Clients[0], EKeys::Down);
+			Tap(*Clients[0], EKeys::Enter);
+			Tap(*Clients[0], EKeys::BackSpace);
+			Tap(*Clients[0], EKeys::M);
+			Test.TestEqual(TEXT("Client one queued Alder"), int32(First->GetActiveLoadout().Weapon), 1);
+			Test.TestEqual(TEXT("Client two retains Kestrel"), int32(Other->GetActiveLoadout().Weapon), 0);
+			Test.TestTrue(TEXT("Both menus closed"), First->GetPage() == EPage::Play && Other->GetPage() == EPage::Play);
+			return false;
+		}
+
+	private:
+		FAutomationTestBase& Test;
+		double Deadline = FPlatformTime::Seconds() + 60;
+		int32 Original = INDEX_NONE;
+		int32 OtherOriginal = INDEX_NONE;
+	};
+
+	void StartSession(bool bNetwork)
+	{
+		FRequestPlaySessionParams Session;
+		Session.bAllowOnlineSubsystem = false;
+		auto* Settings = NewObject<ULevelEditorPlaySettings>();
+		Session.EditorPlaySettings = Settings;
+		Settings->SetPlayNetMode(bNetwork ? PIE_Client : PIE_Standalone);
+		Settings->SetPlayNumberOfClients(bNetwork ? 2 : 1);
+		Settings->SetRunUnderOneProcess(true);
+		Settings->bLaunchSeparateServer = false;
+		if (bNetwork) Settings->SetServerPort(28538);
+		Settings->NewWindowWidth = bNetwork ? 800 : 1600;
+		Settings->NewWindowHeight = bNetwork ? 450 : 900;
+		GEditor->RequestPlaySession(Session);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLoadoutTest, "CallOfProMod.UI.Loadouts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FLoadoutTest::RunTest(const FString& Parameters)
+{
+	using namespace ProMod;
+	const auto* World = GEditor->GetEditorWorldContext().World();
+	if (!TestTrue(TEXT("Start on the default map with PIE stopped"),
+		!GEditor->PlayWorld && World && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap())) return false;
+	if (FParse::Param(FCommandLine::Get(), TEXT("LoadoutNetwork")))
+	{
+		LoadoutTests::StartSession(true);
+		ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FClients(*this));
+		ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+		return true;
+	}
+
+	TestTrue(TEXT("Valid name"), FLoadouts::IsValidName(TEXT("LONG LANE_01-ABC")));
+	for (const TCHAR* Name : { TEXT(""), TEXT(" "), TEXT("BAD\nNAME"), TEXT("A=B"), TEXT("12345678901234567") })
+	{
+		TestFalse(TEXT("Reject unsafe or oversized name"), FLoadouts::IsValidName(Name));
+	}
+	TestFalse(TEXT("Unknown weapon"), FLoadoutChoice{ 2, 0 }.IsValid());
+	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
+
+	// An optional GUID joins two independent editor processes without accepting an arbitrary file path.
+	FString Token;
+	const bool bKeep = FParse::Value(FCommandLine::Get(), TEXT("LoadoutWrite="), Token);
+	const bool bRead = !bKeep && FParse::Value(FCommandLine::Get(), TEXT("LoadoutRead="), Token);
+	FGuid Id = FGuid::NewGuid();
+	if ((bKeep || bRead) && !TestTrue(TEXT("Probe ID"), FGuid::ParseExact(Token, EGuidFormats::Digits, Id))) return false;
+	const FString Ini = FConfigCacheIni::NormalizeConfigIniPath(FPaths::ConvertRelativePathToFull(
+		FPaths::ProjectSavedDir() / (TEXT("LoadoutTest-") + Id.ToString(EGuidFormats::Digits) + TEXT(".ini"))));
+	if (!TestEqual(TEXT("Isolated profile existence"), IFileManager::Get().FileExists(*Ini), bRead)) return false;
+	FPlayerPreferences::SetTestProfile(Ini);
+	if (bRead) GConfig->LoadFile(Ini);
+	else
+	{
+		const FConfigFile Empty;
+		GConfig->SetFile(Ini, &Empty);
+		FPlayerPreferences Preferences;
+		Preferences.Callsign = TEXT("SCOUT");
+		Preferences.Desktop.Rebind(12, EKeys::T);
+		Preferences.Desktop.Sensitivity = 147;
+		Preferences.Primary = 1;
+		Preferences.Volume = 71;
+		Preferences.Save();
+		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
+		GConfig->SetString(Section, TEXT("Active"), TEXT("6"), Ini);
+		GConfig->SetString(Section, TEXT("Weapon0"), TEXT("257"), Ini);
+		GConfig->SetString(Section, TEXT("Outfit0"), TEXT("-1"), Ini);
+		GConfig->SetString(Section, TEXT("Name0"), TEXT("BAD=NAME"), Ini);
+		GConfig->SetString(Section, TEXT("Name1"), TEXT("OTHER"), Ini);
+		Preferences.Load();
+		const auto& Slots = Preferences.Loadouts;
+		TestTrue(TEXT("Corrupt fields recover independently"), Slots.Active == 0 &&
+			Slots.Current().Name == TEXT("VANGUARD") && Slots.Current().Choice.Weapon == 0 &&
+			Slots.Current().Choice.Outfit == 0 && Slots.Presets[1].Name == TEXT("OTHER"));
+		Preferences.Loadouts = {};
+		Preferences.SaveLoadouts();
+		GConfig->Flush(true, Ini);
+		GConfig->LoadFile(Ini);
+	}
+	FPlayerPreferences Restored;
+	Restored.Load();
+	TestTrue(TEXT("Profile, template preview, controls and settings preserved"), Restored.Callsign == TEXT("SCOUT") &&
+		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
+		Restored.Desktop.Sensitivity == 147);
+	LoadoutTests::StartSession(false);
+	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif

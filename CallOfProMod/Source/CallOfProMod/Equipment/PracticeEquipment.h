@@ -11,6 +11,7 @@ class USkeletalMesh;
 class USkeletalMeshComponent;
 class UFieldView;
 class ACallOfProModCharacter;
+class AFieldPracticeTarget;
 
 /** Local practice equipment. Training and Wawa support the solo Field range. */
 UCLASS()
@@ -60,9 +61,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> Feet;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<AActor>> Targets;
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UFieldView>> TargetViews;
+	TArray<TObjectPtr<AFieldPracticeTarget>> Targets;
 
 	UPROPERTY()
 	TArray<TObjectPtr<USkeletalMesh>> WeaponMeshes;
