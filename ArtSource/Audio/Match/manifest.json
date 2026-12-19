@@ -1,0 +1,316 @@
+{
+  "cues": [
+    {
+      "id": "Match.Round.Start01",
+      "file": "Round_Start01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Round.Start02",
+      "file": "Round_Start02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Round.End01",
+      "file": "Round_End01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Round.End02",
+      "file": "Round_End02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Pickup01",
+      "file": "Case_Pickup01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Pickup02",
+      "file": "Case_Pickup02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Pickup03",
+      "file": "Case_Pickup03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Drop01",
+      "file": "Case_Drop01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Drop02",
+      "file": "Case_Drop02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Drop03",
+      "file": "Case_Drop03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key01",
+      "file": "Case_Key01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key02",
+      "file": "Case_Key02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key03",
+      "file": "Case_Key03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key04",
+      "file": "Case_Key04.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key05",
+      "file": "Case_Key05.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key06",
+      "file": "Case_Key06.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Key07",
+      "file": "Case_Key07.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Cancel01",
+      "file": "Case_Cancel01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Cancel02",
+      "file": "Case_Cancel02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Armed01",
+      "file": "Case_Armed01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Armed02",
+      "file": "Case_Armed02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Tick01",
+      "file": "Case_Tick01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Tick02",
+      "file": "Case_Tick02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Tick03",
+      "file": "Case_Tick03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Urgent01",
+      "file": "Case_Urgent01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Urgent02",
+      "file": "Case_Urgent02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Urgent03",
+      "file": "Case_Urgent03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Defused01",
+      "file": "Case_Defused01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Defused02",
+      "file": "Case_Defused02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Expired01",
+      "file": "Case_Expired01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Case.Expired02",
+      "file": "Case_Expired02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Hit01",
+      "file": "Combat_Hit01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Hit02",
+      "file": "Combat_Hit02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Hit03",
+      "file": "Combat_Hit03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Hit04",
+      "file": "Combat_Hit04.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Elimination01",
+      "file": "Combat_Elimination01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Elimination02",
+      "file": "Combat_Elimination02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Elimination03",
+      "file": "Combat_Elimination03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Damage01",
+      "file": "Combat_Damage01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Damage02",
+      "file": "Combat_Damage02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Damage03",
+      "file": "Combat_Damage03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Combat.Damage04",
+      "file": "Combat_Damage04.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Respawn.Ready01",
+      "file": "Respawn_Ready01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Respawn.Ready02",
+      "file": "Respawn_Ready02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Deathmatch.Start01",
+      "file": "Deathmatch_Start01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Deathmatch.Start02",
+      "file": "Deathmatch_Start02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.TeamDeathmatch.Start01",
+      "file": "TeamDeathmatch_Start01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.TeamDeathmatch.Start02",
+      "file": "TeamDeathmatch_Start02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Result.Win01",
+      "file": "Result_Win01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Result.Win02",
+      "file": "Result_Win02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Result.Loss01",
+      "file": "Result_Loss01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Match.Result.Loss02",
+      "file": "Result_Loss02.wav",
+      "spatial": false,
+      "loop": false
+    }
+  ]
+}
