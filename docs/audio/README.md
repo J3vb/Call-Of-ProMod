@@ -81,7 +81,7 @@ Retire each old trigger when its replacement is connected. A complete reload rec
 
 ## Integration contract
 
-* Keep one `ProMod::Audio::FListenerMix` per local controller on the game thread. Begin with `Reset(1)`. Playback requires exactly one local player and rejects dedicated servers. Tear down active voices before adding another local listener to a shared device.
+* Keep one `ProMod::FieldAudio::FListenerMix` per local controller on the game thread. Begin with `Reset(1)`. Playback requires exactly one local player and rejects dedicated servers. Tear down active voices before adding another local listener to a shared device.
 * Authorize recipients **before replication**. Send no hidden coordinates, carrier changes, private inputs, cancels, hit feedback or hidden team information to ineligible clients. The local recipient enum is a final guard. Distance and walls cannot protect information already sent.
 * Use `Owner2D` for private feedback and `Others3D` for an alternative world perspective. `Public3D` includes the owner. For the additive weapon design, send one public ShotWorld and an owner-only ShotLocal on a **different** layer. Use `Public2D` for approved announcements or a local ambience bed. Planted ticks originate only at the public case position.
 * Share the same positive epoch, source/layer stream and sequence across prediction, authority confirmation, host callbacks and retries. Allocate stable streams locally from trusted state, never per sound variation. The gate tracks 128 streams per epoch. One-shots tolerate reordering within 64 sequence numbers. Loop changes require a strictly newer sequence on a dedicated stream. Use `StopLoop` for cancellation, even if the start has yet to arrive.

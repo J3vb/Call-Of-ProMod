@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ProMod::Audio
+namespace ProMod::FieldAudio
 {
 enum class EBus { Weapons, Movement, Match, Environment, Interface, Count };
 enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Menu, Count };

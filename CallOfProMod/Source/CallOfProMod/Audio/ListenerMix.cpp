@@ -8,7 +8,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 
-namespace ProMod::Audio
+namespace ProMod::FieldAudio
 {
 FListenerMix::FListenerMix(APlayerController& Controller) : Listener(&Controller)
 {
