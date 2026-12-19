@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Diagnostics/SupportConsole.h"
 #include "GameFramework/HUD.h"
 #include "UI/HudModel.h"
 #include "UI/LoadoutsMenu.h"
@@ -34,6 +35,7 @@ public:
 	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
 	const FString& GetCallsign() const { return Preferences.Callsign; }
 	bool IsBoardVisible() const;
+	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }
 	bool IsFieldRange() const { return bFieldRange; }
 	ProMod::FLoadoutChoice GetActiveLoadout() const { return Preferences.Loadouts.Current().Choice; }
 	bool IsProModHostSelected() const { return bProModHost; }
@@ -93,6 +95,7 @@ private:
 
 	int32 CurrentLevel = INDEX_NONE;
 	ProMod::FHudModel Model;
+	ProMod::FSupportConsole Support;
 	ProMod::FHudControls Controls;
 	ProMod::FPlayerPreferences Preferences;
 	ProMod::FVideoOptions Video;

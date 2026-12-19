@@ -43,6 +43,7 @@ void AProModHUD::FinishVideo(bool bKeep)
 
 void AProModHUD::CancelSettingInput()
 {
+	Support.Close();
 	if (bDragging) SavePreferences();
 	bBinding = bDragging = false;
 }
