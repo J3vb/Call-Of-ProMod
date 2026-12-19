@@ -6,6 +6,7 @@
 #include "Audio/GameAudio.h"
 #include "Editor.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldView.h"
@@ -80,6 +81,40 @@ class FSession final : public IAutomationLatentCommand
 	bool bAudioShot = false;
 	bool bLateObserverHasPawn = false;
 	int32 PlantKeys = 0;
+
+	bool CheckUniforms(APlayerController* const* Local)
+	{
+		if (!FApp::CanEverRender()) return true;
+		// Slots 1 and 2 are allies. Slot 2 may be waiting without a pawn in round one.
+		for (const uint32 Viewer : {1u, 2u, 6u})
+		{
+			int32 Checked = 0;
+			for (TActorIterator<APawn> It(Local[Viewer]->GetWorld()); It; ++It)
+			{
+				const auto* PS = It->GetPlayerState<ASearchDestroyPlayerState>();
+				if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
+				const bool bOwner = PS->Slot == Viewer;
+				const bool bEnemy = (Viewer == 6) != (PS->Slot == 6);
+				const FName ExpectedBody = bEnemy ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
+				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
+				int32 Bodies = 0, Arms = 0;
+				for (const auto* Driver : Drivers)
+				{
+					const FName Mesh = GetFNameSafe(Driver->GetSkeletalMeshAsset());
+					if (Mesh == ExpectedBody) ++Bodies;
+					if (Mesh == TEXT("SKM_FieldModern_Arms")) ++Arms;
+				}
+				Test.TestTrue(FString::Printf(TEXT("Viewer %u sees slot %u as %s with owner-only Modern arms"),
+					Viewer, PS->Slot, *ExpectedBody.ToString()),
+					Bodies == 1 && Arms == int32(bOwner) && Drivers.Num() == Bodies + Arms);
+				++Checked;
+			}
+			if (Checked != 2) return false;
+		}
+		Test.AddInfo(TEXT("Crash uniforms checked from the host, allied client and opposing client"));
+		return true;
+	}
 
 	void Check(UWorld* World, const TCHAR* Expected, float Progress = 0.f, bool bCarried = false)
 	{
@@ -216,6 +251,7 @@ public:
 			Next = Now + .8;
 			break;
 		case 1:
+			if (!bAudioShot && !CheckUniforms(Local)) return false;
 			if (bAudio && !bAudioShot)
 			{
 				bLateObserverHasPawn = Local[2]->GetPawn() != nullptr;
@@ -378,6 +414,7 @@ public:
 			Next = Now + .7;
 			break;
 		case 18:
+			if (!CheckUniforms(Local)) return false;
 			Carried();
 			Key(1, true);
 			break;
@@ -402,6 +439,8 @@ public:
 			if (FApp::CanEverRender())
 			{
 				const auto* Body = Fallen.IsValid() ? Fallen->FindComponentByClass<UFieldPoseDriver>() : nullptr;
+				Test.TestTrue(TEXT("Local fall retains the Modern uniform after unpossession"),
+					Body && GetFNameSafe(Body->GetSkeletalMeshAsset()) == TEXT("SKM_FieldModern_Body"));
 				Test.TestTrue(TEXT("Airborne body settles on the ground"), Body && Body->GetAttachParent() &&
 					FMath::Abs(Body->GetAttachParent()->GetComponentLocation().Z - GS->SiteA.Z) < 10.);
 			}

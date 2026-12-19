@@ -3,6 +3,7 @@
 #include "Misc/ScopeExit.h"
 #include "TimerManager.h"
 #include "UI/PracticeLevels.h"
+#include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/RespawnRules.h"
@@ -61,6 +62,10 @@ void AProModHUD::BeginPlay()
 			CurrentLevel = I;
 			break;
 		}
+	}
+	if (const auto* Plate = ProMod::RadarFor(CurrentLevel); Plate && FApp::CanEverRender())
+	{
+		RadarPlate = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / Plate->File);
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
 	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);

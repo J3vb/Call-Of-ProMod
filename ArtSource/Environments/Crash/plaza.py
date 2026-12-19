@@ -14,7 +14,35 @@ GROUND = .08
 RISE = 3.42
 
 
-def walls(g, width, depth, base, skin, cuts, center=(0, 0), trim="cement"):
+def close_bay(wall, x, width, base, sill, overhead=False):
+    """Recessed timber shutters or corrugated slats in a real, solid inset panel."""
+    h = 2.6 - sill
+    z = base + sill
+    wall.box("wood_dark", x, -.195, z+h/2, width+.008, .16, h+.008)
+    span = (width, .16, h) if wall.axis[0] else (.16, width, h)
+    wall.g.collider(wall.point(x, -.195, z+h/2), span)
+    if overhead:
+        for i in range(25):
+            wall.box("metal", x, -.101, z+(i+.5)*h/25, width, .031, h/25-.009)
+        for side in (-1, 1):
+            wall.box("wood_dark", x+side*(width/2-.052), -.06, z+h/2, .092, .081, h)
+            wall.box("rust", x+side*.37, -.061, z+.35, .154, .059, .099)
+            wall.box("black", x+side*.37, -.03, z+.35, .094, .015, .048)
+        wall.box("cement", x, -.072, z+.055, width, .091, .11)
+    else:
+        for sign in (-1, 1):
+            mid = x+sign*width/4
+            for dx in (-1,1):
+                wall.box("silt", mid+dx*(width/4-.045), -.067, z+h/2, .074, .1, h-.04)
+            rows = round(h/.102)
+            for i in range(rows):
+                wall.box("silt", mid, -.083, z+(i+.5)*h/rows, width/2-.15, .065, h/rows-.019)
+            for level in (.15,h-.15):
+                wall.box("wood_dark", mid, -.047, z+level, width/2-.081, .046, .094)
+                wall.box("rust", mid+sign*(width/4-.136), -.018, z+level, .184, .024, .053)
+
+
+def walls(g, width, depth, base, skin, cuts, center=(0, 0), trim="cement", closed=False, arcade=False):
     x, y = center
     front = Elevation(g, (x, y-depth/2), (1, 0))
     back = Elevation(g, (x, y+depth/2), (-1, 0))
@@ -25,6 +53,10 @@ def walls(g, width, depth, base, skin, cuts, center=(0, 0), trim="cement"):
     order = front, back, left, right
     for wall, holes in zip(order, cuts, strict=True):
         wall.wall(skin, trim, base, holes)
+        # A masonry arcade gets separate inset gates behind its arches.
+        if closed and not (arcade and wall is front):
+            for x, w, sill in holes:
+                close_bay(wall, x, w, base, sill, overhead=not sill and base == GROUND)
     return order
 
 
@@ -163,13 +195,34 @@ def booth(g, x, y, z):
     g.cyl("chalk", (x, y+.31, z+.856), (x, y+.31, z+.876), .137, 16, .155)
 
 
+def arcade_screen(g):
+    # The wall spans the narrow return between shop and column. Its cap
+    # clears the eye on foot but is low enough to see over from the pallets.
+    x = -4.06
+    solid(g,"brick",(x,8.85,.985),(1.86,.34,1.81))
+    solid(g,"cement",(x,8.85,1.94),(1.88,.41,.1))
+    for level in range(4):
+        cx = x+.019*sin(2*level)
+        y = 9.69
+        z = level*.16
+        for i in range(3):
+            xx = cx+(i-1)*.605
+            for j in range(3):
+                g.box("wood_dark",(xx,y+(j-1)*.448,z+.08),(.153,.149,.106))
+            g.box("silt",(xx,y,z+.014),(.159,1.06,.028))
+        for j in range(7):
+            g.box("silt" if (j+level)%4 else "wood_dark",
+                  (cx,y+(j-3)*.153,z+.146),(1.396,.138,.028))
+    g.collider((x,9.69,.32),(1.396,1.06,.64))
+
+
 def cafe(g):
     g.asset("Cafe")
     solid(g, "cement", (0, 0, -.024), (12.8, 18.5, .208))
     f, b, l, r = walls(g, 9.55, 14.25, GROUND, "plaster", (
         [(-2.64, 2.29, .925), (-.175, 2.13, 0)], [(1.375, 2.44, 0), (3.31, 1.23, 1)],
         [(-3.775, 2.44, 0), (-.27, 1.66, 1), (4.225, 2.42, 0)], [(-5.65, 1.7, 1), (4.33, 2.39, 1)]),
-        (1.625, 2.125))
+        (1.625, 2.125), closed=True)
     # Front and side arcade with four different courses of square stone tiles.
     sites = [(x,-8.70) for x in (-5.4,-1.8,1.8,5.4)] + [(-5.4,y) for y in (-4.31,.27,4.4,8.52)]
     for i, (x, y) in enumerate(sites):
@@ -184,6 +237,7 @@ def cafe(g):
                     g.box(stone, (x+s*.441,y+k*.211,.283+.222*j), (.055,.412,.214))
         Elevation(g,(x,y-.415),(1,0)).chips(0,2.13,i+8)
     cafe_signs(g)
+    arcade_screen(g)
     f.scar(2.69,1.85,1.093,1.88,27)
     l.scar(1.63,1.66,1.24,2.17,28)
     f.garage(2.96,2.85)
@@ -193,7 +247,7 @@ def cafe(g):
             [(-4.27,1.42,.91),(0,2.74,0),(4.18,1.52,.91)],
             [(-4.14,1.8,1.0),(.2,2.11,1.0),(4.3,1.64,.965)],
             [(-5.86,1.89,.94),(-1.9,1.76,.94),(2.01,1.46,.94),(5.64,1.82,.94)],
-            [(-6.07,1.94,.97),(5.86,2.11,1.04)]), (0,1))
+            [(-6.07,1.94,.97),(5.86,2.11,1.04)]), (0,1), closed=True)
         balcony(g,0,-9.25,12.8,z,z>4,False)
         front.scar(2.79,z+1.8,1.71,1.67,int(z*9))
         left.ac(.08,z+1.5)
@@ -226,7 +280,7 @@ def pharmacy(g):
     solid(g,"cement",(0,0,-.024),(12.5,9.3,.208))
     f,b,l,r = walls(g,12.5,9.3,GROUND,"limestone",(
         [(1.8,2.1,0)], [(0,2.46,0), (4.11,1.52,1.04)],
-        [(-1.8,2.26,0)], [(-2.9,1.49,.96), (2.76,1.63,.98)]), trim="blue")
+        [(-1.8,2.26,0)], [(-3.21,1.84,0)]), trim="blue")
     flight(g,12.5,9.3,4.85,5.1,3.5)
     front,back,left,right = walls(g,12.5,9.3,3.5,"butter",(
         [(-4.33,1.37,.89),(-1.53,1.39,.89),(1.8,2.21,0)],
@@ -304,11 +358,13 @@ def arches(g):
     solid(g,"brick",(0,0,-.024),(17,8,.208))
     _,back,left,right = walls(g,17,8,GROUND,"limestone",(
         [(x,3.1,0) for x in (-6,-2,2,6)], [(0,2.38,0)],
-        [(-2.66,1.27,1.12)], [(1.9,2.28,0)]))
+        [(-2.66,1.27,1.12)], [(1.9,2.28,0)]), closed=True, arcade=True)
     f = Elevation(g,(0,-4),(1,0))
-    # Infill spandrels above the piers using a circular intrados. Below 2.4m
-    # the whole central 2.8m of each bay remains unobstructed.
+    # Original stone arcs and piers sit in front of recessed metal gates.
     for x in (-6,-2,2,6):
+        gate = Elevation(g,(0,-3.78),(1,0))
+        close_bay(gate, x, 3.1, GROUND, 0, overhead=True)
+        gate.box("limestone",x,-.185,2.961,3.1,.145,.587)
         for i in range(20):
             def curve(j,d):
                 a = tau*j/40
@@ -324,7 +380,7 @@ def arches(g):
     flight(g,17,8,-7,4,3.5)
     front,rear,l,r = walls(g,17,8,3.5,"ivory_stucco",(
         [(2,2.07,0)], [(-5.3,1.38,.99),(-1,1.81,.94),(3.69,1.33,.95)],
-        [(-2.38,1.24,1.01)],[(1.45,2.43,.95)]))
+        [(-2.38,1.24,1.01)],[(1.45,2.43,.95)]), closed=True)
     for x in (-6.6,-3.69,6.14):
         front.window(x,4.451,1.04,1.258,"glass")
         for i in range(14):

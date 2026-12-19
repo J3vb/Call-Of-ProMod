@@ -1,6 +1,13 @@
 # Crash | local level study
 
-Choose **Select Map** and then **Crash** in solo practice. To start from the editor, open `/Game/ProMod/Maps/Crash/Lvl_Crash` in Unreal Engine 5.9, start Play in Editor and select **Play** in the game menu. Follow the street to the wreck, walk between the two halves, or climb the stairs in the café beside the nose to the roof. The default map, weapon selection and game rules are unchanged.
+Choose **Select Map** and then **Crash** in solo practice. To start from the editor, open `/Game/ProMod/Maps/Crash/Lvl_Crash` in Unreal Engine 5.9, start Play in Editor and select **Play** in the game menu. The project still opens on the First Person map.
+
+## Street review route
+
+1. At the wreck, walk around the shuttered café. Jump onto the stack of pallets beside the columns to look over the wall. Walk through the gap beyond the building, next to the garden.
+2. The four street arches have recessed shutters. In the opposite garden the freestanding arch has been removed. The pharmacy has one entrance on the garden side, with the upstairs windows unchanged.
+3. Walk through the broken section of the eastern wall. A split planter runs along the other side. Its lower curb helps you reach the rim.
+4. Enter the corner workshop by the dumpster. The stairs lead through a kitchen to the terrace. The exterior ladder is in the alley by the pallets. The other workshop keeps its original single storey.
 
 ## References and limits
 
@@ -36,11 +43,33 @@ Copy-Item ArtSource/Environments/Crash/unreal_map.py -Destination $script
 & $editor $project -run=pythonscript "-script=$script" -EnablePlugins=PythonScriptPlugin -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
+## Close-up material detail
+
+After the base import, run this second pass in the same disposable project, with the editor closed. Use Blender 5.3's bundled Python and NumPy for the first command. Set `$blenderPython` to that interpreter and keep `$editor` and `$project` from above.
+
+```powershell
+& $blenderPython -B ArtSource/Environments/Crash/microtiles.py
+if ($LASTEXITCODE) { throw "Detail synthesis failed" }
+$detail = Join-Path $env:TEMP ("Detail_" + [guid]::NewGuid().ToString("N") + ".py")
+Copy-Item ArtSource/Environments/Crash/unreal_detail.py -Destination $detail
+& $editor $project -run=pythonscript "-script=$detail" -EnablePlugins=PythonScriptPlugin -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+```
+
+`microtiles.py` synthesizes four repeating pairs of textures for asphalt, masonry, plaster and wood. The sources use seeded noise and height fields without external images. They stay in `Saved/TexturePass` alongside the scale and hash manifest. The Unreal pass uses the original metre-calibrated UVs and keeps the larger features such as tyre tracks and soot. Each surface adds two samples, a tangent normal blended with the original relief and a linear mask containing roughness multiplier, half-strength colour multiplier and occlusion in RGB. The four pairs at 1.45–1.95 mm per texel cost approximately 3.5 MiB at full resolution with BC1/BC5 mip chains. This additional layer is specific to Unreal.
+
+Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run with identical sources should report `saved=0`. Use a fresh base import when changing the sources. The pass rejects unexpected base graphs and mismatched texture hashes.
+
+## Minimap and traversal
+
+After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
+
+`CallOfProMod.Crash.Ladder` follows a client from the street to the terrace and back with a listen server and another client observing. It checks stopping, resuming, mounting from either side of the centre line and letting go. The street end faces negative Y. Keep the contact point and landing in `Movement/ClassicLadder.cpp` aligned with the exterior ladder in the workshop mesh.
+
 ## Verification
 
-`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the café roof. It approximates a walking player and cannot verify jumping or actual Unreal physics.
+`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the kitchen terrace. It also checks that the café and arcaded building stay closed. It approximates a walking player and cannot verify jumping or actual Unreal physics.
 
-After `CRASH READY`, close the editor and run `python tools/unreal.py`. The `CallOfProMod.Crash.Traversal` test checks the ten starts, the wreck, floors and clearance in PIE. It drives the player up the first café staircase. For rendered evidence, run the following command separately. The player view and ten survey cameras write PNG files to `CallOfProMod/Saved/Crash`. The survey views hide the player and HUD.
+After `CRASH READY`, close the editor and run `python tools/unreal.py`. The `CallOfProMod.Crash.Traversal` test checks the ten starts, the wreck, floors, shutters, lines of sight and passage clearance in both directions in PIE. It walks the player up the kitchen stairs and jumps onto the café pallets and the planter. For rendered evidence, run the following command separately. Player views and survey cameras write PNG files to `CallOfProMod/Saved/Crash`. The survey views hide the player and HUD.
 
 ```powershell
 & $editor $project /Game/ProMod/Maps/Crash/Lvl_Crash -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -CrashScreens -stdout "-ExecCmds=t.MaxFPS 60,Automation RunTests CallOfProMod.Crash.Traversal;Quit"

@@ -25,12 +25,21 @@ AFieldPracticeTarget::AFieldPracticeTarget()
 	HitZone->SetCanEverAffectNavigation(false);
 }
 
-bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot)
+bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot, bool bAlly)
 {
 	if (!HasAuthority() || GetNetMode() != NM_Standalone) return false;
 	Slot = WeaponSlot;
 	Model = NewObject<UFieldView>(this);
 	if (!Model->Setup(this, GetRootComponent(), false, bHeritage, Slot)) return false;
+	if (bAlly)
+	{
+		// The formation is scenery in solo practice. Never intercept shots or take splash damage.
+		Tags.Remove(TEXT("FieldTarget"));
+		Tags.Add(TEXT("FieldAlly"));
+		SetCanBeDamaged(false);
+		SetActorEnableCollision(false);
+		return true;
+	}
 	Health->OnWounded.AddUObject(this, &AFieldPracticeTarget::Wound);
 	Health->OnEliminated.AddUObject(this, &AFieldPracticeTarget::Fall);
 	return true;

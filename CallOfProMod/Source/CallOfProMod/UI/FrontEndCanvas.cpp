@@ -1,6 +1,7 @@
 #include "UI/ProModHUD.h"
 
 #include "CanvasItem.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
@@ -14,6 +15,7 @@
 #include "UI/HudLayout.h"
 #include "UI/LoadoutsWeapon.h"
 #include "UI/FieldMatchHud.h"
+#include "UI/FieldRadar.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
@@ -213,6 +215,89 @@ struct FHudPainter
 		Canvas.DrawItem(Item);
 	}
 };
+
+void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D& Plate,
+	const APlayerController& PC, const APawn& Body, const ASearchDestroyGameState* Match,
+	float Scale, float MatchScale)
+{
+	const float Aspect = Projection.Span.X / Projection.Span.Y;
+	const float Width = FMath::Min(258.f, 158.f * Aspect) * Scale;
+	const float Height = Width / Aspect;
+	const float X = 18.f * Scale;
+	const float Y = Match && X + Width + 12.f*Scale > .5f*P.Canvas.ClipX - 330.f*MatchScale
+		? 94.f*MatchScale : 16.f*Scale;
+	const auto Position = [&](const FVector& World)
+	{
+		const FVector2D UV = Projection.UV(World);
+		return FVector2D(X + Width*FMath::Clamp(UV.X, 0., 1.), Y + Height*FMath::Clamp(UV.Y, 0., 1.));
+	};
+	P.Rect(X-2*Scale, Y-2*Scale, Width+4*Scale, Height+4*Scale, 0xC2060D13);
+	P.Hud.DrawTexture(&Plate, X, Y, Width, Height, 0, 0, 1, 1, FLinearColor(1,1,1,.92f));
+	P.Rect(X, Y, Width, Scale, 0x8097B2B6);
+	P.Label(X+Width/2, Y+5*Scale, 18*Scale, 10*Scale, 0xD4E1E0, "N", true, true);
+
+	FCanvasTriangleItem Icons(FCanvasUVTri{}, GWhiteTexture);
+	Icons.TriangleList.Reset(160);
+	const auto Triangle = [&](FVector2D A, FVector2D B, FVector2D C0, uint32 Tint)
+	{
+		FCanvasUVTri& T = Icons.TriangleList.AddDefaulted_GetRef();
+		T.V0_Pos = A;
+		T.V1_Pos = B;
+		T.V2_Pos = C0;
+		T.V0_UV = T.V1_UV = T.V2_UV = FVector2D::ZeroVector;
+		T.V0_Color = T.V1_Color = T.V2_Color = HudTint(Tint);
+	};
+	const auto Dot = [&](FVector2D At, float Radius, uint32 Color)
+	{
+		FVector2D Prev(Radius*Scale, 0);
+		for (int32 I = 1; I <= 12; ++I)
+		{
+			const FVector2D Next = FVector2D(Radius*Scale, 0).GetRotated(30.*I);
+			Triangle(At, At+Prev, At+Next, Color);
+			Prev = Next;
+		}
+	};
+	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
+	if (Match && Local && Local->Slot)
+	{
+		const auto View = Match->Snapshot();
+		if (Match->Mode == EFieldMode::SearchDestroy)
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				if (View.Phase == ProMod::EMatchPhase::Planted &&
+					View.ActiveSite != (I ? ProMod::ESite::B : ProMod::ESite::A)) continue;
+				const FVector2D Site = Position(I ? Match->SiteB : Match->SiteA);
+				P.Rect(Site.X-7*Scale, Site.Y-7*Scale, 14*Scale, 14*Scale, 0xF5FFD077);
+				P.Label(Site.X, Site.Y, 12*Scale, 14*Scale, 0x121A20, I ? "B" : "A", true, true);
+			}
+		}
+		if (Match->Mode == EFieldMode::SearchDestroy || Match->Mode == EFieldMode::TeamDeathmatch)
+		{
+			for (const APlayerState* Other : Match->PlayerArray)
+			{
+				const auto* Ally = Cast<ASearchDestroyPlayerState>(Other);
+				if (!IsValid(Ally) || Local == Ally || !Ally->Slot || Ally->Slot > View.Players.size() ||
+					!View.Players[Ally->Slot-1].bAlive || Local->IsBlue() != Ally->IsBlue()) continue;
+				const auto* Pawn = Ally->GetPawn();
+				if (!IsValid(Pawn) || Pawn->IsHidden()) continue;
+				const FVector2D At = Position(Pawn->GetActorLocation());
+				Dot(At, 3.5f, 0x081C21);
+				Dot(At, 2.4f, 0x62F4D9);
+			}
+		}
+	}
+	const FVector2D Here = Position(Body.GetActorLocation());
+	const FVector2D Forward = Projection.Heading(PC.PlayerCameraManager ?
+		PC.PlayerCameraManager->GetCameraRotation().Yaw : PC.GetControlRotation().Yaw) * Scale;
+	const FVector2D Side(-Forward.Y, Forward.X);
+	Triangle(Here+Forward*16, Here+Forward*2+Side*7, Here+Forward*2-Side*7, 0x09161B);
+	Triangle(Here+Forward*13.8, Here+Forward*3+Side*5, Here+Forward*3-Side*5, 0xFFD05E);
+	Dot(Here, 5.2f, 0x09161B);
+	Dot(Here, 3.6f, 0xFFFFFF);
+	Icons.BlendMode = SE_BLEND_Translucent;
+	P.Canvas.DrawItem(Icons);
+}
 
 // Drawing and mouse hit testing share one logical coordinate system.
 struct FFrontLayout
@@ -460,6 +545,11 @@ void AProModHUD::DrawHUD()
 				const float Radius = Weapon ? ProMod::ScopeRadius(Weapon->GetWeaponIndex(), Weapon->GetAim(), W, H) :
 					Range ? ProMod::ScopeRadius(Range->GetEquippedIndex(), Range->GetCombat().Aim, W, H) : 0.f;
 				if (Radius > 0 && !(Match && Match->IsCaseViewActive())) P.Scope(Radius);
+				if (const auto* Radar = ProMod::RadarFor(CurrentLevel); Radar && RadarPlate && Radius <= 0 &&
+					!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
+				{
+					DrawRadar(P, *Radar, *RadarPlate, *PC, *Body, Match, S, S*Controls.Scale());
+				}
 				P.Injury(*Health, PC->GetControlRotation().Yaw, S);
 				if (Grenades)
 				{
@@ -1158,9 +1248,8 @@ void AProModHUD::DrawLoadouts()
 		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Your class is locked for this match.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
-	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply on all solo maps and in standard matches.");
-	else Status = bEnteredPlay ? TEXT("Saved for your next spawn. Current kit unchanged.") :
-		TEXT("Your active preset equips when you start playing.");
+	else Status = bEnteredPlay ? TEXT("Saved for next spawn. Crash solo and team modes set uniforms.") :
+		TEXT("Preset applies at spawn. Crash solo and team modes set uniforms.");
 	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
 	Box(106, 619, 1066, 1, C::Line);
 	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select") : TEXT("ARROWS   Navigate       ENTER   Select");

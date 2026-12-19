@@ -51,6 +51,50 @@ namespace
 		return false;
 	}
 
+	// Reserve the left and right flanks first, then fill a third opening. The narrower
+	// apartment starts may need to stagger an operator just behind the player.
+	bool FindAllyFloor(const ACallOfProModCharacter& Player, const FVector& Forward, int32 Flank,
+		const TArray<TObjectPtr<AFieldPracticeTarget>>& Operators, FVector& Floor)
+	{
+		const FVector Origin = Player.GetActorLocation();
+		const FVector Right(-Forward.Y, Forward.X, 0.);
+		const UWorld* World = Player.GetWorld();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldAllyPlacement), false, &Player);
+		static const FVector2D Offsets[] = {
+			{205,158}, {175,80}, {180,135}, {320,68}, {100,116},
+			{55,150}, {-95,75}, {-70,118}, {-140,170}, {55,245}
+		};
+		for (const FVector2D& Offset : Offsets)
+		{
+			for (int32 Side : {-1, 1})
+			{
+				if (Flank && Flank != Side) continue;
+				const FVector Start = Origin + Forward * Offset.X + Right * (Offset.Y * Side);
+				const bool bOccupied = Operators.ContainsByPredicate([&](const AFieldPracticeTarget* Other)
+				{
+					FVector End = Other->GetActorLocation();
+					End.Z = Origin.Z;
+					return FVector::Dist(Start, End) < 110. || (Other->ActorHasTag(TEXT("FieldTarget")) &&
+						FMath::PointDistToSegment(Start, Origin, End) < 54.);
+				});
+				if (bOccupied) continue;
+				FHitResult Hit;
+				if (!World->LineTraceSingleByObjectType(Hit, Start, Start - FVector(0,0,180),
+					FCollisionObjectQueryParams(ECC_WorldStatic), Query) ||
+					Hit.bStartPenetrating || Hit.ImpactNormal.Z < .99f) continue;
+				const FVector Chest = Hit.ImpactPoint + FVector(0,0,130);
+				if (World->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0,0,92), FQuat::Identity,
+					ECC_Pawn, FCollisionShape::MakeCapsule(45.f,90.f), Query) ||
+					World->SweepTestByChannel(Chest, Chest + Forward * 90., FQuat::Identity,
+						ECC_Pawn, FCollisionShape::MakeSphere(17.f), Query) ||
+					World->LineTraceTestByChannel(Player.GetPawnViewLocation(), Chest, ECC_Visibility, Query)) continue;
+				Floor = Hit.ImpactPoint;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	USkeletalMeshComponent* CreateViewMesh(ACallOfProModCharacter* Character, USkeletalMesh* Mesh)
 	{
 		auto* Component = NewObject<USkeletalMeshComponent>(Character, NAME_None, RF_Transient);
@@ -241,15 +285,17 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HiddenBody = Character->GetMesh();
 		HiddenBody->SetVisibility(false);
 	}
+	const FString Level = UGameplayStatics::GetCurrentLevelName(PC, true);
+	bCrashRange = Level == TEXT("Lvl_Crash");
 	if (FieldTuning::IsWeapon(EquippedIndex)) DressOperator(PC,Character);
-	const auto SpawnTarget = [this](const FVector& Floor, const FRotator& Facing)
+	const auto SpawnTarget = [this](const FVector& Floor, const FRotator& Facing, bool bAlly = false)
 	{
 		const int32 I = Targets.Num();
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
 		auto* Target = GetWorld()->SpawnActor<AFieldPracticeTarget>(Floor, Facing, Params);
 		if (!Target) return;
-		if (!Target->Setup(I == 1, I % 2))
+		if (!Target->Setup(!bAlly && (bCrashRange || I == 1), I % 2, bAlly))
 		{
 			Target->Destroy();
 			return;
@@ -257,7 +303,7 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		Targets.Add(Target);
 	};
 
-	if (UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_Wawa"))
+	if (Level == TEXT("Lvl_Wawa"))
 	{
 		// Keep the court's diagonals open and the three shooting lanes reproducible.
 		SpawnTarget(FVector(-250, -1090, 0), FRotator(0, 90, 0));
@@ -275,6 +321,15 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 			const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
 			FVector Floor;
 			if (FindTargetFloor(*Character, Eye, Direction, Floor)) SpawnTarget(Floor, (-Direction).Rotation());
+		}
+		if (bCrashRange)
+		{
+			const FRotator Facing(0., Yaw, 0.);
+			for (int32 Flank : {-1, 1, 0})
+			{
+				FVector Floor;
+				if (FindAllyFloor(*Character, Facing.Vector(), Flank, Targets, Floor)) SpawnTarget(Floor, Facing, true);
+			}
 		}
 	}
 	SetComponentTickEnabled(true);
@@ -295,6 +350,7 @@ void UPracticeEquipment::ClearRange()
 	ClearOperator();
 	for (AActor* Target : Targets) if (IsValid(Target)) Target->Destroy();
 	Targets.Reset();
+	bCrashRange = false;
 	if (IsValid(Feet)) Feet->DestroyComponent();
 	Feet = nullptr;
 	if (HiddenBody.IsValid()) HiddenBody->SetVisibility(true);
@@ -309,8 +365,8 @@ void UPracticeEquipment::DressOperator(APlayerController* PC, ACallOfProModChara
 	if (!FieldTuning::IsWeapon(EquippedIndex) || !Feet || !PC->PlayerCameraManager) return;
 	View = NewObject<UFieldView>(this);
 	BodyView = NewObject<UFieldView>(this);
-	if (!View->Setup(Character,PC->PlayerCameraManager->GetRootComponent(),true,bHeritage,EquippedIndex) ||
-		!BodyView->Setup(Character,Feet,false,bHeritage,EquippedIndex))
+	if (!View->Setup(Character,PC->PlayerCameraManager->GetRootComponent(),true,IsHeritage(),EquippedIndex) ||
+		!BodyView->Setup(Character,Feet,false,IsHeritage(),EquippedIndex))
 	{
 		UE_LOG(LogTemp, Error, TEXT("Field practice failed to load the operator or weapon rig"));
 		ClearOperator();
@@ -321,7 +377,7 @@ void UPracticeEquipment::DressOperator(APlayerController* PC, ACallOfProModChara
 
 void UPracticeEquipment::ToggleOutfit()
 {
-	if (!IsFieldRange()) return;
+	if (!IsFieldRange() || bCrashRange) return;
 	bHeritage = !bHeritage;
 	auto* PC = CastChecked<APlayerController>(GetOwner());
 	if (auto* Character = Cast<ACallOfProModCharacter>(PC->GetPawn()))

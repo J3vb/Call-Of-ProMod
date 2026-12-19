@@ -15,7 +15,8 @@ class AFieldPracticeTarget : public AActor
 
 public:
 	AFieldPracticeTarget();
-	bool Setup(bool bHeritage, int32 WeaponSlot);
+	bool Setup(bool bHeritage, int32 WeaponSlot, bool bAlly);
+	int32 GetWeaponSlot() const { return Slot; }
 	void Update(float DeltaSeconds);
 
 private:

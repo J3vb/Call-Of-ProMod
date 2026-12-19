@@ -205,6 +205,26 @@ for screen in bpy.data.screens:
             area.spaces.active.region_3d.view_perspective = "CAMERA"
             area.spaces.active.overlay.show_overlays = False
             area.spaces.active.shading.color_type = "MATERIAL"
+def portable_paths():
+    # Blender serializes the unused bytes of its fixed-size path buffers.
+    # Clear absolute load paths and the default file browser directory.
+    for image in bpy.data.images:
+        if image.packed_file:
+            relative = "//Textures/" + image.name
+            image.filepath_raw = "/" * 1023
+            image.filepath_raw = relative
+            for entry in image.packed_files:
+                entry.filepath = "/" * 1023
+                entry.filepath = relative
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params:
+                    space.params.directory = b"/" * 767
+                    space.params.directory = b"//"
+
+
+portable_paths()
 sc.render.filepath = "//Crash_"
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/"Crash.blend"), compress=True, relative_remap=False)
 if "render" in options:
