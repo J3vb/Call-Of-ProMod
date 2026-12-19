@@ -613,6 +613,7 @@ namespace FieldPracticeTests
 					Shot.Request(FString::Printf(TEXT("Crash/Kit%d_%s.png"), Slot, Pose));
 			};
 			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".ShotLocal")); };
+			if (Step >= 11 && !Test.TestNotNull(Tag + TEXT(" Heritage target"), FollowUp.Get())) return true;
 			float Delay = .2f;
 			switch (Step++)
 			{
@@ -636,6 +637,8 @@ namespace FieldPracticeTests
 			case 2:
 			{
 				int32 Visible = 0;
+				bool bAimed = false;
+				FollowUp.Reset();
 				const FVector Eye = PC->GetPawn()->GetPawnViewLocation();
 				for (TActorIterator<AActor> It(World); It; ++It)
 				{
@@ -645,9 +648,21 @@ namespace FieldPracticeTests
 					World->LineTraceSingleByChannel(Hit, Eye, Chest, ECC_Visibility,
 						FCollisionQueryParams(NAME_None, false, PC->GetPawn()));
 					if (Hit.GetActor() != *It) continue;
-					if (++Visible == 1) PC->SetControlRotation((Chest - Eye).Rotation());
+					++Visible;
+					// Keep Heritage untouched for two exact centre-line shots after the weapon test.
+					const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+					if (Body && Body->GetSkeletalMeshAsset() && Body->GetSkeletalMeshAsset()->GetFName() == TEXT("SKM_FieldHeritage_Body"))
+					{
+						FollowUp = It->FindComponentByClass<UFieldHealthComponent>();
+					}
+					else if (!bAimed)
+					{
+						PC->SetControlRotation((Chest - Eye).Rotation());
+						bAimed = true;
+					}
 				}
 				Test.TestEqual(Tag + TEXT(" visible targets"), Visible, 3);
+				if (!Test.TestTrue(Tag + TEXT(" separate lanes for each outfit"), bAimed && FollowUp.IsValid())) return true;
 				Tap(Keys[Slot]);
 				Delay = .95f;
 				break;
@@ -695,10 +710,36 @@ namespace FieldPracticeTests
 				Capture(TEXT("Reload"));
 				Delay = Spec.Reload * .55f + .3f;
 				break;
-			default:
+			case 10:
 				Test.TestTrue(TEXT("One round transferred"), C.Ammo == Spec.Capacity &&
 					C.Reserve == FieldTuning::Reserve(Slot) - 1 && C.Reload == 0.f);
 				Test.AddInfo(Tag + TEXT(" ") + Prefix + TEXT(" checked spawn, aim, hit and reload"));
+				if (Slot != 0) Tap(EKeys::One);
+				Delay = .9f;
+				break;
+			case 11:
+				Test.TestEqual(Tag + TEXT(" switched to Kestrel"), Kit->GetEquippedIndex(), 0);
+				Test.TestEqual(Tag + TEXT(" intact second target"), FollowUp->GetHealth(), 100.f);
+				HitsBefore = C.HitCount;
+				ShotsBefore = C.ShotCount;
+				ChestPoint = FollowUp->GetOwner()->GetActorLocation() + FVector(0,0,130);
+				PC->SetControlRotation((ChestPoint - PC->GetPawn()->GetPawnViewLocation()).Rotation());
+				Delay = .5f;
+				break;
+			case 12:
+				Tap(EKeys::LeftMouseButton);
+				Delay = .6f;
+				break;
+			case 13:
+				Test.TestEqual(Tag + TEXT(" first torso hit"), FollowUp->GetHealth(), 44.f);
+				PC->SetControlRotation((ChestPoint - PC->GetPawn()->GetPawnViewLocation()).Rotation());
+				Tap(EKeys::LeftMouseButton);
+				Delay = .4f;
+				break;
+			default:
+				Test.TestEqual(Tag + TEXT(" two shots"), C.ShotCount, ShotsBefore + 2);
+				Test.TestEqual(Tag + TEXT(" two registered"), C.HitCount, HitsBefore + 2);
+				Test.TestEqual(Tag + TEXT(" second torso hit"), FollowUp->GetHealth(), 0.f);
 				if (++Start == 10) return true;
 				Step = 1;
 				break;
@@ -711,6 +752,9 @@ namespace FieldPracticeTests
 		FAutomationTestBase& Test;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
 		int32 Start = 0, Step = 0, Sounds = 0;
+		int32 ShotsBefore = 0, HitsBefore = 0;
+		FVector ChestPoint = FVector::ZeroVector;
+		TWeakObjectPtr<UFieldHealthComponent> FollowUp;
 		float Next = 0.f;
 		FPlayViewportCapture Shot;
 	};

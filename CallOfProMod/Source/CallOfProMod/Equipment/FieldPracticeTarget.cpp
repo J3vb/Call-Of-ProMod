@@ -13,6 +13,10 @@ AFieldPracticeTarget::AFieldPracticeTarget()
 	auto* HitZone = CreateDefaultSubobject<UCapsuleComponent>(TEXT("HitZone"));
 	HitZone->SetupAttachment(GetRootComponent());
 	HitZone->InitCapsuleSize(32.f, 89.f);
+	// The upright capsule is rotationally symmetric. Its local bounding box is not.
+	// Keep head-on practice shots off the box axes so Chaos returns the same
+	// cylinder contact when point damage independently retraces the shot.
+	HitZone->SetRelativeRotation(FRotator(0, 45, 0));
 	HitZone->SetRelativeLocation(FVector(0,0,89));
 	HitZone->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	HitZone->SetCollisionResponseToAllChannels(ECR_Ignore);
