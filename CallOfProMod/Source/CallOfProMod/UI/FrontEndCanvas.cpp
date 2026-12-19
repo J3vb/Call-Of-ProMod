@@ -9,6 +9,7 @@
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
+#include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
 namespace
@@ -111,6 +112,11 @@ struct FFrontLayout
 		float Y = Top + 258 + 51 * I;
 		float Width = 328;
 		float Height = 45;
+		if (Page == EFrontPage::Levels)
+		{
+			Height = 53;
+			Y = Top + 258 + 60 * I + (I == ProMod::PracticeLevelCount ? 35 : 0);
+		}
 		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
 		if (Page == EFrontPage::Loadout || Page == EFrontPage::Profile)
 		{
@@ -127,7 +133,7 @@ struct FFrontLayout
 	}
 };
 
-void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* Art, bool bRain)
+void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* Art, bool bRain, float SourceHeight = 1.f)
 {
 	const float Width = L.W * L.S;
 	const float Height = L.H * L.S;
@@ -136,10 +142,11 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 		P.Rect(0, 0, Width, Height, C::Panel);
 		return;
 	}
-	const float Ratio = Width * Art->GetSizeY() / (Height * Art->GetSizeX());
+	const float Ratio = Width * Art->GetSizeY() * SourceHeight / (Height * Art->GetSizeX());
 	const float U = FMath::Min(1.f, Ratio);
 	const float V = FMath::Min(1.f, 1.f / Ratio);
-	Hud.DrawTexture(Art, 0, 0, Width, Height, (1 - U) * 0.55f, (1 - V) * 0.10f, U, V, FLinearColor::White, BLEND_Opaque);
+	Hud.DrawTexture(Art, 0, 0, Width, Height, (1 - U) * 0.55f, (1 - V) * 0.10f * SourceHeight,
+		U, V * SourceHeight, FLinearColor::White, BLEND_Opaque);
 	if (bRain)
 	{
 		// Nearer drops cross the scene faster and leave a longer streak.
@@ -166,18 +173,28 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 	P.Fade(0, Height - 180 * L.S, Width, 180 * L.S, 0xEA03070A, true);
 }
 
-void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, unsigned Color)
+void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, EFrontPage Action, unsigned Color)
 {
 	const auto Stroke = [&](float A, float B, float D, float E)
 	{
 		P.Line(X + A * Scale, Y + B * Scale, X + D * Scale, Y + E * Scale, 1.65f * Scale, Color);
 	};
-	switch (Index)
+	switch (Action)
 	{
-	case 0:
+	case EFrontPage::Play:
 		Stroke(-5, -8, 8, 0); Stroke(8, 0, -5, 8); Stroke(-5, 8, -5, -8);
 		break;
-	case 1:
+	case EFrontPage::Levels:
+		for (float Offset : {-7.f, 7.f})
+		{
+			Stroke(-9, Offset + 2, -3, Offset - 2);
+			Stroke(-3, Offset - 2, 3, Offset + 2);
+			Stroke(3, Offset + 2, 9, Offset - 2);
+		}
+		Stroke(-9, -5, -9, 9); Stroke(-3, -9, -3, 5);
+		Stroke(3, -5, 3, 9); Stroke(9, -9, 9, 5);
+		break;
+	case EFrontPage::Servers:
 		for (float Top : {-8.f, 2.f})
 		{
 			Stroke(-9, Top, 9, Top); Stroke(-9, Top + 6, 9, Top + 6);
@@ -185,13 +202,13 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(-6, Top + 3, -3, Top + 3);
 		}
 		break;
-	case 2:
+	case EFrontPage::Loadout:
 		Stroke(-10, -5, 10, -5); Stroke(-10, 7, 10, 7);
 		Stroke(-10, -5, -10, 7); Stroke(10, -5, 10, 7);
 		Stroke(-4, -5, -4, -8); Stroke(-4, -8, 4, -8); Stroke(4, -8, 4, -5);
 		Stroke(-10, 0, 10, 0); Stroke(-5, -2, -5, 2); Stroke(5, -2, 5, 2);
 		break;
-	case 3:
+	case EFrontPage::Profile:
 		for (int32 I = 0; I < 16; ++I)
 		{
 			const float A = I * UE_PI / 8;
@@ -201,7 +218,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 		Stroke(-8, 8, -8, 5); Stroke(-8, 5, -4, 2); Stroke(-4, 2, 4, 2);
 		Stroke(4, 2, 8, 5); Stroke(8, 5, 8, 8); Stroke(-8, 8, 8, 8);
 		break;
-	case 4:
+	case EFrontPage::Settings:
 		for (int32 I = -1; I <= 1; ++I)
 		{
 			Stroke(-9, I * 6, 9, I * 6);
@@ -209,7 +226,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(Knob, I * 6 - 2.5f, Knob, I * 6 + 2.5f);
 		}
 		break;
-	case 5:
+	case EFrontPage::Quit:
 		Stroke(0, -9, 0, 1);
 		for (int32 I = 0; I < 18; ++I)
 		{
@@ -217,6 +234,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(FMath::Sin(A) * 8, -FMath::Cos(A) * 8, FMath::Sin(A + 0.277f) * 8, -FMath::Cos(A + 0.277f) * 8);
 		}
 		break;
+	default: break;
 	}
 }
 }
@@ -330,8 +348,21 @@ void AProModHUD::DrawHUD()
 		}
 	}
 
-	DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 	Selection = FMath::Clamp(Selection, 0, ItemCount() - 1);
+	const bool bLevels = Page == EFrontPage::Levels;
+	const int32 Preview = Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
+	if (bLevels)
+	{
+		// The Training capture includes an ammo display below the usable area.
+		DrawBackdrop(*this, P, Layout, LevelPreviews.IsValidIndex(Preview) ? LevelPreviews[Preview].Get() : nullptr,
+			false, ProMod::PracticeLevels[Preview].PreviewHeight);
+		P.Fade(0, 0, (X + 610) * S, H, 0xFB04090D);
+		P.Fade(0, 0, (X + 408) * S, H, 0xD704090D);
+	}
+	else
+	{
+		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
+	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		DrawSettings();
@@ -349,8 +380,6 @@ void AProModHUD::DrawHUD()
 		Text(X, T + 137, 338, 42, C::Ink, "CALL OF PROMOD", true);
 	}
 
-	const char* Home[] = { bEnteredPlay ? "RESUME" : "PLAY", "SERVER BROWSER", "LOADOUT",
-		"PLAYER PROFILE", "SETTINGS", "QUIT GAME" };
 	const char* Weapons[] = { "RIFLE", "LAUNCHER", "PISTOL", "UNARMED" };
 	const char* Highlights[] = { "AMBER", "ICE", "MINT" };
 	const bool bServers = Page == EFrontPage::Servers;
@@ -361,7 +390,19 @@ void AProModHUD::DrawHUD()
 	{
 		Text(X, T + Offset, 360, 26, C::Accent, Title, true, 2);
 	};
-	if (bServers)
+	if (bLevels)
+	{
+		Heading("SELECT MAP", 213);
+		P.Fade(X * S, (T + 242) * S, 343 * S, 1, 0x96D5DDE5);
+		P.Fade(X * S, (T + 452) * S, 343 * S, 1, 0x96D5DDE5);
+		const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+		if (bNotice || Selection != BackItem())
+		{
+			Text(X, T + 576, 406, 18, bNotice ? C::Accent : C::Ink,
+				bNotice ? TCHAR_TO_UTF8(*Notice) : ProMod::PracticeLevels[Preview].Description);
+		}
+	}
+	else if (bServers)
 	{
 		Heading("SERVER BROWSER", 194);
 		FString Message = Browser ? Browser->GetStatus() : TEXT("LAN unavailable.");
@@ -423,13 +464,25 @@ void AProModHUD::DrawHUD()
 		}
 		if (bHome)
 		{
-			MenuIcon(P, (X + 29) * S, Y * S, S, I, bFocus ? C::Accent : C::Muted);
-			Text(X + 59, Y, 240, 24, Tint, Home[I], true, 1.6f);
+			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
+			MenuIcon(P, (X + 29) * S, Y * S, S, Item.Page, bFocus ? C::Accent : C::Muted);
+			Text(X + 59, Y, 240, 24, Tint, I == 0 && bEnteredPlay ? "RESUME" : Item.Label, true, 1.6f);
+			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel())
+			{
+				Text(X + 248, Y, 100, 15, Tint, ProMod::PracticeLevels[CurrentLevel].Name, true, 1, true);
+			}
 		}
 		else if (Page == EFrontPage::Quit || bBack)
 		{
 			const char* Label = Page == EFrontPage::Quit ? (I ? "QUIT GAME" : "CANCEL") : "BACK";
 			Text(X + 18, Y, 250, 20, Tint, Label, true, 1.2f);
+		}
+		else if (bLevels)
+		{
+			const FString Number = FString::Printf(TEXT("%02d"), I + 1);
+			Text(X + 18, Y, 29, 16, bFocus ? Tint : C::Muted, TCHAR_TO_UTF8(*Number), true, 1);
+			Text(X + 59, Y, 150, 23, Tint, ProMod::PracticeLevels[I].Name, true, 1.6f);
+			if (CurrentLevel == I) Text(X + 249, Y, 86, 14, Tint, "CURRENT", true, 1, true);
 		}
 		else if (bEditing && bFocus)
 		{
@@ -485,7 +538,8 @@ void AProModHUD::DrawHUD()
 	else
 	{
 		Hint(X, 62, bGamepad ? "D-PAD" : "ARROWS", "Navigate");
-		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", "Select");
+		const char* Action = bLevels && Selection != BackIndex ? (Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
+		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", Action);
 		if (!bHome || bEnteredPlay)
 		{
 			Hint(X + (bGamepad ? 250 : 280), bGamepad ? 23 : 86, bGamepad ? "B" : "BACKSPACE", "Back");
@@ -497,9 +551,9 @@ void AProModHUD::DrawHUD()
 		const float Start = Right - 223 + I * 6;
 		P.Line(Start * S, (Footer + 7) * S, (Start + 5) * S, (Footer - 7) * S, 2.5f * S, C::Accent);
 	}
-	Text(Right - 190, Footer, 106, 17, C::Ink, "LOCKYARD", true, 1.5f);
+	Text(Right - 190, Footer, 101, 17, C::Ink, bLevels ? ProMod::PracticeLevels[Preview].Name : "LOCKYARD", true, 1.5f);
 	P.Rect((Right - 85) * S, (Footer - 7) * S, 1, 14 * S, 0x90FFFFFF);
-	Text(Right - 72, Footer, 78, 16, C::Muted, "BELGIUM", false, 1.1f);
+	Text(Right - 72, Footer, 78, 16, C::Muted, bLevels ? "SOLO" : "BELGIUM", false, 1.1f);
 }
 
 void AProModHUD::DrawSettings()

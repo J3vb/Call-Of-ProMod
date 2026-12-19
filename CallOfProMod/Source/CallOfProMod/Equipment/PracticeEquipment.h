@@ -12,7 +12,7 @@ class USkeletalMeshComponent;
 class UFieldView;
 class ACallOfProModCharacter;
 
-/** Local practice equipment. The Field range runs in solo play on the first-person map. */
+/** Local practice equipment. Training and Wawa support the solo Field range. */
 UCLASS()
 class CALLOFPROMOD_API UPracticeEquipment : public UActorComponent
 {

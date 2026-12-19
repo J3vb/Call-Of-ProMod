@@ -26,6 +26,12 @@ These 542 binary files matched the installed template sources by SHA-256 at impo
 
 The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
 
+## Local map studies
+
+The project team authored the [Crash](ArtSource/Environments/Crash/README.md) and [Wawa](ArtSource/Environments/Wawa/README.md) studies in Blender and Unreal from user-provided references. The linked notes describe the sources, modifications and limits. Keep these studies and their previews local pending redistribution and attribution review.
+
+`Crash.png`, `Wawa.png` and `Training.png` in `CallOfProMod/Resources/FrontEnd/` are unmodified Unreal captures of the local levels. Training shows the Epic template content described above. These captures are separate from the two original front-end illustrations. No additional rights are granted for the depicted designs or Epic content.
+
 ## Further imports
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.

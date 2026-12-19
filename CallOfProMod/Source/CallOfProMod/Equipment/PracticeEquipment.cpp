@@ -204,9 +204,10 @@ void UPracticeEquipment::ClearVisuals()
 bool UPracticeEquipment::IsFieldRange() const
 {
 	const auto* PC = Cast<APlayerController>(GetOwner());
-	return PC && PC->IsLocalPlayerController() && PC->GetNetMode() == NM_Standalone &&
-		PC->GetGameInstance() && PC->GetGameInstance()->GetNumLocalPlayers() == 1 &&
-		UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_FirstPerson");
+	if (!PC || !PC->IsLocalPlayerController() || PC->GetNetMode() != NM_Standalone ||
+		!PC->GetGameInstance() || PC->GetGameInstance()->GetNumLocalPlayers() != 1) return false;
+	const FString Level = UGameplayStatics::GetCurrentLevelName(PC, true);
+	return Level == TEXT("Lvl_FirstPerson") || Level == TEXT("Lvl_Wawa");
 }
 
 void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacter* Character)
@@ -227,31 +228,23 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HiddenBody->SetVisibility(false);
 	}
 	if (EquippedIndex < 2) DressOperator(PC,Character);
-	// One partner per bearing keeps the targets separated even at the shortest range.
-	const FVector Eye = Character->GetPawnViewLocation();
-	const double Yaw = Character->GetActorRotation().Yaw;
-	for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
+	const auto SpawnTarget = [this](const FVector& Floor, const FRotator& Facing)
 	{
 		const int32 I = Targets.Num();
-		if (I == 3) break;
-		const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
-		FVector Floor;
-		if (!FindTargetFloor(*Character, Eye, Direction, Floor)) continue;
-
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
 		AActor* Target = GetWorld()->SpawnActor<AActor>(Params);
-		if (!Target) continue;
+		if (!Target) return;
 		auto* Base = NewObject<USceneComponent>(Target, NAME_None, RF_Transient);
 		Target->SetRootComponent(Base);
 		Base->RegisterComponent();
-		Target->SetActorLocationAndRotation(Floor, (-Direction).Rotation());
+		Target->SetActorLocationAndRotation(Floor, Facing);
 		auto* Model = NewObject<UFieldView>(this);
 		if (!Model->Setup(Target, Base, false, I == 1, I % 2))
 		{
 			Model->Clear();
 			Target->Destroy();
-			continue;
+			return;
 		}
 		Target->Tags.Add(TEXT("FieldTarget"));
 		auto* HitZone = NewObject<UCapsuleComponent>(Target, NAME_None, RF_Transient);
@@ -266,6 +259,27 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HitZone->RegisterComponent();
 		Targets.Add(Target);
 		TargetViews.Add(Model);
+	};
+
+	if (UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_Wawa"))
+	{
+		// Keep the court's diagonals open and the three shooting lanes reproducible.
+		SpawnTarget(FVector(-250, -1090, 0), FRotator(0, 90, 0));
+		SpawnTarget(FVector(140, -1090, 0), FRotator(0, 90, 0));
+		SpawnTarget(FVector(0, 1140, 0), FRotator(0, -90, 0));
+	}
+	else
+	{
+		// In Training, find clear lanes relative to the selected spawn.
+		const FVector Eye = Character->GetPawnViewLocation();
+		const double Yaw = Character->GetActorRotation().Yaw;
+		for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
+		{
+			if (Targets.Num() == 3) break;
+			const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
+			FVector Floor;
+			if (FindTargetFloor(*Character, Eye, Direction, Floor)) SpawnTarget(Floor, (-Direction).Rotation());
+		}
 	}
 	SetComponentTickEnabled(true);
 }

@@ -1,8 +1,8 @@
 # Field solo practice
 
-Build the editor target, open `/Game/FirstPerson/Lvl_FirstPerson` and play
-with one player in Standalone net mode. You can also launch from the repository
-root with the UE 5.9 installation directory in `UE_ROOT`:
+With one player in standalone mode, choose **Play** for Training or
+**Select Map** and then **Wawa** for the courtyard. To launch Training
+from the repository root, set `UE_ROOT` to your UE 5.9 installation directory.
 
 ```powershell
 & "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor.exe" (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path /Game/FirstPerson/Lvl_FirstPerson -game
@@ -21,7 +21,8 @@ Choose **Play** or press **Enter**. Try both outfits with each weapon. Change th
 | R | Reload from reserve |
 | M | Open the menu or resume |
 
-Look around the starting position for three stationary operators.
+In Training, look around your spawn for three stationary operators.
+In Wawa, find two along the south wall and the third opposite them.
 Aim at a torso and compare the hit marker and counter with a shot into cover.
 The three stationary targets use simple hit capsules. They do not block
 movement, return fire or die. Changing kit preserves magazines. Switching
@@ -37,3 +38,4 @@ Run `python tools/unreal.py` with the editor closed. For visual checks run
 `Automation RunTests CallOfProMod.Equipment.FieldPractice` in a rendering editor
 launched with `-FieldScreens`. The test writes gameplay captures under
 `CallOfProMod/Saved/Field/Field*.png`.
+For the courtyard run `CallOfProMod.Wawa.FieldPractice` with the same flag.

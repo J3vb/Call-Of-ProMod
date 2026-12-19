@@ -96,12 +96,13 @@ namespace
 				Check(EPage::Home, 0);
 				Tap(EKeys::Down);
 				Tap(EKeys::Down);
-				Check(EPage::Home, 2);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 3);
 				Tap(EKeys::Enter);
 				Check(EPage::Loadout, 0);
 				Tap(EKeys::Enter);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 2);
+				Check(EPage::Home, 3);
 				Tap(EKeys::M);
 				Check(EPage::Play);
 			};
@@ -126,6 +127,8 @@ namespace
 			case 3:
 				Key(EKeys::Down, false);
 				Check(EPage::Home, 1);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 2);
 				Test.TestTrue(TEXT("Arrow navigation leaves pawn still"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
 				Tap(EKeys::Enter);
 				break;
@@ -157,9 +160,9 @@ namespace
 					FString(TEXT("192.168.0.1:7777   /   2 players")));
 				Tap(EKeys::Enter);
 				Test.TestFalse(TEXT("New results never turn Back into Join"), Browser->IsBusy());
-				Check(EPage::Home, 1);
-				Tap(EKeys::Gamepad_DPad_Down);
 				Check(EPage::Home, 2);
+				Tap(EKeys::Gamepad_DPad_Down);
+				Check(EPage::Home, 3);
 				Tap(EKeys::Gamepad_FaceButton_Bottom);
 				break;
 			}
@@ -169,9 +172,9 @@ namespace
 				break;
 			case 7:
 				Tap(EKeys::Gamepad_FaceButton_Right);
-				Check(EPage::Home, 2);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 3);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 4);
 				Tap(EKeys::Enter);
 				Check(EPage::Profile, 0);
 				Tap(EKeys::Enter);
@@ -190,9 +193,9 @@ namespace
 				Check(EPage::Profile, 0);
 				Test.TestEqual(TEXT("Cancelled edit preserves callsign"), HUD->GetCallsign(), FString(TEXT("ROOK")));
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 3);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 4);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 5);
 				Tap(EKeys::Enter);
 				Check(EPage::Settings, 0);
 				Test.TestEqual(TEXT("Default scale"), HUD->GetScaleIndex(), 0);
@@ -219,13 +222,13 @@ namespace
 				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 3);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 4);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 5);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 6);
 				Tap(EKeys::Enter);
 				Check(EPage::Quit, 0);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 5);
+				Check(EPage::Home, 6);
 				Tap(EKeys::Down);
 				Check(EPage::Home, 0);
 				Tap(EKeys::Enter);
