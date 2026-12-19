@@ -72,6 +72,27 @@ FMatchSnapshot ASearchDestroyGameMode::Current() const
 
 void ASearchDestroyGameMode::BuildLayout()
 {
+	const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
+	const bool bCrash = Map == TEXT("Lvl_Crash");
+	if (bCrash && bObjectiveMode)
+	{
+		// Five per side around the west wreck and the east palms. The first
+		// five transforms belong to the attacking role even after halftime.
+		static const FVector Positions[] = {
+			{3980,-2240,105}, {4150,-2090,105}, {4140,-2390,105}, {3840,-2060,105}, {3800,-2400,105},
+			{-5520,-770,105}, {-5720,-705,105}, {-5280,-650,105}, {-5320,-840,105}, {-5440,-1360,105}
+		};
+		static_assert(UE_ARRAY_COUNT(Positions) == Capacity);
+		for (int32 I = 0; I < Capacity; ++I)
+		{
+			Starts[I] = FTransform(FRotator(0, I < PlayersPerTeam ? 180 : 0, 0), Positions[I]);
+		}
+		State()->SiteA = FVector(185,2500,8);     // Ground floor inside the north house.
+		State()->SiteB = FVector(-4775,-1110,0); // Eastern courtyard, clear of the palms.
+		bLayoutReady = true;
+		return;
+	}
+
 	// Training has a single player start. Keep both lines behind the central cover.
 	for (int32 I = 0; I < Capacity; ++I)
 	{
@@ -79,8 +100,7 @@ void ASearchDestroyGameMode::BuildLayout()
 		Starts[I] = FTransform(FRotator(0, bLeft ? 0 : 180, 0),
 			FVector(bLeft ? -1320 : 1320, (I % PlayersPerTeam - 2) * 145, 105));
 	}
-	const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
-	const bool bCrash = Map == TEXT("Lvl_Crash");
+	// For free-for-all these two points are extra spawn candidates by the wreck and garden.
 	State()->SiteA = bCrash ? FVector(-1156,-911,0) : FVector(220,-1120,0);
 	State()->SiteB = bCrash ? FVector(1044,1889,0) : FVector(220,1120,0);
 	if (bCrash || Map == TEXT("Lvl_Wawa"))

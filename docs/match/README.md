@@ -32,11 +32,16 @@ Look for the plus and **ALLY** or cross and **FOE** on visible players. These la
 The [2007 strategy guide](https://www.scribd.com/document/887771978/Call-of-Duty-4-Modern-Warfare)
 describes the southwest and northeast ends in TDM and the garage and apartments
 for team play. These are zone references. No original spawn coordinates or
-free-for-all point list were verified. Our runtime starts are fitted to local
-collision and cover. Both five-player groups face the street. The attacking
-side opens by the southwest garage, the defending side by the northeast flats.
-Solo uses the same ten starts. Deathmatch also considers the objective approaches
-and scores distance and exposure to live opponents. The level packages are unchanged.
+free-for-all point list were verified. Team Deathmatch and the solo shooting range
+use five starts by the southwest garage and five by the northeast flats. Deathmatch
+also considers two approaches by the wreck and garden, scoring distance and exposure.
+
+Search & Destroy and its solo drill use the separate tactical overview supplied for
+the local study. Attack starts by the western wrecked car, defence in the eastern
+palm courtyard. The teams switch ends at halftime. The two yellow markers carry
+no letters, so the north house ground floor is A and the eastern courtyard is B
+in this project. The positions fit local collision, planting space and cover.
+The level packages are unchanged.
 
 ## Search & Destroy
 
@@ -44,7 +49,7 @@ Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn en
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once all required seats are filled. A replacement cannot revive an eliminated seat mid-round. The server assigns seats per connection and provides no persistent player identity across reconnects.
 
-**Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. Crash A is near the wreck approach, B near the garden. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
+**Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. On Crash, find A inside the north house and B in the eastern courtyard. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
 
 ## Authority and integration
 

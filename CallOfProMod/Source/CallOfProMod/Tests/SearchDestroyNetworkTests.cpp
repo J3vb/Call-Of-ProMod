@@ -205,6 +205,7 @@ public:
 			Player(10)->RequestClass(Classes[10]);
 			break;
 		case 3:
+		{
 			for (int32 I = 1; I <= 10; ++I)
 			{
 				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
@@ -214,6 +215,27 @@ public:
 					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(CrashObjectiveStarts), false);
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				const APawn* Pawn = Owners[I]->GetPawn();
+				Query.AddIgnoredActor(Pawn);
+				const FVector Zone = I <= 5 ? FVector(3975,-2246,0) : FVector(-5593,-855,0);
+				Test.TestTrue(TEXT("Crash objective start in the marked zone facing inward"),
+					FVector::Dist2D(Pawn->GetActorLocation(), Zone) < 550. &&
+					Pawn->GetActorForwardVector().X * (I <= 5 ? -1. : 1.) > .9);
+				const auto* Remote = ClientState(I);
+				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
+					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
+					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+			}
+			int32 Exposed = 0;
+			for (int32 Attacker = 1; Attacker <= 5; ++Attacker)
+				for (int32 Defender = 6; Defender <= 10; ++Defender)
+					if (!Server->LineTraceTestByChannel(Owners[Attacker]->GetPawn()->GetPawnViewLocation(),
+						Owners[Defender]->GetPawn()->GetPawnViewLocation(), ECC_Visibility, Query)) ++Exposed;
+			Test.AddInfo(FString::Printf(TEXT("Crash S&D clear enemy spawn sight lines %d/25"), Exposed));
+			Test.TestEqual(TEXT("Opposing objective starts have cover"), Exposed, 0);
 			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),
 				!GS->bPractice && !Player(2)->bCarrier && !Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
 			Test.TestTrue(TEXT("ProMod keeps the scoped rifle despite custom loadout and class requests"), Equipped(2, 5));
@@ -223,9 +245,10 @@ public:
 			Key(7, EKeys::Six, false);
 			Move(1, Point, 180);
 			FirstCarrier = Owners[1]->GetPawn();
-			Move(6, Point - FVector(620,0,0), 0);
+			Move(6, Point + FVector(0,360,0), -90);
 			Next = Now + .8;
 			break;
+		}
 		case 4:
 			if (!Equipped(7, 2)) { --Step; return false; }
 			Test.TestTrue(TEXT("Sniper cannot switch to Shrike"), Equipped(2, 5));
@@ -291,7 +314,7 @@ public:
 			if (View.Phase == EMatchPhase::Live) { --Step; return false; }
 			Key(2, EKeys::F, false);
 			Test.TestTrue(TEXT("Full remote plant"), View.ActiveSite == ESite::A && Now >= Start + 4.99 && View.RemainingMs > 44000);
-			Move(2, Point - FVector(0, 440, 0), 0);
+			Move(2, Point - FVector(0, 300, 0), 0);
 			Move(6, Point, 0);
 			Next = Now + .6;
 			break;

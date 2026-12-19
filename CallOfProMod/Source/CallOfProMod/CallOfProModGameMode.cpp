@@ -19,7 +19,7 @@ void ACallOfProModGameMode::InitGame(const FString& MapName, const FString& Opti
 	Super::InitGame(MapName, Options, Error);
 	if (!MapName.EndsWith(TEXT("Lvl_Crash")) || !GetWorld()->IsGameWorld()) return;
 
-	// Shared runtime starts for solo, S&D and TDM. Keep the anchors in the level untouched.
+	// Field range and respawn modes use these starts. Search & Destroy has its own layout.
 	// Local transforms are fitted to the workshop and apartment cover in this project.
 	struct FStart { double X, Y, Yaw; };
 	static constexpr FStart Sites[] = {
