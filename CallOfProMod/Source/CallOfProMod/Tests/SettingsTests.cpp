@@ -6,6 +6,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
@@ -18,7 +19,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
 #include "UI/VideoOptions.h"
-#include "UnrealClient.h"
+#include "Tests/PlayViewportCapture.h"
 
 namespace SettingsTests
 {
@@ -88,21 +89,20 @@ namespace SettingsTests
 		{
 			if (FPlatformTime::Seconds() > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Settings timed out at step %d, pending %s"), Step, *Pending));
+				Test.AddError(FString::Printf(TEXT("Settings timed out at step %d, pending %s"), Step, *Shot.PendingPath()));
 				return true;
 			}
 			UWorld* World = GEditor->PlayWorld;
 			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
 			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->GetHUD() || World->GetTimeSeconds() < Next) return false;
-			auto& Files = IFileManager::Get();
-			if (!Pending.IsEmpty() && (FScreenshotRequest::IsScreenshotRequested() ||
-				Files.GetTimeStamp(*Pending) == Previous || Files.FileSize(*Pending) < 3000)) return false;
-			Pending.Reset();
+			if (Shot.IsPending()) return false;
 
 			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
-			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD)) return true;
+			auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD) || !Test.TestNotNull(TEXT("Field equipment"), Gear)) return true;
 			const auto& Controls = HUD->GetDesktopControls();
+			const auto& Combat = Gear->GetCombat();
 			using EPage = ProMod::EFrontPage;
 			auto Check = [&](EPage Expected, int32 Index)
 			{
@@ -244,7 +244,7 @@ namespace SettingsTests
 				Delay = .5f;
 				break;
 			case 12:
-				Test.TestTrue(TEXT("Aim input is held"), PC->IsInputKeyDown(EKeys::RightMouseButton));
+				Test.TestTrue(TEXT("Aiming down sights"), Combat.Aim > .99f);
 				Mouse();
 				break;
 			case 13:
@@ -255,28 +255,22 @@ namespace SettingsTests
 				PC->SetControlRotation(SpawnRotation);
 				Start = Pawn->GetActorLocation();
 				Key(EKeys::W, true);
-				Key(EKeys::LeftMouseButton, true);
+				Tap(EKeys::LeftMouseButton);
 				Delay = .35f;
 				break;
 			case 14:
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
-				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
-				Key(EKeys::LeftMouseButton, false);
+				Test.TestEqual(TEXT("Old trigger is inactive"), Combat.ShotCount, 0);
 				Key(EKeys::Z, true);
-				Key(EKeys::K, true);
+				Tap(EKeys::K);
 				Delay = .38f;
 				break;
-			case 15:
+			default:
 				Key(EKeys::Z, false);
 				Test.TestTrue(TEXT("Z moves forward on the default map"), FVector::DotProduct(Pawn->GetActorLocation() - Start,
 					SpawnRotation.Vector().GetSafeNormal2D()) > 50.);
-				// The default practice map previews equipment. Verify both logical input edges.
-				Test.TestTrue(TEXT("K presses the remapped trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
-				Key(EKeys::K, false);
-				break;
-			default:
-				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+				Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
 				Tap(EKeys::M);
 				Tap(EKeys::Down, 4);
 				Tap(EKeys::Enter);
@@ -305,12 +299,7 @@ namespace SettingsTests
 	private:
 		void Capture(const TCHAR* Name)
 		{
-			if (!bScreens) return;
-			Pending = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Options") / Name);
-			auto& Files = IFileManager::Get();
-			Files.MakeDirectory(*FPaths::GetPath(Pending), true);
-			Previous = Files.GetTimeStamp(*Pending);
-			FScreenshotRequest::RequestScreenshot(Pending, false, false);
+			if (bScreens) Shot.Request(FString(TEXT("Options")) / Name);
 		}
 
 		FAutomationTestBase& Test;
@@ -322,8 +311,7 @@ namespace SettingsTests
 		FRotator SpawnRotation = FRotator::ZeroRotator;
 		FRotator BeforeLook = FRotator::ZeroRotator;
 		FRotator Baseline = FRotator::ZeroRotator;
-		FString Pending;
-		FDateTime Previous;
+		FPlayViewportCapture Shot;
 	};
 }
 

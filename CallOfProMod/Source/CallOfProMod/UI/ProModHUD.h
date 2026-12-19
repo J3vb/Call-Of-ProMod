@@ -26,6 +26,7 @@ public:
 	void ReleaseBoard() { bTab = bView = false; }
 	void CancelSettingInput();
 	const ProMod::FDesktopControls& GetDesktopControls() const { return Preferences.Desktop; }
+	bool IsFieldRange() const { return bFieldRange; }
 
 	ProMod::EFrontPage GetPage() const { return Page; }
 	int32 GetSelection() const { return Selection; }
@@ -84,6 +85,8 @@ private:
 	bool bView = false;
 	bool bEditing = false;
 	bool bEquipOnResume = false;
+	bool bFieldRange = false;
+	int32 RangePrimary = 0;
 	FString Draft;
 	FString EditError;
 	FString LastAddress;

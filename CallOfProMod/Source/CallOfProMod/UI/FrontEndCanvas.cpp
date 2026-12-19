@@ -4,6 +4,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
@@ -257,6 +258,7 @@ void AProModHUD::DrawHUD()
 	const float S = Layout.S;
 	const float X = Layout.Left;
 	const float T = Layout.Top;
+	const auto* Range = bFieldRange ? PC->FindComponentByClass<UPracticeEquipment>() : nullptr;
 	const auto Text = [&](float Left, float CenterY, float Width, float Size, unsigned Color,
 		std::string_view Label, bool bBold = false, float Tracking = 0.f, bool bCenter = false)
 	{
@@ -275,7 +277,35 @@ void AProModHUD::DrawHUD()
 			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible(),
 				TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))), TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
 		}
-		if (!IsBoardVisible() && Preferences.Crosshair)
+		if (!IsBoardVisible() && Range && Range->GetEquippedIndex() < 2)
+		{
+			const auto& Action = Range->GetCombat();
+			const bool bAuto = Range->GetEquippedIndex() == 0;
+			const float L = Layout.W - 230, Y = Layout.H - 89;
+			const unsigned Accent = Preferences.HighlightColor();
+			P.Rect(L*S,Y*S,202*S,62*S,0xCE121C23);
+			P.Rect(L*S,Y*S,3*S,62*S,Accent);
+			Text(L+15,Y+18,100,16,Accent,bAuto ? "KESTREL" : "ALDER",true,1.3f);
+			const FString Count = FString::Printf(TEXT("%02d"),Action.Ammo);
+			const FString Spare = FString::Printf(TEXT("/ %d"),Action.Reserve);
+			Text(L+116,Y+19,40,26,C::Ink,TCHAR_TO_UTF8(*Count),true);
+			Text(L+154,Y+20,44,15,C::Muted,TCHAR_TO_UTF8(*Spare));
+			const FString Hits = Action.Ammo == 0 && Action.Reserve ?
+				Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(12)) + TEXT("  RELOAD") :
+				FString::Printf(TEXT("%d HIT%s"), Action.HitCount, Action.HitCount == 1 ? TEXT("") : TEXT("S"));
+			Text(L+15,Y+44,100,14,C::Ink,Range->IsHeritage() ? "HERITAGE" : "MODERN",true,1);
+			Text(L+116,Y+44,82,14,C::Ink,Action.Reload>0 ? (Action.bCycling ? "CYCLING" : "RELOADING") :
+				(Action.Ammo == 0 && !Action.Reserve ? "EMPTY" : TCHAR_TO_UTF8(*Hits)));
+			if (Action.Reload > 0) P.Rect(L*S,(Y+60)*S,202*S*Action.Reload,2*S,Accent);
+			if (Action.HitFeedback > 0)
+			{
+				for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
+				{
+					P.Line(W/2+DX*5*S,H/2+DY*5*S,W/2+DX*11*S,H/2+DY*11*S,2.2f*S,Accent);
+				}
+			}
+		}
+		if (!IsBoardVisible() && Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
 			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
 			else for (float Sign : {-1.f, 1.f})
@@ -340,12 +370,15 @@ void AProModHUD::DrawHUD()
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
-		Heading("LOADOUT");
+		Heading(Range ? "FIELD   /   LOADOUT" : "LOADOUT");
 		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
 		const auto Bind = [this](int32 Index) { return Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(Index)); };
-		const FString Slots = FString::Printf(TEXT("%s  Primary     %s  Pistol     %s  Unarmed"), *Bind(13), *Bind(14), *Bind(15));
+		const FString Slots = FString::Printf(TEXT("%s  %s     %s  %s     %s  Unarmed"),
+			*Bind(13), Range ? TEXT("Kestrel") : TEXT("Primary"), *Bind(14), Range ? TEXT("Alder") : TEXT("Pistol"), *Bind(15));
+		const FString Actions = Range ? FString::Printf(TEXT("%s  Fire    %s  Aim    %s  Reload    %s  Kit"),
+			*Bind(10), *Bind(11), *Bind(12), *Bind(16)) : TEXT("Practice equipment only. Firing unavailable.");
 		Text(X + 17, T + 417, 346, 17, C::Ink, TCHAR_TO_UTF8(*Slots));
-		Text(X + 17, T + 444, 346, 16, C::Muted, "Practice equipment only. Firing unavailable.");
+		Text(X + 17, T + 444, 346, 16, C::Muted, TCHAR_TO_UTF8(*Actions));
 	}
 	else if (Page == EFrontPage::Profile)
 	{
@@ -415,6 +448,12 @@ void AProModHUD::DrawHUD()
 			{
 				Text(X + 18, Y, 314, 18, Tint, TCHAR_TO_UTF8(*Browser->ServerLabel(I - BackIndex - 1)), true, 0.6f);
 			}
+		}
+		else if (Page == EFrontPage::Loadout && Range)
+		{
+			Text(X + 18, Y, 158, 20, Tint, I ? "OPERATOR" : "WEAPON", true, 1.2f);
+			Text(X + 271, Y, 134, 19, Tint, I ? (Range->IsHeritage() ? "HERITAGE" : "MODERN") :
+				(RangePrimary ? "ALDER" : "KESTREL"), true, .6f, true);
 		}
 		else if (Page == EFrontPage::Loadout)
 		{

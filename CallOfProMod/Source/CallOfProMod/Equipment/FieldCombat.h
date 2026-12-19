@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/EngineBaseTypes.h"
+#include "InputCoreTypes.h"
+
+class APlayerController;
+class UCameraComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+struct FHitResult;
+
+/** Local practice session. No client-side ammo or hit decisions in network play. */
+struct FFieldCombat
+{
+	void Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, bool bEnabled);
+	void Input(FKey Key, EInputEvent Event);
+	void CancelInput();
+	void SetWeapon(USkeletalMeshComponent* Gun);
+	void Reset(APlayerController* PC);
+
+	// Unit interval values drive the presentation. Reload also plays the Alder bolt.
+	float Aim = 0.f;
+	float Reload = 0.f;
+	float Kick = 0.f;
+	float HitFeedback = 0.f;
+	bool bCycling = false;
+	int32 Ammo = 0;
+	int32 Reserve = 0;
+	int32 ShotCount = 0;
+	int32 HitCount = 0;
+
+private:
+	struct FMagazine
+	{
+		int32 Loaded;
+		int32 Spare;
+	};
+
+	FMagazine Magazines[2] = { {30, 120}, {5, 30} };
+	int32 Current = INDEX_NONE;
+	float RaiseTime = 0.f;
+	float Cooldown = 0.f;
+	float RecoilPitch = 0.f;
+	float PulseTime = 0.f;
+	bool bBoltPending = false;
+	bool bTriggerDown = false;
+	bool bPressed = false;
+	bool bAimDown = false;
+	bool bReloadRequested = false;
+
+	float BaseFOV = 90.f;
+	TWeakObjectPtr<UCameraComponent> Camera;
+	TWeakObjectPtr<USkeletalMeshComponent> ViewWeapon;
+	TWeakObjectPtr<UStaticMeshComponent> Flash;
+	TWeakObjectPtr<UStaticMeshComponent> Impact;
+
+	void Fire(APlayerController& PC);
+	void ChangeRecoil(APlayerController& PC, float Offset);
+	void ClearView(APlayerController* PC);
+	void ShowEffects(APlayerController& PC, const FHitResult& Hit);
+};
