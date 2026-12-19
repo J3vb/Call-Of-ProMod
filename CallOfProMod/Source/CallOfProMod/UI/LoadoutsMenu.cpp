@@ -1,0 +1,196 @@
+#include "UI/LoadoutsMenu.h"
+#include "UI/ProModHUD.h"
+
+#include "Engine/World.h"
+#include "Equipment/PracticeEquipment.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "TimerManager.h"
+
+// Practice builds don't contain the optional match runtime.
+#if __has_include("Match/SearchDestroyState.h")
+#include "Match/SearchDestroyState.h"
+#endif
+
+using ProMod::EFrontPage;
+
+bool AProModHUD::UsesMatchLoadouts() const
+{
+#if __has_include("Match/SearchDestroyState.h")
+	if (GetWorld()->GetGameState<ASearchDestroyGameState>()) return true;
+#endif
+	return bClassRules;
+}
+
+void AProModHUD::EquipStartingLoadout()
+{
+	if (UsesMatchLoadouts()) return;
+	auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>();
+	if (!Gear) return;
+	if (!Gear->IsFieldRange())
+	{
+		// Template previews use 1 for the launcher, never map Alder to that slot.
+		Gear->Equip(Preferences.StartingWeapon());
+		return;
+	}
+	const auto Choice = GetActiveLoadout();
+	if (!Choice.IsValid()) return;
+	if (Gear->IsHeritage() != (Choice.Outfit == 1)) Gear->ToggleOutfit();
+	Gear->Equip(Choice.Weapon);
+}
+
+void AProModHUD::OnLoadoutPawnChanged(APawn* Previous, APawn* Current)
+{
+	if (bEnteredPlay && Current && Previous != Current && bFieldRange) EquipStartingLoadout();
+}
+
+void AProModHUD::ActivateLoadout()
+{
+	using L = ProMod::FLoadoutLayout;
+	auto& Slots = Preferences.Loadouts;
+	if (bClassRules) return;
+	if (Selection == L::Back)
+	{
+		Back();
+		return;
+	}
+	if (Selection == L::Name)
+	{
+		Draft.Reset();
+		EditError.Reset();
+		bEditing = true;
+		return;
+	}
+	const auto Previous = GetActiveLoadout();
+	if (Selection >= 0 && Selection < L::Name) Slots.Active = Selection;
+	else if (Selection == L::Weapon) Slots.Presets[Slots.Active].Choice.Weapon ^= 1;
+	else if (Selection == L::Outfit) Slots.Presets[Slots.Active].Choice.Outfit ^= 1;
+	else return;
+
+	Preferences.SaveLoadouts();
+	const auto Next = GetActiveLoadout();
+	if (Previous.Weapon != Next.Weapon || Previous.Outfit != Next.Outfit) RequestLoadout();
+}
+
+void AProModHUD::RequestLoadout()
+{
+#if __has_include("Match/SearchDestroyState.h")
+	const auto* Rules = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	const auto Choice = GetActiveLoadout();
+	// A replicated player state can exist before its server-assigned slot is ready.
+	if (Rules && !Rules->bProMod && Player && Player->Slot != 0 && Choice.IsValid())
+	{
+		Player->RequestLoadout(Choice.Weapon, Choice.Outfit);
+		LoadoutOwner = Player;
+	}
+#endif
+}
+
+void AProModHUD::RefreshLoadoutRules()
+{
+#if __has_include("Match/SearchDestroyState.h")
+	// The player state and game state can arrive in either order, even after HUD BeginPlay.
+	auto* PC = GetOwningPlayerController();
+	if (!PC) return;
+	auto* Rules = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	if (!Rules && GetWorld()->GetGameState())
+	{
+		GetWorldTimerManager().ClearTimer(LoadoutTimer);
+		return;
+	}
+	if (!GetWorldTimerManager().IsTimerActive(LoadoutTimer))
+	{
+		GetWorldTimerManager().SetTimer(LoadoutTimer, this, &AProModHUD::RefreshLoadoutRules, .15f, true);
+	}
+	if (!Rules) return;
+	auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>();
+	if (!Rules->bProMod)
+	{
+		if (bClassRules)
+		{
+			bClassRules = false;
+			PendingClass = INDEX_NONE;
+			if (Page == EFrontPage::Classes) SetMenuOpen(false);
+		}
+		if (Player && LoadoutOwner.Get() != Player) RequestLoadout();
+		return;
+	}
+
+	LoadoutOwner.Reset();
+	ProMod::FClassMenu State;
+	State.bTeam = Rules->Mode != EFieldMode::FreeForAll && Rules->Mode != EFieldMode::Duel;
+	if (Player && Player->Slot != 0)
+	{
+		State.Confirmed = State.HasWeapon(Player->SelectedClass) ? Player->SelectedClass : INDEX_NONE;
+		State.bRejected = Player->bClassRejected;
+		for (uint8 I = 0; I < State.Count; ++I)
+		{
+			State.Available[I] = Player->CanSelectClass(I);
+			if (State.bTeam) State.Taken[I] = Player->ClassCount(I);
+		}
+	}
+	UpdateClassMenu(State);
+#endif
+}
+
+void AProModHUD::UpdateClassMenu(const ProMod::FClassMenu& State)
+{
+	const bool bFirstConfirmation = ClassMenu.Confirmed == INDEX_NONE && State.Confirmed != INDEX_NONE;
+	const bool bNewRejection = !ClassMenu.bRejected && State.bRejected;
+	bClassRules = true;
+	ClassMenu = State;
+	if (Page == EFrontPage::Loadout || (State.Confirmed == INDEX_NONE && Page != EFrontPage::Classes))
+	{
+		if (Page == EFrontPage::Play) SetMenuOpen(true);
+		if (Page == EFrontPage::ConfirmVideo) FinishVideo(false);
+		CancelSettingInput();
+		bEditing = false;
+		Draft.Reset();
+		Notice.Reset();
+		Selection = 0;
+		Page = EFrontPage::Classes;
+	}
+	if (Page != EFrontPage::Classes) return;
+	if (bFirstConfirmation || (PendingClass != INDEX_NONE && PendingClass == State.Confirmed))
+	{
+		PendingClass = INDEX_NONE;
+		SetMenuOpen(false);
+	}
+	else if (PendingClass != INDEX_NONE && (bNewRejection || FPlatformTime::Seconds() >= ClassDeadline))
+	{
+		PendingClass = INDEX_NONE;
+		SetNotice(bNewRejection ? TEXT("Class declined by the server. Choose again.") :
+			TEXT("No confirmation yet. Try again."));
+	}
+}
+
+void AProModHUD::ChooseClass()
+{
+	if (PendingClass != INDEX_NONE) return;
+	if (Selection == BackItem())
+	{
+		Back();
+		return;
+	}
+	if (Selection == ClassMenu.Confirmed)
+	{
+		SetMenuOpen(false);
+		return;
+	}
+	if (!ClassMenu.CanRequest(Selection))
+	{
+		SetNotice(ClassMenu.HasWeapon(Selection) ? TEXT("This class is currently unavailable.") :
+			TEXT("This class has no weapon available yet."));
+		return;
+	}
+	Notice.Reset();
+	PendingClass = Selection;
+	ClassDeadline = FPlatformTime::Seconds() + 5;
+#if __has_include("Match/SearchDestroyState.h")
+	if (auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>())
+	{
+		Player->RequestClass(uint8(PendingClass));
+	}
+#endif
+}
