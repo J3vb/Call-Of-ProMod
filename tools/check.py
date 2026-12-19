@@ -159,6 +159,7 @@ REQUIRED_CASES = {
               "ci.test_ue_status.StatusTests.test_no_success_for_failed_or_incomplete_build",
               "ci.test_ue_status.VerificationTests.test_no_proof_for_shortcut_or_failure",
               "ci.test_integrity.IntegrityTests.test_exact_pointer_and_payload",
+              "ci.test_launcher.LauncherTests.test_require_complete_assertions_and_allow_growth",
               "ci.test_gate.GateTests.test_required_results"},
 }
 
