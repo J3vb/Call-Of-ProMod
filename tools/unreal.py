@@ -22,8 +22,6 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.StrafeJump",
     "CallOfProMod.Movement.PawnIntegration",
     "CallOfProMod.Equipment.FieldPractice",
-    "CallOfProMod.Servers.Browser",
-    "CallOfProMod.Servers.Lobby",
     "CallOfProMod.UI.FrontEnd",
     "CallOfProMod.UI.LevelSelection",
     "CallOfProMod.UI.Settings",
@@ -31,6 +29,8 @@ REQUIRED_TESTS = {
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.Servers.Browser",
+    "CallOfProMod.Servers.Lobby",
 }
 
 
