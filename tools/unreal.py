@@ -22,14 +22,20 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.DesktopKeys",
     "CallOfProMod.Movement.StrafeJump",
     "CallOfProMod.Movement.PawnIntegration",
+    "CallOfProMod.Objective.Case",
+    "CallOfProMod.Equipment.FieldDamage",
     "CallOfProMod.Equipment.FieldPractice",
+    "CallOfProMod.Equipment.FieldTuning",
     "CallOfProMod.UI.FrontEnd",
+    "CallOfProMod.UI.Loadouts",
     "CallOfProMod.UI.LevelSelection",
     "CallOfProMod.UI.Settings",
     "CallOfProMod.UI.TrainingSettings",
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.Servers.Browser",
+    "CallOfProMod.Servers.Lobby",
 }
 
 

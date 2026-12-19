@@ -7,12 +7,33 @@ namespace ProMod
 namespace
 {
 constexpr TCHAR ProfileSection[] = TEXT("CallOfProMod.LocalPlayer");
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+FString TestProfileIni;
+#endif
 
-bool UseSavedProfile()
+FString ProfileIni()
 {
-	return GConfig && !GGameUserSettingsIni.IsEmpty() && !GIsAutomationTesting && !FApp::IsUnattended();
+	if (!GConfig) return {};
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+	if (GIsAutomationTesting) return TestProfileIni;
+#endif
+	if (GIsAutomationTesting || FApp::IsUnattended()) return {};
+	return GGameUserSettingsIni;
 }
 }
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+void FPlayerPreferences::SetTestProfile(const FString& Ini)
+{
+	// Never redirect the engine's settings file. Only the opted-in test reads
+	// or writes preferences, and only through its isolated file.
+	TestProfileIni.Reset();
+	if (GIsAutomationTesting && !Ini.IsEmpty() && !FPaths::IsSamePath(Ini, GGameUserSettingsIni))
+	{
+		TestProfileIni = Ini;
+	}
+}
+#endif
 
 bool FPlayerPreferences::IsCallsign(const FString& Value)
 {
@@ -29,12 +50,13 @@ bool FPlayerPreferences::IsCallsign(const FString& Value)
 
 void FPlayerPreferences::Load()
 {
-	if (!UseSavedProfile()) return;
-	GConfig->GetString(ProfileSection, TEXT("Callsign"), Callsign, GGameUserSettingsIni);
+	const FString Ini = ProfileIni();
+	if (Ini.IsEmpty()) return;
+	GConfig->GetString(ProfileSection, TEXT("Callsign"), Callsign, Ini);
 	if (!IsCallsign(Callsign)) Callsign.Reset();
-	auto ReadIndex = [](const TCHAR* Key, int32& Index, int32 Max)
+	auto ReadIndex = [&Ini](const TCHAR* Key, int32& Index, int32 Max)
 	{
-		GConfig->GetInt(ProfileSection, Key, Index, GGameUserSettingsIni);
+		GConfig->GetInt(ProfileSection, Key, Index, Ini);
 		if (Index < 0 || Index > Max) Index = 0;
 	};
 	ReadIndex(TEXT("Highlight"), Highlight, 2);
@@ -42,24 +64,34 @@ void FPlayerPreferences::Load()
 	ReadIndex(TEXT("StartSlot"), StartSlot, 2);
 	ReadIndex(TEXT("HudScale"), ScaleIndex, 2);
 	ReadIndex(TEXT("Crosshair"), Crosshair, 2);
-	GConfig->GetBool(ProfileSection, TEXT("MenuRain"), bRain, GGameUserSettingsIni);
-	GConfig->GetInt(ProfileSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
+	GConfig->GetBool(ProfileSection, TEXT("MenuRain"), bRain, Ini);
+	GConfig->GetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	Volume = FMath::Clamp(Volume, 0, 100);
-	Desktop.Load(GGameUserSettingsIni);
+	Desktop.Load(Ini);
+	Loadouts.Load(Ini);
 }
 
 void FPlayerPreferences::Save() const
 {
-	if (!UseSavedProfile()) return;
-	GConfig->SetString(ProfileSection, TEXT("Callsign"), *Callsign, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("Highlight"), Highlight, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("Primary"), Primary, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("StartSlot"), StartSlot, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("HudScale"), ScaleIndex, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("Crosshair"), Crosshair, GGameUserSettingsIni);
-	GConfig->SetBool(ProfileSection, TEXT("MenuRain"), bRain, GGameUserSettingsIni);
-	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
-	Desktop.Save(GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
+	const FString Ini = ProfileIni();
+	if (Ini.IsEmpty()) return;
+	GConfig->SetString(ProfileSection, TEXT("Callsign"), *Callsign, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("Highlight"), Highlight, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("Primary"), Primary, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("StartSlot"), StartSlot, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("HudScale"), ScaleIndex, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("Crosshair"), Crosshair, Ini);
+	GConfig->SetBool(ProfileSection, TEXT("MenuRain"), bRain, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
+	Desktop.Save(Ini);
+	GConfig->Flush(false, Ini);
+}
+
+void FPlayerPreferences::SaveLoadouts() const
+{
+	const FString Ini = ProfileIni();
+	if (Ini.IsEmpty()) return;
+	Loadouts.Save(Ini);
+	GConfig->Flush(false, Ini);
 }
 }
