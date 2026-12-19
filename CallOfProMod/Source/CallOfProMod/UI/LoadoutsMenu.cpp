@@ -78,7 +78,8 @@ void AProModHUD::RequestLoadout()
 	const auto* Rules = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const auto Choice = GetActiveLoadout();
-	if (Rules && !Rules->bProMod && Player && Choice.IsValid())
+	// A replicated player state can exist before its server-assigned slot is ready.
+	if (Rules && !Rules->bProMod && Player && Player->Slot != 0 && Choice.IsValid())
 	{
 		Player->RequestLoadout(Choice.Weapon, Choice.Outfit);
 		LoadoutOwner = Player;
@@ -119,7 +120,7 @@ void AProModHUD::RefreshLoadoutRules()
 	LoadoutOwner.Reset();
 	ProMod::FClassMenu State;
 	State.bTeam = Rules->Mode != EFieldMode::FreeForAll && Rules->Mode != EFieldMode::Duel;
-	if (Player)
+	if (Player && Player->Slot != 0)
 	{
 		State.Confirmed = State.HasWeapon(Player->SelectedClass) ? Player->SelectedClass : INDEX_NONE;
 		State.bRejected = Player->bClassRejected;
