@@ -1,0 +1,258 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Objective/ObjectiveCase.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameMapsSettings.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+
+namespace SearchDestroyCrash
+{
+bool OnStart(APawn* Pawn, uint32 Slot)
+{
+	if (!Pawn || !Pawn->HasActorBegunPlay()) return false;
+	const FName Tag(*FString::Printf(TEXT("Quarter%u"), Slot));
+	for (TActorIterator<APlayerStart> It(Pawn->GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == Tag) return FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()) < 30.;
+	}
+	return false;
+}
+
+class FSession final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	const bool bFFA;
+	const int32 Count;
+	const uint32 Victim;
+	const double Deadline = FPlatformTime::Seconds() + 120.;
+	int32 Step = 0;
+	uint64 DownAt = 0;
+	FVector Occupied = FVector::ZeroVector;
+	FString WinnerName;
+	TSet<uint32> SawDeath;
+
+	bool Agrees(UWorld* World, int32 Score, bool bAlive) const
+	{
+		auto* GS = World->GetGameState<ASearchDestroyGameState>();
+		if (!GS || GS->Mode != (bFFA ? EFieldMode::FreeForAll : EFieldMode::TeamDeathmatch) ||
+			GS->bPractice || GS->bProMod || GS->PlayerArray.Num() != Count) return false;
+		const auto View = GS->Snapshot();
+		if (View.Phase != ProMod::EMatchPhase::Live || View.OrangeScore ||
+			View.BlueScore != uint32(bFFA ? 0 : Score) || (bFFA && View.Kills[0] != uint32(Score))) return false;
+		for (const auto& Player : View.Players)
+		{
+			// A partial FFA roster fills slots 1, 6, 2 in that order.
+			const bool bPresent = !bFFA || Player.Id == 1 || Player.Id == 6 || Player.Id == 2;
+			if (Player.bAlive != (bPresent && (Player.Id != Victim || bAlive))) return false;
+		}
+		for (const APlayerState* Player : GS->PlayerArray)
+		{
+			const auto* PS = Cast<ASearchDestroyPlayerState>(Player);
+			if (!PS || !PS->Slot || PS->SelectedClass != 255 || PS->CanSelectClass(0) ||
+				PS->Kills != (PS->Slot == 1 ? Score : 0) || PS->Deaths != (PS->Slot == Victim ? Score : 0)) return false;
+		}
+		return true;
+	}
+
+public:
+	FSession(FAutomationTestBase& InTest, bool bIndividual)
+		: Test(InTest), bFFA(bIndividual), Count(bFFA ? 3 : 10), Victim(bFFA ? 2 : 6) {}
+
+	virtual bool Update() override
+	{
+		UWorld* Server = nullptr;
+		TMap<uint32, UWorld*> Clients;
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			auto* World = Context.World();
+			if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay() ||
+				!World->GetMapName().EndsWith(TEXT("Lvl_Crash"))) continue;
+			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+			if (World->GetNetMode() != NM_Client) continue;
+			auto* PC = World->GetFirstPlayerController();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->Slot && PC->IsLocalPlayerController()) Clients.Add(PS->Slot, World);
+		}
+		if (FPlatformTime::Seconds() > Deadline)
+		{
+			Test.AddError(FString::Printf(TEXT("Crash timeout at step %d, %d/%d clients, %d saw death"),
+				Step, Clients.Num(), Count, SawDeath.Num()));
+			return true;
+		}
+		if (!Server) return false;
+		if (Step == 4)
+		{
+			if (Clients.Num() != Count - 1 || Clients.Contains(1)) return false;
+			for (const auto& Client : Clients)
+			{
+				const auto* GS = Client.Value->GetGameState<ASearchDestroyGameState>();
+				if (!GS || GS->PlayerArray.Num() != Count - 1 || GS->FinalNames.IsEmpty()) return false;
+				Test.TestTrue(TEXT("FFA winner survives disconnect"), GS->Snapshot().WinnerId == 1 &&
+					GS->Snapshot().Kills[0] == 20 && GS->FinalNames[0] == WinnerName);
+			}
+			return true;
+		}
+		if (Clients.Num() != Count) return false;
+		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
+		if (!Test.TestNotNull(TEXT("Authoritative Crash mode"), Mode)) return true;
+		TMap<uint32, APawn*> Pawns;
+		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+		{
+			auto* PC = It->Get();
+			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PC->GetPawn()) Pawns.Add(PS->Slot, PC->GetPawn());
+		}
+		const uint64 Now = uint64(Server->GetTimeSeconds() * 1000.);
+		if (Step == 3)
+		{
+			const auto View = Server->GetGameState<ASearchDestroyGameState>()->Snapshot();
+			if (View.Phase != ProMod::EMatchPhase::MatchOver)
+			{
+				if (Pawns.Contains(Victim)) Mode->Eliminate(Pawns[Victim], Pawns[1]);
+				return false;
+			}
+			UGameplayStatics::SetGlobalTimeDilation(Server, 1.f);
+			Test.TestTrue(TEXT("First to twenty wins FFA"), View.WinnerId == 1 && View.Kills[0] == 20);
+			WinnerName = Pawns[1]->GetPlayerState()->GetPlayerName();
+			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
+			++Step;
+			return Test.HasAnyErrors();
+		}
+		if (Step == 1)
+		{
+			for (const auto& Client : Clients)
+			{
+				if (Agrees(Client.Value, 1, false)) SawDeath.Add(Client.Key);
+			}
+			if (!Pawns.Contains(Victim)) return false;
+			Test.TestTrue(TEXT("Three second respawn"), Now - DownAt >= 3000 && Now - DownAt < 4000);
+			Test.TestEqual(TEXT("All clients saw the scored elimination"), SawDeath.Num(), Count);
+			if (bFFA)
+			{
+				Test.TestTrue(TEXT("FFA avoids an occupied respawn"),
+					FVector::Dist2D(Pawns[Victim]->GetActorLocation(), Occupied) > 800.);
+			}
+			else Test.TestTrue(TEXT("Respawn at tagged start"), OnStart(Pawns[Victim], Victim));
+			Test.AddInfo(FString::Printf(TEXT("Crash respawn after %llu server ms"), Now - DownAt));
+			++Step;
+			return Test.HasAnyErrors();
+		}
+		const int32 Score = Step == 0 ? 0 : 1;
+		if (Pawns.Num() != Count || !Agrees(Server, Score, true)) return false;
+		for (const auto& Client : Clients)
+		{
+			if (!Client.Value->GetFirstPlayerController()->GetPawn() || !Agrees(Client.Value, Score, true)) return false;
+		}
+		if (Step == 2)
+		{
+			Test.AddInfo(FString::Printf(TEXT("Server and %d Crash clients agree on score and respawn"), Count));
+			if (bFFA)
+			{
+				UGameplayStatics::SetGlobalTimeDilation(Server, 3.f);
+				++Step;
+				return false;
+			}
+			return true;
+		}
+		Test.TestFalse(TEXT("No objective in a respawn mode"), bool(TActorIterator<AObjectiveCase>(Server)));
+		for (const auto& Client : Clients)
+		{
+			Test.TestFalse(TEXT("No objective on clients"), bool(TActorIterator<AObjectiveCase>(Client.Value)));
+		}
+		for (const auto& Player : Pawns)
+		{
+			if (!bFFA)
+			{
+				Test.TestTrue(FString::Printf(TEXT("Slot %u at its Crash start"), Player.Key), OnStart(Player.Value, Player.Key));
+			}
+			else for (const auto& Other : Pawns)
+			{
+				if (Player.Key == Other.Key) continue;
+				Test.TestTrue(TEXT("FFA players spawn apart"), FVector::Dist2D(Player.Value->GetActorLocation(),
+					Other.Value->GetActorLocation()) > 800.);
+			}
+		}
+		if (!Test.TestTrue(TEXT("Required seats"), Pawns.Contains(1) && Pawns.Contains(2) && Pawns.Contains(6))) return true;
+		Test.TestEqual(TEXT("Same column can fight only in FFA"), Mode->CanDamage(Pawns[1], Pawns[2]), bFFA);
+		Test.TestTrue(TEXT("Opposing columns can fight"), Mode->CanDamage(Pawns[1], Pawns[6]));
+		if (!bFFA)
+		{
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyCrashSpawns), false);
+			for (const auto& Player : Pawns) Query.AddIgnoredActor(Player.Value);
+			int32 Exposed = 0;
+			for (uint32 Blue = 1; Blue <= 5; ++Blue)
+			{
+				for (uint32 Orange = 6; Orange <= 10; ++Orange)
+				{
+					if (!Server->LineTraceTestByChannel(Pawns[Blue]->GetPawnViewLocation(),
+						Pawns[Orange]->GetPawnViewLocation(), ECC_Visibility, Query)) ++Exposed;
+				}
+			}
+			Test.AddInfo(FString::Printf(TEXT("Crash clear enemy spawn sight lines %d/25"), Exposed));
+			Test.TestEqual(TEXT("Opposing Crash starts have cover"), Exposed, 0);
+			Mode->Eliminate(Pawns[2], Pawns[1]);
+			Test.TestTrue(TEXT("Friendly kill rejected"), Agrees(Server, 0, true) && IsValid(Pawns[2]));
+		}
+		DownAt = Now;
+		Occupied = Pawns[Victim]->GetActorLocation();
+		Mode->Eliminate(Pawns[Victim], Pawns[1]);
+		if (bFFA) Test.TestTrue(TEXT("Occupy old start"), Pawns[1]->TeleportTo(Occupied, FRotator::ZeroRotator));
+		Test.TestTrue(TEXT("One scoring elimination"), Agrees(Server, 1, false));
+		++Step;
+		return Test.HasAnyErrors();
+	}
+};
+
+
+bool Start(FAutomationTestBase& Test, bool bFFA)
+{
+	if (!Test.TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash.Lvl_Crash");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	P.EditorPlaySettings->SetPlayNumberOfClients(bFFA ? 3 : 10);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(bFFA ? 17955 : 17954);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 480;
+	P.EditorPlaySettings->NewWindowHeight = 270;
+	P.AdditionalUrlOptions = bFFA ? TEXT("?ProModMode=DM") : TEXT("?ProModMode=TDM");
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, bFFA));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyCrashTDM, "CallOfProMod.SearchDestroy.CrashTDMPIE",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyCrashTDM::RunTest(const FString& Parameters)
+{
+	return SearchDestroyCrash::Start(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyCrashFFA, "CallOfProMod.SearchDestroy.CrashFFAPIE",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyCrashFFA::RunTest(const FString& Parameters)
+{
+	return SearchDestroyCrash::Start(*this, true);
+}
+
+#endif

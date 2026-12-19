@@ -1,0 +1,160 @@
+#include "Effects/Impacts/FieldImpactSubsystem.h"
+
+#include "Components/DecalComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "GameFramework/Pawn.h"
+#include "Materials/Material.h"
+
+namespace FieldImpacts
+{
+	// First tile of each family in T_FieldImpacts (4 x 4).
+	enum class EFinish { Stone = 0, Wood = 4, Metal = 7, Earth = 10, Other = 13 };
+
+	EFinish Finish(const FString& Name, const FString& Mesh)
+	{
+		if (Name.Contains(TEXT("wood")) || Name.Contains(TEXT("pine")) || Name.Contains(TEXT("bark")) ||
+			Name == TEXT("M_silt"))
+			return EFinish::Wood;
+		if (Name.Contains(TEXT("metal")) || Name.Contains(TEXT("steel")) || Name.Contains(TEXT("wire")) ||
+			Name.Contains(TEXT("rust")) || Name.Contains(TEXT("tinplate")) || Mesh.Contains(TEXT("SteelSkip")) ||
+			Name == TEXT("M_olive") || Name == TEXT("M_teal") || Name == TEXT("M_drumblue") || Name == TEXT("M_h_skin") ||
+			Name == TEXT("M_brasspaint") || Name == TEXT("M_mintpaint") || Name == TEXT("M_maroonpaint") ||
+			Name == TEXT("M_firpaint") || Name == TEXT("M_carbonised") || Name == TEXT("M_brightwork"))
+			return EFinish::Metal;
+		// The map kit calls its sand-coloured plaster M_sand. Loose soil is M_ground.
+		if (Name == TEXT("M_sand") && Mesh != TEXT("SM_Court")) return EFinish::Stone;
+		if (Name.Contains(TEXT("sand")) || Name.Contains(TEXT("ground")) ||
+			Name.Contains(TEXT("dirt")) || Name.Contains(TEXT("soil")) || Name.Contains(TEXT("earth")))
+			return EFinish::Earth;
+		if (Name.Contains(TEXT("stone")) || Name.Contains(TEXT("concrete")) || Name.Contains(TEXT("cement")) ||
+			Name.Contains(TEXT("brick")) || Name.Contains(TEXT("plaster")) || Name.Contains(TEXT("stucco")) ||
+			Name.Contains(TEXT("PrototypeGrid")) || Name == TEXT("M_chalk") ||
+			Name == TEXT("M_basalt") || Name == TEXT("M_asphalt"))
+			return EFinish::Stone;
+		return EFinish::Other;
+	}
+}
+
+bool UFieldImpactSubsystem::DoesSupportWorldType(EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UFieldImpactSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (GetWorld()->GetNetMode() != NM_DedicatedServer)
+	{
+		Material = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/ProMod/Weapons/Field/Impacts/M_FieldImpacts.M_FieldImpacts"));
+		// Prime the decal at world start. In PIE an unfinished shader draws an opaque fallback.
+		if (Material && FApp::CanEverRender())
+		{
+#if WITH_EDITOR
+			Material->EnsureIsComplete();
+#endif
+			Material->SetForceMipLevelsToBeResident(false, false, 15.f);
+		}
+	}
+}
+
+void UFieldImpactSubsystem::Deinitialize()
+{
+	for (const auto& Entry : Marks)
+	{
+		if (auto* Mark = Entry.Get()) Mark->DestroyComponent();
+	}
+	Marks.Reset();
+	Material = nullptr;
+	Super::Deinitialize();
+}
+
+void UFieldImpactSubsystem::Show(const FHitResult& Hit)
+{
+	if (!Hit.IsValidBlockingHit()) return;
+	auto* Mesh = Cast<UStaticMeshComponent>(Hit.GetComponent());
+	if (!IsValid(Mesh) || !Mesh->IsRegistered() || !Mesh->GetStaticMesh() ||
+		!Mesh->bReceivesDecals || !Mesh->IsVisible() || Mesh->bHiddenInGame || !Mesh->bRenderInMainPass) return;
+	auto* Owner = Mesh->GetOwner();
+	if (!IsValid(Owner) || Owner->IsHidden() || Owner->IsA<APawn>() || Owner->ActorHasTag(TEXT("FieldTarget")) ||
+		Owner->FindComponentByClass<UFieldHealthComponent>()) return;
+	UWorld* World = Mesh->GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer || World->bIsTearingDown) return;
+	auto* Layer = World->GetSubsystem<UFieldImpactSubsystem>();
+	if (!Layer || !Layer->Material) return;
+
+	// Simple boxes stop bullets. Only decorate a nearby triangle of that same object.
+	// Start at the original eye so we cannot select the back of a hollow prop.
+	constexpr double Tolerance = 24.;
+	const FVector Direction = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
+	if (Direction.IsNearlyZero() || Direction.ContainsNaN()) return;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldImpactSurface), true);
+	Query.bReturnFaceIndex = true;
+	FHitResult Surface;
+	// Chaos component traces use an overlap filter. Only the original world hit
+	// must be blocking, the second result supplies geometry alone.
+	if (!Mesh->LineTraceComponent(Surface, Hit.TraceStart, Hit.ImpactPoint + Direction * Tolerance, Query) ||
+		Surface.bStartPenetrating || Surface.GetComponent() != Mesh || Surface.FaceIndex == INDEX_NONE ||
+		(Hit.Item != INDEX_NONE && Surface.Item != Hit.Item) ||
+		FVector::DistSquared(Surface.ImpactPoint, Hit.ImpactPoint) > FMath::Square(Tolerance) ||
+		FVector::DotProduct(Surface.ImpactNormal, Direction) >= -.05) return;
+	Layer->Place(Surface);
+}
+
+void UFieldImpactSubsystem::Place(const FHitResult& Surface)
+{
+	using namespace FieldImpacts;
+	auto* Mesh = CastChecked<UStaticMeshComponent>(Surface.GetComponent());
+	int32 Section = INDEX_NONE;
+	const auto* Face = Mesh->GetMaterialFromCollisionFaceIndex(Surface.FaceIndex, Section);
+	if (!Face && Mesh->GetNumMaterials() == 1) Face = Mesh->GetMaterial(0);
+	if (Face && Face->GetMaterial() && Face->GetMaterial()->bIsSky) return;
+	const EFinish Kind = Finish(GetNameSafe(Face), Mesh->GetStaticMesh()->GetName());
+	const FVector Point = Surface.ImpactPoint;
+	const FVector Axis = -Surface.ImpactNormal;
+
+	// Ordered weak entries tolerate lifespan expiry and destruction of the entire prop.
+	Marks.RemoveAll([&](const auto& Entry)
+	{
+		auto* Old = Entry.Get();
+		if (!Old) return true;
+		if (Old->GetAttachParent() != Mesh || !Old->GetComponentLocation().Equals(Point, .6) ||
+			FVector::DotProduct(Old->GetForwardVector(), Axis) < .99) return false;
+		Old->DestroyComponent();
+		return true;
+	});
+	if (Marks.Num() >= MaxMarks)
+	{
+		Marks[0]->DestroyComponent();
+		Marks.RemoveAt(0, 1, EAllowShrinking::No);
+	}
+
+	// Keep visual variation independent of simulation RNG. DecalColor.rg selects an
+	// atlas tile without a separate material instance per shot.
+	FRandomStream Random(GetTypeHash(FIntVector(Point * 10.)));
+	const int32 Tile = int32(Kind) + Random.RandRange(0, Kind == EFinish::Stone ? 3 : 2);
+	const float Radius = Random.FRandRange(5.3f, 6.4f) *
+		(Kind == EFinish::Metal ? .77f : Kind == EFinish::Earth ? 1.18f : 1.f);
+	FRotator Rotation = Axis.Rotation();
+	// Local decal U runs along Z at zero roll. Keep the crate splits close to the planks.
+	Rotation.Roll = Kind == EFinish::Wood && Mesh->GetStaticMesh()->GetFName() == TEXT("SM_PineCrate") ?
+		Random.FRandRange(-6.f, 6.f) : Random.FRandRange(0.f, 360.f);
+	auto* Mark = NewObject<UDecalComponent>(Mesh->GetOwner(), NAME_None, RF_Transient);
+	Mark->SetDecalMaterial(Material);
+	Mark->DecalColor = FLinearColor((Tile % 4) * .25f, (Tile / 4) * .25f, 0.f);
+	Mark->DecalSize = FVector(.24, Radius, Radius);
+	Mark->FadeScreenSize = .001f;
+	Mark->bDestroyOwnerAfterFade = false;
+	Mark->FadeInStartDelay = .035f;
+	Mark->FadeInDuration = .055f;
+	Mark->FadeStartDelay = 14.f;
+	Mark->FadeDuration = 3.f;
+	Mark->SetAbsolute(false, false, true);
+	Mark->SetupAttachment(Mesh);
+	Mark->SetWorldLocationAndRotation(Point, Rotation);
+	Mark->RegisterComponent();
+	Marks.Add(Mark);
+}

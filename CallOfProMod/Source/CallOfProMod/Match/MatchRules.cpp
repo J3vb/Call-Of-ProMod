@@ -39,13 +39,23 @@ bool FMatchRules::AddPlayer(std::uint32_t Id, ETeam Team)
 	return true;
 }
 
-bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs)
+bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::uint16_t ActiveSlots)
 {
 	if ((State.Phase != EMatchPhase::Waiting && State.Phase != EMatchPhase::RoundOver)
 		|| NextRound != State.Round + 1 || NowMs < LastTimeMs || FindPlayer(0))
 	{
 		return false;
 	}
+
+	bool Blue = false, Orange = false;
+	for (unsigned Index = 0; Index < State.Players.size(); ++Index)
+	{
+		if (ActiveSlots & (1u << Index))
+		{
+			(State.Players[Index].Team == ETeam::Blue ? Blue : Orange) = true;
+		}
+	}
+	if (!Blue || !Orange || (ActiveSlots & ~AllSlots)) return false;
 
 	LastTimeMs = NowMs;
 	State.Phase = EMatchPhase::Live;
@@ -54,9 +64,11 @@ bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs)
 	State.Attackers = NextRound <= RoundsPerHalf ? ETeam::Blue : ETeam::Orange;
 	State.Winner = ETeam::Unassigned;
 	State.Result = ERoundResult::Pending;
-	for (auto& Player : State.Players)
+	for (unsigned Index = 0; Index < State.Players.size(); ++Index)
 	{
-		Player.bAlive = true;
+		auto& Player = State.Players[Index];
+		Player.bAlive = (ActiveSlots & (1u << Index)) != 0;
+		if (!State.CarrierId && Player.bAlive && Player.Team == State.Attackers) State.CarrierId = Player.Id;
 	}
 	return true;
 }
@@ -96,28 +108,68 @@ FPlayerSnapshot* FMatchRules::LivingPlayerAt(std::uint32_t Round, std::uint32_t 
 	return Player && Player->bAlive ? Player : nullptr;
 }
 
-bool FMatchRules::Plant(std::uint32_t Round, std::uint32_t Id, ESite Site, std::uint64_t NowMs)
+bool FMatchRules::Pickup(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs)
 {
 	const auto* Player = LivingPlayerAt(Round, Id, NowMs);
-	if (!Player || Player->Team != State.Attackers || State.Phase != EMatchPhase::Live
-		|| (Site != ESite::A && Site != ESite::B))
+	if (!Player || Player->Team != State.Attackers || State.Phase != EMatchPhase::Live || State.CarrierId)
 	{
 		return false;
 	}
-	State.Phase = EMatchPhase::Planted;
-	State.ActiveSite = Site;
-	State.RemainingMs = PlantedMs;
+	State.CarrierId = Id;
 	return true;
 }
 
-bool FMatchRules::Defuse(std::uint32_t Round, std::uint32_t Id, ESite Site, std::uint64_t NowMs)
+bool FMatchRules::Drop(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs)
+{
+	if (!LivingPlayerAt(Round, Id, NowMs) || State.CarrierId != Id) return false;
+	ClearHold();
+	State.CarrierId = 0;
+	return true;
+}
+
+void FMatchRules::ClearHold()
+{
+	State.HolderId = 0;
+	State.HoldStartMs = 0;
+	State.HoldSite = ESite::Inactive;
+}
+
+bool FMatchRules::Cancel(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs)
+{
+	if (!LivingPlayerAt(Round, Id, NowMs) || State.HolderId != Id) return false;
+	ClearHold();
+	return true;
+}
+
+bool FMatchRules::Hold(std::uint32_t Round, std::uint32_t Id, ESite Site, std::uint64_t NowMs)
 {
 	const auto* Player = LivingPlayerAt(Round, Id, NowMs);
-	if (!Player || Player->Team != Defenders() || State.Phase != EMatchPhase::Planted || Site != State.ActiveSite)
+	const bool Planting = State.Phase == EMatchPhase::Live;
+	if (!Player || (Site != ESite::A && Site != ESite::B)
+		|| (Planting ? Id != State.CarrierId : Player->Team != Defenders() || Site != State.ActiveSite))
 	{
 		return false;
 	}
-	FinishRound(Defenders(), ERoundResult::Defused);
+	if (!State.HolderId)
+	{
+		State.HolderId = Id;
+		State.HoldSite = Site;
+		State.HoldStartMs = NowMs;
+	}
+	if (State.HolderId != Id || State.HoldSite != Site) return false;
+	if (NowMs - State.HoldStartMs < (Planting ? PlantMs : DefuseMs)) return true;
+	ClearHold();
+	if (Planting)
+	{
+		State.CarrierId = 0;
+		State.Phase = EMatchPhase::Planted;
+		State.ActiveSite = Site;
+		State.RemainingMs = PlantedMs;
+	}
+	else
+	{
+		FinishRound(Defenders(), ERoundResult::Defused);
+	}
 	return true;
 }
 
@@ -129,6 +181,8 @@ bool FMatchRules::Eliminate(std::uint32_t Round, std::uint32_t Id, std::uint64_t
 		return false;
 	}
 	Player->bAlive = false;
+	if (State.CarrierId == Id) State.CarrierId = 0;
+	if (State.HolderId == Id) ClearHold();
 
 	// An armed objective survives the last attacker.
 	if (State.Phase == EMatchPhase::Planted && Player->Team == State.Attackers)
@@ -154,5 +208,7 @@ void FMatchRules::FinishRound(ETeam Winner, ERoundResult Result)
 	State.Result = Result;
 	State.RemainingMs = 0;
 	State.ActiveSite = ESite::Inactive;
+	State.CarrierId = 0;
+	ClearHold();
 }
 }
