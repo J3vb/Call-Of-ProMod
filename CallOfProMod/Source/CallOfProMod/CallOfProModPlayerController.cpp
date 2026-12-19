@@ -23,14 +23,23 @@ ACallOfProModPlayerController::ACallOfProModPlayerController()
 
 bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	FInputKeyEventArgs Routed = Params;
 	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
 	{
-		if (Display->HandleInput(Params))
+		// Route both edges through the same map before HUD, equipment and Enhanced Input.
+		// Menu navigation and binding capture always receive the actual physical button.
+		if (Display->GetPage() == ProMod::EFrontPage::Play &&
+			Params.Event != IE_Axis && !Params.IsGamepad() && !Params.bIsTouchEvent)
+		{
+			if (!Display->GetDesktopControls().Route(Routed.Key)) return true;
+			if (Routed.Event == IE_DoubleClick) Routed.Event = IE_Pressed;
+		}
+		if (Display->HandleInput(Routed))
 		{
 			return true;
 		}
 	}
-	return Super::InputKey(Params);
+	return Super::InputKey(Routed);
 }
 
 void ACallOfProModPlayerController::FlushPressedKeys()
@@ -39,6 +48,7 @@ void ACallOfProModPlayerController::FlushPressedKeys()
 	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
 	{
 		Display->ReleaseBoard();
+		Display->CancelSettingInput();
 	}
 	if (ACallOfProModCharacter* ControlledPawn = Cast<ACallOfProModCharacter>(GetPawn()))
 	{

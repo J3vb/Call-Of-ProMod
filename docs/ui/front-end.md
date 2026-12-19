@@ -20,10 +20,21 @@ Esc ends Play in Editor using the editor shortcut. In a standalone game it opens
 - **Server Browser** opens offline. Choose **Refresh LAN** to search for compatible hosts or **Host LAN Game** to start a listen server for up to ten players on the practice map. **Direct Connect** accepts a numerical IPv4 address with an optional port, such as `127.0.0.1:7777`. Use the browser again to leave a server or stop hosting.
 - **Loadout** sets the primary to rifle or launcher and chooses which slot to equip on play. Switch slots in practice using the keys above. These first-person models and poses are local to the player. They have no firing, damage or replicated equipment state.
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
-- **Settings** includes HUD scale, crosshair, menu rain and **Controls**. Scale affects the scoreboard and competitive HUD. The crosshair can be off, a dot or a cross. Menu rain controls the animated streaks.
+- **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The crosshair can be off, a dot or a cross. Menu rain controls the animated streaks.
 - **Quit Game** defaults to **Cancel**. Confirming ends the current play session in the editor and exits a standalone game.
 
 While editing an address or callsign, press Enter to confirm, Backspace to erase or right-click to cancel. On a controller use D-pad Up / Down to cycle characters, Right to append and Left to delete. Confirm and cancel use the usual face buttons. Interactive sessions store the loadout, profile and settings in the local GameUserSettings file. Automation runs use defaults and skip writes.
+
+## Personal settings
+
+The keys above are defaults. Select **Settings** on the title screen or open the menu during play. Use Up and Down or the mouse wheel to select a row. Change values with Left and Right or the on-screen arrows. Backspace and right click go back. Menu navigation and controller buttons stay fixed.
+
+- **Key Bindings** lists 19 gameplay actions. Click an action or press Enter, then press the desired keyboard key or mouse button. An occupied button swaps the two actions. Backspace cancels capture. Reset Bindings asks for confirmation. The wheel, system shortcuts and reserved keys are unavailable. Escape always opens the menu in standalone play. The default practice mode only previews equipment. Fire, reload and outfit bindings are stored for modes that implement those actions.
+- **Mouse** adjusts normal look speed (5–400%), the aiming multiplier (5–200%) and vertical inversion. Drag the sliders or use the arrows. Both percentages default to 100%. For example, 150% sensitivity with a 50% multiplier gives 75% of the original turn angle while the aim button is held. Reset Mouse leaves key bindings intact.
+- **Graphics** offers Low, Medium, High and Epic presets. A per-group override can result in Custom. Render scale, frame limit and V-Sync are independent. Borderless uses the desktop resolution. Launch the standalone game to use **Apply Changes**. When changing resolution or display mode, select **Keep** within 15 seconds or the previous display returns. Back discards the draft. The editor and automated tests only preview choices.
+- **Master Volume** adjusts game audio from 0 to 100%. Mouse, key, audio and HUD changes are stored locally in GameUserSettings.ini. Changing these preferences does not change project assets.
+
+To check input and persistence, run `CallOfProMod.UI.Settings` from the default level. For menu captures add `-SettingsScreens` to a rendering editor session. Images appear under `Saved/Options`. The test writes a separate temporary control profile.
 
 ### LAN playtest
 

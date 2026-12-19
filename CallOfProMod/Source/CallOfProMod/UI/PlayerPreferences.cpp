@@ -43,6 +43,9 @@ void FPlayerPreferences::Load()
 	ReadIndex(TEXT("HudScale"), ScaleIndex, 2);
 	ReadIndex(TEXT("Crosshair"), Crosshair, 2);
 	GConfig->GetBool(ProfileSection, TEXT("MenuRain"), bRain, GGameUserSettingsIni);
+	GConfig->GetInt(ProfileSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
+	Volume = FMath::Clamp(Volume, 0, 100);
+	Desktop.Load(GGameUserSettingsIni);
 }
 
 void FPlayerPreferences::Save() const
@@ -55,6 +58,8 @@ void FPlayerPreferences::Save() const
 	GConfig->SetInt(ProfileSection, TEXT("HudScale"), ScaleIndex, GGameUserSettingsIni);
 	GConfig->SetInt(ProfileSection, TEXT("Crosshair"), Crosshair, GGameUserSettingsIni);
 	GConfig->SetBool(ProfileSection, TEXT("MenuRain"), bRain, GGameUserSettingsIni);
+	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
+	Desktop.Save(GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 }
