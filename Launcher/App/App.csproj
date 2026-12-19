@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>CallOfProMod.Launcher</AssemblyName>
+    <RootNamespace>ProMod.Launcher</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Resource Include="../../CallOfProMod/Resources/FrontEnd/Lockyard.png" Link="Art/Lockyard.png"
+              Expected="f134055c3d2df705670b3d84a4b08f1e693ebd6b4a6684c13495e56f2824de2a" />
+    <Resource Include="../../CallOfProMod/Resources/FrontEnd/Wordmark.png" Link="Art/Wordmark.png"
+              Expected="099095dcc61c3c4cbe4f5f768608a5825eee758a086ce7f0e2c1cd616fb0b404" />
+    <EmbeddedResource Condition="'$(PublisherKey)' != ''" Include="$(PublisherKey)" LogicalName="Publisher.der" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="CheckArtwork" BeforeTargets="PrepareForBuild">
+    <GetFileHash Files="@(Resource)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="ArtHash" />
+    </GetFileHash>
+    <Error Condition="'%(ArtHash.Expected)' != '' And '%(ArtHash.FileHash)' != '%(ArtHash.Expected)'"
+           Text="Launcher artwork differs from the original. Check the LFS files with git lfs pull --include=CallOfProMod/Resources/FrontEnd/Lockyard.png,CallOfProMod/Resources/FrontEnd/Wordmark.png" />
+  </Target>
+  <Target Name="RuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <Notice Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*">
+        <Pack>%(ResolvedRuntimePack.Identity)</Pack>
+      </Notice>
+    </ItemGroup>
+    <Copy SourceFiles="@(Notice)" DestinationFolder="$(PublishDir)notices/%(Notice.Pack)" />
+  </Target>
+</Project>
