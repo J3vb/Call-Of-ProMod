@@ -132,6 +132,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	using namespace ProMod;
 	const auto View = State.Snapshot();
 	auto Roster = MakeHudInput(View);
+	if (State.IsBetweenRounds()) Roster.Phase = EHudPhase::Waiting;
 	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const uint32 LocalId = Local ? Local->Slot : 0;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
@@ -153,14 +154,24 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		auto& Row = Players[I];
 		const auto* Player = Owners[I];
 		if (bDuel && I % HudSlotsPerSide) continue;
-		if (!Player && !State.bPractice) continue;
+		const bool bFinal = bFree && State.FinalNames.IsValidIndex(I) && State.FinalDeaths.IsValidIndex(I) &&
+			State.FinalDeaths[I] != INDEX_NONE;
+		if (!Player && !State.bPractice && !bFinal) continue;
 		Row = I < HudSlotsPerSide ? Roster.Blue.Slots[I] : Roster.Orange.Slots[I - HudSlotsPerSide];
+		if (bFinal)
+		{
+			Row.Name = TCHAR_TO_UTF8(*State.FinalNames[I]);
+			Row.Kills = View.Kills[I];
+			Row.Deaths = State.FinalDeaths[I];
+			continue;
+		}
 		if (!Player)
 		{
 			Row.Name = "TEST SLOT " + TwoDigits(I + 1);
 			continue;
 		}
 		Row.Name = TCHAR_TO_UTF8(*Player->GetPlayerName());
+		Row.bReady = Player->bReadyForSpawn;
 		Row.Kills = bFree ? int32(View.Kills[I]) : Player->Kills;
 		Row.Deaths = Player->Deaths;
 		if (Player->GetPingInMilliseconds() > 0) Row.Ping = FMath::RoundToInt(Player->GetPingInMilliseconds());
@@ -187,7 +198,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	else if (bFree) Model.Mode = EHudMode::FreeForAll;
 	else if (State.Mode == EFieldMode::TeamDeathmatch) Model.Mode = EHudMode::TeamDeathmatch;
 
-	if (View.Phase == EMatchPhase::Waiting)
+	if (Roster.Phase == EHudPhase::Waiting)
 	{
 		Model.Announcement = std::string(Model.Title()) + "    /    " + std::to_string(Ready) +
 			(bFree ? " READY   /   MIN 2" : bDuel || State.bPractice ? " / 2 READY" : " / 10 READY");
@@ -197,7 +208,9 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		if (bFree && View.WinnerId && View.WinnerId <= Slots)
 		{
 			const auto* Winner = Owners[View.WinnerId - 1];
-			Model.Objective = HudName(Winner ? TCHAR_TO_UTF8(*Winner->GetPlayerName()) : "", View.WinnerId) + " WINS";
+			const FString Name = State.FinalNames.IsValidIndex(View.WinnerId - 1) ?
+				State.FinalNames[View.WinnerId - 1] : Winner ? Winner->GetPlayerName() : FString();
+			Model.Objective = HudName(TCHAR_TO_UTF8(*Name), View.WinnerId) + " WINS";
 		}
 		switch (View.Result)
 		{

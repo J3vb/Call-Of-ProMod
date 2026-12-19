@@ -8,6 +8,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameMapsSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -86,6 +88,17 @@ public:
 				Clients[PS->Slot == 1 ? 0 : 1] = World;
 			}
 		}
+		if (Step == 4)
+		{
+			if (!Server || !Clients[0] || Clients[1]) return false;
+			const auto* Lobby = Clients[0]->GetGameState<ASearchDestroyGameState>();
+			if (!Lobby || Lobby->PlayerArray.Num() != 1 || Lobby->Snapshot().Phase != ProMod::EMatchPhase::Waiting) return false;
+			const auto* Remaining = Clients[0]->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+			if (Remaining->Kills != 0) return false;
+			Test.TestTrue(TEXT("A replacement starts a fresh duel"),
+				Lobby->Snapshot().BlueScore == 0 && Lobby->Snapshot().OrangeScore == 0 && Remaining->Deaths == 0);
+			return true;
+		}
 		if (!Server || !Clients[0] || !Clients[1]) return false;
 		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
 		if (!Test.TestNotNull(TEXT("Authoritative duel mode"), Mode)) return true;
@@ -144,7 +157,9 @@ public:
 			}
 			Test.TestTrue(TEXT("Unexpected pawn loss still requires the full respawn delay"),
 				Now - DownAt >= 3000 && View.BlueScore == 1 && View.OrangeScore == 0);
-			return true;
+			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
+			++Step;
+			return Test.HasAnyErrors();
 		}
 		for (auto* Client : Clients)
 		{

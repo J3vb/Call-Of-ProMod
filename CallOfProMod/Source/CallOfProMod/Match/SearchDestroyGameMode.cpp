@@ -263,6 +263,45 @@ void ASearchDestroyGameMode::StartIfReady()
 	for (int32 I = 0; I < Capacity; ++I) SpawnSlot(I);
 }
 
+FTransform ASearchDestroyGameMode::FreeSpawn(int32 Index) const
+{
+	// Crash's ten tagged starts form two tight team groups. Also consider the
+	// two tested objective approaches to spread individual players out.
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(FreeSpawn), false);
+	for (const auto& Seat : Seats)
+	{
+		if (Seat.IsValid() && Seat->GetPawn()) Query.AddIgnoredActor(Seat->GetPawn());
+	}
+	FTransform Best = Starts[Index];
+	double BestScore = -1.;
+	const auto Consider = [&](const FTransform& Candidate)
+	{
+		const FVector Center = Candidate.GetLocation();
+		if (GetWorld()->OverlapBlockingTestByChannel(Center, FQuat::Identity, ECC_Pawn,
+			FCollisionShape::MakeCapsule(48.f, 98.f))) return;
+		double Clearance = 10000.;
+		int32 Exposed = 0;
+		for (const auto& Seat : Seats)
+		{
+			const APawn* Other = Seat.IsValid() ? Seat->GetPawn().Get() : nullptr;
+			if (!Other) continue;
+			Clearance = FMath::Min(Clearance, FVector::Dist2D(Center, Other->GetActorLocation()));
+			if (!GetWorld()->LineTraceTestByChannel(Other->GetPawnViewLocation(), Center + FVector(0,0,60),
+				ECC_Visibility, Query)) ++Exposed;
+		}
+		const double Score = Clearance / (1. + Exposed);
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Candidate;
+		}
+	};
+	for (int32 I = 0; I < Capacity; ++I) Consider(Starts[(Index + I) % Capacity]);
+	Consider(FTransform(FRotator::ZeroRotator, State()->SiteA + FVector(-120,0,105)));
+	Consider(FTransform(FRotator(0,90,0), State()->SiteB + FVector(0,-135,105)));
+	return Best;
+}
+
 void ASearchDestroyGameMode::SpawnSlot(int32 Index)
 {
 	auto* PC = Seats[Index].Get();
@@ -271,7 +310,7 @@ void ASearchDestroyGameMode::SpawnSlot(int32 Index)
 	if (!PS || !PS->bReadyForSpawn) return;
 	const bool bSwap = bObjectiveMode && Current().Attackers == ETeam::Orange;
 	const int32 Start = bSwap ? (Index + PlayersPerTeam) % Capacity : Index;
-	RestartPlayerAtTransform(PC, Starts[Start]);
+	RestartPlayerAtTransform(PC, State()->Mode == EFieldMode::FreeForAll ? FreeSpawn(Index) : Starts[Start]);
 	if (PC->GetPawn())
 	{
 		Spawned[Index] = true;
@@ -340,7 +379,7 @@ void ASearchDestroyGameMode::Publish()
 	}
 	if (View.Phase == EMatchPhase::RoundOver && !NextRoundAt)
 	{
-		NextRoundAt = GetWorld()->GetTimeSeconds() + 5.;
+		NextRoundAt = GetWorld()->GetTimeSeconds() + ASearchDestroyGameState::IntermissionSeconds;
 	}
 }
 
@@ -413,8 +452,8 @@ void ASearchDestroyGameMode::DropAt(const APawn* Pawn)
 	}
 	else
 	{
-		const int32 Start = Current().Attackers == ETeam::Blue ? 0 : PlayersPerTeam;
-		CaseFloor = Starts[Start].GetLocation() - FVector(0,0,105);
+		// Slots swap sides at half time. The physical attacking end stays fixed.
+		CaseFloor = Starts[0].GetLocation() - FVector(0,0,105);
 	}
 }
 

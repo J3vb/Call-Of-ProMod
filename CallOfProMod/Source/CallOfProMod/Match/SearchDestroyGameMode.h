@@ -54,6 +54,7 @@ private:
 	void StartIfReady();
 	void BuildLayout();
 	void SpawnSlot(int32 Index);
+	FTransform FreeSpawn(int32 Index) const;
 	void UpdateHold(uint64 Now);
 	void DropAt(const APawn* Pawn);
 	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer);

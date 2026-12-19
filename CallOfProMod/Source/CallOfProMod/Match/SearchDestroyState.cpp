@@ -31,6 +31,8 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, Status);
 	DOREPLIFETIME(ASearchDestroyGameState, SiteA);
 	DOREPLIFETIME(ASearchDestroyGameState, SiteB);
+	DOREPLIFETIME(ASearchDestroyGameState, FinalNames);
+	DOREPLIFETIME(ASearchDestroyGameState, FinalDeaths);
 	DOREPLIFETIME(ASearchDestroyGameState, bPractice);
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
@@ -43,7 +45,8 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	// Derive the new deadline only on phase changes. Replication stays idle between events.
 	if (Status.Phase != uint8(View.Phase) || Status.Round != View.Round)
 	{
-		Status.Deadline = GetServerWorldTimeSeconds() + View.RemainingMs * .001;
+		Status.Deadline = GetServerWorldTimeSeconds() +
+			(View.Phase == EMatchPhase::RoundOver ? IntermissionSeconds : View.RemainingMs * .001);
 	}
 	Status.Round = uint8(View.Round);
 	Status.Phase = uint8(View.Phase);
@@ -54,6 +57,18 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	{
 		Status.Kills.Reset();
 		for (auto Score : View.Kills) Status.Kills.Add(uint8(Score));
+		if (View.Phase == EMatchPhase::MatchOver && FinalNames.IsEmpty())
+		{
+			FinalNames.SetNum(2 * PlayersPerTeam);
+			FinalDeaths.Init(INDEX_NONE, FinalNames.Num());
+			for (const APlayerState* Other : PlayerArray)
+			{
+				const auto* Player = Cast<ASearchDestroyPlayerState>(Other);
+				if (!Player || !Player->Slot) continue;
+				FinalNames[Player->Slot - 1] = Player->GetPlayerName();
+				FinalDeaths[Player->Slot - 1] = Player->Deaths;
+			}
+		}
 	}
 	Status.Result = uint8(View.Result);
 	Status.Attackers = uint8(View.Attackers);
@@ -68,6 +83,11 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	CaseLocation = bDropped || View.Phase == EMatchPhase::Planted ? CaseFloor : FVector::ZeroVector;
 	UpdateCasePresentation();
 	ForceNetUpdate();
+}
+
+bool ASearchDestroyGameState::IsBetweenRounds() const
+{
+	return EMatchPhase(Status.Phase) == EMatchPhase::RoundOver && GetServerWorldTimeSeconds() >= Status.Deadline;
 }
 
 FMatchSnapshot ASearchDestroyGameState::Snapshot() const

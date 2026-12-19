@@ -40,6 +40,8 @@ public:
 	ASearchDestroyGameState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	ProMod::FMatchSnapshot Snapshot() const;
+	static constexpr double IntermissionSeconds = 5.;
+	bool IsBetweenRounds() const;
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
 	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
 
@@ -48,6 +50,9 @@ public:
 	UPROPERTY(Replicated) EFieldMode Mode = EFieldMode::SearchDestroy;
 	UPROPERTY(Replicated) FVector SiteA = FVector::ZeroVector;
 	UPROPERTY(Replicated) FVector SiteB = FVector::ZeroVector;
+	// Freeze individual standings when players can still leave the final board.
+	UPROPERTY(Replicated) TArray<FString> FinalNames;
+	UPROPERTY(Replicated) TArray<int32> FinalDeaths;
 	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) bool bDropped = false;
 	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) FVector CaseLocation = FVector::ZeroVector;
 

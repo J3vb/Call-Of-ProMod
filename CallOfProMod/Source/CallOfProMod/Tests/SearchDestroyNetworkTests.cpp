@@ -58,17 +58,32 @@ public:
 			return true;
 		}
 		if (!Server || Server->GetTimeSeconds() < Next) return false;
-		if (Step == 14)
+		if (Step >= 14)
 		{
 			auto* GS = Server->GetGameState<ASearchDestroyGameState>();
 			if (Connected != 9 || !GS || GS->PlayerArray.Num() != 9 || !Clients[2]) return false;
 			const auto* Remote = Clients[2]->GetWorld()->GetGameState<ASearchDestroyGameState>();
+			if (Step == 15)
+			{
+				if (!GS->IsBetweenRounds() || !Remote->IsBetweenRounds()) return false;
+				Test.TestTrue(TEXT("Nine ready players cannot start the next round"),
+					Remote->Snapshot().Round == 2 && Remote->Snapshot().OrangeScore == 2);
+				return true;
+			}
 			if (!Remote->bDropped) return false;
 			Test.TestTrue(TEXT("Disconnect drops at the carrier and removes its life"),
 				GS->bDropped && FVector::Dist2D(GS->CaseLocation, GS->SiteA + FVector(-120,0,0)) < 10. &&
 				!GS->Snapshot().Players[0].bAlive && Remote->CaseLocation.Equals(GS->CaseLocation, 1.));
 			Test.AddInfo(TEXT("Carrier left the server. Nine connected clients remain and slot two sees the drop."));
-			return true;
+			auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
+			for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+			{
+				auto* PC = It->Get();
+				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+				if (PS && PS->IsBlue()) Mode->Eliminate(PC->GetPawn(), nullptr);
+			}
+			++Step;
+			return Test.HasAnyErrors();
 		}
 		if (Connected < 10) return false;
 		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)

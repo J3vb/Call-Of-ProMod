@@ -8,6 +8,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameMapsSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -36,6 +38,8 @@ class FSession final : public IAutomationLatentCommand
 	const double Deadline = FPlatformTime::Seconds() + 120.;
 	int32 Step = 0;
 	uint64 DownAt = 0;
+	FVector Occupied = FVector::ZeroVector;
+	FString WinnerName;
 	TSet<uint32> SawDeath;
 
 	bool Agrees(UWorld* World, int32 Score, bool bAlive) const
@@ -86,7 +90,20 @@ public:
 				Step, Clients.Num(), Count, SawDeath.Num()));
 			return true;
 		}
-		if (!Server || Clients.Num() != Count) return false;
+		if (!Server) return false;
+		if (Step == 4)
+		{
+			if (Clients.Num() != Count - 1 || Clients.Contains(1)) return false;
+			for (const auto& Client : Clients)
+			{
+				const auto* GS = Client.Value->GetGameState<ASearchDestroyGameState>();
+				if (!GS || GS->PlayerArray.Num() != Count - 1 || GS->FinalNames.IsEmpty()) return false;
+				Test.TestTrue(TEXT("FFA winner survives disconnect"), GS->Snapshot().WinnerId == 1 &&
+					GS->Snapshot().Kills[0] == 20 && GS->FinalNames[0] == WinnerName);
+			}
+			return true;
+		}
+		if (Clients.Num() != Count) return false;
 		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
 		if (!Test.TestNotNull(TEXT("Authoritative Crash mode"), Mode)) return true;
 		TMap<uint32, APawn*> Pawns;
@@ -97,6 +114,21 @@ public:
 			if (PS && PC->GetPawn()) Pawns.Add(PS->Slot, PC->GetPawn());
 		}
 		const uint64 Now = uint64(Server->GetTimeSeconds() * 1000.);
+		if (Step == 3)
+		{
+			const auto View = Server->GetGameState<ASearchDestroyGameState>()->Snapshot();
+			if (View.Phase != ProMod::EMatchPhase::MatchOver)
+			{
+				if (Pawns.Contains(Victim)) Mode->Eliminate(Pawns[Victim], Pawns[1]);
+				return false;
+			}
+			UGameplayStatics::SetGlobalTimeDilation(Server, 1.f);
+			Test.TestTrue(TEXT("First to twenty wins FFA"), View.WinnerId == 1 && View.Kills[0] == 20);
+			WinnerName = Pawns[1]->GetPlayerState()->GetPlayerName();
+			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
+			++Step;
+			return Test.HasAnyErrors();
+		}
 		if (Step == 1)
 		{
 			for (const auto& Client : Clients)
@@ -106,7 +138,12 @@ public:
 			if (!Pawns.Contains(Victim)) return false;
 			Test.TestTrue(TEXT("Three second respawn"), Now - DownAt >= 3000 && Now - DownAt < 4000);
 			Test.TestEqual(TEXT("All clients saw the scored elimination"), SawDeath.Num(), Count);
-			Test.TestTrue(TEXT("Respawn at tagged start"), OnStart(Pawns[Victim], Victim));
+			if (bFFA)
+			{
+				Test.TestTrue(TEXT("FFA avoids an occupied respawn"),
+					FVector::Dist2D(Pawns[Victim]->GetActorLocation(), Occupied) > 800.);
+			}
+			else Test.TestTrue(TEXT("Respawn at tagged start"), OnStart(Pawns[Victim], Victim));
 			Test.AddInfo(FString::Printf(TEXT("Crash respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
@@ -120,11 +157,26 @@ public:
 		if (Step == 2)
 		{
 			Test.AddInfo(FString::Printf(TEXT("Server and %d Crash clients agree on score and respawn"), Count));
+			if (bFFA)
+			{
+				UGameplayStatics::SetGlobalTimeDilation(Server, 3.f);
+				++Step;
+				return false;
+			}
 			return true;
 		}
 		for (const auto& Player : Pawns)
 		{
-			Test.TestTrue(FString::Printf(TEXT("Slot %u at its Crash start"), Player.Key), OnStart(Player.Value, Player.Key));
+			if (!bFFA)
+			{
+				Test.TestTrue(FString::Printf(TEXT("Slot %u at its Crash start"), Player.Key), OnStart(Player.Value, Player.Key));
+			}
+			else for (const auto& Other : Pawns)
+			{
+				if (Player.Key == Other.Key) continue;
+				Test.TestTrue(TEXT("FFA players spawn apart"), FVector::Dist2D(Player.Value->GetActorLocation(),
+					Other.Value->GetActorLocation()) > 800.);
+			}
 		}
 		if (!Test.TestTrue(TEXT("Required seats"), Pawns.Contains(1) && Pawns.Contains(2) && Pawns.Contains(6))) return true;
 		Test.TestEqual(TEXT("Same column can fight only in FFA"), Mode->CanDamage(Pawns[1], Pawns[2]), bFFA);
@@ -148,7 +200,9 @@ public:
 			Test.TestTrue(TEXT("Friendly kill rejected"), Agrees(Server, 0, true) && IsValid(Pawns[2]));
 		}
 		DownAt = Now;
+		Occupied = Pawns[Victim]->GetActorLocation();
 		Mode->Eliminate(Pawns[Victim], Pawns[1]);
+		if (bFFA) Test.TestTrue(TEXT("Occupy old start"), Pawns[1]->TeleportTo(Occupied, FRotator::ZeroRotator));
 		Test.TestTrue(TEXT("One scoring elimination"), Agrees(Server, 1, false));
 		++Step;
 		return Test.HasAnyErrors();

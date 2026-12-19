@@ -25,6 +25,7 @@ struct FHudSlot
 	std::optional<int> Assists{};
 	std::optional<int> Deaths{};
 	std::optional<int> Ping{}; // Round-trip time in milliseconds.
+	bool bReady = true;
 };
 
 struct FHudColumn
@@ -228,7 +229,8 @@ inline FHudModel BuildHudModel(const FHudInput& Match, std::uint32_t LocalPlayer
 			Row.bAlive = Player.bAlive;
 			Row.bLocal = Player.Id == LocalPlayerId;
 			Row.Label = HudName(Player.Name, Row.Id);
-			Row.Status = !Match.bPractice && Match.Phase == EHudPhase::Waiting ? "READY" : Player.bAlive ? "ALIVE" : "OUT";
+			Row.Status = !Match.bPractice && Match.Phase == EHudPhase::Waiting ?
+				(Player.bReady ? "READY" : "WAIT") : Player.bAlive ? "ALIVE" : "OUT";
 			const auto Stat = [](std::optional<int> Value) { return Value ? std::to_string(*Value) : "-"; };
 			const auto Ping = Player.Ping && *Player.Ping >= 0 ? Player.Ping : std::nullopt;
 			Row.Stats = {Stat(Player.Score), Stat(Player.Kills), Stat(Player.Assists), Stat(Player.Deaths), Stat(Ping)};
