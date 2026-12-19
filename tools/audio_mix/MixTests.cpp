@@ -3,7 +3,7 @@
 #include <cassert>
 #include <iostream>
 
-using namespace ProMod::Audio;
+using namespace ProMod::FieldAudio;
 
 int main()
 {

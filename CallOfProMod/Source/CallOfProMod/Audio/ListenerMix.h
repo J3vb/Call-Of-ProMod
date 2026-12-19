@@ -7,7 +7,7 @@ class APlayerController;
 class UAudioComponent;
 class USoundWave;
 
-namespace ProMod::Audio
+namespace ProMod::FieldAudio
 {
 // Borrow a preloaded wave from the local cue catalog for the duration of Play.
 struct FClip

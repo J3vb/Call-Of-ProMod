@@ -7,7 +7,7 @@
 #include "Sound/SoundWave.h"
 #include "TimerManager.h"
 
-namespace ProMod::Audio
+namespace ProMod::FieldAudio
 {
 // Explicit opt-in only. No project content dependency, startup load or live match command.
 static void PreviewStep(const TArray<FString>& Args, UWorld* World)
