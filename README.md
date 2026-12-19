@@ -2,7 +2,7 @@
 
 An original competitive first-person shooter built on Unreal Engine 5.9 for Windows. The design aims for responsive old-school movement, clear competitive sightlines and high visual quality. Players should be able to combine historical and modern equipment in environments from either era.
 
-**Sprint 1** — Play [classic movement](docs/movement.md) on the default first-person character in `Lvl_FirstPerson`. The included Shooter and Horror variants remain examples. The [start menu](docs/ui/front-end.md) includes LAN practice and local equipment selection. Competitive rules, firing in practice and production matchmaking remain future work.
+**Sprint 1** — Play [classic movement](docs/movement.md) on the default first-person character in `Lvl_FirstPerson`. The included Shooter and Horror variants remain examples. The [start menu](docs/ui/front-end.md) includes LAN practice and local equipment selection. In [solo practice](docs/art/FieldPractice.md), fire the Kestrel and Alder at three stationary targets. Competitive rules and production matchmaking remain future work.
 
 ## Start on Windows
 
@@ -22,7 +22,7 @@ python tools/unreal.py
 
 The last command builds the Win64 Development editor and game, then starts the headless automation suite. For a custom engine location, set `$env:UE_ROOT` to the UE 5.9 folder containing `Engine`. Close Unreal Editor and Live Coding for this project before building.
 
-Open [CallOfProMod.uproject](CallOfProMod/CallOfProMod.uproject) in Unreal Editor and press **Play**. Choose **Play** on the [start menu](docs/ui/front-end.md). Move with WASD and look with the mouse. Hold Left Shift while moving forward to sprint. Jump with Space, toggle crouch with C or prone with X and hold Q/E to lean. Switch between primary, pistol and unarmed with 1, 2 and 3. Hold Tab for the [scoreboard](docs/ui/README.md) or press M for the menu. End Play with Esc. Try the [one-minute movement route and tuning guide](docs/movement.md).
+Open [CallOfProMod.uproject](CallOfProMod/CallOfProMod.uproject) in Unreal Editor and press **Play**. Choose **Play** on the [start menu](docs/ui/front-end.md). Move with WASD and look with the mouse. Hold Left Shift while moving forward to sprint. Jump with Space, toggle crouch with C or prone with X and hold Q/E to lean. In solo practice, switch between Kestrel, Alder and unarmed with 1, 2 and 3. Fire with left mouse, aim with right mouse, reload with R and switch outfits with V. Hold Tab for the [scoreboard](docs/ui/README.md) or press M for the menu. End Play with Esc. Try the [one-minute movement route and tuning guide](docs/movement.md).
 
 | Working area | Entry point |
 | --- | --- |

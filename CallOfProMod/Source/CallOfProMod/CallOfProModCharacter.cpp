@@ -10,6 +10,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
@@ -227,8 +228,17 @@ void ACallOfProModCharacter::MouseLookInput(const FInputActionValue& Value)
 	// Mouse samples are deltas. Only scale them once, independent of frame time and gamepad look.
 	const auto& Settings = Display->GetDesktopControls();
 	// The controller already maps the player's aim binding to the canonical button.
-	const float Gain = .01f * Settings.Sensitivity *
-		(Player->IsInputKeyDown(EKeys::RightMouseButton) ? .01f * Settings.AdsSensitivity : 1.f);
+	const float AdsGain = .01f * Settings.AdsSensitivity;
+	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? AdsGain : 1.f;
+	// Field consumes the button itself and blends the sights over time.
+	if (Display->IsFieldRange())
+	{
+		if (const auto* Gear = Player->FindComponentByClass<UPracticeEquipment>())
+		{
+			Multiplier = FMath::Lerp(1.f, AdsGain, Gear->GetCombat().Aim);
+		}
+	}
+	const float Gain = .01f * Settings.Sensitivity * Multiplier;
 	const FVector2D Delta = Value.Get<FVector2D>() * Gain;
 	DoAim(Delta.X, Settings.bInvertY ? -Delta.Y : Delta.Y);
 }

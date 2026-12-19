@@ -39,6 +39,11 @@ in `ArtSource/` and their previews in `docs/art/` as well as the generators in
 `tools/art/`. Commercial use, changes and redistribution are permitted with
 the copyright and permission notice in LICENSE. No separate credit is required.
 
+The 51 Unreal packages in the five [Field import folders](docs/art/Import.md)
+contain these same original works, converted for use in Unreal Engine 5.9.
+The imported content retains the attribution and terms above. The Epic
+terms in this notice continue to apply to Unreal Engine technology.
+
 The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or
 third-party texture samples were imported. The bone names support mapping

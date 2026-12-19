@@ -30,6 +30,10 @@ void AProModHUD::BeginPlay()
 	}
 	Preferences.Load();
 	ApplyVolume();
+	if (const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>())
+	{
+		bFieldRange = Gear->IsFieldRange();
+	}
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
 	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
@@ -85,7 +89,7 @@ void AProModHUD::SetMenuOpen(bool bOpen)
 	{
 		if (!bEnteredPlay || bEquipOnResume)
 		{
-			Equip(Preferences.StartingWeapon());
+			Equip(bFieldRange ? RangePrimary : Preferences.StartingWeapon());
 			bEquipOnResume = false;
 		}
 		bEnteredPlay = true;
@@ -371,6 +375,16 @@ void AProModHUD::Activate(int32 Direction)
 	}
 	else if (Page == EFrontPage::Loadout && Selection < 2)
 	{
+		if (bFieldRange)
+		{
+			if (Selection == 0) RangePrimary ^= 1;
+			else if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
+			{
+				Gear->ToggleOutfit();
+			}
+			bEquipOnResume = true;
+			return;
+		}
 		if (Selection == 0) Preferences.Primary ^= 1;
 		else Preferences.StartSlot = (Preferences.StartSlot + Direction + 3) % 3;
 		bEquipOnResume = true;
@@ -437,8 +451,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		}
 		if (bPress)
 		{
-			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { Equip(Preferences.Primary); return true; }
-			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { Equip(2); return true; }
+			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { RangePrimary = 0; Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
+			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { RangePrimary = 1; Equip(bFieldRange ? 1 : 2); return true; }
 			if (Key == EKeys::Three || Key == EKeys::Gamepad_DPad_Down) { Equip(3); return true; }
 		}
 		return false;

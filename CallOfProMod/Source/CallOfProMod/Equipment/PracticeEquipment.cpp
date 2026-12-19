@@ -3,6 +3,13 @@
 #include "Animation/AnimSequence.h"
 #include "CallOfProModCharacter.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Equipment/FieldView.h"
+#include "Movement/ClassicMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "UI/ProModHUD.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/PlayerController.h"
@@ -10,6 +17,30 @@
 
 namespace
 {
+	// Try a distant lane first, moving in when a wall or platform cuts it short.
+	bool FindTargetFloor(const ACallOfProModCharacter& Player, const FVector& Eye, const FVector& Direction, FVector& Floor)
+	{
+		const UWorld* World = Player.GetWorld();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldTargetPlacement), false, &Player);
+		for (const float Distance : {1000.f, 750.f, 500.f, 350.f})
+		{
+			const FVector Start = Player.GetActorLocation() + Direction * Distance;
+			FHitResult Hit;
+			if (!World->LineTraceSingleByObjectType(Hit, Start, Start - FVector(0, 0, 230),
+				FCollisionObjectQueryParams(ECC_WorldStatic), Query) ||
+				Hit.bStartPenetrating || Hit.ImpactNormal.Z < .99f) continue;
+
+			// Leave room for the full operator and a clear shot to the chest from the spawn.
+			if (World->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0, 0, 92), FQuat::Identity,
+				ECC_Pawn, FCollisionShape::MakeCapsule(45.f, 90.f), Query)) continue;
+			if (World->SweepTestByChannel(Eye, Hit.ImpactPoint + FVector(0, 0, 130), FQuat::Identity,
+				ECC_Visibility, FCollisionShape::MakeSphere(12.f), Query)) continue;
+			Floor = Hit.ImpactPoint;
+			return true;
+		}
+		return false;
+	}
+
 	USkeletalMeshComponent* CreateViewMesh(ACallOfProModCharacter* Character, USkeletalMesh* Mesh)
 	{
 		auto* Component = NewObject<USkeletalMeshComponent>(Character, NAME_None, RF_Transient);
@@ -27,7 +58,8 @@ namespace
 
 UPracticeEquipment::UPracticeEquipment()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Rifle(TEXT("/Game/Weapons/Rifle/Meshes/SKM_Rifle.SKM_Rifle"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Launcher(TEXT("/Game/Weapons/GrenadeLauncher/Meshes/SKM_GrenadeLauncher.SKM_GrenadeLauncher"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Pistol(TEXT("/Game/Weapons/Pistol/Meshes/SKM_Pistol.SKM_Pistol"));
@@ -55,11 +87,28 @@ void UPracticeEquipment::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		PC->OnPossessedPawnChanged.RemoveDynamic(this, &UPracticeEquipment::OnPawnChanged);
 	}
 	ClearVisuals();
+	ClearRange();
 	Super::EndPlay(EndPlayReason);
 }
 
 void UPracticeEquipment::Equip(int32 WeaponIndex)
 {
+	if (IsFieldRange())
+	{
+		if (WeaponIndex != 0 && WeaponIndex != 1 && WeaponIndex != 3) return;
+		EquippedIndex = WeaponIndex;
+		auto* PC = Cast<APlayerController>(GetOwner());
+		auto* Character = Cast<ACallOfProModCharacter>(PC->GetPawn());
+		if (!HasBegunPlay() || !Character || !PC->PlayerCameraManager) return;
+		if (!Feet)
+		{
+			StartRange(PC, Character);
+			return;
+		}
+		if (EquippedIndex == 3) ClearOperator();
+		else if (!View) DressOperator(PC, Character);
+		return;
+	}
 	if (WeaponIndex < 0 || WeaponIndex > 3 || (EquippedIndex == WeaponIndex && IsValid(Weapon)))
 	{
 		return;
@@ -74,8 +123,14 @@ void UPracticeEquipment::Equip(int32 WeaponIndex)
 void UPracticeEquipment::OnPawnChanged(APawn* OldPawn, APawn* NewPawn)
 {
 	ClearVisuals();
-	const auto* PC = Cast<APlayerController>(GetOwner());
+	ClearRange();
+	auto* PC = Cast<APlayerController>(GetOwner());
 	auto* Character = Cast<ACallOfProModCharacter>(NewPawn);
+	if (IsFieldRange())
+	{
+		if (Character && PC->PlayerCameraManager) StartRange(PC, Character);
+		return;
+	}
 	if (!Character || !PC || !PC->IsLocalPlayerController() || !PC->PlayerCameraManager
 		|| !WeaponMeshes.IsValidIndex(EquippedIndex) || !WeaponMeshes[EquippedIndex])
 	{
@@ -144,4 +199,178 @@ void UPracticeEquipment::ClearVisuals()
 		Mesh->SetVisibility(true);
 	}
 	HiddenMesh.Reset();
+}
+
+bool UPracticeEquipment::IsFieldRange() const
+{
+	const auto* PC = Cast<APlayerController>(GetOwner());
+	return PC && PC->IsLocalPlayerController() && PC->GetNetMode() == NM_Standalone &&
+		PC->GetGameInstance() && PC->GetGameInstance()->GetNumLocalPlayers() == 1 &&
+		UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_FirstPerson");
+}
+
+void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacter* Character)
+{
+	Feet = NewObject<USceneComponent>(Character, NAME_None, RF_Transient);
+	Feet->SetupAttachment(Character->GetCapsuleComponent());
+	Feet->SetRelativeLocation(FVector(0,0,-Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	Feet->RegisterComponent();
+	// Preserve the original mesh hierarchy for the character's camera and movement logic.
+	if (Character->GetFirstPersonMesh()->IsVisible())
+	{
+		HiddenMesh = Character->GetFirstPersonMesh();
+		HiddenMesh->SetVisibility(false);
+	}
+	if (Character->GetMesh()->IsVisible())
+	{
+		HiddenBody = Character->GetMesh();
+		HiddenBody->SetVisibility(false);
+	}
+	if (EquippedIndex < 2) DressOperator(PC,Character);
+	// One partner per bearing keeps the targets separated even at the shortest range.
+	const FVector Eye = Character->GetPawnViewLocation();
+	const double Yaw = Character->GetActorRotation().Yaw;
+	for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
+	{
+		const int32 I = Targets.Num();
+		if (I == 3) break;
+		const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
+		FVector Floor;
+		if (!FindTargetFloor(*Character, Eye, Direction, Floor)) continue;
+
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		AActor* Target = GetWorld()->SpawnActor<AActor>(Params);
+		if (!Target) continue;
+		auto* Base = NewObject<USceneComponent>(Target, NAME_None, RF_Transient);
+		Target->SetRootComponent(Base);
+		Base->RegisterComponent();
+		Target->SetActorLocationAndRotation(Floor, (-Direction).Rotation());
+		auto* Model = NewObject<UFieldView>(this);
+		if (!Model->Setup(Target, Base, false, I == 1, I % 2))
+		{
+			Model->Clear();
+			Target->Destroy();
+			continue;
+		}
+		Target->Tags.Add(TEXT("FieldTarget"));
+		auto* HitZone = NewObject<UCapsuleComponent>(Target, NAME_None, RF_Transient);
+		HitZone->SetupAttachment(Base);
+		HitZone->InitCapsuleSize(32.f, 89.f);
+		HitZone->SetRelativeLocation(FVector(0,0,89));
+		HitZone->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		HitZone->SetCollisionResponseToAllChannels(ECR_Ignore);
+		HitZone->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+		HitZone->SetGenerateOverlapEvents(false);
+		HitZone->SetCanEverAffectNavigation(false);
+		HitZone->RegisterComponent();
+		Targets.Add(Target);
+		TargetViews.Add(Model);
+	}
+	SetComponentTickEnabled(true);
+}
+
+void UPracticeEquipment::ClearOperator()
+{
+	Combat.SetWeapon(nullptr);
+	if (View) View->Clear();
+	if (BodyView) BodyView->Clear();
+	View = BodyView = nullptr;
+}
+
+void UPracticeEquipment::ClearRange()
+{
+	SetComponentTickEnabled(false);
+	Combat.Reset(Cast<APlayerController>(GetOwner()));
+	ClearOperator();
+	for (UFieldView* Part : TargetViews) if (Part) Part->Clear();
+	for (AActor* Target : Targets) if (IsValid(Target)) Target->Destroy();
+	TargetViews.Reset();
+	Targets.Reset();
+	if (IsValid(Feet)) Feet->DestroyComponent();
+	Feet = nullptr;
+	if (HiddenBody.IsValid()) HiddenBody->SetVisibility(true);
+	HiddenBody.Reset();
+	LandTime = 0;
+	bInAir = false;
+}
+
+void UPracticeEquipment::DressOperator(APlayerController* PC, ACallOfProModCharacter* Character)
+{
+	ClearOperator();
+	if (EquippedIndex >= 2 || !Feet || !PC->PlayerCameraManager) return;
+	View = NewObject<UFieldView>(this);
+	BodyView = NewObject<UFieldView>(this);
+	if (!View->Setup(Character,PC->PlayerCameraManager->GetRootComponent(),true,bHeritage,EquippedIndex) ||
+		!BodyView->Setup(Character,Feet,false,bHeritage,EquippedIndex))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Field practice failed to load the operator or weapon rig"));
+		ClearOperator();
+		return;
+	}
+	Combat.SetWeapon(View->GetWeapon());
+}
+
+void UPracticeEquipment::ToggleOutfit()
+{
+	if (!IsFieldRange()) return;
+	bHeritage = !bHeritage;
+	auto* PC = CastChecked<APlayerController>(GetOwner());
+	if (auto* Character = Cast<ACallOfProModCharacter>(PC->GetPawn()))
+	{
+		Combat.CancelInput();
+		DressOperator(PC,Character);
+	}
+}
+
+bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
+{
+	if (Key != EKeys::LeftMouseButton && Key != EKeys::RightMouseButton && Key != EKeys::R && Key != EKeys::V) return false;
+	if (!IsFieldRange()) return false;
+	if (Key == EKeys::V)
+	{
+		if (Event == IE_Pressed) ToggleOutfit();
+	}
+	else Combat.Input(Key,Event);
+	return true;
+}
+
+FName UPracticeEquipment::MovementPose(const ACallOfProModCharacter& Character, float Dt)
+{
+	const auto* Move = Character.GetClassicMovement();
+	if (Move->IsFalling())
+	{
+		bInAir = true;
+		return TEXT("Jump");
+	}
+	if (bInAir) LandTime = .3f;
+	bInAir = false;
+	LandTime = FMath::Max(0.f, LandTime - Dt);
+	if (Move->IsProne()) return TEXT("Prone");
+	if (Character.bIsCrouched) return TEXT("Crouch");
+	if (Move->GetLeanDirection() != 0) return Move->GetLeanDirection() < 0 ? TEXT("LeanL") : TEXT("LeanR");
+	if (LandTime > 0) return TEXT("Land");
+	if (Move->IsSprinting()) return TEXT("Sprint");
+	return Character.GetVelocity().SizeSquared2D() > 25 ? TEXT("Walk") : TEXT("Idle");
+}
+
+void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComponentTickFunction* Tick)
+{
+	Super::TickComponent(Dt, TickType, Tick);
+	auto* PC = Cast<APlayerController>(GetOwner());
+	auto* Character = PC ? Cast<ACallOfProModCharacter>(PC->GetPawn()) : nullptr;
+	if (!Character || !IsValid(Feet)) return;
+	const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+	Combat.Tick(PC, Dt, EquippedIndex, View && HUD && HUD->GetPage() == ProMod::EFrontPage::Play);
+	Feet->SetRelativeLocation(FVector(0,0,-Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	const FName Motion = MovementPose(*Character,Dt);
+	if (View && BodyView)
+	{
+		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
+		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
+	}
+	for (int32 I = 0; I < Targets.Num(); ++I)
+	{
+		TargetViews[I]->Update(Dt, I % 2, 0.f, 0.f, 0.f, TEXT("Idle"));
+	}
 }

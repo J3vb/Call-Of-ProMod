@@ -39,12 +39,17 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			return true;
 		}
 	}
+	if (auto* Gear = FindComponentByClass<UPracticeEquipment>())
+	{
+		if (Gear->HandleFieldInput(Routed.Key, Routed.Event)) return true;
+	}
 	return Super::InputKey(Routed);
 }
 
 void ACallOfProModPlayerController::FlushPressedKeys()
 {
 	Super::FlushPressedKeys();
+	if (auto* Gear = FindComponentByClass<UPracticeEquipment>()) Gear->CancelInput();
 	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
 	{
 		Display->ReleaseBoard();
