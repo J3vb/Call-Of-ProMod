@@ -8,9 +8,10 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
+#include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "Materials/Material.h"
@@ -18,33 +19,13 @@
 #include "Movement/ClassicMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
-void FSearchDestroyLife::Apply(int32 Amount, double Now)
-{
-	if (Health <= 0 || Amount <= 0) return;
-	Health = FMath::Max(0, Health - Amount);
-	RecoverAt = Now + 5.;
-	bCritical = Health <= 55;
-}
-
-void FSearchDestroyLife::Recover(double Now)
-{
-	if (Health <= 0 || Health == 100 || Now < RecoverAt) return;
-	if (!bCritical) Health = 100;
-	else
-	{
-		const int32 Steps = 1 + FMath::FloorToInt32((Now - RecoverAt) / .05 + 1.e-8);
-		Health = FMath::Min(100, Health + 10 * Steps);
-		RecoverAt += Steps * .05;
-	}
-}
-
 bool FSearchDestroyRifle::TryShot(FSearchDestroyGunPose& Pose, double Now)
 {
 	if (Pose.ActionEnd > 0 || Ammo[Pose.Slot] <= 0 || Now + 1.e-8 < NextShot || Now < ReadyAt ||
 		(Pose.Slot == 1 && bBoltPending)) return false;
 	--Ammo[Pose.Slot];
 	// No catch-up bursts after a hitch or a batch of input RPCs.
-	NextShot = Now + SearchDestroyDamage::Spec(Pose.Slot).Interval;
+	NextShot = Now + Pose.Spec().Interval;
 	if (Pose.Slot == 1)
 	{
 		bBoltPending = true;
@@ -56,7 +37,7 @@ bool FSearchDestroyRifle::TryShot(FSearchDestroyGunPose& Pose, double Now)
 void FSearchDestroyRifle::StartReload(FSearchDestroyGunPose& Pose, double Now)
 {
 	const int32 Loaded = Ammo[Pose.Slot];
-	const auto& Spec = SearchDestroyDamage::Spec(Pose.Slot);
+	const auto& Spec = Pose.Spec();
 	if (Now < ReadyAt || Loaded >= Spec.Capacity || Reserve[Pose.Slot] <= 0) return;
 	if (Pose.Slot == 1 && bBoltPending)
 	{
@@ -77,7 +58,7 @@ void FSearchDestroyRifle::Update(FSearchDestroyGunPose& Pose, double Now)
 		else
 		{
 			const int32 Slot = Pose.Slot;
-			const int32 Transfer = FMath::Min(SearchDestroyDamage::Spec(Slot).Capacity - Ammo[Slot], Reserve[Slot]);
+			const int32 Transfer = FMath::Min(Pose.Spec().Capacity - Ammo[Slot], Reserve[Slot]);
 			Ammo[Slot] += Transfer;
 			Reserve[Slot] -= Transfer;
 		}
@@ -88,7 +69,7 @@ void FSearchDestroyRifle::Update(FSearchDestroyGunPose& Pose, double Now)
 	{
 		Pose.bCycling = true;
 		Pose.ActionStart = Now;
-		Pose.ActionEnd = Now + SearchDestroyDamage::Alder.Interval;
+		Pose.ActionEnd = Now + Pose.Spec().Interval;
 	}
 	else if (bReloadQueued)
 	{
@@ -133,6 +114,19 @@ void USearchDestroyCombat::BeginPlay()
 	if (!GetWorld()->GetGameState<ASearchDestroyGameState>()) return;
 	auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
 	Character->GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Character->GetMesh()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	if (Character->HasAuthority() && GetNetMode() != NM_Client)
+	{
+		// Spawned once per life. The server component replicates with its owning pawn.
+		auto* Health = Character->FindComponentByClass<UFieldHealthComponent>();
+		if (!Health)
+		{
+			Health = NewObject<UFieldHealthComponent>(Character);
+			Health->RegisterComponent();
+		}
+		Health->OnWounded.AddUObject(this, &USearchDestroyCombat::Wounded);
+		Health->OnEliminated.AddUObject(this, &USearchDestroyCombat::Eliminated);
+	}
 	SetComponentTickEnabled(true);
 }
 
@@ -147,7 +141,7 @@ void USearchDestroyCombat::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(USearchDestroyCombat, Rifle, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(USearchDestroyCombat, Life, COND_OwnerOnly);
+	DOREPLIFETIME(USearchDestroyCombat, EliminatedAt);
 	DOREPLIFETIME(USearchDestroyCombat, Pose);
 }
 
@@ -199,7 +193,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 {
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
 	const auto* PC = Cast<APlayerController>(Shooter.GetController());
-	if (!Mode || !PC || PC->GetPawn() != &Shooter || Life.Health <= 0 || Shooter.GetClassicMovement()->IsSprinting()
+	if (!Mode || !PC || PC->GetPawn() != &Shooter || GetHealth() <= 0 || Shooter.GetClassicMovement()->IsSprinting()
 		|| !Mode->CanFight(&Shooter, TriggerRound))
 	{
 		bTriggerHeld = false;
@@ -219,7 +213,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 		MulticastShot();
 		TraceShot(Shooter, *Mode);
 	}
-	if (!GetAmmo() || !SearchDestroyDamage::Spec(Pose.Slot).bAutomatic || IsReloading()) bTriggerHeld = false;
+	if (!GetAmmo() || !Pose.Spec().bAutomatic || IsReloading()) bTriggerHeld = false;
 }
 
 void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode)
@@ -232,36 +226,58 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 	if (Eye.ContainsNaN() || Direction.ContainsNaN() ||
 		GetWorld()->LineTraceTestByChannel(Shooter.GetActorLocation(), Eye, ECC_Visibility, Query)) return;
 
-	// Clip to solid cover first, then intersect server pose volumes up to that
-	// distance. Friendly bodies still stop a shot when friendly fire is off.
-	TArray<ACallOfProModCharacter*, TInlineAllocator<10>> Players;
-	for (TActorIterator<ACallOfProModCharacter> It(GetWorld()); It; ++It)
+	// The first blocking capsule, teammate or piece of cover stops the shot.
+	FHitResult Hit;
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, Query)) return;
+	auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
+	if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) return;
+	const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
+	if (!Health || !Health->IsAlive()) return;
+
+	const float Before = Health->GetHealth();
+	const int32 Damage = FieldTuning::BulletDamage(Pose.Slot, Hit.Distance, FieldTuning::HitZone(Hit));
+	UGameplayStatics::ApplyPointDamage(Target, Damage, Direction, Hit, Shooter.GetController(), &Shooter, nullptr);
+	// The receiver independently checks cover and attribution before accepting damage.
+	if (Health->GetHealth() < Before) ClientHit();
+}
+
+int32 USearchDestroyCombat::GetHealth() const
+{
+	const auto* Health = GetOwner()->FindComponentByClass<UFieldHealthComponent>();
+	return Health ? FMath::RoundToInt(Health->GetHealth()) : 0;
+}
+
+void USearchDestroyCombat::Wounded(FVector Point)
+{
+	Pose.WoundAt = GetWorld()->GetTimeSeconds();
+	Pose.WoundSide = GetOwner()->GetActorTransform().InverseTransformPosition(Point).Y >= 0. ? 1.f : -1.f;
+}
+
+void USearchDestroyCombat::Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer)
+{
+	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
+	if (Mode && Victim == GetOwner() && IsValid(InstigatedBy))
 	{
-		if (*It == &Shooter || !It->IsPlayerControlled()) continue;
-		Players.Add(*It);
-		Query.AddIgnoredActor(*It);
+		Mode->Eliminate(CastChecked<APawn>(Victim), InstigatedBy->GetPawn());
 	}
-	const FVector End = Eye + Direction * 10000.;
-	FHitResult Cover;
-	GetWorld()->LineTraceSingleByChannel(Cover, Eye, End, ECC_Visibility, Query);
-	float Closest = Cover.bBlockingHit ? Cover.Time : 1.f;
-	ACallOfProModCharacter* Target = nullptr;
-	SearchDestroyDamage::EZone Zone = SearchDestroyDamage::EZone::Torso;
-	for (auto* Player : Players)
-	{
-		const auto* Move = Player->GetClassicMovement();
-		FTransform FeetFrame = Player->GetActorTransform();
-		FeetFrame.AddToTranslation(FVector(0, 0, -Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
-		const double Lean = Move->GetLeanDirection() ? FeetFrame.InverseTransformPosition(Player->GetPawnViewLocation()).Y : 0.;
-		if (SearchDestroyDamage::TraceBody(FeetFrame.InverseTransformPosition(Eye), FeetFrame.InverseTransformPosition(End),
-			Move->IsProne(), Player->bIsCrouched, Lean, Closest, Zone)) Target = Player;
-	}
-	if (!Target || !Mode.CanDamage(&Shooter, Target)) return;
-	auto* Other = Target->FindComponentByClass<USearchDestroyCombat>();
-	if (!Other || Other->Life.Health <= 0) return;
-	Other->Life.Apply(SearchDestroyDamage::PlayerDamage(Pose.Slot, Zone, Closest * 10000.), GetWorld()->GetTimeSeconds());
-	ClientHit();
-	if (Other->Life.Health == 0) Mode.Eliminate(Target, &Shooter);
+}
+
+void USearchDestroyCombat::PlayElimination()
+{
+	if (!GetOwner()->HasAuthority() || EliminatedAt >= 0.) return;
+	bTriggerHeld = false;
+	Rifle.Interrupt(Pose);
+	EliminatedAt = GetWorld()->GetTimeSeconds();
+	GetOwner()->ForceNetUpdate();
+}
+
+void USearchDestroyCombat::OnRep_EliminatedAt()
+{
+	if (EliminatedAt < 0.) return;
+	// Collision state does not replicate. Mirror the server before predicting movement.
+	auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
+	Character->SetActorEnableCollision(false);
+	Character->GetClassicMovement()->DisableMovement();
 }
 
 void USearchDestroyCombat::ClientHit_Implementation()
@@ -271,7 +287,7 @@ void USearchDestroyCombat::ClientHit_Implementation()
 
 void USearchDestroyCombat::MulticastShot_Implementation()
 {
-	if (GetNetMode() == NM_DedicatedServer || !FApp::CanEverRender()) return;
+	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer || !FApp::CanEverRender()) return;
 	Kick = 1.f;
 	if (!Flash)
 	{
@@ -305,13 +321,10 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 {
 	Super::TickComponent(Dt, TickType, Tick);
 	auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
-	if (Character->HasAuthority())
+	if (Character->HasAuthority() && EliminatedAt < 0. &&
+		(bTriggerHeld || Pose.ActionEnd > 0 || (Pose.Slot == 1 && Rifle.NeedsCycle())))
 	{
-		Life.Recover(GetWorld()->GetTimeSeconds());
-		if (bTriggerHeld || Pose.ActionEnd > 0 || (Pose.Slot == 1 && Rifle.NeedsCycle()))
-		{
-			AdvanceWeapon(*Character, ESearchDestroyGunInput::Tick);
-		}
+		AdvanceWeapon(*Character, ESearchDestroyGunInput::Tick);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) UpdateView(*Character, Dt);
@@ -320,7 +333,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float Dt)
 {
 	const auto* State = Character.GetPlayerState<ASearchDestroyPlayerState>();
-	if (!State || !State->Slot) return; // Possession and the roster can replicate separately.
+	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	if (!Game || (EliminatedAt < 0. && (!State || !State->Slot))) return;
 	const auto* Capsule = Character.GetCapsuleComponent();
 	if (!Body)
 	{
@@ -331,6 +345,27 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
 	}
 	Feet->SetRelativeLocation(FVector(0, 0, -Capsule->GetScaledCapsuleHalfHeight()));
+	const double Now = Game->GetServerWorldTimeSeconds();
+	const float Age = float(Now - Pose.WoundAt);
+	const float Weight = FMath::SmoothStep(0.f, .085f, Age) - FMath::SmoothStep(.1f, .4f, Age);
+	Stagger = FMath::FInterpConstantTo(Stagger, Weight, Dt, 15.f);
+	auto* Driver = Cast<UFieldPoseDriver>(Body->GetDriver());
+	if (EliminatedAt >= 0.)
+	{
+		if (!bShowingFall)
+		{
+			bShowingFall = true;
+			if (Flash) Flash->DestroyComponent();
+			Flash = nullptr;
+			if (Arms) Arms->Clear();
+			Arms = nullptr;
+			if (Driver) Driver->SetBoundsScale(2.f);
+		}
+		const float Down = FMath::Max(.001f, float(Now - EliminatedAt));
+		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
+		return;
+	}
+	if (Driver) Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 	auto* PC = Cast<APlayerController>(Character.GetController());
 	auto* Camera = Character.GetFirstPersonCameraComponent();
 	if (!Arms && PC && PC->IsLocalPlayerController() && PC->PlayerCameraManager)
@@ -344,7 +379,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	}
 	const auto* Move = Character.GetClassicMovement();
 	const bool bAim = bAimHeld && !State->bHolding && Pose.ActionEnd == 0 && !Move->IsSprinting();
-	const auto& Spec = SearchDestroyDamage::Spec(Pose.Slot);
+	const auto& Spec = Pose.Spec();
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, Dt, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
 	if (Arms) Camera->SetFieldOfView(BaseFov * FMath::Lerp(1.f, Spec.Zoom, FMath::SmoothStep(0.f, 1.f, Aim)));
 	Kick = FMath::Max(0.f, Kick - Dt / .12f);
@@ -358,9 +393,8 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	else if (Move->IsSprinting()) Motion = TEXT("Sprint");
 	else if (Character.GetVelocity().SizeSquared2D() > 25) Motion = TEXT("Walk");
 
-	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
-	const float Reload = Game && Pose.ActionEnd > Pose.ActionStart ? float(FMath::Clamp(
-		(Game->GetServerWorldTimeSeconds() - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
+	const float Reload = Pose.ActionEnd > Pose.ActionStart ? float(FMath::Clamp(
+		(Now - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
 	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion);
 	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f), Motion);
 }

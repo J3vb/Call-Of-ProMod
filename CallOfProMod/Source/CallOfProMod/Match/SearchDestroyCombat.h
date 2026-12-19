@@ -4,27 +4,13 @@
 #include "Components/ActorComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
-#include "Match/SearchDestroyDamage.h"
+#include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
 class ACallOfProModCharacter;
+class AController;
 class ASearchDestroyGameMode;
 class UFieldView;
-
-/** Per-pawn server health until the shared Field health component is installed. */
-USTRUCT()
-struct FSearchDestroyLife
-{
-	GENERATED_BODY()
-
-	UPROPERTY() int32 Health = 100;
-	void Apply(int32 Amount, double Now);
-	void Recover(double Now);
-
-private:
-	double RecoverAt = 0.;
-	bool bCritical = false;
-};
 
 /** Public weapon pose. Timing drives presentation only on clients. */
 USTRUCT()
@@ -37,6 +23,10 @@ struct FSearchDestroyGunPose
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
+	UPROPERTY() double WoundAt = -1.;
+	UPROPERTY() float WoundSide = 1.f;
+
+	const FieldTuning::FWeaponSpec& Spec() const { return Slot == 0 ? FieldTuning::Kestrel : FieldTuning::Alder; }
 };
 
 /** Two server-owned magazines per life. Only the owner receives ammo data. */
@@ -45,7 +35,7 @@ struct FSearchDestroyRifle
 {
 	GENERATED_BODY()
 
-	UPROPERTY() int32 Ammo[2] = {SearchDestroyDamage::Kestrel.Capacity, SearchDestroyDamage::Alder.Capacity};
+	UPROPERTY() int32 Ammo[2] = {FieldTuning::Kestrel.Capacity, FieldTuning::Alder.Capacity};
 	UPROPERTY() int32 Reserve[2] = {120, 30};
 
 	bool TryShot(FSearchDestroyGunPose& Pose, double Now);
@@ -76,7 +66,8 @@ public:
 	void EquipForLife(uint8 Weapon, uint8 Outfit);
 	bool HandleInput(FKey Key, EInputEvent Event);
 	void CancelInput();
-	int32 GetHealth() const { return Life.Health; }
+	void PlayElimination();
+	int32 GetHealth() const;
 	int32 GetWeaponIndex() const { return Pose.Slot; }
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
@@ -101,6 +92,10 @@ private:
 	UFUNCTION(Client, Unreliable)
 	void ClientHit();
 
+	void Wounded(FVector Point);
+	void Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer);
+	UFUNCTION() void OnRep_EliminatedAt();
+
 	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input);
 	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
@@ -111,8 +106,9 @@ private:
 	UPROPERTY(Replicated)
 	FSearchDestroyGunPose Pose;
 
-	UPROPERTY(Replicated)
-	FSearchDestroyLife Life;
+	// Unpossession detaches the player state before the fall finishes.
+	UPROPERTY(ReplicatedUsing=OnRep_EliminatedAt)
+	double EliminatedAt = -1.;
 
 	uint32 TriggerRound = 0;
 	bool bTriggerHeld = false;
@@ -121,6 +117,8 @@ private:
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
 	float Kick = 0.f;
+	float Stagger = 0.f;
+	bool bShowingFall = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldView> Body;

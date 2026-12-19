@@ -30,6 +30,7 @@ class FMatch final : public IAutomationLatentCommand
 	double Next = 0.;
 	double Start = 0.;
 	int32 LastStep = -1;
+	TWeakObjectPtr<APawn> FirstCarrier;
 
 public:
 	explicit FMatch(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -188,13 +189,15 @@ public:
 			{
 				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
 					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
-					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier) { --Step; return false; }
+					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier ||
+					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
 			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),
 				!GS->bPractice && !Player(2)->bCarrier && !Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
 			Test.TestTrue(TEXT("ProMod ignores custom loadout"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
 			Move(1, Point, 180);
+			FirstCarrier = Owners[1]->GetPawn();
 			Move(6, Point - FVector(620,0,0), 0);
 			Next = Now + .8;
 			break;
@@ -215,6 +218,9 @@ public:
 			Key(1, EKeys::F, false);
 			Test.TestTrue(TEXT("Server shots kill carrier, cancel plant and drop case"),
 				!View.Players[0].bAlive && GS->bDropped && !Owners[1]->GetPawn() && View.Phase == EMatchPhase::Live);
+			Test.TestTrue(TEXT("Eliminated Field body is non-blocking and cannot recover"),
+				FirstCarrier.IsValid() && !FirstCarrier->GetActorEnableCollision() && !FirstCarrier->CanBeDamaged() &&
+				FirstCarrier->FindComponentByClass<USearchDestroyCombat>()->GetHealth() == 0);
 			Mode->RestartPlayer(Owners[1]);
 			Test.TestNull(TEXT("Eliminated player cannot request a life"), Owners[1]->GetPawn());
 			Test.TestTrue(TEXT("Spectate only living teammates"),
@@ -270,6 +276,7 @@ public:
 				if (Local.Round != 2 || Local.OrangeScore != 1 || !Clients[I]->GetPawn()) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart"));
+			Test.TestFalse(TEXT("Eliminated body has expired"), FirstCarrier.IsValid());
 			Move(1, Point, 0);
 			// Leave via absolute client travel so UE tears down the connection
 			// and calls PawnLeavingGame and Logout in its normal order.

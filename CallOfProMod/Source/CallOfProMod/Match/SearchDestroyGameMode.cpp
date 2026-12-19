@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyState.h"
@@ -427,7 +428,18 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		{
 			if (auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
 		}
-		if (IsValid(Victim)) Victim->Destroy();
+		if (IsValid(Victim) && Killer)
+		{
+			// Remove the life immediately. Keep only the non-blocking Field
+			// reaction long enough to finish before a potential respawn.
+			Victim->FindComponentByClass<USearchDestroyCombat>()->PlayElimination();
+			Victim->SetCanBeDamaged(false);
+			Victim->SetActorEnableCollision(false);
+			CastChecked<ACharacter>(Victim)->GetCharacterMovement()->DisableMovement();
+			Victim->GetController()->UnPossess();
+			Victim->SetLifeSpan(1.5f);
+		}
+		else if (IsValid(Victim)) Victim->Destroy();
 		RefreshSpectators();
 	}
 	Publish();

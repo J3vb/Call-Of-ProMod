@@ -2,6 +2,8 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/CapsuleComponent.h"
+#include "Engine/HitResult.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 
@@ -17,6 +19,8 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 		!PS::ClassAvailable(1) && !PS::ClassAvailable(2) && !PS::ClassAvailable(3) && !PS::ClassAvailable(255));
 	FSearchDestroyRifle Rifle;
 	FSearchDestroyGunPose Pose;
+	TestTrue(TEXT("Kestrel uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Kestrel &&
+		Pose.Spec().bAutomatic && Rifle.Ammo[0] == 30 && Pose.Spec().AimIn == .25f);
 	Rifle.StartReload(Pose, 0.);
 	TestEqual(TEXT("No reload at capacity"), Pose.ActionEnd, 0.);
 	TestTrue(TEXT("First shot"), Rifle.TryShot(Pose, 0.));
@@ -38,6 +42,8 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	Rifle.StartReload(Pose, 7.);
 	TestEqual(TEXT("Empty Kestrel reload duration"), Pose.ActionEnd, 10.25);
 	Rifle.Select(Pose, 1, 10.);
+	TestTrue(TEXT("Alder uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Alder &&
+		!Pose.Spec().bAutomatic && Rifle.Ammo[1] == 5 && Pose.Spec().AimIn == .25f && Pose.Spec().AimOut == .4f);
 	TestFalse(TEXT("Cannot fire during switch"), Rifle.TryShot(Pose, 10.1));
 	TestTrue(TEXT("Alder ready"), Rifle.TryShot(Pose, 10.5));
 	TestTrue(TEXT("Alder cycles"), Pose.bCycling);
@@ -70,53 +76,38 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyDamageTest, "CallOfProMod.SearchD
 
 bool FSearchDestroyDamageTest::RunTest(const FString& Parameters)
 {
-	using namespace SearchDestroyDamage;
-	TestEqual(TEXT("Close Kestrel"), PlayerDamage(0, EZone::Torso, 3810.), 56);
-	TestEqual(TEXT("Midpoint falloff"), PlayerDamage(0, EZone::Torso, 4445.), 49);
-	TestEqual(TEXT("Far Kestrel"), PlayerDamage(0, EZone::Limb, 5080.), 42);
-	TestEqual(TEXT("Far plateau"), PlayerDamage(0, EZone::Neck, 7000.), 42);
-	TestEqual(TEXT("Single player multiplier and head bonus"), PlayerDamage(0, EZone::Head, 0.), 78);
+	using namespace FieldTuning;
+	TestEqual(TEXT("Close Kestrel"), BulletDamage(0, 3810.f, EZone::Torso), 56);
+	TestEqual(TEXT("Midpoint falloff"), BulletDamage(0, 4445.f, EZone::Torso), 49);
+	TestEqual(TEXT("Far Kestrel"), BulletDamage(0, 5080.f, EZone::Limb), 42);
+	TestEqual(TEXT("Far plateau"), BulletDamage(0, 7000.f, EZone::Neck), 42);
+	TestEqual(TEXT("Single player multiplier and head bonus"), BulletDamage(0, 0.f, EZone::Head), 78);
 	for (const EZone Zone : {EZone::Head, EZone::Neck, EZone::Torso})
 	{
-		TestEqual(TEXT("Alder lethal zone"), PlayerDamage(1, Zone, 7000.), 441);
+		TestEqual(TEXT("Alder lethal zone"), BulletDamage(1, 7000.f, Zone), 441);
 	}
-	TestEqual(TEXT("Alder limb"), PlayerDamage(1, EZone::Limb, 0.), 98);
+	TestEqual(TEXT("Alder limb"), BulletDamage(1, 0.f, EZone::Limb), 98);
+	TestEqual(TEXT("Reject unknown slot"), BulletDamage(2, 0.f, EZone::Torso), 0);
+	TestEqual(TEXT("Reject negative distance"), BulletDamage(0, -1.f, EZone::Torso), 0);
 
-	float Nearest = 1.f;
-	EZone Part = EZone::Limb;
-	TestTrue(TEXT("Standing chest"), TraceBody({500, 0, 120}, {-500, 0, 120}, false, false, 0, Nearest, Part)
-		&& Part == EZone::Torso);
-	Nearest = .2f;
-	TestFalse(TEXT("Cover closer than target"), TraceBody({500, 0, 120}, {-500, 0, 120}, false, false, 0, Nearest, Part));
-	Nearest = 1.f;
-	TestTrue(TEXT("Lean head"), TraceBody({500, 32, 164}, {-500, 32, 164}, false, false, 32, Nearest, Part)
-		&& Part == EZone::Head);
-	Nearest = 1.f;
-	TestFalse(TEXT("Over crouched head"), TraceBody({500, 0, 164}, {-500, 0, 164}, false, true, 0, Nearest, Part));
-	TestTrue(TEXT("Prone legs"), TraceBody({-80, -500, 14}, {-80, 500, 14}, true, true, 0, Nearest, Part)
-		&& Part == EZone::Limb);
-
-	FSearchDestroyLife Life;
-	Life.Apply(42, 0.);
-	Life.Apply(1, 4.);
-	Life.Recover(8.999);
-	TestEqual(TEXT("Damage resets recovery delay"), Life.Health, 57);
-	Life.Recover(9.);
-	TestEqual(TEXT("Full recovery at 5 s"), Life.Health, 100);
-	Life.Apply(98, 10.);
-	Life.Recover(15.);
-	TestEqual(TEXT("Critical recovery first step"), Life.Health, 12);
-	Life.Recover(15.05);
-	TestEqual(TEXT("Critical recovery every 50 ms"), Life.Health, 22);
-	Life.Recover(17.);
-	TestEqual(TEXT("Critical recovery capped"), Life.Health, 100);
-	Life.Apply(45, 18.);
-	Life.Recover(23.);
-	TestEqual(TEXT("55 HP is critical"), Life.Health, 65);
-	Life.Apply(441, 24.);
-	Life.Recover(60.);
-	TestEqual(TEXT("Elimination is final"), Life.Health, 0);
-	return true;
+	// Horizontal shots on a Field query capsule. The pawn's eye overrides
+	// the default anatomical bands during play, including for crouch and lean.
+	auto* Capsule = NewObject<UCapsuleComponent>();
+	Capsule->InitCapsuleSize(32.f, 89.f);
+	auto ZoneAt = [Capsule](double Side, double Height)
+	{
+		FHitResult Hit(FVector(-500., Side, Height), FVector(500., Side, Height));
+		Hit.Component = Capsule;
+		Hit.ImpactPoint = FVector(-32., Side, Height);
+		return HitZone(Hit);
+	};
+	TestTrue(TEXT("Head at eye level"), ZoneAt(0., 75.) == EZone::Head);
+	TestTrue(TEXT("Neck below head"), ZoneAt(0., 60.) == EZone::Neck);
+	TestTrue(TEXT("Center chest"), ZoneAt(0., 25.) == EZone::Torso);
+	TestTrue(TEXT("Outer arm"), ZoneAt(24., 25.) == EZone::Limb);
+	TestTrue(TEXT("Leg below center"), ZoneAt(0., -25.) == EZone::Limb);
+	TestEqual(TEXT("Limb hit leaves two health"), int32(MaxHealth) - BulletDamage(1, 0.f, ZoneAt(24., 25.)), 2);
+	return !HasAnyErrors();
 }
 
 #endif
