@@ -1,16 +1,14 @@
-# Wawa solo practice
+# Field solo practice
 
-Build the editor target and start a solo game. In the start menu choose
-**Select Map** and confirm **Wawa** to enter the range directly.
-You can also launch Wawa from the repository root with the UE 5.9
-installation directory in `UE_ROOT`.
+With one player in standalone mode, choose **Play** for Training or
+**Select Map** and then **Wawa** for the courtyard. To launch Training
+from the repository root, set `UE_ROOT` to your UE 5.9 installation directory.
 
 ```powershell
-& "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor.exe" (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path /Game/ProMod/Maps/Wawa/Lvl_Wawa -game
+& "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor.exe" (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path /Game/FirstPerson/Lvl_FirstPerson -game
 ```
 
-When launching the map directly, choose **Play** or press **Enter**. Try both outfits with each weapon.
-The defaults below can be changed in [Settings](../ui/front-end.md#personal-settings).
+Choose **Play** or press **Enter**. Try both outfits with each weapon. Change the defaults below in **Settings > Key Bindings**.
 
 | Control | Action |
 | --- | --- |
@@ -23,7 +21,8 @@ The defaults below can be changed in [Settings](../ui/front-end.md#personal-sett
 | R | Reload from reserve |
 | M | Open the menu or resume |
 
-Find the two operators along the south wall and the third opposite them.
+In Training, look around your spawn for three stationary operators.
+In Wawa, find two along the south wall and the third opposite them.
 Aim at a torso and compare the hit marker and counter with a shot into cover.
 The three stationary targets use simple hit capsules. They do not block
 movement, return fire or die. Changing kit preserves magazines. Switching
@@ -36,6 +35,7 @@ inclusion before packaging. The range uses the [Field import](Import.md)
 at its original detail level and synthesized audio cues.
 
 Run `python tools/unreal.py` with the editor closed. For visual checks run
-`Automation RunTests CallOfProMod.Wawa.FieldPractice` in a rendering editor
+`Automation RunTests CallOfProMod.Equipment.FieldPractice` in a rendering editor
 launched with `-FieldScreens`. The test writes gameplay captures under
-`CallOfProMod/Saved/Wawa/Field*.png`.
+`CallOfProMod/Saved/Field/Field*.png`.
+For the courtyard run `CallOfProMod.Wawa.FieldPractice` with the same flag.

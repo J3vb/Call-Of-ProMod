@@ -2,7 +2,7 @@
 
 Use a clean local copy of the Windows project with hydrated Git LFS files.
 Run `git lfs pull` and `git lfs fsck` at the repository root. Read the
-[asset notice](../../NOTICE.md). [Wawa solo practice](FieldPractice.md) uses
+[asset notice](../../NOTICE.md). [Field solo practice](FieldPractice.md) uses
 the included Unreal packages. No import is needed to play. The following
 procedure is for rebuilding the collection in a clean project.
 

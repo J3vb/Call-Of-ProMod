@@ -32,11 +32,12 @@ struct FPracticeLevel
 	const TCHAR* Preview;
 	const char* Name;
 	const char* Description;
+	float PreviewHeight = 1.f;
 };
 
 // Travel destinations are fixed. Include the same packages in DefaultGame.ini.
 inline constexpr FPracticeLevel PracticeLevels[] = {
-	{ TEXT("/Game/FirstPerson/Lvl_FirstPerson"), TEXT("Training.png"), "TRAINING", "Practice movement on ramps and platforms." },
+	{ TEXT("/Game/FirstPerson/Lvl_FirstPerson"), TEXT("Training.png"), "TRAINING", "Practice movement and fire at three targets.", .87f },
 	{ TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"), TEXT("Crash.png"), "CRASH", "Explore the wreck, side streets and rooftops." },
 	{ TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), TEXT("Wawa.png"), "WAWA", "Fire the Kestrel and Alder at fixed targets." }
 };

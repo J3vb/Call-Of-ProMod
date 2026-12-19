@@ -2,11 +2,13 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Animation/AnimationAsset.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Animation/AnimationAsset.h"
+#include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldCombat.h"
@@ -21,32 +23,29 @@
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
-#include "UnrealClient.h"
+#include "Tests/PlayViewportCapture.h"
 
 namespace FieldPracticeTests
 {
-	constexpr const TCHAR* Map = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa");
+	constexpr const TCHAR* WawaMap = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa");
 
 	class FSession final : public IAutomationLatentCommand
 	{
 	public:
-		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+		FSession(FAutomationTestBase& InTest, bool bInWawa) : Test(InTest), bWawa(bInWawa) {}
 
 		virtual bool Update() override
 		{
 			if (FPlatformTime::Seconds() > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Field practice timed out at step %d, pending %s"), Step, *Pending));
+				Test.AddError(FString::Printf(TEXT("Field practice timed out at step %d, pending %s"), Step, *Shot.PendingPath()));
 				return true;
 			}
 			UWorld* World = GEditor->PlayWorld;
 			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
 			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->PlayerCameraManager || World->GetTimeSeconds() < Next) return false;
-			auto& Files = IFileManager::Get();
-			if (!Pending.IsEmpty() && (FScreenshotRequest::IsScreenshotRequested() ||
-				Files.GetTimeStamp(*Pending) == Previous || Files.FileSize(*Pending) < 3000)) return false;
-			Pending.Reset();
+			if (Shot.IsPending()) return false;
 
 			auto* Kit = PC->FindComponentByClass<UPracticeEquipment>();
 			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
@@ -58,21 +57,32 @@ namespace FieldPracticeTests
 				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
 			};
 			auto Tap = [&](FKey Button) { Key(Button, true); Key(Button, false); };
-			auto FaceTarget = [&](const FVector& From)
+			const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+			auto FaceTarget = [&](bool bCovered)
 			{
-				Test.TestTrue(TEXT("Place player on test lane"), Pawn->SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics));
-				PC->SetControlRotation((AimPoint - (From + FVector(0, 0, 66))).Rotation());
+				FVector From = Eye;
+				if (bWawa)
+				{
+					// View the same operator from either side of the central stack.
+					const FVector Lane = bCovered ? FVector(60, 580, 99) : FVector(-250, -520, 99);
+					Test.TestTrue(TEXT("Place player on test lane"), Pawn->SetActorLocation(Lane, false, nullptr, ETeleportType::TeleportPhysics));
+					From = Lane + FVector(0, 0, 66);
+				}
+				PC->SetControlRotation((AimPoint - From).Rotation());
 			};
 			auto CheckLane = [&](bool bCovered)
 			{
-				FVector Eye;
-				FRotator View;
-				PC->GetPlayerViewPoint(Eye, View);
+				const FRotator View = PC->PlayerCameraManager->GetCameraRotation();
 				FHitResult Hit;
-				World->LineTraceSingleByChannel(Hit, Eye, Eye + View.Vector() * 2500, ECC_Visibility,
+				World->LineTraceSingleByChannel(Hit, Eye, Eye + View.Vector() * 10000., ECC_Visibility,
 					FCollisionQueryParams(NAME_None, false, Pawn));
-				Test.TestTrue(bCovered ? TEXT("Cover in front of operator") : TEXT("Clear line to operator"),
-					Hit.GetActor() && (bCovered ? Hit.GetActor()->ActorHasTag(TEXT("WawaCover")) : Hit.GetActor() == Target.Get()));
+				const AActor* Blocker = Hit.GetActor();
+				if (bCovered)
+				{
+					Test.TestTrue(TEXT("Cover in front of operator"), Blocker &&
+						(bWawa ? Blocker->ActorHasTag(TEXT("WawaCover")) : Blocker == Cover.Get()));
+				}
+				else Test.TestTrue(TEXT("Clear line to operator"), Blocker && Blocker == Target.Get());
 				Shots = C.ShotCount;
 				Hits = C.HitCount;
 			};
@@ -85,25 +95,51 @@ namespace FieldPracticeTests
 				break;
 			case 1:
 			{
-				Test.TestTrue(TEXT("Entered offline practice"), World->GetNetMode() == NM_Standalone &&
+				Test.TestTrue(TEXT("Entered offline practice"), World->GetNetMode() == NM_Standalone && Kit->IsFieldRange() &&
 					HUD->GetPage() == ProMod::EFrontPage::Play && !PC->IsMoveInputIgnored());
 				Test.TestEqual(TEXT("Play equips Kestrel by default"), Kit->GetEquippedIndex(), 0);
 				TSet<FName> Bodies;
+				int32 TargetCount = 0, VisibleTargets = 0;
+				double BestAlignment = -2.;
 				for (TActorIterator<AActor> It(World); It; ++It)
 				{
 					if (!It->ActorHasTag(TEXT("FieldTarget"))) continue;
-					if (It->GetActorLocation().Equals(FVector(-250, -1090, 0), 5)) Target = *It;
+					const FVector Chest = It->GetActorLocation() + FVector(0, 0, 130);
+					++TargetCount;
+					if (bWawa)
+					{
+						if (It->GetActorLocation().Equals(FVector(-250, -1090, 0), 5))
+						{
+							Target = *It;
+							AimPoint = Chest;
+						}
+					}
+					else
+					{
+						FHitResult Hit;
+						World->LineTraceSingleByChannel(Hit, Eye, Chest, ECC_Visibility, FCollisionQueryParams(NAME_None, false, Pawn));
+						if (Hit.GetActor() != *It) continue;
+						++VisibleTargets;
+						const double Alignment = FVector::DotProduct(PC->GetControlRotation().Vector(), (Chest - Eye).GetSafeNormal());
+						if (Alignment > BestAlignment)
+						{
+							Target = *It;
+							AimPoint = Chest;
+							BestAlignment = Alignment;
+						}
+					}
 					TInlineComponentArray<USkeletalMeshComponent*> Parts(*It);
 					for (auto* Part : Parts)
 					{
 						if (Part->IsVisible() && Part->GetSkeletalMeshAsset()) Bodies.Add(Part->GetSkeletalMeshAsset()->GetFName());
 					}
 				}
+				Test.TestEqual(TEXT("Three practice operators"), TargetCount, 3);
+				if (!bWawa) Test.TestEqual(TEXT("Three targets visible from player start"), VisibleTargets, 3);
 				Test.TestTrue(TEXT("Both world outfits present"), Bodies.Contains(TEXT("SKM_FieldModern_Body")) &&
 					Bodies.Contains(TEXT("SKM_FieldHeritage_Body")));
-				if (!Test.TestNotNull(TEXT("South practice operator"), Target.Get())) return true;
-				AimPoint = Target->GetActorLocation() + FVector(0, 0, 130);
-				FaceTarget(FVector(-250, -520, 99));
+				if (!Test.TestNotNull(bWawa ? TEXT("South practice operator") : TEXT("Practice operator in clear sight"), Target.Get())) return true;
+				FaceTarget(false);
 				Delay = bScreens ? 2.5f : .8f;
 				break;
 			}
@@ -155,8 +191,13 @@ namespace FieldPracticeTests
 			case 10:
 				Test.TestEqual(TEXT("Kestrel reloaded"), C.Ammo, 30);
 				Test.TestEqual(TEXT("Reserve debited"), C.Reserve, 120 - Spent);
-				// Same operator, different viewpoint. The central stack must intercept this shot.
-				FaceTarget(FVector(60, 580, 99));
+				FaceTarget(true);
+				if (!bWawa)
+				{
+					// Training has no fixed lanes. Insert temporary cover into the previously clear shot.
+					Cover = SpawnCover(*World, Eye);
+					if (!Test.TestNotNull(TEXT("Transient cover"), Cover.Get())) return true;
+				}
 				Delay = .35f;
 				break;
 			case 11:
@@ -170,6 +211,7 @@ namespace FieldPracticeTests
 			case 13:
 				Test.TestEqual(TEXT("Single press shoots once"), C.ShotCount, Shots + 1);
 				Test.TestEqual(TEXT("No hits through cover"), C.HitCount, Hits);
+				if (Cover.IsValid()) Cover->Destroy();
 				Tap(EKeys::V);
 				Delay = .75f;
 				break;
@@ -177,7 +219,7 @@ namespace FieldPracticeTests
 				Test.TestTrue(TEXT("Outfit changed"), Kit->IsHeritage() != bFirstKit);
 				CheckModel(*Kit, 0, TEXT("SKM_Kestrel"));
 				Test.TestEqual(TEXT("No free ammo on wardrobe swap"), C.Ammo, 29);
-				FaceTarget(FVector(-250, -520, 99));
+				FaceTarget(false);
 				Tap(EKeys::Two);
 				Delay = .8f;
 				break;
@@ -278,6 +320,30 @@ namespace FieldPracticeTests
 		}
 
 	private:
+		AActor* SpawnCover(UWorld& World, const FVector& Eye) const
+		{
+			auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			if (!Cube) return nullptr;
+			FActorSpawnParameters Params;
+			Params.ObjectFlags |= RF_Transient;
+			auto* Actor = World.SpawnActor<AActor>(Params);
+			if (!Actor) return nullptr;
+			auto* Wall = NewObject<UStaticMeshComponent>(Actor, NAME_None, RF_Transient);
+			Actor->SetRootComponent(Wall);
+			Wall->SetStaticMesh(Cube);
+			Wall->SetCanEverAffectNavigation(false);
+			Wall->SetGenerateOverlapEvents(false);
+			Wall->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Wall->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Wall->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+			const FRotator Facing(0, (AimPoint - Eye).Rotation().Yaw, 0);
+			FVector Midpoint = (Eye + AimPoint) * .5;
+			Midpoint.Z = AimPoint.Z - 20.;
+			Wall->SetWorldTransform(FTransform(Facing, Midpoint, FVector(.25, 1.4, 2.2)));
+			Wall->RegisterComponent();
+			return Actor;
+		}
+
 		void CheckModel(UPracticeEquipment& Kit, int32 Slot, FName Name)
 		{
 			Test.TestEqual(TEXT("Equipped slot"), Kit.GetEquippedIndex(), Slot);
@@ -320,24 +386,20 @@ namespace FieldPracticeTests
 
 		void Capture(const TCHAR* Name)
 		{
-			if (!bScreens) return;
-			Pending = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Wawa") / Name);
-			auto& Files = IFileManager::Get();
-			Files.MakeDirectory(*FPaths::GetPath(Pending), true);
-			Previous = Files.GetTimeStamp(*Pending);
-			FScreenshotRequest::RequestScreenshot(Pending, false, false);
+			if (bScreens) Shot.Request(FString(bWawa ? TEXT("Wawa") : TEXT("Field")) / Name);
 		}
 
 		FAutomationTestBase& Test;
+		const bool bWawa;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FieldScreens"));
 		const double Deadline = FPlatformTime::Seconds() + 120;
 		float Next = 0, BaseFOV = 0;
 		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
 		bool bFirstKit = false;
 		TWeakObjectPtr<AActor> Target;
+		TWeakObjectPtr<AActor> Cover;
 		FVector AimPoint = FVector::ZeroVector;
-		FString Pending;
-		FDateTime Previous;
+		FPlayViewportCapture Shot;
 	};
 
 	class FRestore final : public IAutomationLatentCommand
@@ -352,20 +414,24 @@ namespace FieldPracticeTests
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldPracticeTest, "CallOfProMod.Wawa.FieldPractice",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldPracticeTest, "CallOfProMod.Equipment.FieldPractice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-bool FFieldPracticeTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWawaFieldPracticeTest, "CallOfProMod.Wawa.FieldPractice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
 {
 	if (FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")) &&
-		!TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
+		!Test.TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
 	TArray<UPackage*> Dirty;
 	FEditorFileUtils::GetDirtyWorldPackages(Dirty);
 	UWorld* World = GEditor->GetEditorWorldContext().World();
-	if (!TestTrue(TEXT("Save current level and stop PIE first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
-	const bool bRestore = World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
-	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(FieldPracticeTests::Map);
-	if (!TestTrue(TEXT("Open Wawa or the default map"), World && World->GetPackage()->GetName() == FieldPracticeTests::Map)) return false;
+	if (!Test.TestTrue(TEXT("Save current level and stop PIE first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
+	const bool bRestore = bWawa && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
+	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(FieldPracticeTests::WawaMap);
+	const FString Expected = bWawa ? FString(FieldPracticeTests::WawaMap) : UGameMapsSettings::GetGameDefaultMap();
+	if (!Test.TestTrue(TEXT("Open the expected practice map"), World && World->GetPackage()->GetName() == Expected)) return false;
 
 	FRequestPlaySessionParams P;
 	P.bAllowOnlineSubsystem = false;
@@ -377,12 +443,22 @@ bool FFieldPracticeTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->NewWindowWidth = 1680;
 	P.EditorPlaySettings->NewWindowHeight = 1050;
 	GEditor->RequestPlaySession(P);
-	ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FSession(Test, bWawa));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	if (bRestore)
 	{
 		ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FRestore());
 	}
 	return true;
+}
+
+bool FFieldPracticeTest::RunTest(const FString& Parameters)
+{
+	return RunFieldPracticeSession(*this, false);
+}
+
+bool FWawaFieldPracticeTest::RunTest(const FString& Parameters)
+{
+	return RunFieldPracticeSession(*this, true);
 }
 #endif

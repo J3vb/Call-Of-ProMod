@@ -9,7 +9,7 @@ Launch the default map in standalone desktop play. The title menu appears on top
 | Return | Backspace, right click or Back | Right face button |
 | Open menu during play / resume from Home | M | Menu / Start |
 | View the roster while playing | Hold Tab | Hold View / Select |
-| Primary / pistol / unarmed | 1 / 2 / 3 | D-pad Up / Right / Down |
+| Kestrel / Alder / unarmed (solo Training and Wawa) | 1 / 2 / 3 | D-pad Up / Right / Down |
 | Cycle a setting | Click, Enter or Left / Right | Bottom face button or D-pad Left / Right |
 
 Esc ends Play in Editor using the editor shortcut. In a standalone game it opens the menu or goes back. The game continues while the menu is open. Network clients skip the title screen. Shared split-screen play skips this modal menu to avoid changing viewport capture for another player.
@@ -19,23 +19,23 @@ Esc ends Play in Editor using the editor shortcut. In a standalone game it opens
 - **Play** enters practice. During play the same button reads **Resume**. Only gameplay can show the scoreboard. It displays the practice roster until the game supplies a [competitive snapshot](README.md#supply-a-competitive-snapshot).
 - **Select Map** is available in solo practice. Highlight a map to preview it, then click or confirm to play immediately. **Training** opens the default practice area. **Crash** takes you to the downed helicopter. **Wawa** opens the Field firing range. Press **M** during play to switch. Choosing the current map resumes in place. Switching maps starts a fresh session and clears session-only choices. A fresh launch still starts on Training unless you specify a map.
 - **Server Browser** opens offline. Choose **Refresh LAN** to search for compatible hosts or **Host LAN Game** to start a listen server for up to ten players on the practice map. **Direct Connect** accepts a numerical IPv4 address with an optional port, such as `127.0.0.1:7777`. Use the browser again to leave a server or stop hosting.
-- **Loadout** sets the primary to rifle or launcher and chooses which slot to equip on play. Switch slots in practice using the keys above. These local preview slots have no firing or replicated equipment state. [Wawa solo practice](../art/FieldPractice.md) replaces them with a firing range and a session-only weapon and outfit selection.
+- **Loadout** selects a weapon and outfit for the current [solo practice session](../art/FieldPractice.md). Fire with left mouse, hold right mouse to aim, reload with R and swap outfits with V. Crash and network sessions retain the local rifle, launcher and pistol previews without firing or replicated equipment.
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
 - **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The crosshair can be off, a dot or a cross. Menu rain controls the animated streaks.
 - **Quit Game** defaults to **Cancel**. Confirming ends the current play session in the editor and exits a standalone game.
 
-While editing an address or callsign, press Enter to confirm, Backspace to erase or right-click to cancel. On a controller use D-pad Up / Down to cycle characters, Right to append and Left to delete. Confirm and cancel use the usual face buttons. Interactive sessions store the loadout, profile and settings in the local GameUserSettings file. Automation runs use defaults and skip writes.
+While editing an address or callsign, press Enter to confirm, Backspace to erase or right-click to cancel. On a controller use D-pad Up / Down to cycle characters, Right to append and Left to delete. Confirm and cancel use the usual face buttons. Interactive sessions save the profile, settings and network preview loadout in the local GameUserSettings file. Solo weapon and outfit choices last for the current session. Automation runs use defaults and skip writes.
 
 ## Personal settings
 
 The keys above are defaults. Select **Settings** on the title screen or open the menu during play. Use Up and Down or the mouse wheel to select a row. Change values with Left and Right or the on-screen arrows. Backspace and right click go back. Menu navigation and controller buttons stay fixed.
 
-- **Key Bindings** lists 19 gameplay actions. Click an action or press Enter, then press the desired keyboard key or mouse button. An occupied button swaps the two actions. Backspace cancels capture. Reset Bindings asks for confirmation. The wheel, system shortcuts and reserved keys are unavailable. Escape always opens the menu in standalone play. The default practice mode only previews equipment. Fire, reload and outfit bindings are stored for modes that implement those actions. Wawa supports all three actions.
-- **Mouse** adjusts normal look speed (5–400%), the aiming multiplier (5–200%) and vertical inversion. Drag the sliders or use the arrows. Both percentages default to 100%. For example, 150% sensitivity with a 50% multiplier gives 75% of the original turn angle at full aim. Wawa blends the multiplier as the sights come up. Training and Crash apply it when the aim button is held. Reset Mouse leaves key bindings intact.
+- **Key Bindings** lists 19 gameplay actions. Click an action or press Enter, then press the desired keyboard key or mouse button. An occupied button swaps the two actions. Backspace cancels capture. Reset Bindings asks for confirmation. The wheel, system shortcuts and reserved keys are unavailable. Escape always opens the menu in standalone play. Fire, aim, reload and outfit bindings apply in solo Training and Wawa.
+- **Mouse** adjusts normal look speed (5–400%), the aiming multiplier (5–200%) and vertical inversion. Drag the sliders or use the arrows. Both percentages default to 100%. For example, 150% sensitivity with a 50% multiplier gives 75% of the original turn angle at full aim. Training and Wawa blend the multiplier as the sights come up. Crash applies it when the aim button is held. Reset Mouse leaves key bindings intact.
 - **Graphics** offers Low, Medium, High and Epic presets. A per-group override can result in Custom. Render scale, frame limit and V-Sync are independent. Borderless uses the desktop resolution. Launch the standalone game to use **Apply Changes**. When changing resolution or display mode, select **Keep** within 15 seconds or the previous display returns. Back discards the draft. The editor and automated tests only preview choices.
 - **Master Volume** adjusts game audio from 0 to 100%. Mouse, key, audio and HUD changes are stored locally in GameUserSettings.ini. Changing these preferences does not change project assets.
 
-To check input and persistence, run `CallOfProMod.UI.Settings` from the default level or Wawa. Run `CallOfProMod.UI.TrainingSettings` from the default level to check the preview equipment. For menu captures add `-SettingsScreens` to a rendering editor session. Images appear under `Saved/Options`. The test writes a separate temporary control profile.
+To check input and persistence, run `CallOfProMod.UI.Settings` from the default level or Wawa. Run `CallOfProMod.UI.TrainingSettings` from the default level to check the Training range. For menu captures add `-SettingsScreens` to a rendering editor session. Images appear under `Saved/Options`. The test writes a separate temporary control profile.
 
 ### LAN playtest
 
@@ -57,6 +57,6 @@ $report = Join-Path (Split-Path $project) ("Saved/FrontEnd/Report-" + (Get-Date 
 & "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -unattended -NoSound -NoSplash -RenderOffscreen -FrontEndScreens -NoP4 -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=t.MaxFPS 60,Automation RunTests CallOfProMod.UI.FrontEnd;Quit'
 ```
 
-Open `Saved/FrontEnd` inside the project to compare the title, browser, loadout, profile, settings, controls, three equipped weapons, practice roster and injected match snapshot. All eleven captures must be fresh. Check the report for the test result. The test passes simulated key events through the player controller. Manually check the pointer at different window sizes and with a physical controller before release.
+Open `Saved/FrontEnd` inside the project to compare the title, browser, loadout, profile, settings, controls, both weapons and the loadout switch, practice roster and injected match snapshot. All eleven captures must be fresh. Check the report for the test result. The test passes simulated key events through the player controller. Manually check the pointer at different window sizes and with a physical controller before release.
 
 To verify map selection and the return to Training, run the command again with `-LevelScreens` in place of `-FrontEndScreens` and `CallOfProMod.UI.LevelSelection` in place of `CallOfProMod.UI.FrontEnd`. Use a fresh report directory. The six captures go to `Saved/Levels`.

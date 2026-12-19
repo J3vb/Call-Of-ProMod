@@ -12,7 +12,7 @@ class USkeletalMeshComponent;
 class UFieldView;
 class ACallOfProModCharacter;
 
-/** Local practice equipment. The Field range exists only in standalone Wawa. */
+/** Local practice equipment. Training and Wawa support the solo Field range. */
 UCLASS()
 class CALLOFPROMOD_API UPracticeEquipment : public UActorComponent
 {
@@ -21,7 +21,7 @@ class CALLOFPROMOD_API UPracticeEquipment : public UActorComponent
 public:
 	UPracticeEquipment();
 
-	/** Wawa uses 0 Kestrel, 1 Alder, 3 unarmed. Other levels retain the template loadout. */
+	/** Field practice uses 0 Kestrel, 1 Alder, 3 unarmed. Other modes retain the template loadout. */
 	void Equip(int32 WeaponIndex);
 	int32 GetEquippedIndex() const { return EquippedIndex; }
 	bool IsFieldRange() const;

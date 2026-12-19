@@ -5,6 +5,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "Equipment/FieldView.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -16,6 +17,30 @@
 
 namespace
 {
+	// Try a distant lane first, moving in when a wall or platform cuts it short.
+	bool FindTargetFloor(const ACallOfProModCharacter& Player, const FVector& Eye, const FVector& Direction, FVector& Floor)
+	{
+		const UWorld* World = Player.GetWorld();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldTargetPlacement), false, &Player);
+		for (const float Distance : {1000.f, 750.f, 500.f, 350.f})
+		{
+			const FVector Start = Player.GetActorLocation() + Direction * Distance;
+			FHitResult Hit;
+			if (!World->LineTraceSingleByObjectType(Hit, Start, Start - FVector(0, 0, 230),
+				FCollisionObjectQueryParams(ECC_WorldStatic), Query) ||
+				Hit.bStartPenetrating || Hit.ImpactNormal.Z < .99f) continue;
+
+			// Leave room for the full operator and a clear shot to the chest from the spawn.
+			if (World->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0, 0, 92), FQuat::Identity,
+				ECC_Pawn, FCollisionShape::MakeCapsule(45.f, 90.f), Query)) continue;
+			if (World->SweepTestByChannel(Eye, Hit.ImpactPoint + FVector(0, 0, 130), FQuat::Identity,
+				ECC_Visibility, FCollisionShape::MakeSphere(12.f), Query)) continue;
+			Floor = Hit.ImpactPoint;
+			return true;
+		}
+		return false;
+	}
+
 	USkeletalMeshComponent* CreateViewMesh(ACallOfProModCharacter* Character, USkeletalMesh* Mesh)
 	{
 		auto* Component = NewObject<USkeletalMeshComponent>(Character, NAME_None, RF_Transient);
@@ -179,9 +204,10 @@ void UPracticeEquipment::ClearVisuals()
 bool UPracticeEquipment::IsFieldRange() const
 {
 	const auto* PC = Cast<APlayerController>(GetOwner());
-	return PC && PC->IsLocalPlayerController() && PC->GetNetMode() == NM_Standalone &&
-		PC->GetGameInstance() && PC->GetGameInstance()->GetNumLocalPlayers() == 1 &&
-		UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_Wawa");
+	if (!PC || !PC->IsLocalPlayerController() || PC->GetNetMode() != NM_Standalone ||
+		!PC->GetGameInstance() || PC->GetGameInstance()->GetNumLocalPlayers() != 1) return false;
+	const FString Level = UGameplayStatics::GetCurrentLevelName(PC, true);
+	return Level == TEXT("Lvl_FirstPerson") || Level == TEXT("Lvl_Wawa");
 }
 
 void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacter* Character)
@@ -202,24 +228,23 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HiddenBody->SetVisibility(false);
 	}
 	if (EquippedIndex < 2) DressOperator(PC,Character);
-	// Place temporary practice partners off the main diagonals. They never obstruct movement.
-	const FVector Locations[] = {{-250,-1090,0}, {140,-1090,0}, {0,1140,0}};
-	for (int32 I = 0; I < UE_ARRAY_COUNT(Locations); ++I)
+	const auto SpawnTarget = [this](const FVector& Floor, const FRotator& Facing)
 	{
+		const int32 I = Targets.Num();
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
 		AActor* Target = GetWorld()->SpawnActor<AActor>(Params);
-		if (!Target) continue;
+		if (!Target) return;
 		auto* Base = NewObject<USceneComponent>(Target, NAME_None, RF_Transient);
 		Target->SetRootComponent(Base);
 		Base->RegisterComponent();
-		Target->SetActorLocationAndRotation(Locations[I], FRotator(0, I == 2 ? -90 : 90, 0));
+		Target->SetActorLocationAndRotation(Floor, Facing);
 		auto* Model = NewObject<UFieldView>(this);
 		if (!Model->Setup(Target, Base, false, I == 1, I % 2))
 		{
 			Model->Clear();
 			Target->Destroy();
-			continue;
+			return;
 		}
 		Target->Tags.Add(TEXT("FieldTarget"));
 		auto* HitZone = NewObject<UCapsuleComponent>(Target, NAME_None, RF_Transient);
@@ -234,6 +259,27 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HitZone->RegisterComponent();
 		Targets.Add(Target);
 		TargetViews.Add(Model);
+	};
+
+	if (UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_Wawa"))
+	{
+		// Keep the court's diagonals open and the three shooting lanes reproducible.
+		SpawnTarget(FVector(-250, -1090, 0), FRotator(0, 90, 0));
+		SpawnTarget(FVector(140, -1090, 0), FRotator(0, 90, 0));
+		SpawnTarget(FVector(0, 1140, 0), FRotator(0, -90, 0));
+	}
+	else
+	{
+		// In Training, find clear lanes relative to the selected spawn.
+		const FVector Eye = Character->GetPawnViewLocation();
+		const double Yaw = Character->GetActorRotation().Yaw;
+		for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
+		{
+			if (Targets.Num() == 3) break;
+			const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
+			FVector Floor;
+			if (FindTargetFloor(*Character, Eye, Direction, Floor)) SpawnTarget(Floor, (-Direction).Rotation());
+		}
 	}
 	SetComponentTickEnabled(true);
 }

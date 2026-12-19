@@ -133,7 +133,7 @@ struct FFrontLayout
 	}
 };
 
-void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* Art, bool bRain)
+void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* Art, bool bRain, float SourceHeight = 1.f)
 {
 	const float Width = L.W * L.S;
 	const float Height = L.H * L.S;
@@ -142,10 +142,11 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 		P.Rect(0, 0, Width, Height, C::Panel);
 		return;
 	}
-	const float Ratio = Width * Art->GetSizeY() / (Height * Art->GetSizeX());
+	const float Ratio = Width * Art->GetSizeY() * SourceHeight / (Height * Art->GetSizeX());
 	const float U = FMath::Min(1.f, Ratio);
 	const float V = FMath::Min(1.f, 1.f / Ratio);
-	Hud.DrawTexture(Art, 0, 0, Width, Height, (1 - U) * 0.55f, (1 - V) * 0.10f, U, V, FLinearColor::White, BLEND_Opaque);
+	Hud.DrawTexture(Art, 0, 0, Width, Height, (1 - U) * 0.55f, (1 - V) * 0.10f * SourceHeight,
+		U, V * SourceHeight, FLinearColor::White, BLEND_Opaque);
 	if (bRain)
 	{
 		// Nearer drops cross the scene faster and leave a longer streak.
@@ -309,7 +310,7 @@ void AProModHUD::DrawHUD()
 			Text(L+154,Y+20,44,15,C::Muted,TCHAR_TO_UTF8(*Spare));
 			const FString Hits = Action.Ammo == 0 && Action.Reserve ?
 				Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(12)) + TEXT("  RELOAD") :
-				FString::Printf(TEXT("%d HITS"),Action.HitCount);
+				FString::Printf(TEXT("%d HIT%s"), Action.HitCount, Action.HitCount == 1 ? TEXT("") : TEXT("S"));
 			Text(L+15,Y+44,100,14,C::Ink,Range->IsHeritage() ? "HERITAGE" : "MODERN",true,1);
 			Text(L+116,Y+44,82,14,C::Ink,Action.Reload>0 ? (Action.bCycling ? "CYCLING" : "RELOADING") :
 				(Action.Ammo == 0 && !Action.Reserve ? "EMPTY" : TCHAR_TO_UTF8(*Hits)));
@@ -352,7 +353,9 @@ void AProModHUD::DrawHUD()
 	const int32 Preview = Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
 	if (bLevels)
 	{
-		DrawBackdrop(*this, P, Layout, LevelPreviews.IsValidIndex(Preview) ? LevelPreviews[Preview].Get() : nullptr, false);
+		// The Training capture includes an ammo display below the usable area.
+		DrawBackdrop(*this, P, Layout, LevelPreviews.IsValidIndex(Preview) ? LevelPreviews[Preview].Get() : nullptr,
+			false, ProMod::PracticeLevels[Preview].PreviewHeight);
 		P.Fade(0, 0, (X + 610) * S, H, 0xFB04090D);
 		P.Fade(0, 0, (X + 408) * S, H, 0xD704090D);
 	}
@@ -408,7 +411,7 @@ void AProModHUD::DrawHUD()
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
-		Heading(Range ? "WAWA   /   FIELD" : "LOADOUT");
+		Heading(Range ? "FIELD   /   LOADOUT" : "LOADOUT");
 		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
 		const auto Bind = [this](int32 Index) { return Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(Index)); };
 		const FString Slots = FString::Printf(TEXT("%s  %s     %s  %s     %s  Unarmed"),

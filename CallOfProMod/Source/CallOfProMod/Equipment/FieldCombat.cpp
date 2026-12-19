@@ -227,7 +227,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 	PC.GetPlayerViewPoint(Eye, Look);
 	const FVector Direction = Look.Vector();
 	FHitResult Hit;
-	// Use the same simple cover as movement, including the closed bounds on wire cages.
+	// Trace simple collision so solid cover stops the shot.
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldPracticeShot), false, PC.GetPawn());
 	PC.GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, Query);
 

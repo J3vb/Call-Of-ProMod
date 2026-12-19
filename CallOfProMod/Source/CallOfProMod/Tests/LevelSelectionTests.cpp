@@ -90,7 +90,7 @@ namespace LevelSelectionTests
 				const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
 				if (Test.TestNotNull(TEXT("Practice equipment after travel"), Gear))
 				{
-					Test.TestEqual(TEXT("Field range only on Wawa"), Gear->IsFieldRange(), bFieldRange);
+					Test.TestEqual(TEXT("Expected Field range for this map"), Gear->IsFieldRange(), bFieldRange);
 					Test.TestEqual(TEXT("Starting weapon equipped"), Gear->GetEquippedIndex(), 0);
 				}
 				if (bScreens) Next = Now + 2.0;
@@ -171,7 +171,7 @@ namespace LevelSelectionTests
 				Expected = TEXT("Lvl_FirstPerson");
 				break;
 			default:
-				Arrived(false);
+				Arrived(true);
 				return true;
 			}
 			return Test.HasAnyErrors();

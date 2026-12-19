@@ -20,7 +20,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
 #include "UI/VideoOptions.h"
-#include "UnrealClient.h"
+#include "Tests/PlayViewportCapture.h"
 
 namespace SettingsTests
 {
@@ -92,24 +92,20 @@ namespace SettingsTests
 		{
 			if (FPlatformTime::Seconds() > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Settings timed out at step %d, pending %s"), Step, *Pending));
+				Test.AddError(FString::Printf(TEXT("Settings timed out at step %d, pending %s"), Step, *Shot.PendingPath()));
 				return true;
 			}
 			UWorld* World = GEditor->PlayWorld;
 			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
 			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->GetHUD() || World->GetTimeSeconds() < Next) return false;
-			auto& Files = IFileManager::Get();
-			if (!Pending.IsEmpty() && (FScreenshotRequest::IsScreenshotRequested() ||
-				Files.GetTimeStamp(*Pending) == Previous || Files.FileSize(*Pending) < 3000)) return false;
-			Pending.Reset();
+			if (Shot.IsPending()) return false;
 
 			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
 			auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
-			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD) || !Test.TestNotNull(TEXT("Practice equipment"), Gear)) return true;
+			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD) || !Test.TestNotNull(TEXT("Field equipment"), Gear)) return true;
 			const auto& Controls = HUD->GetDesktopControls();
 			const auto& Combat = Gear->GetCombat();
-			const bool bField = Gear->IsFieldRange();
 			using EPage = ProMod::EFrontPage;
 			auto Check = [&](EPage Expected, int32 Index)
 			{
@@ -145,6 +141,7 @@ namespace SettingsTests
 			switch (Step)
 			{
 			case 0:
+				Test.TestTrue(TEXT("Field range is active"), Gear->IsFieldRange());
 				Check(EPage::Home, 0);
 				Tap(EKeys::Enter);
 				Delay = .8f;
@@ -251,8 +248,7 @@ namespace SettingsTests
 				Delay = .5f;
 				break;
 			case 12:
-				if (bField) Test.TestTrue(TEXT("Aiming down sights"), Combat.Aim > .99f);
-				else Test.TestTrue(TEXT("Aim input is held"), PC->IsInputKeyDown(EKeys::RightMouseButton));
+				Test.TestTrue(TEXT("Aiming down sights"), Combat.Aim > .99f);
 				Mouse();
 				break;
 			case 13:
@@ -263,33 +259,23 @@ namespace SettingsTests
 				PC->SetControlRotation(SpawnRotation);
 				Start = Pawn->GetActorLocation();
 				Key(EKeys::W, true);
-				Key(EKeys::LeftMouseButton, true);
+				Tap(EKeys::LeftMouseButton);
 				Delay = .35f;
 				break;
 			case 14:
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
 				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
-				if (bField) Test.TestEqual(TEXT("No shots on the old trigger"), Combat.ShotCount, 0);
-				Key(EKeys::LeftMouseButton, false);
+				Test.TestEqual(TEXT("No shots on the old trigger"), Combat.ShotCount, 0);
 				Key(EKeys::Z, true);
-				if (bField) Tap(EKeys::K);
-				else Key(EKeys::K, true);
+				Tap(EKeys::K);
 				Delay = .38f;
 				break;
-			case 15:
+			default:
 				Key(EKeys::Z, false);
 				Test.TestTrue(TEXT("Z moves forward"), FVector::DotProduct(Pawn->GetActorLocation() - Start,
 					SpawnRotation.Vector().GetSafeNormal2D()) > 50.);
-				if (bField) Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
-				else
-				{
-					// The default practice map previews equipment. Verify both logical input edges.
-					Test.TestTrue(TEXT("K presses the remapped trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
-					Key(EKeys::K, false);
-				}
-				break;
-			default:
+				Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
 				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
 				Tap(EKeys::M);
 				Tap(EKeys::Down, 5);
@@ -319,12 +305,7 @@ namespace SettingsTests
 	private:
 		void Capture(const TCHAR* Name)
 		{
-			if (!bScreens) return;
-			Pending = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Options") / Name);
-			auto& Files = IFileManager::Get();
-			Files.MakeDirectory(*FPaths::GetPath(Pending), true);
-			Previous = Files.GetTimeStamp(*Pending);
-			FScreenshotRequest::RequestScreenshot(Pending, false, false);
+			if (bScreens) Shot.Request(FString(TEXT("Options")) / Name);
 		}
 
 		FAutomationTestBase& Test;
@@ -336,8 +317,7 @@ namespace SettingsTests
 		FRotator SpawnRotation = FRotator::ZeroRotator;
 		FRotator BeforeLook = FRotator::ZeroRotator;
 		FRotator Baseline = FRotator::ZeroRotator;
-		FString Pending;
-		FDateTime Previous;
+		FPlayViewportCapture Shot;
 	};
 
 	class FRestore final : public IAutomationLatentCommand
@@ -352,7 +332,7 @@ namespace SettingsTests
 	};
 }
 
-static bool RunSettingsSession(FAutomationTestBase& Test, bool bField)
+static bool RunSettingsSession(FAutomationTestBase& Test, bool bWawa)
 {
 	if (FParse::Param(FCommandLine::Get(), TEXT("SettingsScreens")) &&
 		!Test.TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
@@ -360,9 +340,9 @@ static bool RunSettingsSession(FAutomationTestBase& Test, bool bField)
 	FEditorFileUtils::GetDirtyWorldPackages(Dirty);
 	UWorld* World = GEditor->GetEditorWorldContext().World();
 	if (!Test.TestTrue(TEXT("Save current level and stop PIE first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
-	const bool bRestore = bField && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
+	const bool bRestore = bWawa && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
 	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(SettingsTests::Map);
-	const FString Expected = bField ? FString(SettingsTests::Map) : UGameMapsSettings::GetGameDefaultMap();
+	const FString Expected = bWawa ? FString(SettingsTests::Map) : UGameMapsSettings::GetGameDefaultMap();
 	if (!Test.TestTrue(TEXT("Open the expected practice map"), World && World->GetPackage()->GetName() == Expected)) return false;
 
 	FRequestPlaySessionParams P;

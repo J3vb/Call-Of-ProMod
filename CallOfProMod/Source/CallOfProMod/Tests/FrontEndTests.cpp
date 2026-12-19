@@ -18,7 +18,7 @@
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
-#include "UnrealClient.h"
+#include "Tests/PlayViewportCapture.h"
 
 // Exercise the real LAN reply parser without opening sockets in PIE.
 struct FLanResponseFixture
@@ -43,7 +43,7 @@ namespace
 			const double Now = FPlatformTime::Seconds();
 			if (Now > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Front end timed out at step %d, pending %s"), Step, *PendingShot));
+				Test.AddError(FString::Printf(TEXT("Front end timed out at step %d, pending %s"), Step, *Shot.PendingPath()));
 				return true;
 			}
 			if (Now < Next) return false;
@@ -53,14 +53,7 @@ namespace
 			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->IsLocalPlayerController()) return false;
 			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
 			if (!Test.TestNotNull(TEXT("Startup game mode installed the front end"), HUD)) return true;
-			if (!PendingShot.IsEmpty())
-			{
-				// Do not accept a file left by an earlier capture or switch pages before the draw.
-				auto& Files = IFileManager::Get();
-				if (FScreenshotRequest::IsScreenshotRequested() || Files.GetTimeStamp(*PendingShot) == PreviousStamp
-					|| Files.FileSize(*PendingShot) < 3000) return false;
-				PendingShot.Reset();
-			}
+			if (Shot.IsPending()) return false;
 
 			using EPage = ProMod::EFrontPage;
 			auto Key = [PC](FKey Button, bool bDown)
@@ -97,7 +90,7 @@ namespace
 					Test.TestEqual(TEXT("Equipped weapon"), int32(Equipment->GetEquippedIndex()), Expected);
 				}
 			};
-			auto ChangePrimary = [&]()
+			auto ChangeFieldWeapon = [&]()
 			{
 				Tap(EKeys::M);
 				Check(EPage::Home, 0);
@@ -112,7 +105,6 @@ namespace
 				Check(EPage::Home, 3);
 				Tap(EKeys::M);
 				Check(EPage::Play);
-				Tap(EKeys::One);
 			};
 
 			// Real time also advances when a menu suspends world time.
@@ -252,15 +244,15 @@ namespace
 					Test.TestEqual(TEXT("Practice player name"), Player->GetPlayerName(), FString(TEXT("ROOK")));
 				}
 				CheckEquipment(0);
-				Capture(TEXT("Rifle.png"));
+				Capture(TEXT("Kestrel.png"));
 				break;
 			}
 			case 15:
 				Tap(EKeys::Two);
 				break;
 			case 16:
-				CheckEquipment(2);
-				Capture(TEXT("Pistol.png"));
+				CheckEquipment(1);
+				Capture(TEXT("Alder.png"));
 				break;
 			case 17:
 				Tap(EKeys::Three);
@@ -300,14 +292,14 @@ namespace
 				Test.TestTrue(TEXT("Reopened menu consumes movement"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
 				Tap(EKeys::M);
 				Check(EPage::Play);
-				ChangePrimary();
+				ChangeFieldWeapon();
 				break;
 			case 24:
 				CheckEquipment(1);
-				Capture(TEXT("Launcher.png"));
+				Capture(TEXT("AlderLoadout.png"));
 				break;
 			case 25:
-				ChangePrimary();
+				ChangeFieldWeapon();
 				break;
 			case 26:
 				CheckEquipment(0);
@@ -332,11 +324,7 @@ namespace
 	private:
 		void Capture(const TCHAR* Filename)
 		{
-			if (!bScreens) return;
-			PendingShot = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("FrontEnd") / Filename);
-			IFileManager::Get().MakeDirectory(*FPaths::GetPath(PendingShot), true);
-			PreviousStamp = IFileManager::Get().GetTimeStamp(*PendingShot);
-			FScreenshotRequest::RequestScreenshot(PendingShot, false, false);
+			if (bScreens) Shot.Request(FString(TEXT("FrontEnd")) / Filename);
 		}
 
 		FAutomationTestBase& Test;
@@ -345,8 +333,7 @@ namespace
 		double Next = 0;
 		int32 Step = 0;
 		FVector Start = FVector::ZeroVector;
-		FString PendingShot;
-		FDateTime PreviousStamp;
+		FPlayViewportCapture Shot;
 	};
 }
 
