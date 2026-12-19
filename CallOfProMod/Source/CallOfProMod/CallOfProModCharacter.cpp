@@ -11,6 +11,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Match/SearchDestroyCombat.h"
+#include "Match/SearchDestroyState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
@@ -28,6 +30,7 @@ ACallOfProModCharacter::ACallOfProModCharacter(const FObjectInitializer& ObjectI
 {
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 96.0f);
+	CreateDefaultSubobject<USearchDestroyCombat>(TEXT("MatchCombat"));
 
 	// Create the first person mesh that will be viewed only by this character's owner
 	FirstPersonMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("First Person Mesh"));
@@ -231,7 +234,11 @@ void ACallOfProModCharacter::MouseLookInput(const FInputActionValue& Value)
 	const float AdsGain = .01f * Settings.AdsSensitivity;
 	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? AdsGain : 1.f;
 	// Field consumes the button itself and blends the sights over time.
-	if (Display->IsFieldRange())
+	if (GetWorld()->GetGameState<ASearchDestroyGameState>())
+	{
+		Multiplier = FMath::Lerp(1.f, AdsGain, FindComponentByClass<USearchDestroyCombat>()->GetAim());
+	}
+	else if (Display->IsFieldRange())
 	{
 		if (const auto* Gear = Player->FindComponentByClass<UPracticeEquipment>())
 		{
@@ -346,4 +353,8 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	float AllowedLean;
 	OutResult.Location = ResolveView(CurrentEyeHeight, CurrentLean, AllowedLean);
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
+	if (IsLocallyControlled())
+	{
+		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);
+	}
 }

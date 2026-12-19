@@ -13,6 +13,10 @@
 #include "Widgets/Input/SVirtualJoystick.h"
 #include "UI/ProModHUD.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Engine/World.h"
+#include "Match/SearchDestroyState.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyCombat.h"
 
 ACallOfProModPlayerController::ACallOfProModPlayerController()
 {
@@ -39,11 +43,75 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			return true;
 		}
 	}
-	if (auto* Gear = FindComponentByClass<UPracticeEquipment>())
+	if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>())
+	{
+		// Never pass practice equipment shortcuts to the template pawn during a match.
+		if (Routed.Key == EKeys::Three || Routed.Key == EKeys::V || Routed.Key == EKeys::Gamepad_DPad_Down) return true;
+		const bool bDrop = Routed.Key == EKeys::G || Routed.Key == EKeys::Gamepad_FaceButton_Top;
+		if (GS->Mode == EFieldMode::SearchDestroy &&
+			(bDrop || Routed.Key == EKeys::F || Routed.Key == EKeys::Gamepad_FaceButton_Left))
+		{
+			if (Routed.Event == IE_Pressed || (!bDrop && Routed.Event == IE_Released))
+			{
+				if (!bDrop) bUsingCase = Routed.Event == IE_Pressed;
+				ServerObjective(GS->Snapshot().Round, ++ObjectiveSequence, Routed.Event == IE_Pressed, bDrop);
+			}
+			return true;
+		}
+		if (APawn* Controlled = GetPawn())
+		{
+			if (auto* Combat = Controlled->FindComponentByClass<USearchDestroyCombat>())
+			{
+				if (Combat->HandleInput(Routed.Key, Routed.Event)) return true;
+			}
+		}
+	}
+	else if (auto* Gear = FindComponentByClass<UPracticeEquipment>())
 	{
 		if (Gear->HandleFieldInput(Routed.Key, Routed.Event)) return true;
 	}
 	return Super::InputKey(Routed);
+}
+
+void ACallOfProModPlayerController::PreInitializeComponents()
+{
+	Super::PreInitializeComponents();
+	if (GetWorld()->GetGameState<ASearchDestroyGameState>())
+	{
+		if (auto* Gear = FindComponentByClass<UPracticeEquipment>()) Gear->DestroyComponent();
+	}
+}
+
+void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
+{
+	Super::PlayerTick(DeltaSeconds);
+	if (IsLocalPlayerController() && FApp::CanEverRender())
+	{
+		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);
+	}
+}
+
+void ACallOfProModPlayerController::PawnLeavingGame()
+{
+	// Logout can run after the pawn is gone. Preserve the authoritative drop point.
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
+	{
+		Mode->Eliminate(GetPawn(), nullptr);
+	}
+	Super::PawnLeavingGame();
+}
+
+void ACallOfProModPlayerController::ServerObjective_Implementation(uint32 Round, uint32 Sequence, bool bPressed, bool bDrop)
+{
+	if (Sequence <= LastRequest) return;
+	LastRequest = Sequence;
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bPressed && Now < NextPress) return;
+	if (bPressed) NextPress = Now + .05;
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
+	{
+		Mode->Objective(this, Round, bPressed, bDrop);
+	}
 }
 
 void ACallOfProModPlayerController::FlushPressedKeys()
@@ -57,6 +125,15 @@ void ACallOfProModPlayerController::FlushPressedKeys()
 	}
 	if (ACallOfProModCharacter* ControlledPawn = Cast<ACallOfProModCharacter>(GetPawn()))
 	{
+		if (bUsingCase)
+		{
+			bUsingCase = false;
+			if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>())
+			{
+				ServerObjective(GS->Snapshot().Round, ++ObjectiveSequence, false, false);
+			}
+		}
+		if (auto* Combat = ControlledPawn->FindComponentByClass<USearchDestroyCombat>()) Combat->CancelInput();
 		ControlledPawn->ReleaseMovementKeys();
 	}
 }

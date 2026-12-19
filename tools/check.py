@@ -1,6 +1,9 @@
 """Fast checks for a staged checkout, including CI without hydrated LFS objects."""
 
+import argparse
 import configparser
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -10,10 +13,11 @@ import sys
 import tomllib
 import unittest
 
+from ci.registration import check_registration
 from unreal import PROJECT, REQUIRED_TESTS, ROOT
 
 ASSETS = set("uasset umap ubulk uexp uptnl fbx glb blend abc usd usdc usdz psd tga tif tiff png jpg jpeg exr hdr wav ogg flac mp3 mp4 mov".split())
-POINTER = re.compile(rb"version https://git-lfs.github.com/spec/v1\noid sha256:[0-9a-f]{64}\nsize [1-9]\d*\n")
+POINTER = re.compile(rb"version https://git-lfs.github.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize ([1-9]\d*)\n")
 ROLES = set("integration_lead movement weapons netcode levels technical_art audio ui_ux "
             "performance qa build_ci independent_review".split())
 FORBIDDEN = re.compile(
@@ -32,7 +36,7 @@ def git(*args, data=b""):
     return subprocess.check_output(["git", *args], input=data)
 
 
-def check_assets(paths):
+def check_assets(paths, hydrated=False):
     # Read Git objects directly. A smudged binary in a developer checkout is normal.
     assets = sorted(p for p in paths if Path(p).suffix[1:].lower() in ASSETS)
     require(assets, "Missing source assets")
@@ -44,12 +48,18 @@ def check_assets(paths):
     sizes = git("cat-file", "--batch-check=%(objectsize)", data=query).splitlines()
     for path, size in zip(assets, sizes, strict=True):
         require(size.isdigit() and int(size) < 256, f"Expected an LFS pointer for {path}")
-    blobs = iter(git("cat-file", "--batch", data=query).split(b"\n"))
-    for path in assets:
-        next(blobs)  # Git object header
-        pointer = b"\n".join(next(blobs) for _ in range(3)) + b"\n"
-        require(POINTER.fullmatch(pointer) and next(blobs) == b"", f"Invalid LFS pointer for {path}")
-    print(f"Checked {len(assets)} LFS pointers")
+    blobs = io.BytesIO(git("cat-file", "--batch", data=query))
+    for path, size in zip(assets, sizes, strict=True):
+        require(blobs.readline().endswith(b" blob " + size + b"\n"), f"Unexpected Git object for {path}")
+        match = POINTER.fullmatch(blobs.read(int(size)))
+        require(match and blobs.read(1) == b"\n", f"Invalid LFS pointer for {path}")
+        if hydrated:
+            with open(path, "rb") as payload:
+                require(os.fstat(payload.fileno()).st_size == int(match[2]) and
+                        hashlib.file_digest(payload, "sha256").hexdigest() == match[1].decode(),
+                        f"Missing or corrupt LFS payload for {path}")
+    require(not blobs.read(), "Unexpected data after LFS pointers")
+    print(f"Checked {len(assets)} LFS pointers" + (" and payloads" if hydrated else ""))
 
 
 def check_agents(paths):
@@ -101,16 +111,22 @@ def check_project(paths):
         require(f"CallOfProMod/{item}" in paths, f"Missing tracked file {item}")
     require(any(p.startswith("CallOfProMod/Content/__ExternalActors__/FirstPerson/Lvl_FirstPerson/")
                 for p in paths), "Missing World Partition actors")
-    suites = "\n".join(Path(p).read_text(encoding="utf-8-sig") for p in paths
-                       if p.startswith("CallOfProMod/Source/CallOfProMod/Tests/") and p.endswith(".cpp"))
-    for name in REQUIRED_TESTS:
-        require(re.search(r'IMPLEMENT_\w+_AUTOMATION_TEST\(\s*\w+,\s*"' + re.escape(name) + '"', suites),
-                f"Missing required test {name}")
+    version = "GameVersion.txt"
+    build = base / "Source/CallOfProMod/CallOfProMod.Build.cs"
+    if version in paths or version in build.read_text(encoding="utf-8-sig"):
+        require(version in paths, f"Missing tracked file {version}")
+        identity = game_version(git("show", ":" + version))
+        require(identity == game_version(Path(version).read_bytes()), "Staged and local game versions disagree")
+        print(f"Game version {identity}")
 
 
-def main():
-    os.chdir(ROOT)
-    paths = set(git("ls-files", "-z").decode().split("\0")[:-1])
+def game_version(content):
+    match = re.fullmatch(rb"((?:(?:0|[1-9][0-9]{0,3})\.){3}[1-9][0-9]{0,8})(?:\r?\n)?", content)
+    require(match, "Expected ASCII major.minor.patch.build in GameVersion.txt")
+    return match[1].decode("ascii")
+
+
+def check_paths(paths):
     require(len(paths) == len({p.casefold() for p in paths}), "Windows path case collision")
     for path in paths:
         require(not FORBIDDEN.search(path) and not re.search(r"[\r\n]", path), f"Unsafe path {path!r}")
@@ -118,12 +134,84 @@ def main():
             for content in (git("show", ":" + path), Path(path).read_bytes()):
                 require(not re.search(r"(?im)^[ \t]*(SecurityToken|Password|ApiKey|ClientSecret)[ \t]*=[ \t]*\S",
                                       content.decode("utf-8-sig")), f"Possible credential in {path}")
-    check_assets(paths)
-    check_project(paths)
-    check_agents(paths)
-    suite = unittest.defaultTestLoader.discover(str(ROOT / "tools"))
-    require(suite.countTestCases() > 0, "No Python tests discovered")
-    return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
+
+
+def check_playable_assets(paths):
+    required = {f"CallOfProMod/Resources/FrontEnd/{name}.png"
+                for name in ("Crash", "Wawa", "Training", "Lockyard", "Wordmark")}
+    required.update(f"CallOfProMod/Content/ProMod/Maps/{name}/Lvl_{name}.umap"
+                    for name in ("Crash", "Wawa"))
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/SKM_{name}.uasset"
+                    for name in ("Alder", "Kestrel"))
+    require(required <= paths, f"Missing playable assets: {sorted(required - paths)}")
+
+
+# Route newly discovered modules to tools unless they have a dedicated job.
+MODULES = {"test_match_rules": "match", "test_competitive_hud": "ui", "asset_pipeline.test_pipeline": "assets"}
+REQUIRED_CASES = {
+    "match": {"test_match_rules.MatchRuleTests.test_match_rules"},
+    "ui": {f"test_competitive_hud.CompetitiveHudTests.test_{name}"
+           for name in ("presentation_and_controls", "preview_modes", "match_adapter")},
+    "assets": {"asset_pipeline.test_pipeline.Pipeline.test_delivery_example_and_dependencies"},
+    "tools": {"test_unreal.ReportTests.test_empty_incomplete_and_duplicate_suites",
+              "test_unreal.CommandTests.test_timeout_stops_the_process_tree",
+              "ci.test_registration.RegistrationTests.test_new_case_requires_registration",
+              "ci.test_ue_status.StatusTests.test_no_success_for_failed_or_incomplete_build",
+              "ci.test_ue_status.VerificationTests.test_no_proof_for_shortcut_or_failure",
+              "ci.test_integrity.IntegrityTests.test_exact_pointer_and_payload",
+              "ci.test_launcher.LauncherTests.test_require_complete_assertions_and_allow_growth",
+              "ci.test_gate.GateTests.test_required_results"},
+}
+
+
+def cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from cases(test)
+        else:
+            yield test
+
+
+def run_tests(group):
+    discovered = unittest.defaultTestLoader.discover(str(ROOT / "tools"))
+    selected = [test for test in cases(discovered)
+                if not group or MODULES.get(type(test).__module__, "tools") == group]
+    required = REQUIRED_CASES[group] if group else set.union(*REQUIRED_CASES.values())
+    missing = required - {test.id() for test in selected}
+    require(not missing, f"Missing regression tests: {sorted(missing)}")
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(selected))
+    require(result.wasSuccessful() and result.testsRun == len(selected), "Regression tests failed or incomplete")
+    if group or sys.platform == "linux":
+        require(not result.skipped and not result.expectedFailures, "Required tests skipped or marked expected failure")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", choices=("rules", "automation", *REQUIRED_CASES),
+                        help="Run one hosted job, rejecting skipped tests")
+    parser.add_argument("--hydrated", action="store_true", help="Also hash all checked-out LFS payloads")
+    args = parser.parse_args()
+    group = args.group
+    if args.hydrated and group not in (None, "assets"):
+        parser.error("--hydrated requires the asset checks")
+    os.chdir(ROOT)
+    paths = set(git("ls-files", "-z").decode().split("\0")[:-1])
+    if group in (None, "rules"):
+        check_paths(paths)
+        check_project(paths)
+        check_agents(paths)
+    if group in (None, "automation"):
+        check_registration(paths, REQUIRED_TESTS)
+    if group in (None, "assets"):
+        check_playable_assets(paths)
+        check_assets(paths, args.hydrated)
+        subprocess.run([sys.executable, "-B", "ArtSource/Environments/Crash/verify.py"], check=True, timeout=90)
+    if group in (None, "tools"):
+        for path in sorted(paths):
+            if path.endswith(".py"):
+                compile(Path(path).read_bytes(), path, "exec")
+    if not group or group in REQUIRED_CASES:
+        run_tests(group)
 
 
 if __name__ == "__main__":
