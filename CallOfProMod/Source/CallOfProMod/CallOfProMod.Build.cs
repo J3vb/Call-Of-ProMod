@@ -40,8 +40,7 @@ public class CallOfProMod : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] {
 			"SlateCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings"
 		});
-		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Lockyard.png", StagedFileType.UFS);
-		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Wordmark.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/*.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

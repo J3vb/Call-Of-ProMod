@@ -4,10 +4,12 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
+#include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
 namespace
@@ -110,6 +112,11 @@ struct FFrontLayout
 		float Y = Top + 258 + 51 * I;
 		float Width = 328;
 		float Height = 45;
+		if (Page == EFrontPage::Levels)
+		{
+			Height = 53;
+			Y = Top + 258 + 60 * I + (I == ProMod::PracticeLevelCount ? 35 : 0);
+		}
 		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
 		if (Page == EFrontPage::Loadout || Page == EFrontPage::Profile)
 		{
@@ -165,18 +172,28 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 	P.Fade(0, Height - 180 * L.S, Width, 180 * L.S, 0xEA03070A, true);
 }
 
-void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, unsigned Color)
+void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, EFrontPage Action, unsigned Color)
 {
 	const auto Stroke = [&](float A, float B, float D, float E)
 	{
 		P.Line(X + A * Scale, Y + B * Scale, X + D * Scale, Y + E * Scale, 1.65f * Scale, Color);
 	};
-	switch (Index)
+	switch (Action)
 	{
-	case 0:
+	case EFrontPage::Play:
 		Stroke(-5, -8, 8, 0); Stroke(8, 0, -5, 8); Stroke(-5, 8, -5, -8);
 		break;
-	case 1:
+	case EFrontPage::Levels:
+		for (float Offset : {-7.f, 7.f})
+		{
+			Stroke(-9, Offset + 2, -3, Offset - 2);
+			Stroke(-3, Offset - 2, 3, Offset + 2);
+			Stroke(3, Offset + 2, 9, Offset - 2);
+		}
+		Stroke(-9, -5, -9, 9); Stroke(-3, -9, -3, 5);
+		Stroke(3, -5, 3, 9); Stroke(9, -9, 9, 5);
+		break;
+	case EFrontPage::Servers:
 		for (float Top : {-8.f, 2.f})
 		{
 			Stroke(-9, Top, 9, Top); Stroke(-9, Top + 6, 9, Top + 6);
@@ -184,13 +201,13 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(-6, Top + 3, -3, Top + 3);
 		}
 		break;
-	case 2:
+	case EFrontPage::Loadout:
 		Stroke(-10, -5, 10, -5); Stroke(-10, 7, 10, 7);
 		Stroke(-10, -5, -10, 7); Stroke(10, -5, 10, 7);
 		Stroke(-4, -5, -4, -8); Stroke(-4, -8, 4, -8); Stroke(4, -8, 4, -5);
 		Stroke(-10, 0, 10, 0); Stroke(-5, -2, -5, 2); Stroke(5, -2, 5, 2);
 		break;
-	case 3:
+	case EFrontPage::Profile:
 		for (int32 I = 0; I < 16; ++I)
 		{
 			const float A = I * UE_PI / 8;
@@ -200,7 +217,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 		Stroke(-8, 8, -8, 5); Stroke(-8, 5, -4, 2); Stroke(-4, 2, 4, 2);
 		Stroke(4, 2, 8, 5); Stroke(8, 5, 8, 8); Stroke(-8, 8, 8, 8);
 		break;
-	case 4:
+	case EFrontPage::Settings:
 		for (int32 I = -1; I <= 1; ++I)
 		{
 			Stroke(-9, I * 6, 9, I * 6);
@@ -208,7 +225,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(Knob, I * 6 - 2.5f, Knob, I * 6 + 2.5f);
 		}
 		break;
-	case 5:
+	case EFrontPage::Quit:
 		Stroke(0, -9, 0, 1);
 		for (int32 I = 0; I < 18; ++I)
 		{
@@ -216,6 +233,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, int32 Index, 
 			Stroke(FMath::Sin(A) * 8, -FMath::Cos(A) * 8, FMath::Sin(A + 0.277f) * 8, -FMath::Cos(A + 0.277f) * 8);
 		}
 		break;
+	default: break;
 	}
 }
 }
@@ -257,6 +275,7 @@ void AProModHUD::DrawHUD()
 	const float S = Layout.S;
 	const float X = Layout.Left;
 	const float T = Layout.Top;
+	const auto* Range = bFieldRange ? PC->FindComponentByClass<UPracticeEquipment>() : nullptr;
 	const auto Text = [&](float Left, float CenterY, float Width, float Size, unsigned Color,
 		std::string_view Label, bool bBold = false, float Tracking = 0.f, bool bCenter = false)
 	{
@@ -275,7 +294,35 @@ void AProModHUD::DrawHUD()
 			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible(),
 				TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))), TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
 		}
-		if (!IsBoardVisible() && Preferences.Crosshair)
+		if (!IsBoardVisible() && Range && Range->GetEquippedIndex() < 2)
+		{
+			const auto& Action = Range->GetCombat();
+			const bool bAuto = Range->GetEquippedIndex() == 0;
+			const float L = Layout.W - 230, Y = Layout.H - 89;
+			const unsigned Accent = Preferences.HighlightColor();
+			P.Rect(L*S,Y*S,202*S,62*S,0xCE121C23);
+			P.Rect(L*S,Y*S,3*S,62*S,Accent);
+			Text(L+15,Y+18,100,16,Accent,bAuto ? "KESTREL" : "ALDER",true,1.3f);
+			const FString Count = FString::Printf(TEXT("%02d"),Action.Ammo);
+			const FString Spare = FString::Printf(TEXT("/ %d"),Action.Reserve);
+			Text(L+116,Y+19,40,26,C::Ink,TCHAR_TO_UTF8(*Count),true);
+			Text(L+154,Y+20,44,15,C::Muted,TCHAR_TO_UTF8(*Spare));
+			const FString Hits = Action.Ammo == 0 && Action.Reserve ?
+				Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(12)) + TEXT("  RELOAD") :
+				FString::Printf(TEXT("%d HITS"),Action.HitCount);
+			Text(L+15,Y+44,100,14,C::Ink,Range->IsHeritage() ? "HERITAGE" : "MODERN",true,1);
+			Text(L+116,Y+44,82,14,C::Ink,Action.Reload>0 ? (Action.bCycling ? "CYCLING" : "RELOADING") :
+				(Action.Ammo == 0 && !Action.Reserve ? "EMPTY" : TCHAR_TO_UTF8(*Hits)));
+			if (Action.Reload > 0) P.Rect(L*S,(Y+60)*S,202*S*Action.Reload,2*S,Accent);
+			if (Action.HitFeedback > 0)
+			{
+				for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
+				{
+					P.Line(W/2+DX*5*S,H/2+DY*5*S,W/2+DX*11*S,H/2+DY*11*S,2.2f*S,Accent);
+				}
+			}
+		}
+		if (!IsBoardVisible() && Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
 			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
 			else for (float Sign : {-1.f, 1.f})
@@ -300,8 +347,19 @@ void AProModHUD::DrawHUD()
 		}
 	}
 
-	DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 	Selection = FMath::Clamp(Selection, 0, ItemCount() - 1);
+	const bool bLevels = Page == EFrontPage::Levels;
+	const int32 Preview = Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
+	if (bLevels)
+	{
+		DrawBackdrop(*this, P, Layout, LevelPreviews.IsValidIndex(Preview) ? LevelPreviews[Preview].Get() : nullptr, false);
+		P.Fade(0, 0, (X + 610) * S, H, 0xFB04090D);
+		P.Fade(0, 0, (X + 408) * S, H, 0xD704090D);
+	}
+	else
+	{
+		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
+	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		DrawSettings();
@@ -319,8 +377,6 @@ void AProModHUD::DrawHUD()
 		Text(X, T + 137, 338, 42, C::Ink, "CALL OF PROMOD", true);
 	}
 
-	const char* Home[] = { bEnteredPlay ? "RESUME" : "PLAY", "SERVER BROWSER", "LOADOUT",
-		"PLAYER PROFILE", "SETTINGS", "QUIT GAME" };
 	const char* Weapons[] = { "RIFLE", "LAUNCHER", "PISTOL", "UNARMED" };
 	const char* Highlights[] = { "AMBER", "ICE", "MINT" };
 	const bool bServers = Page == EFrontPage::Servers;
@@ -331,7 +387,19 @@ void AProModHUD::DrawHUD()
 	{
 		Text(X, T + Offset, 360, 26, C::Accent, Title, true, 2);
 	};
-	if (bServers)
+	if (bLevels)
+	{
+		Heading("SELECT MAP", 213);
+		P.Fade(X * S, (T + 242) * S, 343 * S, 1, 0x96D5DDE5);
+		P.Fade(X * S, (T + 452) * S, 343 * S, 1, 0x96D5DDE5);
+		const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+		if (bNotice || Selection != BackItem())
+		{
+			Text(X, T + 576, 406, 18, bNotice ? C::Accent : C::Ink,
+				bNotice ? TCHAR_TO_UTF8(*Notice) : ProMod::PracticeLevels[Preview].Description);
+		}
+	}
+	else if (bServers)
 	{
 		Heading("SERVER BROWSER", 194);
 		FString Message = Browser ? Browser->GetStatus() : TEXT("LAN unavailable.");
@@ -340,12 +408,15 @@ void AProModHUD::DrawHUD()
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
-		Heading("LOADOUT");
+		Heading(Range ? "WAWA   /   FIELD" : "LOADOUT");
 		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
 		const auto Bind = [this](int32 Index) { return Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(Index)); };
-		const FString Slots = FString::Printf(TEXT("%s  Primary     %s  Pistol     %s  Unarmed"), *Bind(13), *Bind(14), *Bind(15));
+		const FString Slots = FString::Printf(TEXT("%s  %s     %s  %s     %s  Unarmed"),
+			*Bind(13), Range ? TEXT("Kestrel") : TEXT("Primary"), *Bind(14), Range ? TEXT("Alder") : TEXT("Pistol"), *Bind(15));
+		const FString Actions = Range ? FString::Printf(TEXT("%s  Fire    %s  Aim    %s  Reload    %s  Kit"),
+			*Bind(10), *Bind(11), *Bind(12), *Bind(16)) : TEXT("Practice equipment only. Firing unavailable.");
 		Text(X + 17, T + 417, 346, 17, C::Ink, TCHAR_TO_UTF8(*Slots));
-		Text(X + 17, T + 444, 346, 16, C::Muted, "Practice equipment only. Firing unavailable.");
+		Text(X + 17, T + 444, 346, 16, C::Muted, TCHAR_TO_UTF8(*Actions));
 	}
 	else if (Page == EFrontPage::Profile)
 	{
@@ -390,13 +461,25 @@ void AProModHUD::DrawHUD()
 		}
 		if (bHome)
 		{
-			MenuIcon(P, (X + 29) * S, Y * S, S, I, bFocus ? C::Accent : C::Muted);
-			Text(X + 59, Y, 240, 24, Tint, Home[I], true, 1.6f);
+			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
+			MenuIcon(P, (X + 29) * S, Y * S, S, Item.Page, bFocus ? C::Accent : C::Muted);
+			Text(X + 59, Y, 240, 24, Tint, I == 0 && bEnteredPlay ? "RESUME" : Item.Label, true, 1.6f);
+			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel())
+			{
+				Text(X + 248, Y, 100, 15, Tint, ProMod::PracticeLevels[CurrentLevel].Name, true, 1, true);
+			}
 		}
 		else if (Page == EFrontPage::Quit || bBack)
 		{
 			const char* Label = Page == EFrontPage::Quit ? (I ? "QUIT GAME" : "CANCEL") : "BACK";
 			Text(X + 18, Y, 250, 20, Tint, Label, true, 1.2f);
+		}
+		else if (bLevels)
+		{
+			const FString Number = FString::Printf(TEXT("%02d"), I + 1);
+			Text(X + 18, Y, 29, 16, bFocus ? Tint : C::Muted, TCHAR_TO_UTF8(*Number), true, 1);
+			Text(X + 59, Y, 150, 23, Tint, ProMod::PracticeLevels[I].Name, true, 1.6f);
+			if (CurrentLevel == I) Text(X + 249, Y, 86, 14, Tint, "CURRENT", true, 1, true);
 		}
 		else if (bEditing && bFocus)
 		{
@@ -415,6 +498,12 @@ void AProModHUD::DrawHUD()
 			{
 				Text(X + 18, Y, 314, 18, Tint, TCHAR_TO_UTF8(*Browser->ServerLabel(I - BackIndex - 1)), true, 0.6f);
 			}
+		}
+		else if (Page == EFrontPage::Loadout && Range)
+		{
+			Text(X + 18, Y, 158, 20, Tint, I ? "OPERATOR" : "WEAPON", true, 1.2f);
+			Text(X + 271, Y, 134, 19, Tint, I ? (Range->IsHeritage() ? "HERITAGE" : "MODERN") :
+				(RangePrimary ? "ALDER" : "KESTREL"), true, .6f, true);
 		}
 		else if (Page == EFrontPage::Loadout)
 		{
@@ -446,7 +535,8 @@ void AProModHUD::DrawHUD()
 	else
 	{
 		Hint(X, 62, bGamepad ? "D-PAD" : "ARROWS", "Navigate");
-		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", "Select");
+		const char* Action = bLevels && Selection != BackIndex ? (Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
+		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", Action);
 		if (!bHome || bEnteredPlay)
 		{
 			Hint(X + (bGamepad ? 250 : 280), bGamepad ? 23 : 86, bGamepad ? "B" : "BACKSPACE", "Back");
@@ -458,9 +548,9 @@ void AProModHUD::DrawHUD()
 		const float Start = Right - 223 + I * 6;
 		P.Line(Start * S, (Footer + 7) * S, (Start + 5) * S, (Footer - 7) * S, 2.5f * S, C::Accent);
 	}
-	Text(Right - 190, Footer, 106, 17, C::Ink, "LOCKYARD", true, 1.5f);
+	Text(Right - 190, Footer, 101, 17, C::Ink, bLevels ? ProMod::PracticeLevels[Preview].Name : "LOCKYARD", true, 1.5f);
 	P.Rect((Right - 85) * S, (Footer - 7) * S, 1, 14 * S, 0x90FFFFFF);
-	Text(Right - 72, Footer, 78, 16, C::Muted, "BELGIUM", false, 1.1f);
+	Text(Right - 72, Footer, 78, 16, C::Muted, bLevels ? "SOLO" : "BELGIUM", false, 1.1f);
 }
 
 void AProModHUD::DrawSettings()

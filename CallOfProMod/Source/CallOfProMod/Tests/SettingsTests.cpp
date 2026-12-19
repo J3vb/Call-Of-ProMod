@@ -6,6 +6,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
+#include "Equipment/PracticeEquipment.h"
+#include "FileHelpers.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
@@ -22,6 +24,8 @@
 
 namespace SettingsTests
 {
+	constexpr const TCHAR* Map = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa");
+
 	void CheckProfile(FAutomationTestBase& Test, const ProMod::FDesktopControls& Controls)
 	{
 		// Exercise the real config serializer without reading or writing a player's profile.
@@ -101,8 +105,11 @@ namespace SettingsTests
 			Pending.Reset();
 
 			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
-			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD)) return true;
+			auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD) || !Test.TestNotNull(TEXT("Practice equipment"), Gear)) return true;
 			const auto& Controls = HUD->GetDesktopControls();
+			const auto& Combat = Gear->GetCombat();
+			const bool bField = Gear->IsFieldRange();
 			using EPage = ProMod::EFrontPage;
 			auto Check = [&](EPage Expected, int32 Index)
 			{
@@ -151,7 +158,7 @@ namespace SettingsTests
 				Baseline = Turn;
 				Test.TestTrue(TEXT("Mouse moves both axes"), FMath::Abs(Turn.Yaw) > .01 && FMath::Abs(Turn.Pitch) > .01);
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 4);
+				Tap(EKeys::Down, 5);
 				Tap(EKeys::Enter);
 				Check(EPage::Settings, 0);
 				Delay = bScreens ? 1.f : .1f;
@@ -244,7 +251,8 @@ namespace SettingsTests
 				Delay = .5f;
 				break;
 			case 12:
-				Test.TestTrue(TEXT("Aim input is held"), PC->IsInputKeyDown(EKeys::RightMouseButton));
+				if (bField) Test.TestTrue(TEXT("Aiming down sights"), Combat.Aim > .99f);
+				else Test.TestTrue(TEXT("Aim input is held"), PC->IsInputKeyDown(EKeys::RightMouseButton));
 				Mouse();
 				break;
 			case 13:
@@ -262,23 +270,29 @@ namespace SettingsTests
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
 				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+				if (bField) Test.TestEqual(TEXT("No shots on the old trigger"), Combat.ShotCount, 0);
 				Key(EKeys::LeftMouseButton, false);
 				Key(EKeys::Z, true);
-				Key(EKeys::K, true);
+				if (bField) Tap(EKeys::K);
+				else Key(EKeys::K, true);
 				Delay = .38f;
 				break;
 			case 15:
 				Key(EKeys::Z, false);
-				Test.TestTrue(TEXT("Z moves forward on the default map"), FVector::DotProduct(Pawn->GetActorLocation() - Start,
+				Test.TestTrue(TEXT("Z moves forward"), FVector::DotProduct(Pawn->GetActorLocation() - Start,
 					SpawnRotation.Vector().GetSafeNormal2D()) > 50.);
-				// The default practice map previews equipment. Verify both logical input edges.
-				Test.TestTrue(TEXT("K presses the remapped trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
-				Key(EKeys::K, false);
+				if (bField) Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
+				else
+				{
+					// The default practice map previews equipment. Verify both logical input edges.
+					Test.TestTrue(TEXT("K presses the remapped trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+					Key(EKeys::K, false);
+				}
 				break;
 			default:
 				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 4);
+				Tap(EKeys::Down, 5);
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down, 3);
 				Tap(EKeys::Enter);
@@ -325,21 +339,31 @@ namespace SettingsTests
 		FString Pending;
 		FDateTime Previous;
 	};
+
+	class FRestore final : public IAutomationLatentCommand
+	{
+	public:
+		virtual bool Update() override
+		{
+			if (GEditor->PlayWorld) return false;
+			UEditorLoadingAndSavingUtils::LoadMap(UGameMapsSettings::GetGameDefaultMap());
+			return true;
+		}
+	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDesktopSettingsTest, "CallOfProMod.UI.Settings",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
-
-bool FDesktopSettingsTest::RunTest(const FString& Parameters)
+static bool RunSettingsSession(FAutomationTestBase& Test, bool bField)
 {
 	if (FParse::Param(FCommandLine::Get(), TEXT("SettingsScreens")) &&
-		!TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
-	const UWorld* World = GEditor->GetEditorWorldContext().World();
-	if (!TestTrue(TEXT("Open the default map and stop any active Play session first"),
-		!GEditor->PlayWorld && World && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap()))
-	{
-		return false;
-	}
+		!Test.TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
+	TArray<UPackage*> Dirty;
+	FEditorFileUtils::GetDirtyWorldPackages(Dirty);
+	UWorld* World = GEditor->GetEditorWorldContext().World();
+	if (!Test.TestTrue(TEXT("Save current level and stop PIE first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
+	const bool bRestore = bField && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
+	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(SettingsTests::Map);
+	const FString Expected = bField ? FString(SettingsTests::Map) : UGameMapsSettings::GetGameDefaultMap();
+	if (!Test.TestTrue(TEXT("Open the expected practice map"), World && World->GetPackage()->GetName() == Expected)) return false;
 
 	FRequestPlaySessionParams P;
 	P.bAllowOnlineSubsystem = false;
@@ -351,9 +375,29 @@ bool FDesktopSettingsTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->NewWindowWidth = 1680;
 	P.EditorPlaySettings->NewWindowHeight = 1050;
 	GEditor->RequestPlaySession(P);
-	ADD_LATENT_AUTOMATION_COMMAND(SettingsTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(SettingsTests::FSession(Test));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	if (bRestore)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(SettingsTests::FRestore());
+	}
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDesktopSettingsTest, "CallOfProMod.UI.Settings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FDesktopSettingsTest::RunTest(const FString& Parameters)
+{
+	return RunSettingsSession(*this, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrainingSettingsTest, "CallOfProMod.UI.TrainingSettings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FTrainingSettingsTest::RunTest(const FString& Parameters)
+{
+	return RunSettingsSession(*this, false);
 }
 
 #endif

@@ -2,9 +2,9 @@
 
 Use a clean local copy of the Windows project with hydrated Git LFS files.
 Run `git lfs pull` and `git lfs fsck` at the repository root. Read the
-[asset notice](../../NOTICE.md). The editor steps and optional Python helper
-still need verification on UE 5.9. No Unreal packages or pawn changes are
-included in the source collection.
+[asset notice](../../NOTICE.md). [Wawa solo practice](FieldPractice.md) uses
+the included Unreal packages. No import is needed to play. The following
+procedure is for rebuilding the collection in a clean project.
 
 ## Optional first import
 
@@ -13,7 +13,8 @@ Python Editor Script Plugin, Editor Scripting Utilities and legacy FBX
 factory APIs. Use **Tools → Execute Python Script** and select that file
 from the checkout. If your editor only exposes Interchange import, use the
 manual procedure. Interchange may ignore legacy task options or assign
-different asset names. The helper does not change project settings.
+different asset names. The helper temporarily disables Interchange and restores
+the previous flag on exit. Source references are relative to each package.
 
 The script checks file signatures and requires all five destination
 folders below to be absent. Under `/Game/ProMod` it imports 12 meshes,
