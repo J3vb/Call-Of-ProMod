@@ -13,7 +13,7 @@ class UFieldView;
 class ACallOfProModCharacter;
 class AFieldPracticeTarget;
 
-/** Local practice equipment. Training and Wawa support the solo Field range. */
+/** Local practice equipment for the solo Field range on Training, Wawa and Crash. */
 UCLASS()
 class CALLOFPROMOD_API UPracticeEquipment : public UActorComponent
 {
@@ -22,7 +22,7 @@ class CALLOFPROMOD_API UPracticeEquipment : public UActorComponent
 public:
 	UPracticeEquipment();
 
-	/** Field practice uses 0 Kestrel, 1 Alder, 3 unarmed. Other modes retain the template loadout. */
+	/** Field practice uses FieldTuning IDs. Other modes retain the template loadout. */
 	void Equip(int32 WeaponIndex);
 	int32 GetEquippedIndex() const { return EquippedIndex; }
 	bool IsFieldRange() const;

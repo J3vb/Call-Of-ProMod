@@ -15,14 +15,17 @@ struct FClassMenu
 	int32 Taken[Count] = {};
 	bool Available[Count] = {};
 
-	// The iron-sight Alder stays in Standard until a true scoped kit is ready.
-	static bool HasWeapon(int32 Id) { return Id == 0; }
+	static bool HasWeapon(int32 Id)
+	{
+		return Id >= 0 && Id < Count && FieldTuning::IsWeapon(FieldTuning::ClassWeapon(Id));
+	}
 	bool CanRequest(int32 Id) const { return HasWeapon(Id) && Available[Id]; }
 };
 
 struct FLoadoutLayout
 {
 	enum : int32 { Name = FLoadouts::Count, Weapon, Outfit, Back, Count };
+	static constexpr float PreviousX = 239;
 
 	float Scale;
 	FVector2D Origin;

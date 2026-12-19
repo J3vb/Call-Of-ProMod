@@ -40,10 +40,10 @@ struct FSettingsLayout
 		return ((Page == EFrontPage::Settings || Page == EFrontPage::Mouse) && I < 3) || HasSlider(Page, I);
 	}
 
-	static int32 ColumnSplit(EFrontPage Page, int32 Count)
+	static int32 ColumnSplit(int32 Count)
 	{
-		// Keep all combat bindings together to the right of movement.
-		return Page == EFrontPage::Controls ? 10 : (Count - 1) / 2;
+		// Movement, fire and reload on the left. Slots and interface on the right.
+		return (Count - 1) / 2;
 	}
 
 	static FBox2D Row(EFrontPage Page, int32 I, int32 Count)
@@ -56,9 +56,9 @@ struct FSettingsLayout
 		if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
 			if (I >= Count - 2) return Box(I == Count - 1 ? 896 : 108, 553, 276, 45);
-			const int32 Split = ColumnSplit(Page, Count);
+			const int32 Split = ColumnSplit(Count);
 			const bool bRight = I >= Split;
-			const int32 Step = Page == EFrontPage::Controls ? 35 : 38;
+			const int32 Step = Page == EFrontPage::Controls ? 30 : 38;
 			return Box(bRight ? 654 : 108, 162 + Step * (bRight ? I - Split : I), 518, Step - 3);
 		}
 		return Box(108, 166 + (Page == EFrontPage::Mouse ? 72 : 54) * I, 536, Page == EFrontPage::Mouse ? 62 : 48);

@@ -3,6 +3,8 @@
 
 #include "CallOfProModGameMode.h"
 #include "GameFramework/Controller.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerState.h"
 #include "UI/ProModHUD.h"
 #include "UI/PlayerPreferences.h"
@@ -10,6 +12,30 @@
 ACallOfProModGameMode::ACallOfProModGameMode()
 {
 	HUDClass = AProModHUD::StaticClass();
+}
+
+void ACallOfProModGameMode::InitGame(const FString& MapName, const FString& Options, FString& Error)
+{
+	Super::InitGame(MapName, Options, Error);
+	if (!MapName.EndsWith(TEXT("Lvl_Crash")) || !GetWorld()->IsGameWorld()) return;
+
+	// Shared runtime starts for solo, S&D and TDM. Keep the anchors in the level untouched.
+	// Local transforms are fitted to the workshop and apartment cover in this project.
+	struct FStart { double X, Y, Yaw; };
+	static constexpr FStart Sites[] = {
+		{5140,-1850,203}, {4780,-2060,192}, {5130,-2240,185}, {4760,-2500,173}, {5130,-2690,165},
+		{-5320,1350,1}, {-5490,1630,7}, {-5670,1350,0}, {-5870,1630,4}, {-6040,1350,-2}
+	};
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Sites)); ++I)
+		{
+			if (It->PlayerStartTag != FName(*FString::Printf(TEXT("Quarter%d"), I + 1))) continue;
+			const FStart& Start = Sites[I];
+			It->SetActorLocationAndRotation(FVector(Start.X, Start.Y, 105.), FRotator(0., Start.Yaw, 0.));
+			break;
+		}
+	}
 }
 
 void ACallOfProModGameMode::ChangeName(AController* Other, const FString& Name, bool bNameChange)

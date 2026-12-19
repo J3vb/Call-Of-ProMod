@@ -1,4 +1,5 @@
 #include "Audio/GameAudio.h"
+#include "Equipment/FieldTuning.h"
 
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
@@ -168,9 +169,12 @@ void UGameAudio::Menu(EMenu Action)
 void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action, float ActionSeconds)
 {
 	auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || (Slot != 0 && Slot != 1)) return;
+	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
 	const bool bOwn = PC->GetPawn() == &Source;
-	const FString Prefix = Slot == 0 ? TEXT("Weapons.Kestrel.") : TEXT("Weapons.Alder.");
+	static constexpr const TCHAR* Families[] = { TEXT("Weapons.Kestrel."), TEXT("Weapons.Alder."),
+		TEXT("Weapons.Harrier."), TEXT("Weapons.Shrike."), TEXT("Weapons.Osprey."), TEXT("Weapons.Alder.") };
+	static_assert(UE_ARRAY_COUNT(Families) == FieldTuning::WeaponCount);
+	const FString Prefix = Families[Slot];
 	if (Action == EWeapon::Shot)
 	{
 		Play(EStream::WorldShot, Prefix + TEXT("ShotWorld"), EProfile::Fire, ERoute::Public3D,
@@ -181,7 +185,8 @@ void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action, float ActionS
 	if (!bOwn) return;
 	static const TCHAR* Handling[] = { TEXT(""), TEXT("Dry"), TEXT("Reload"), TEXT("Bolt"), TEXT("Equip"), TEXT("Switch") };
 	CancelHandling();
-	Play(EStream::Handling, Prefix + Handling[int32(Action)], EProfile::Handling, ERoute::Owner2D,
+	const TCHAR* Cue = Action == EWeapon::Bolt && Slot == 4 ? TEXT("Pump") : Handling[int32(Action)];
+	Play(EStream::Handling, Prefix + Cue, EProfile::Handling, ERoute::Owner2D,
 		FVector::ZeroVector, true, ActionSeconds);
 }
 

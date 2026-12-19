@@ -20,6 +20,8 @@
 #include "Equipment/PracticeEquipment.h"
 #include "FileHelpers.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
@@ -31,12 +33,15 @@
 
 namespace FieldPracticeTests
 {
+	enum class ERange { Training, Wawa, Crash };
+	constexpr const TCHAR* CrashMap = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
 	constexpr const TCHAR* WawaMap = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa");
 
 	class FSession final : public IAutomationLatentCommand
 	{
 	public:
-		FSession(FAutomationTestBase& InTest, bool bInWawa) : Test(InTest), bWawa(bInWawa) {}
+		FSession(FAutomationTestBase& InTest, ERange Level)
+			: Test(InTest), bWawa(Level == ERange::Wawa), bCrash(Level == ERange::Crash) {}
 
 		virtual bool Update() override
 		{
@@ -213,7 +218,7 @@ namespace FieldPracticeTests
 				FaceTarget(true);
 				if (!bWawa)
 				{
-					// Training has no fixed lanes. Insert temporary cover into the previously clear shot.
+					// Insert temporary cover into a clear lane on the dynamic ranges.
 					Cover = SpawnCover(*World, Eye);
 					if (!Test.TestNotNull(TEXT("Transient cover"), Cover.Get())) return true;
 				}
@@ -351,7 +356,8 @@ namespace FieldPracticeTests
 					Count(TEXT("Weapons.Alder.Bolt"), 1);
 					Count(TEXT("Weapons.Alder.Reload"), 2);
 					Count(TEXT("Match.Combat.Hit"), C.HitCount);
-					Count(bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
+					Count(bCrash ? TEXT("Environment.Rooftops.Traffic") :
+						bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
 					Test.TestTrue(TEXT("Menu feedback"), Started.FindRef(TEXT("Interface.Menu.Select")) > 0 ||
 						Started.FindRef(TEXT("Interface.Menu.Cancel")) > 0);
 					Test.AddInfo(FString::Printf(TEXT("Offline mixer checked both layers for %d shots and %d hits"),
@@ -392,11 +398,14 @@ namespace FieldPracticeTests
 				break;
 			case 37:
 				Test.TestTrue(TEXT("Surviving operator regains stance"), FVector::Dist(BonePosition(TEXT("head")), Standing) < 5.);
+				// Reacquire the torso for the follow-up after the first shot's recoil.
+				PC->SetControlRotation((AimPoint - Pawn->GetPawnViewLocation()).Rotation());
 				Tap(EKeys::LeftMouseButton);
 				Delay = .39f;
 				break;
 			case 38:
 			{
+				Test.TestEqual(TEXT("Second press fires exactly one round"), C.ShotCount, Shots + 2);
 				Test.TestEqual(TEXT("Second close hit eliminates"), TargetHP(), 0.f);
 				Test.TestEqual(TEXT("Exactly two confirmed hits"), C.HitCount, Hits + 2);
 				FHitResult Hit;
@@ -548,11 +557,12 @@ namespace FieldPracticeTests
 
 		void Capture(const TCHAR* Name)
 		{
-			if (bScreens) Shot.Request(FString(bWawa ? TEXT("Wawa") : TEXT("Field")) / Name);
+			if (bScreens) Shot.Request(FString(bCrash ? TEXT("Crash") : bWawa ? TEXT("Wawa") : TEXT("Field")) / Name);
 		}
 
 		FAutomationTestBase& Test;
 		const bool bWawa;
+		const bool bCrash;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FieldScreens"));
 		const double Deadline = FPlatformTime::Seconds() + 120;
 		float Next = 0, BaseFOV = 0;
@@ -563,6 +573,145 @@ namespace FieldPracticeTests
 		FVector Standing = FVector::ZeroVector;
 		TWeakObjectPtr<AActor> Cover;
 		FVector AimPoint = FVector::ZeroVector;
+		FPlayViewportCapture Shot;
+	};
+
+	// Use a real respawn on each tagged start so a lucky random start cannot hide a bad lane.
+	class FCrashArsenal final : public IAutomationLatentCommand
+	{
+	public:
+		explicit FCrashArsenal(FAutomationTestBase& InTest) : Test(InTest) {}
+
+		bool Update() override
+		{
+			if (FPlatformTime::Seconds() > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("Crash arsenal timeout at %d/%d"), Start, Step));
+				return true;
+			}
+			UWorld* World = GEditor->PlayWorld;
+			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+			if (!PC || !PC->GetPawn() || !PC->GetPawn()->HasActorBegunPlay() ||
+				World->GetTimeSeconds() < Next || Shot.IsPending()) return false;
+			auto* Kit = PC->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestTrue(TEXT("Live range"), Kit && Kit->IsFieldRange())) return true;
+			auto Key = [PC](FKey Button, bool Pressed)
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, Pressed ? IE_Pressed : IE_Released, Pressed ? 1.f : 0.f));
+			};
+			auto Tap = [&](FKey Button) { Key(Button, true); Key(Button, false); };
+			const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+			const TCHAR* Names[] = { TEXT("Kestrel"), TEXT("Alder"), TEXT("Harrier"), TEXT("Shrike"), TEXT("Osprey"), TEXT("Alder") };
+			const int32 Slot = Start % FieldTuning::WeaponCount;
+			const auto& Spec = FieldTuning::Spec(Slot);
+			const auto& C = Kit->GetCombat();
+			const FString Tag = FString::Printf(TEXT("Quarter%d"), Start + 1);
+			const FString Prefix = FString(TEXT("Weapons.")) + Names[Slot];
+			const auto Capture = [&](const TCHAR* Pose)
+			{
+				if (Start < FieldTuning::WeaponCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
+					Shot.Request(FString::Printf(TEXT("Crash/Kit%d_%s.png"), Slot, Pose));
+			};
+			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".ShotLocal")); };
+			float Delay = .2f;
+			switch (Step++)
+			{
+			case 0:
+				if (PC->IsMoveInputIgnored()) Tap(EKeys::Enter);
+				break;
+			case 1:
+			{
+				APlayerStart* Spawn = nullptr;
+				for (TActorIterator<APlayerStart> It(World); It; ++It)
+					if (It->PlayerStartTag == FName(*Tag)) Spawn = *It;
+				if (!Test.TestNotNull(Tag, Spawn)) return true;
+				APawn* Previous = PC->GetPawn();
+				PC->UnPossess();
+				Previous->Destroy();
+				World->GetAuthGameMode()->RestartPlayerAtPlayerStart(PC, Spawn);
+				if (!Test.TestTrue(Tag + TEXT(" possessed"), PC->GetPawn() &&
+					FVector::Dist(PC->GetPawn()->GetActorLocation(), Spawn->GetActorLocation()) < 30.)) return true;
+				break;
+			}
+			case 2:
+			{
+				int32 Visible = 0;
+				const FVector Eye = PC->GetPawn()->GetPawnViewLocation();
+				for (TActorIterator<AActor> It(World); It; ++It)
+				{
+					if (!It->ActorHasTag(TEXT("FieldTarget"))) continue;
+					const FVector Chest = It->GetActorLocation() + FVector(0,0,130);
+					FHitResult Hit;
+					World->LineTraceSingleByChannel(Hit, Eye, Chest, ECC_Visibility,
+						FCollisionQueryParams(NAME_None, false, PC->GetPawn()));
+					if (Hit.GetActor() != *It) continue;
+					if (++Visible == 1) PC->SetControlRotation((Chest - Eye).Rotation());
+				}
+				Test.TestEqual(Tag + TEXT(" visible targets"), Visible, 3);
+				Tap(Keys[Slot]);
+				Delay = .95f;
+				break;
+			}
+			case 3:
+			{
+				auto* View = Kit->GetFieldView();
+				Test.TestEqual(Tag + TEXT(" selected slot"), Kit->GetEquippedIndex(), Slot);
+				if (!Test.TestTrue(TEXT("Equipped Field model"), View && View->GetWeapon() &&
+					GetNameSafe(View->GetWeapon()->GetSkeletalMeshAsset()) == FString(TEXT("SKM_")) + Names[Slot])) return true;
+				if (Slot == 5) Test.TestNotNull(TEXT("Scope attached"), View->GetScope());
+				Test.TestEqual(TEXT("Fresh magazine"), C.Ammo, Spec.Capacity);
+				Capture(TEXT("Ready"));
+				break;
+			}
+			case 4:
+				Key(EKeys::RightMouseButton, true);
+				Delay = .6f;
+				break;
+			case 5:
+				Test.TestTrue(TEXT("Aimed"), C.Aim > .99f);
+				Capture(TEXT("ADS"));
+				break;
+			case 6:
+				Sounds = SoundCount();
+				Tap(EKeys::LeftMouseButton);
+				Delay = .18f;
+				break;
+			case 7:
+				Test.TestEqual(Tag + TEXT(" shot"), C.ShotCount, 1);
+				Test.TestEqual(Tag + TEXT(" confirmed hit"), C.HitCount, 1);
+				Test.TestEqual(TEXT("One cartridge"), C.Ammo, Spec.Capacity - 1);
+				Test.TestEqual(TEXT("Mechanical cycle"), C.bCycling, FieldTuning::Cycles(Slot));
+				if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+					Test.TestEqual(Prefix + TEXT(" local report"), SoundCount(), Sounds + 1);
+				Key(EKeys::RightMouseButton, false);
+				Delay = .4f + FieldTuning::CycleSeconds(Slot);
+				break;
+			case 8:
+				Tap(EKeys::R);
+				Delay = Spec.Reload * .45f;
+				break;
+			case 9:
+				Test.TestTrue(TEXT("Manual reload"), C.Reload > 0 && !C.bCycling);
+				Capture(TEXT("Reload"));
+				Delay = Spec.Reload * .55f + .3f;
+				break;
+			default:
+				Test.TestTrue(TEXT("One round transferred"), C.Ammo == Spec.Capacity &&
+					C.Reserve == FieldTuning::Reserve(Slot) - 1 && C.Reload == 0.f);
+				Test.AddInfo(Tag + TEXT(" ") + Prefix + TEXT(" checked spawn, aim, hit and reload"));
+				if (++Start == 10) return true;
+				Step = 1;
+				break;
+			}
+			Next = World->GetTimeSeconds() + Delay;
+			return Test.HasAnyErrors();
+		}
+
+	private:
+		FAutomationTestBase& Test;
+		const double Deadline = FPlatformTime::Seconds() + 180.;
+		int32 Start = 0, Step = 0, Sounds = 0;
+		float Next = 0.f;
 		FPlayViewportCapture Shot;
 	};
 
@@ -597,7 +746,12 @@ bool FFieldTuningTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Alder vital hit far"), BulletDamage(1, 9999, Zone), 441);
 	}
 	TestEqual(TEXT("Alder limb leaves 2 HP"), BulletDamage(1, 6000, EZone::Limb), 98);
-	TestEqual(TEXT("Unarmed"), BulletDamage(3, 10, EZone::Head), 0);
+	TestEqual(TEXT("Unarmed"), BulletDamage(Unarmed, 10, EZone::Head), 0);
+	TestEqual(TEXT("Harrier close torso"), BulletDamage(2, 500, EZone::Torso), 36);
+	TestEqual(TEXT("Shrike close torso"), BulletDamage(3, 500, EZone::Torso), 33);
+	TestEqual(TEXT("Osprey close pellet"), BulletDamage(4, 500, EZone::Torso), 16);
+	TestEqual(TEXT("Osprey distant pellet"), BulletDamage(4, 2500, EZone::Torso), 0);
+	TestEqual(TEXT("Scoped Alder limb"), BulletDamage(5, 6000, EZone::Limb), 98);
 	TestTrue(TEXT("Kestrel timing"), Kestrel.Interval == .085f && Kestrel.AimIn == .25f &&
 		Kestrel.Reload == 2.5f && Kestrel.EmptyReload == 3.25f);
 	TestTrue(TEXT("Alder timing"), Alder.AimIn == .25f && Alder.AimOut == .4f && Alder.Interval == 31.f / 30.f);
@@ -610,7 +764,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldPracticeTest, "CallOfProMod.Equipment.Fie
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWawaFieldPracticeTest, "CallOfProMod.Wawa.FieldPractice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCrashFieldPracticeTest, "CallOfProMod.Crash.FieldPractice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCrashArsenalTest, "CallOfProMod.Crash.Arsenal",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+static bool RunFieldPracticeSession(FAutomationTestBase& Test, FieldPracticeTests::ERange Level, bool bArsenal = false)
 {
 	if (FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")) &&
 		!Test.TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
@@ -618,9 +778,12 @@ static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
 	FEditorFileUtils::GetDirtyWorldPackages(Dirty);
 	UWorld* World = GEditor->GetEditorWorldContext().World();
 	if (!Test.TestTrue(TEXT("Save current level and stop PIE first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
-	const bool bRestore = bWawa && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap();
-	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(FieldPracticeTests::WawaMap);
-	const FString Expected = bWawa ? FString(FieldPracticeTests::WawaMap) : UGameMapsSettings::GetGameDefaultMap();
+	const FString DefaultMap = UGameMapsSettings::GetGameDefaultMap();
+	FString Expected = DefaultMap;
+	if (Level == FieldPracticeTests::ERange::Wawa) Expected = FieldPracticeTests::WawaMap;
+	if (Level == FieldPracticeTests::ERange::Crash) Expected = FieldPracticeTests::CrashMap;
+	const bool bRestore = Expected != DefaultMap && World->GetPackage()->GetName() == DefaultMap;
+	if (bRestore) World = UEditorLoadingAndSavingUtils::LoadMap(Expected);
 	if (!Test.TestTrue(TEXT("Open the expected practice map"), World && World->GetPackage()->GetName() == Expected)) return false;
 
 	FRequestPlaySessionParams P;
@@ -634,7 +797,14 @@ static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
 	P.EditorPlaySettings->NewWindowWidth = 1680;
 	P.EditorPlaySettings->NewWindowHeight = 1050;
 	GEditor->RequestPlaySession(P);
-	ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FSession(Test, bWawa));
+	if (bArsenal)
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FCrashArsenal(Test));
+	}
+	else
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FieldPracticeTests::FSession(Test, Level));
+	}
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	if (bRestore)
 	{
@@ -645,11 +815,21 @@ static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
 
 bool FFieldPracticeTest::RunTest(const FString& Parameters)
 {
-	return RunFieldPracticeSession(*this, false);
+	return RunFieldPracticeSession(*this, FieldPracticeTests::ERange::Training);
 }
 
 bool FWawaFieldPracticeTest::RunTest(const FString& Parameters)
 {
-	return RunFieldPracticeSession(*this, true);
+	return RunFieldPracticeSession(*this, FieldPracticeTests::ERange::Wawa);
+}
+
+bool FCrashFieldPracticeTest::RunTest(const FString& Parameters)
+{
+	return RunFieldPracticeSession(*this, FieldPracticeTests::ERange::Crash);
+}
+
+bool FCrashArsenalTest::RunTest(const FString& Parameters)
+{
+	return RunFieldPracticeSession(*this, FieldPracticeTests::ERange::Crash, true);
 }
 #endif

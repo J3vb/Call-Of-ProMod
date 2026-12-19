@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
 #include "FileHelpers.h"
 #include "GameFramework/HUD.h"
@@ -142,7 +143,9 @@ namespace FieldImpactTests
 			auto* Kit = PC->FindComponentByClass<UPracticeEquipment>();
 			if (!Test.TestNotNull(TEXT("Local equipment"), Kit)) return true;
 			const bool bCrash = Lanes.GetData() == Crash;
-			const auto& Combat = bCrash ? Probe : Kit->GetCombat();
+			const auto& Combat = Kit->GetCombat();
+			const TCHAR* LocalCue = Index ? TEXT("Weapons.Alder.ShotLocal") : TEXT("Weapons.Kestrel.ShotLocal");
+			const TCHAR* WorldCue = Index ? TEXT("Weapons.Alder.ShotWorld") : TEXT("Weapons.Kestrel.ShotWorld");
 			auto Tap = [PC](FKey Key)
 			{
 				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
@@ -159,22 +162,21 @@ namespace FieldImpactTests
 				if (PC->IsMoveInputIgnored()) Tap(EKeys::Enter);
 				break;
 			case 1:
+			{
+				const auto* Health = Pawn->FindComponentByClass<UFieldHealthComponent>();
+				if (!Test.TestTrue(TEXT("Solo Field range active"), Kit->IsFieldRange() && !PC->IsMoveInputIgnored()) ||
+					!Test.TestTrue(TEXT("Live player at spawn"), Health && Health->IsAlive()) ||
+					!Test.TestTrue(TEXT("First-person weapon equipped"), Kit->GetFieldView() && Kit->GetFieldView()->GetWeapon()))
+					return true;
 				PC->SetViewTarget(Pawn);
 				Pawn->SetActorHiddenInGame(false);
 				if (PC->GetHUD()) PC->GetHUD()->bShowHUD = true;
-				Test.TestTrue(TEXT("Practice enabled where supported"), Kit->IsFieldRange() == !bCrash);
 				Test.TestTrue(TEXT("Place player on shot lane"),
 					Pawn->SetActorLocation(Lane.Feet, false, nullptr, ETeleportType::TeleportPhysics));
-				if (bCrash)
-				{
-					// Crash has no solo Field loadout. Exercise the real Fire path only in this test world.
-					if (!Pawn->FindComponentByClass<UFieldHealthComponent>())
-						NewObject<UFieldHealthComponent>(Pawn, NAME_None, RF_Transient)->RegisterComponent();
-					Probe.Tick(PC, .4f, 0, true);
-				}
-				else if (Index == 1) Tap(EKeys::Two);
+				if (Index == 1) Tap(EKeys::Two);
 				Delay = .85f;
 				break;
+			}
 			case 2:
 				PC->SetControlRotation((Lane.Point - PC->PlayerCameraManager->GetCameraLocation()).Rotation());
 				Delay = bScreens ? 1.6f : .2f;
@@ -192,25 +194,27 @@ namespace FieldImpactTests
 				Test.TestEqual(TEXT("Clean receiver"), Count(Hit.GetActor()), 0);
 				Shots = Combat.ShotCount;
 				Hits = Combat.HitCount;
-				if (bAudio) Impacts = ImpactCount(*World->GetSubsystem<UGameAudio>());
-				if (!bCrash) Test.TestEqual(TEXT("Active Field weapon"), Kit->GetEquippedIndex(), Index ? 1 : 0);
+				Ammo = Combat.Ammo;
+				if (bAudio)
+				{
+					const auto& Audio = *World->GetSubsystem<UGameAudio>();
+					Impacts = ImpactCount(Audio);
+					LocalShots = Audio.Started.FindRef(LocalCue);
+					WorldShots = Audio.Started.FindRef(WorldCue);
+				}
+				Test.TestEqual(TEXT("Active Field weapon"), Kit->GetEquippedIndex(), Index ? 1 : 0);
+				Test.TestTrue(TEXT("Magazine loaded"), Ammo > 0);
 				Capture(TEXT("Before"));
 				break;
 			}
 			case 4:
-				if (bCrash)
-				{
-					Probe.Input(EKeys::LeftMouseButton, IE_Pressed);
-					Probe.Input(EKeys::LeftMouseButton, IE_Released);
-					Probe.Tick(PC, .016f, 0, true);
-					Probe.Tick(PC, .5f, 0, true);
-				}
-				else Tap(EKeys::LeftMouseButton);
+				Tap(EKeys::LeftMouseButton);
 				Delay = bScreens ? 1.4f : .36f;
 				break;
 			case 5:
 			{
 				Test.TestEqual(TEXT("One real Field round"), Combat.ShotCount, Shots + 1);
+				Test.TestEqual(TEXT("One round spent"), Combat.Ammo, Ammo - 1);
 				Test.TestEqual(TEXT("No damage feedback on scenery"), Combat.HitCount, Hits);
 				if (!Test.TestEqual(TEXT("One persistent mark per shot"), Count(Hit.GetActor()), 1)) return true;
 				auto* Mark = Hit.GetActor()->FindComponentByClass<UDecalComponent>();
@@ -230,6 +234,8 @@ namespace FieldImpactTests
 					const TCHAR* Cue = Lane.FirstTile == 10 ? TEXT("Environment.Sand.Impact") :
 						Lane.FirstTile == 7 ? TEXT("Environment.Metal.Impact") :
 						Lane.FirstTile == 4 ? TEXT("Environment.Wood.Impact") : TEXT("Environment.Stone.Impact");
+					Test.TestEqual(LocalCue, Audio.Started.FindRef(LocalCue) - LocalShots, 1);
+					Test.TestEqual(WorldCue, Audio.Started.FindRef(WorldCue) - WorldShots, 1);
 					Test.TestEqual(TEXT("One impact for one shot"), ImpactCount(Audio) - Impacts, 1);
 					Test.TestEqual(Cue, Audio.Started.FindRef(Cue), 1);
 				}
@@ -277,7 +283,6 @@ namespace FieldImpactTests
 				}
 				else
 				{
-					if (bCrash) Probe.Reset(PC);
 					if (++Index >= Lanes.Num()) return true;
 					Step = 1;
 				}
@@ -296,10 +301,10 @@ namespace FieldImpactTests
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens"));
 		const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 		const double Deadline = FPlatformTime::Seconds() + 150.;
-		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Impacts = 0;
+		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Ammo = 0;
+		int32 Impacts = 0, LocalShots = 0, WorldShots = 0;
 		double Next = 0.;
 		FHitResult Hit;
-		FFieldCombat Probe;
 		FPlayViewportCapture Shot;
 	};
 

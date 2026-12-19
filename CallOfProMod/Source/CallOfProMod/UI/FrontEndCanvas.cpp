@@ -41,6 +41,67 @@ struct FHudPainter
 	AHUD& Hud;
 	UCanvas& Canvas;
 
+	void Scope(float Radius) const
+	{
+		const float X = Canvas.ClipX * .5f, Y = Canvas.ClipY * .5f;
+		const FVector2D Mid(X, Y);
+		// A single batch covers every corner, with a clear lens, a feathered
+		// glass edge and a narrow steel lip. The aperture stays circular.
+		const float Radii[] = { Radius*.83f, Radius*.977f, Radius, Radius*1.011f,
+			Radius*1.015f, Radius*1.019f, float(Mid.Size())*1.02f };
+		const FLinearColor Tints[] = { FLinearColor::Transparent, {.001f,.002f,.003f,.30f},
+			FLinearColor::Black, FLinearColor::Black, HudTint(0x48525A), FLinearColor::Black, FLinearColor::Black };
+		constexpr int32 Sides = 160;
+		FCanvasUVTri Tri{};
+		FCanvasTriangleItem Mask(Tri, GWhiteTexture);
+		Mask.TriangleList.Reset(2 * Sides * (UE_ARRAY_COUNT(Radii) - 1));
+		FVector2D From(1, 0);
+		for (int32 I = 1; I <= Sides; ++I)
+		{
+			const float Angle = I * (2.f * UE_PI / Sides);
+			const FVector2D To = I == Sides ? FVector2D(1, 0) : FVector2D(FMath::Cos(Angle), FMath::Sin(Angle));
+			for (int32 J = 1; J < UE_ARRAY_COUNT(Radii); ++J)
+			{
+				Tri.V0_Pos = Mid + From * Radii[J];
+				Tri.V1_Pos = Mid + To * Radii[J];
+				Tri.V2_Pos = Mid + From * Radii[J-1];
+				Tri.V0_Color = Tri.V1_Color = Tints[J];
+				Tri.V2_Color = Tints[J-1];
+				Mask.TriangleList.Add(Tri);
+				Tri.V0_Pos = Mid + To * Radii[J-1];
+				Tri.V0_Color = Tints[J-1];
+				Mask.TriangleList.Add(Tri);
+			}
+			From = To;
+		}
+		Mask.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Mask);
+
+		// Fine centre hairs with a faint backing for dark surfaces. Keep the
+		// point of impact clear and place the heavier posts outside the ticks.
+		const float Fine = FMath::Max(1.f, Radius / 370.f);
+		for (const float Sign : {-1.f, 1.f})
+		{
+			const float R = Sign * Radius;
+			Line(X + .32f*R, Y, X + R, Y, 4*Fine, 0x050608);
+			Line(X, Y + .32f*R, X, Y + R, 4*Fine, 0x050608);
+			for (const bool bBacking : {true, false})
+			{
+				const float Width = bBacking ? 3*Fine : Fine;
+				const unsigned Color = bBacking ? 0x32FFFFFF : 0x050608;
+				Line(X + Sign*2*Fine, Y, X + .32f*R, Y, Width, Color);
+				Line(X, Y + Sign*2*Fine, X, Y + .32f*R, Width, Color);
+			}
+			for (int32 I = 1; I <= 4; ++I)
+			{
+				const float Offset = I * .06f*R;
+				const float Tick = (I % 2 ? .009f : .016f) * Radius;
+				Line(X + Offset, Y - Tick, X + Offset, Y + Tick, Fine, 0x050608);
+				Line(X - Tick, Y + Offset, X + Tick, Y + Offset, Fine, 0x050608);
+			}
+		}
+	}
+
 	void Injury(const UFieldHealthComponent& Health, float ViewYaw, float S) const
 	{
 		const float Age = Health.GetDamageAge();
@@ -313,7 +374,7 @@ void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, EFrontPage Ac
 }
 }
 
-int32 AProModHUD::PointerItem() const
+int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 {
 	const auto* PC = GetOwningPlayerController();
 	FVector2D Point;
@@ -322,10 +383,15 @@ int32 AProModHUD::PointerItem() const
 	PC->GetViewportSize(W, H);
 	if (Page == EFrontPage::Loadout || Page == EFrontPage::Classes)
 	{
-		const ProMod::FLoadoutLayout Slots(W, H);
+		using L = ProMod::FLoadoutLayout;
+		const FVector2D Local = L(W, H).Local(Point);
 		for (int32 I = 0; I < ItemCount(); ++I)
 		{
-			if (Slots.Row(Page == EFrontPage::Classes, I).IsInside(Slots.Local(Point))) return I;
+			const auto Row = L::Row(Page == EFrontPage::Classes, I);
+			if (!Row.IsInside(Local)) continue;
+			if (LoadoutDirection && (I == L::Weapon || I == L::Outfit) &&
+				FMath::Abs(Local.X - Row.Min.X - L::PreviousX) <= 23) *LoadoutDirection = -1;
+			return I;
 		}
 		return INDEX_NONE;
 	}
@@ -390,6 +456,10 @@ void AProModHUD::DrawHUD()
 			const bool bActive = Health && Health->IsAlive() && (!Match || !Match->IsBetweenRounds());
 			if (bActive)
 			{
+				const auto* Weapon = Match ? Body->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+				const float Radius = Weapon ? ProMod::ScopeRadius(Weapon->GetWeaponIndex(), Weapon->GetAim(), W, H) :
+					Range ? ProMod::ScopeRadius(Range->GetEquippedIndex(), Range->GetCombat().Aim, W, H) : 0.f;
+				if (Radius > 0 && !(Match && Match->IsCaseViewActive())) P.Scope(Radius);
 				P.Injury(*Health, PC->GetControlRotation().Yaw, S);
 				if (Grenades)
 				{
@@ -446,15 +516,14 @@ void AProModHUD::DrawHUD()
 		}
 		if (IsBoardVisible()) return;
 		if (Match && !ProMod::RenderFieldMatch(P, *PC, *Match, Model, Preferences.Desktop, bGamepad, S*Controls.Scale(), W, H)) return;
-		if (!Match && Range && Range->GetEquippedIndex() < 2)
+		if (!Match && Range && FieldTuning::IsWeapon(Range->GetEquippedIndex()))
 		{
 			const auto& Action = Range->GetCombat();
-			const bool bAuto = Range->GetEquippedIndex() == 0;
 			const float L = Layout.W - 230, Y = Layout.H - 89;
 			const unsigned Accent = Preferences.HighlightColor();
 			P.Rect(L*S,Y*S,202*S,62*S,0xCE121C23);
 			P.Rect(L*S,Y*S,3*S,62*S,Accent);
-			Text(L+15,Y+18,100,16,Accent,bAuto ? "KESTREL" : "ALDER",true,1.3f);
+			Text(L+15,Y+18,100,16,Accent,FieldTuning::Label(Range->GetEquippedIndex()),true,1.3f);
 			const FString Count = FString::Printf(TEXT("%02d"),Action.Ammo);
 			const FString Spare = FString::Printf(TEXT("/ %d"),Action.Reserve);
 			Text(L+116,Y+19,40,26,C::Ink,TCHAR_TO_UTF8(*Count),true);
@@ -831,9 +900,9 @@ void AProModHUD::DrawSettings()
 		Video.IsDirty() ? TEXT("UNAPPLIED CHANGES") : TEXT("CURRENT SETTINGS")) : TEXT("LOCAL PROFILE");
 	Text(1064, 94, 218, 16, C::Accent, Status, true, true, 1.4f);
 	Box(108, 121, 1064, 1, C::Line);
-	Text(110, 142, 480, 15, C::Muted, bKeys ? TEXT("MOVEMENT") : bVideo ? TEXT("DISPLAY  /  QUALITY") :
+	Text(110, 142, 480, 15, C::Muted, bKeys ? TEXT("MOVEMENT  /  FIRE") : bVideo ? TEXT("DISPLAY  /  QUALITY") :
 		bMouse ? TEXT("LOOK CONTROLS") : TEXT("PLAYER OPTIONS"), false, true, 1.5f);
-	Text(bKeys || bVideo ? 656 : 707, 142, 410, 15, C::Muted, bKeys ? TEXT("COMBAT  /  INTERFACE") :
+	Text(bKeys || bVideo ? 656 : 707, 142, 410, 15, C::Muted, bKeys ? TEXT("EQUIPMENT  /  INTERFACE") :
 		bVideo ? TEXT("DETAIL LEVELS") : bMouse ? TEXT("RELATIVE TURN SPEED") : TEXT("CURRENT CONTROLS"), false, true, 1.5f);
 
 	const TCHAR* General[] = { TEXT("HUD SCALE"), TEXT("CROSSHAIR"), TEXT("MENU RAIN"), TEXT("KEY BINDINGS"),
@@ -987,7 +1056,13 @@ void AProModHUD::DrawLoadouts()
 			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
 	};
 	const TCHAR* Classes[] = { TEXT("ASSAULT"), TEXT("SPEC OPS"), TEXT("DEMOLITIONS"), TEXT("SNIPER") };
-	const TCHAR* Weapons[] = { TEXT("KESTREL"), TEXT("ALDER") };
+	const auto WeaponName = [](int32 Id) -> FString
+	{
+		return Id == 5 ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
+	};
+	const TCHAR* Types[] = { TEXT("AUTOMATIC"), TEXT("IRON SIGHTS"), TEXT("PISTOL"),
+		TEXT("SMG"), TEXT("PUMP ACTION"), TEXT("SCOPED BOLT") };
+	static_assert(UE_ARRAY_COUNT(Types) == FieldTuning::WeaponCount);
 	const TCHAR* Outfits[] = { TEXT("MODERN"), TEXT("HERITAGE") };
 
 	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
@@ -1003,29 +1078,21 @@ void AProModHUD::DrawLoadouts()
 		FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
 
 	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : FMath::Max(0, ClassMenu.Confirmed)) : Slots.Active;
-	const bool bHasWeapon = !bClasses || ClassMenu.HasWeapon(Preview);
-	const bool bAlder = !bClasses && GetActiveLoadout().Weapon == 1;
+	const int32 Weapon = bClasses ? FieldTuning::ClassWeapon(Preview) : GetActiveLoadout().Weapon;
 	Box(632, 164, 540, 212, 0xF113212B);
 	for (int I = 1; I < 18; ++I) Box(632 + I*30, 164, 1, 212, 0x11497489);
 	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
-	if (bHasWeapon)
+	if (FieldTuning::IsWeapon(Weapon))
 	{
-		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, bAlder);
-		Text(654, 349, 200, 23, C::Ink, Weapons[bAlder ? 1 : 0], true, 1.8f);
-		Text(1034, 349, 222, 15, C::Blue, bAlder ? TEXT("BOLT ACTION   /   5 ROUNDS") :
-			TEXT("AUTOMATIC   /   30 ROUNDS"), true, 1, true);
-	}
-	else
-	{
-		Text(902, 248, 460, 28, C::Muted, Preview == 3 ? TEXT("SCOPE IN DEVELOPMENT") :
-			Preview == 1 ? TEXT("SMG") : TEXT("SHOTGUN"), true, 2, true);
-		Text(902, 292, 460, 18, C::Ink, Preview == 3 ? TEXT("The standard Alder has iron sights only.") :
-			TEXT("No weapon available yet"), false, .4f, true);
+		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, Weapon);
+		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
+		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), Types[Weapon],
+			FieldTuning::Spec(Weapon).Capacity), true, 1, true);
 	}
 	if (bClasses)
 	{
 		Text(650, 422, 500, 26, C::Ink, Classes[Preview], true, 1.6f);
-		Text(650, 460, 500, 19, C::Muted, TEXT("The server assigns your weapon and outfit."), false);
+		Text(650, 460, 500, 19, C::Muted, TEXT("Every class carries a Harrier sidearm."), false);
 		Text(650, 493, 500, 19, C::Muted, ClassMenu.bTeam ? TEXT("Class limits apply per team.") :
 			TEXT("No shared class limit in this match."), false);
 	}
@@ -1052,11 +1119,10 @@ void AProModHUD::DrawLoadouts()
 			const FString LimitText = ClassMenu.bTeam && Limit > 0 ?
 				FString::Printf(TEXT("%d / %d"), ClassMenu.Taken[I], Limit) : TEXT("OPEN");
 			const TCHAR* Status = I == PendingClass ? TEXT("PENDING") : I == ClassMenu.Confirmed ? TEXT("SELECTED") :
-				!ClassMenu.HasWeapon(I) ? TEXT("COMING LATER") : bReady ? TEXT("AVAILABLE") :
+				bReady ? TEXT("AVAILABLE") :
 				ClassMenu.bTeam && Limit > 0 && ClassMenu.Taken[I] >= Limit ? TEXT("FULL") : TEXT("UNAVAILABLE");
 			Text(X + 20, Y - 12, 267, 23, bReady ? Tint : C::Muted, Classes[I], true, 1.3f);
-			Text(X + 20, Y + 16, 265, 16, C::Muted, I == 0 ? Weapons[0] : I == 3 ? TEXT("SCOPE IN DEVELOPMENT") :
-				I == 1 ? TEXT("SMG") : TEXT("SHOTGUN"));
+			Text(X + 20, Y + 16, 265, 16, C::Muted, WeaponName(FieldTuning::ClassWeapon(I)));
 			Text(X + 381, Y - 12, 162, 16, bReady ? C::Blue : C::Muted, Status, true, 1, true);
 			if (ClassMenu.bTeam) Text(X + 381, Y + 16, 156, 16, C::Muted, LimitText, true, .6f, true);
 		}
@@ -1066,7 +1132,7 @@ void AProModHUD::DrawLoadouts()
 			Text(X + 18, Y, 36, 18, bFocus ? Tint : C::Muted, FString::Printf(TEXT("%02d"), I + 1));
 			Text(X + 70, Y - 11, 280, 21, Tint, Slot.Name, true, 1.1f);
 			Text(X + 70, Y + 12, 280, 14, C::Muted, FString::Printf(TEXT("%s   /   %s"),
-				Weapons[Slot.Choice.Weapon], Outfits[Slot.Choice.Outfit]), true, 1);
+				*WeaponName(Slot.Choice.Weapon), Outfits[Slot.Choice.Outfit]), true, 1);
 			if (I == Slots.Active)
 			{
 				Box(X + 370, Y - 12, 92, 24, C::Accent);
@@ -1077,12 +1143,12 @@ void AProModHUD::DrawLoadouts()
 		{
 			const auto& Active = Slots.Current();
 			const FString Value = I == L::Name ? (bEditing ? Draft + TEXT("_") : Active.Name) :
-				I == L::Weapon ? Weapons[Active.Choice.Weapon] : Outfits[Active.Choice.Outfit];
+				I == L::Weapon ? WeaponName(Active.Choice.Weapon) : Outfits[Active.Choice.Outfit];
 			Text(X + 18, Y, 208, 18, Tint, I == L::Name ? TEXT("RENAME") :
 				I == L::Weapon ? TEXT("STARTING WEAPON") : TEXT("OUTFIT"));
 			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Value, true, .7f, true);
 			Text(X + 510, Y, 20, 19, Tint, TEXT(">"));
-			if (I != L::Name) Text(X + 233, Y, 20, 19, Tint, TEXT("<"));
+			if (I != L::Name) Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
 		}
 	}
 
@@ -1092,7 +1158,7 @@ void AProModHUD::DrawLoadouts()
 		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Your class is locked for this match.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
-	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply in Training, Wawa and standard matches.");
+	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply on all solo maps and in standard matches.");
 	else Status = bEnteredPlay ? TEXT("Saved for your next spawn. Current kit unchanged.") :
 		TEXT("Your active preset equips when you start playing.");
 	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);

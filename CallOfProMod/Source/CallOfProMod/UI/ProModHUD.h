@@ -51,7 +51,7 @@ private:
 	void Activate(int32 Direction = 1);
 	int32 ItemCount() const;
 	int32 BackItem() const;
-	int32 PointerItem() const;
+	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
 	bool IsFieldMatch() const;
@@ -59,7 +59,7 @@ private:
 	void Equip(int32 WeaponIndex);
 	void EquipStartingLoadout();
 	bool UsesMatchLoadouts() const;
-	void ActivateLoadout();
+	void ActivateLoadout(int32 Direction = 1);
 	void RefreshLoadoutRules();
 	void UpdateClassMenu(const ProMod::FClassMenu& State);
 	void ChooseClass();

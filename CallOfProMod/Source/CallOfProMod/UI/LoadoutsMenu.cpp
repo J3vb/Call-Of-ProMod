@@ -44,7 +44,7 @@ void AProModHUD::OnLoadoutPawnChanged(APawn* Previous, APawn* Current)
 	if (bEnteredPlay && Current && Previous != Current && bFieldRange) EquipStartingLoadout();
 }
 
-void AProModHUD::ActivateLoadout()
+void AProModHUD::ActivateLoadout(int32 Direction)
 {
 	using L = ProMod::FLoadoutLayout;
 	auto& Slots = Preferences.Loadouts;
@@ -63,7 +63,11 @@ void AProModHUD::ActivateLoadout()
 	}
 	const auto Previous = GetActiveLoadout();
 	if (Selection >= 0 && Selection < L::Name) Slots.Active = Selection;
-	else if (Selection == L::Weapon) Slots.Presets[Slots.Active].Choice.Weapon ^= 1;
+	else if (Selection == L::Weapon)
+	{
+		auto& Weapon = Slots.Presets[Slots.Active].Choice.Weapon;
+		Weapon = uint8((Weapon + Direction + FieldTuning::WeaponCount) % FieldTuning::WeaponCount);
+	}
 	else if (Selection == L::Outfit) Slots.Presets[Slots.Active].Choice.Outfit ^= 1;
 	else return;
 
@@ -180,8 +184,7 @@ void AProModHUD::ChooseClass()
 	}
 	if (!ClassMenu.CanRequest(Selection))
 	{
-		SetNotice(ClassMenu.HasWeapon(Selection) ? TEXT("This class is currently unavailable.") :
-			TEXT("This class has no weapon available yet."));
+		SetNotice(TEXT("This class is currently unavailable."));
 		return;
 	}
 	Notice.Reset();

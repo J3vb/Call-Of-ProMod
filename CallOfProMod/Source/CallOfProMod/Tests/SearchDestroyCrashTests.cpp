@@ -176,6 +176,9 @@ public:
 			if (!bFFA)
 			{
 				Test.TestTrue(FString::Printf(TEXT("Slot %u at its Crash start"), Player.Key), OnStart(Player.Value, Player.Key));
+				const FVector Pos = Player.Value->GetActorLocation();
+				Test.TestTrue(TEXT("Team spawns at garage or apartments"), Player.Key <= 5 ?
+					Pos.X > 4500. && Pos.Y < -1750. : Pos.X < -5100. && Pos.Y > 1200.);
 			}
 			else for (const auto& Other : Pawns)
 			{

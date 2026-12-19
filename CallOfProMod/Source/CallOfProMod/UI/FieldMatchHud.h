@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldTuning.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/DesktopControls.h"
@@ -12,6 +13,12 @@
 
 namespace ProMod
 {
+// Screen pixels, independent of the player's HUD scale and aspect ratio.
+inline float ScopeRadius(int32 Slot, float Aim, float Width, float Height)
+{
+	return Slot == 5 && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
+}
+
 // Only show the synchronized clock and a server-confirmed hold near the
 // screen edges. The objective actor and its local camera own the centre.
 template<class TPainter>
@@ -99,7 +106,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		const int32 HP = Weapon->GetHealth();
 		Text(276, H-84, 108, 18, HP <= 30 ? C::Warning : C::Ink, std::to_string(HP) + " HP");
 		Box(W-388, H-102, 366, 36, 0xE50C1218);
-		Text(W-326, H-84, 100, 16, TeamColor, Weapon->GetWeaponIndex() ? "ALDER" : "KESTREL");
+		Text(W-326, H-84, 100, 16, TeamColor, FieldTuning::Label(Weapon->GetWeaponIndex()));
 		if (Weapon->IsReloading()) Text(W-211,H-84,116,15,C::Muted,"RELOADING");
 		else if (!Weapon->GetAmmo())
 		{
@@ -121,10 +128,13 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	FVector Eye;
 	FRotator Look;
 	PC.GetPlayerViewPoint(Eye, Look);
+	const float Lens = Weapon ? ScopeRadius(Weapon->GetWeaponIndex(), Weapon->GetAim(), Width, Height) / Scale : 0.f;
 	const auto Project = [&](const FVector& Point, FVector2D& Screen)
 	{
 		if (!PC.ProjectWorldLocationToScreen(Point, Screen, true)) return false;
 		Screen /= Scale;
+		// Never reveal players or the dropped case through the opaque mask.
+		if (Lens > 0) return (Screen - FVector2D(Mid, H/2)).SizeSquared() < Lens*Lens;
 		return Screen.X > 0 && Screen.X < W && Screen.Y > 0 && Screen.Y < H;
 	};
 	const auto Visible = [&](const FVector& Point, const AActor* Ignore = nullptr)

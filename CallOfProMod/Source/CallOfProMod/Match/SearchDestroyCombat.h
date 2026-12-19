@@ -20,40 +20,44 @@ struct FSearchDestroyGunPose
 
 	UPROPERTY() int32 Slot = 0;
 	UPROPERTY() bool bHeritage = false;
+	UPROPERTY() double ReadyAt = 0.;
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
 
-	const FieldTuning::FWeaponSpec& Spec() const { return Slot == 0 ? FieldTuning::Kestrel : FieldTuning::Alder; }
+	const FieldTuning::FWeaponSpec& Spec() const { return FieldTuning::Spec(Slot); }
 };
 
-/** Two server-owned magazines per life. Only the owner receives ammo data. */
+/** Server-owned magazines per life. Only the owner receives ammo data. */
 USTRUCT()
 struct FSearchDestroyRifle
 {
 	GENERATED_BODY()
 
-	UPROPERTY() int32 Ammo[2] = {FieldTuning::Kestrel.Capacity, FieldTuning::Alder.Capacity};
-	UPROPERTY() int32 Reserve[2] = {120, 30};
+	FSearchDestroyRifle();
+	UPROPERTY() int32 Ammo[6];
+	UPROPERTY() int32 Reserve[6];
 
 	bool TryShot(FSearchDestroyGunPose& Pose, double Now);
 	void StartReload(FSearchDestroyGunPose& Pose, double Now);
 	void Update(FSearchDestroyGunPose& Pose, double Now);
 	void Interrupt(FSearchDestroyGunPose& Pose);
 	void Select(FSearchDestroyGunPose& Pose, int32 Slot, double Now);
-	bool NeedsCycle() const { return bBoltPending; }
+	bool NeedsCycle(int32 Slot) const { return FieldTuning::IsWeapon(Slot) && bCyclePending[Slot]; }
 
 private:
-	double NextShot = 0;
-	double ReadyAt = 0;
-	bool bBoltPending = false;
+	double NextShot[FieldTuning::WeaponCount] = {};
+	bool bCyclePending[FieldTuning::WeaponCount] = {};
 	bool bReloadQueued = false;
 };
 
 UENUM()
-enum class ESearchDestroyGunInput : uint8 { Press, Release, Reload, Cancel, Primary, Secondary, Tick };
+enum class ESearchDestroyGunInput : uint8
+{
+	Press, Release, Reload, Cancel, Primary, Secondary, Pistol, Shrike, Osprey, ScopedAlder, NextWeapon, Tick
+};
 
 /** Installed on the playable character. Inactive outside multiplayer game modes. */
 UCLASS()
@@ -98,6 +102,7 @@ private:
 
 	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input);
 	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode);
+	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
 
 	UPROPERTY(Replicated)
@@ -111,6 +116,7 @@ private:
 	double EliminatedAt = -1.;
 
 	uint32 TriggerRound = 0;
+	bool bTriggerDown = false;
 	bool bTriggerHeld = false;
 	bool bAimHeld = false;
 	float Aim = 0.f;
@@ -118,6 +124,8 @@ private:
 	float HitFeedback = 0.f;
 	float Kick = 0.f;
 	float Stagger = 0.f;
+	int32 LastAudioSlot = INDEX_NONE;
+	double LastActionEnd = 0.;
 	bool bShowingFall = false;
 	double FallDistance = 0.;
 

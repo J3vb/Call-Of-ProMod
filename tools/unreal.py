@@ -46,6 +46,8 @@ REQUIRED_TESTS = {
     "CallOfProMod.UI.TrainingSettings",
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
+    "CallOfProMod.Crash.Arsenal",
+    "CallOfProMod.Crash.FieldPractice",
     "CallOfProMod.Crash.Traversal",
     "CallOfProMod.SearchDestroy.CasePIE",
     "CallOfProMod.SearchDestroy.CrashFFAPIE",

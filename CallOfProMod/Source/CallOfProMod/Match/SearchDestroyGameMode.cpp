@@ -127,10 +127,10 @@ void ASearchDestroyGameMode::HandleStartingNewPlayer_Implementation(APlayerContr
 
 bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id)
 {
-	if (!PS || !PS->CanSelectClass(Id) || Seats[PS->Slot - 1].Get() != PS->GetOwner() ||
+	if (!PS || PS->Slot > Capacity || !PS->CanSelectClass(Id) || Seats[PS->Slot - 1].Get() != PS->GetOwner() ||
 		Current().Phase == EMatchPhase::MatchOver) return false;
 	PS->SelectedClass = Id;
-	PS->NextWeapon = 0; // Assault. The iron-sight Alder remains a standard weapon.
+	PS->NextWeapon = uint8(FieldTuning::ClassWeapon(Id));
 	PS->NextOutfit = PS->IsBlue() ? 0 : 1;
 	return true;
 }

@@ -88,6 +88,25 @@ namespace FieldShot
 		return Trace(Shooter, Shooter.GetPawnViewLocation(), Direction);
 	}
 
+	void Fire(APawn& Shooter, const FVector& Direction, int32 Slot, TArray<FResult, TInlineAllocator<8>>& Out)
+	{
+		Out.Reset();
+		if (!Shooter.HasAuthority() || !FieldTuning::IsWeapon(Slot) ||
+			Direction.ContainsNaN() || !Direction.IsNormalized()) return;
+		Out.Add(Resolve(Shooter, Direction));
+		if (Slot != 4) return;
+
+		// Seven peripheral pellets and a central ray. The server owns the entire pattern.
+		FVector Right, Up;
+		Direction.FindBestAxisVectors(Right, Up);
+		for (int32 I = 0; I < 7; ++I)
+		{
+			const double Angle = I * (2. * UE_DOUBLE_PI / 7.);
+			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
+			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
+		}
+	}
+
 	int32 FResult::Damage(int32 Slot) const
 	{
 		if (!Hit.bBlockingHit) return 0;

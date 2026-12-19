@@ -15,11 +15,14 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	using PS = ASearchDestroyPlayerState;
 	TestTrue(TEXT("Assault can fill every team seat"), PS::ClassAvailable(0) && PS::TeamLimit(0) == 5);
 	TestTrue(TEXT("Specialist limits"), PS::TeamLimit(1) == 2 && PS::TeamLimit(2) == 1 && PS::TeamLimit(3) == 1);
-	TestTrue(TEXT("No placeholder classes or unscoped sniper"),
-		!PS::ClassAvailable(1) && !PS::ClassAvailable(2) && !PS::ClassAvailable(3) && !PS::ClassAvailable(255));
+	TestTrue(TEXT("Specialists have distinct primaries including a scoped sniper"),
+		PS::ClassAvailable(1) && PS::ClassAvailable(2) && PS::ClassAvailable(3) &&
+		FieldTuning::ClassWeapon(0) == 0 && FieldTuning::ClassWeapon(1) == 3 &&
+		FieldTuning::ClassWeapon(2) == 4 && FieldTuning::ClassWeapon(3) == 5);
+	TestTrue(TEXT("Unrecognized classes cannot spawn"), !PS::ClassAvailable(4) && !PS::ClassAvailable(255));
 	FSearchDestroyRifle Rifle;
 	FSearchDestroyGunPose Pose;
-	TestTrue(TEXT("Kestrel uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Kestrel &&
+	TestTrue(TEXT("Kestrel uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Spec(0) &&
 		Pose.Spec().bAutomatic && Rifle.Ammo[0] == 30 && Pose.Spec().AimIn == .25f);
 	Rifle.StartReload(Pose, 0.);
 	TestEqual(TEXT("No reload at capacity"), Pose.ActionEnd, 0.);
@@ -42,7 +45,7 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	Rifle.StartReload(Pose, 7.);
 	TestEqual(TEXT("Empty Kestrel reload duration"), Pose.ActionEnd, 10.25);
 	Rifle.Select(Pose, 1, 10.);
-	TestTrue(TEXT("Alder uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Alder &&
+	TestTrue(TEXT("Alder uses the shared magazine and handling"), &Pose.Spec() == &FieldTuning::Spec(1) &&
 		!Pose.Spec().bAutomatic && Rifle.Ammo[1] == 5 && Pose.Spec().AimIn == .25f && Pose.Spec().AimOut == .4f);
 	TestFalse(TEXT("Cannot fire during switch"), Rifle.TryShot(Pose, 10.1));
 	TestTrue(TEXT("Alder ready"), Rifle.TryShot(Pose, 10.5));
@@ -68,7 +71,46 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Last partial magazine"), Rifle.Ammo[0], 3);
 	Rifle.StartReload(Pose, 19.);
 	TestEqual(TEXT("No reserve"), Pose.ActionEnd, 0.);
-	return true;
+	Rifle.Select(Pose, -1, 20.);
+	Rifle.Select(Pose, FieldTuning::WeaponCount, 20.);
+	TestEqual(TEXT("Unknown switches rejected"), Pose.Slot, 0);
+
+	FSearchDestroyRifle Rack;
+	FSearchDestroyGunPose Draw;
+	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5};
+	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount);
+	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
+	{
+		const double Now = 1. + Slot;
+		Rack.Select(Draw, Slot, Now - .5);
+		TestEqual(TEXT("Each slot can be equipped"), Draw.Slot, Slot);
+		TestEqual(TEXT("Independent full magazine"), Rack.Ammo[Slot], Capacities[Slot]);
+		TestEqual(TEXT("Fire mode"), Draw.Spec().bAutomatic, Slot == 0 || Slot == 3);
+		TestTrue(TEXT("Each weapon can shoot after the draw"), Rack.TryShot(Draw, Now));
+		TestFalse(TEXT("No duplicate shots"), Rack.TryShot(Draw, Now));
+		TestEqual(TEXT("One round even with multiple pellets"), Rack.Ammo[Slot], Capacities[Slot] - 1);
+		TestEqual(TEXT("Bolts and pump begin cycling"), Draw.bCycling, Slot == 1 || Slot == 4 || Slot == 5);
+	}
+	// All three mechanisms were interrupted. Finishing one must never prime the others.
+	Rack.Interrupt(Draw);
+	for (int32 Slot : {1, 4, 5})
+	{
+		const double Now = 10. + Slot * 10.;
+		Rack.Select(Draw, Slot, Now - .5);
+		TestTrue(TEXT("Interrupted action survives switch"), Rack.NeedsCycle(Slot));
+		TestFalse(TEXT("Waiting with another weapon does not chamber a round"), Rack.TryShot(Draw, Now));
+		Rack.Update(Draw, Now);
+		TestTrue(TEXT("Correct action duration"), Draw.bCycling &&
+			FMath::IsNearlyEqual(Draw.ActionEnd - Now, double(FieldTuning::CycleSeconds(Slot))));
+		Rack.StartReload(Draw, Now);
+		Rack.Update(Draw, Draw.ActionEnd);
+		TestTrue(TEXT("Chamber before reload"), !Rack.NeedsCycle(Slot) && !Draw.bCycling && Draw.ActionEnd > Now);
+		Rack.Update(Draw, Draw.ActionEnd);
+		TestEqual(TEXT("Reload restores only the active magazine"), Rack.Ammo[Slot], Capacities[Slot]);
+		TestEqual(TEXT("Independent reserve"), Rack.Reserve[Slot], FieldTuning::Reserve(Slot) - 1);
+	}
+	TestTrue(TEXT("No free reload of sidearm or SMG"), Rack.Ammo[2] == 11 && Rack.Ammo[3] == 31);
+	return !HasAnyErrors();
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyDamageTest, "CallOfProMod.SearchDestroy.Damage",
@@ -87,7 +129,11 @@ bool FSearchDestroyDamageTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Alder lethal zone"), BulletDamage(1, 7000.f, Zone), 441);
 	}
 	TestEqual(TEXT("Alder limb"), BulletDamage(1, 0.f, EZone::Limb), 98);
-	TestEqual(TEXT("Reject unknown slot"), BulletDamage(2, 0.f, EZone::Torso), 0);
+	for (int32 Slot : {2, 3, 4, 5})
+	{
+		TestTrue(TEXT("Every new slot can damage a target"), BulletDamage(Slot, 100.f, EZone::Torso) > 0);
+	}
+	TestEqual(TEXT("Reject unknown slot"), BulletDamage(WeaponCount, 0.f, EZone::Torso), 0);
 	TestEqual(TEXT("Reject negative distance"), BulletDamage(0, -1.f, EZone::Torso), 0);
 
 	// Horizontal shots on a Field query capsule. The pawn's eye overrides

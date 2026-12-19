@@ -1,6 +1,7 @@
 #include "Match/SearchDestroyState.h"
 
 #include "Engine/World.h"
+#include "Equipment/FieldTuning.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/MatchRules.h"
@@ -232,11 +233,15 @@ int32 ASearchDestroyPlayerState::ClassCount(uint8 Id) const
 	return Count;
 }
 
+bool ASearchDestroyPlayerState::ClassAvailable(uint8 Id)
+{
+	return FieldTuning::IsWeapon(FieldTuning::ClassWeapon(Id));
+}
+
 bool ASearchDestroyPlayerState::CanSelectClass(uint8 Id) const
 {
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!GS || !GS->bProMod || !Slot || SelectedClass != 255) return false;
-	// Spec Ops (two per team) and Demolitions (one) stay disabled until they have weapons.
 	if (!ClassAvailable(Id)) return false;
 	return GS->Mode == EFieldMode::Duel || GS->Mode == EFieldMode::FreeForAll || ClassCount(Id) < TeamLimit(Id);
 }
@@ -253,7 +258,7 @@ void ASearchDestroyPlayerState::RequestClass_Implementation(uint8 Id)
 void ASearchDestroyPlayerState::RequestLoadout_Implementation(uint8 Weapon, uint8 Outfit)
 {
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
-	if (!GS || GS->bProMod || !Slot || Weapon > 1 || Outfit > 1) return;
+	if (!GS || GS->bProMod || !Slot || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
 	NextWeapon = Weapon;
 	NextOutfit = Outfit;
 	LoadoutDeadline = 0.;

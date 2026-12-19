@@ -14,6 +14,12 @@ struct FHitResult;
 /** Local practice session. No client-side ammo or hit decisions in network play. */
 struct FFieldCombat
 {
+	FFieldCombat()
+	{
+		for (int32 I = 0; I < FieldTuning::WeaponCount; ++I)
+			Magazines[I] = { FieldTuning::Spec(I).Capacity, FieldTuning::Reserve(I) };
+	}
+
 	void Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, bool bEnabled);
 	void Input(FKey Key, EInputEvent Event);
 	void CancelInput();
@@ -36,15 +42,15 @@ private:
 	{
 		int32 Loaded;
 		int32 Spare;
+		bool bNeedsCycle = false;
 	};
 
-	FMagazine Magazines[2] = { {FieldTuning::Kestrel.Capacity, 120}, {FieldTuning::Alder.Capacity, 30} };
+	FMagazine Magazines[FieldTuning::WeaponCount];
 	int32 Current = INDEX_NONE;
 	float RaiseTime = 0.f;
 	float Cooldown = 0.f;
 	float RecoilPitch = 0.f;
 	float PulseTime = 0.f;
-	bool bBoltPending = false;
 	bool bTriggerDown = false;
 	bool bPressed = false;
 	bool bAimDown = false;

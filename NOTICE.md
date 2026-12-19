@@ -59,6 +59,13 @@ The two separately documented impact packages are outside this count.
 The imported content retains the attribution and terms above. The Epic
 terms in this notice continue to apply to Unreal Engine technology.
 
+The [arsenal import](tools/art/import_arsenal.py) adds seven separate packages.
+The [Shrike](docs/art/SpecOps/README.md), [Osprey](docs/art/Demolitions/README.md)
+and [Alder scope](docs/art/AlderScope/README.md) conversions retain their
+respective Field notices. The [Harrier](docs/art/Sidearm/README.md) mesh and
+skeleton are supplied for publication with this project. No additional reuse
+license is granted for the Harrier artwork. Epic terms still apply to the engine.
+
 The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or
 third-party texture samples were imported. The bone names support mapping

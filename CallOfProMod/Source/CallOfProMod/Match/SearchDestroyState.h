@@ -96,7 +96,7 @@ public:
 	float HoldProgress() const;
 	void PublishPrivate(const ProMod::FMatchSnapshot& View);
 	int32 ClassCount(uint8 Id) const;
-	static bool ClassAvailable(uint8 Id) { return Id == 0; }
+	static bool ClassAvailable(uint8 Id);
 	static int32 TeamLimit(uint8 Id)
 	{
 		switch (Id)

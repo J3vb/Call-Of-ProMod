@@ -35,9 +35,6 @@ namespace
 {
 constexpr const TCHAR* PracticeOption = TEXT("ProModPractice");
 constexpr const TCHAR* MatchOption = TEXT("game=/Script/CallOfProMod.SearchDestroyGameMode");
-
-// In a match, the two objective bindings replace Unarmed and Outfit.
-constexpr int32 VisibleBindings = 21;
 }
 
 void AProModHUD::BeginPlay()
@@ -343,7 +340,8 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
-	case EFrontPage::Controls: return VisibleBindings + 2;
+	// Two context-specific actions are hidden. The reset and back rows replace them.
+	case EFrontPage::Controls: return ProMod::FDesktopControls::Count();
 	case EFrontPage::Mouse: return 5;
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
@@ -650,7 +648,7 @@ void AProModHUD::Activate(int32 Direction)
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
-		ActivateLoadout();
+		ActivateLoadout(Direction);
 	}
 	else if (Page == EFrontPage::Classes)
 	{
@@ -722,7 +720,23 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			if (UsesMatchLoadouts()) return false;
 			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
 			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { Equip(bFieldRange ? 1 : 2); return true; }
-			if (Key == EKeys::Three || Key == EKeys::Gamepad_DPad_Down) { Equip(3); return true; }
+			if (Key == EKeys::Three || Key == EKeys::Gamepad_DPad_Down) { Equip(bFieldRange ? FieldTuning::Unarmed : 3); return true; }
+			if (bFieldRange)
+			{
+				if (Key == EKeys::Six) { Equip(2); return true; }
+				if (Key == EKeys::Seven) { Equip(3); return true; }
+				if (Key == EKeys::Eight) { Equip(4); return true; }
+				if (Key == EKeys::Nine) { Equip(5); return true; }
+				if (Key == EKeys::Gamepad_DPad_Left)
+				{
+					if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
+					{
+						const int32 Current = Gear->GetEquippedIndex();
+						Equip(FieldTuning::IsWeapon(Current) ? (Current + 1) % FieldTuning::WeaponCount : 0);
+					}
+					return true;
+				}
+			}
 		}
 		return false;
 	}
@@ -768,7 +782,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		EditInput(Key);
 		return true;
 	}
-	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem() : INDEX_NONE;
+	int32 Direction = 1;
+	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem(&Direction) : INDEX_NONE;
 	const bool bRight = Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right;
 	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode &&
 		(Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
@@ -784,7 +799,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		if (Click >= 0)
 		{
 			Selection = Click;
-			Activate();
+			Activate(Direction);
 		}
 	}
 	else if (bMenuKey || Key == EKeys::BackSpace || Key == EKeys::RightMouseButton ||
@@ -814,7 +829,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			Selection = L::Name;
 		}
 		else if (bLeft && Selection == L::Name) Selection = Preferences.Loadouts.Active;
-		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout();
+		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout(bLeft ? -1 : 1);
 	}
 	else if (Page == EFrontPage::Profile && Selection == 1)
 	{

@@ -17,5 +17,6 @@ class ACallOfProModGameMode : public AGameModeBase
 
 public:
 	ACallOfProModGameMode();
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
 	virtual void ChangeName(AController* Other, const FString& Name, bool bNameChange) override;
 };
