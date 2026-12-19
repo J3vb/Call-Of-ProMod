@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Weapons/SpecOps/SKM_Shrike.fbx",
+      "type": "skeletal_mesh",
+      "target": "/Game/ProMod/Weapons/SpecOps/SKM_Shrike",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Call Of ProMod Character & Weapon Art Team with Codex",
+        "origin": "Original Shrike exterior from tools/art/specops/shrike.py using the project Field rig and trim coordinates",
+        "license": "MIT under the existing Field collection terms in NOTICE.md and LICENSE",
+        "redistribution": "permitted",
+        "attribution": "Retain the project copyright and permission notice in LICENSE",
+        "modifications": "Procedural Blender source, triangulated and exported with rigid weights, UV0 and linear FieldWear colors. No external samples."
+      }
+    }
+  ]
+}

@@ -12,16 +12,17 @@ using ProMod.Pack;
 
 namespace LauncherTests;
 
-static class Program
+static partial class Program
 {
     static int checks;
     static readonly string Output = Path.GetFullPath("Launcher/out/checks");
 
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         if (!File.Exists("Launcher/Tests/Tests.csproj"))
             throw new InvalidOperationException("Run the launcher tests from the repository root.");
+        if (args.Length != 0) return Writer(args);
         Directory.CreateDirectory(Output);
         string root = Path.Combine(Output, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -32,6 +33,7 @@ static class Program
             try
             {
                 await Suite(root);
+                await DiagnosticsSuite(root);
                 Console.WriteLine($"PASS  {checks} assertions. No network or game processes used.");
                 result = 0;
             }
@@ -110,7 +112,7 @@ static class Program
         using var feed = new GitHub(key, transport);
         string home = Path.Combine(root, "library");
         var savedFolder = Path.Combine(root, "Saved");
-        var library = new GameLibrary(home, key, savedFolder);
+        var library = new GameLibrary(home, key, savedFolder, TestLog(savedFolder));
         string saved = Path.Combine(savedFolder, "Config", "Windows", "GameUserSettings.ini");
         string slotFile = Path.Combine(savedFolder, "SaveGames", "slot.sav");
         string capture = Path.Combine(savedFolder, "Screenshots", "game.png");
@@ -132,7 +134,7 @@ static class Program
             "Gear switches language immediately and saves Dutch");
         Capture(window, "settings-nl");
         await Click(window, "SettingsCloseButton");
-        var reopened = new MainWindow(new GameLibrary(home, key, savedFolder), feed, starts.Add);
+        var reopened = new MainWindow(new GameLibrary(home, key, savedFolder, TestLog(savedFolder)), feed, starts.Add);
         await reopened.Check(true);
         Expect(Label(reopened) == "OPNIEUW CONTROLEREN" &&
             Find<TextBlock>(reopened, "StatusText").Text == "Nog geen spelversie", "Saved language survives a new launcher instance");
@@ -307,6 +309,16 @@ static class Program
         Expect(Label(repair) == "PLAY" && library.Current()!.Active.Id != third.Id &&
             library.Current()!.Previous == installed.Active, "Repair creates a new copy and retains the verified rollback");
 
+        var noSpace = new MainWindow(new GameLibrary(Path.Combine(root, "full"), key, savedFolder,
+            TestLog(savedFolder), () => 0), feed, starts.Add);
+        await noSpace.Check(true);
+        int downloads = transport.Downloads;
+        await Click(noSpace, "PrimaryButton");
+        Expect(transport.Downloads == downloads && Label(noSpace) == "CHECK AGAIN" &&
+            File.ReadLines(Daily(savedFolder, Today)).Last().Contains("\tL115\t"),
+            "Insufficient space logs L115 without starting a download");
+        CheckEvents(savedFolder);
+
         transport.Current = next;
         transport.Tag = first.Manifest.Version;
         await RejectAsync(() => feed.Latest(default), "GitHub tag mismatch rejected");
@@ -319,6 +331,9 @@ static class Program
         transport.MissingZip = false;
         transport.Current = next with { Signature = first.Signature };
         await RejectAsync(() => feed.Latest(default), "Invalid manifest signature rejected");
+        await window.Check(false);
+        Expect(File.ReadLines(Daily(savedFolder, Today)).Last().Contains("\tL104\t"),
+            "Failed signature check logs L104 from WPF without release metadata");
         Reject(() => Package.Verify(next.Data, next.Signature, []), "No publisher key fails closed");
         Reject(() => Package.Validate(first.Manifest with { Version = "0.1.0.2" }), "Signed version must match packaged GameVersion.txt");
         Reject(() => Builder.Build("0.1.0.2", Path.Combine(root, "fixture-0.1.0.1"), Path.Combine(root, "bad")),

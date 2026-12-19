@@ -1,0 +1,234 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Components/BoxComponent.h"
+#include "Editor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Equipment/FieldGrenade.h"
+#include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldGrenadeTuning.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
+
+namespace FieldGrenadeTests
+{
+	// A temporary lane high above the level keeps the bounce and sight lines
+	// independent of map art. Only the server sees the collision fixtures.
+	AActor* Block(UWorld& World, FVector Center, FVector Extent)
+	{
+		auto* Actor = World.SpawnActor<AActor>();
+		if (!Actor) return nullptr;
+		auto* Box = NewObject<UBoxComponent>(Actor);
+		Actor->SetRootComponent(Box);
+		Box->InitBoxExtent(Extent);
+		Box->SetWorldLocation(Center);
+		Box->SetCanEverAffectNavigation(false);
+		Box->SetGenerateOverlapEvents(false);
+		Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Box->SetCollisionObjectType(ECC_WorldStatic);
+		Box->SetCollisionResponseToAllChannels(ECR_Block);
+		Box->RegisterComponent();
+		return Actor;
+	}
+
+	void Tap(APlayerController* PC, FKey Key)
+	{
+		if (const auto* HUD = Cast<AProModHUD>(PC->GetHUD())) Key = HUD->GetDesktopControls().KeyForAction(Key);
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+	}
+
+	UFieldGrenadeComponent* Gear(APlayerController* PC)
+	{
+		return PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
+	}
+
+	class FSession final : public IAutomationLatentCommand
+	{
+		FAutomationTestBase& Test;
+		const double Deadline = FPlatformTime::Seconds() + 90.;
+		TWeakObjectPtr<AActor> Wall;
+		int32 Step = 0;
+		double Next = 0.;
+		bool bObservedFlight = false;
+		bool bObservedBounce = false;
+
+	public:
+		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+
+		virtual bool Update() override
+		{
+			if (FPlatformTime::Seconds() > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("Grenade duel timed out at step %d"), Step));
+				return true;
+			}
+			UWorld* Server = nullptr;
+			APlayerController* Clients[2] = {};
+			APlayerController* Owners[2] = {};
+			for (const auto& Context : GEditor->GetWorldContexts())
+			{
+				auto* World = Context.World();
+				if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay()) continue;
+				if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+				if (World->GetNetMode() != NM_Client) continue;
+				auto* PC = World->GetFirstPlayerController();
+				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+				if (PS && (PS->Slot == 1 || PS->Slot == 6)) Clients[PS->Slot == 1 ? 0 : 1] = PC;
+			}
+			if (!Server || !Clients[0] || !Clients[1] || Server->GetTimeSeconds() < Next) return false;
+			for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+			{
+				auto* PC = It->Get();
+				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+				if (PS && (PS->Slot == 1 || PS->Slot == 6)) Owners[PS->Slot == 1 ? 0 : 1] = PC;
+			}
+			const double Now = Server->GetTimeSeconds();
+			const auto* State = Server->GetGameState<ASearchDestroyGameState>();
+			if (!State || !Owners[0] || !Owners[1] || !Gear(Owners[1]) || !Gear(Clients[1])) return false;
+			if (Step < 6 && (!Gear(Owners[0]) || !Gear(Clients[0]))) return false;
+			switch (Step)
+			{
+			case 0:
+				if (State->Snapshot().Phase != ProMod::EMatchPhase::Live) return false;
+				Test.TestTrue(TEXT("Duel mode"), State->Mode == EFieldMode::Duel);
+				Server->GetWorldSettings()->MaxUndilatedFrameTime = .05f;
+				if (!Test.TestNotNull(TEXT("Floor"), Block(*Server, FVector(200, 0, 2980), FVector(900, 600, 20)))) return true;
+				Wall = Block(*Server, FVector(205, 0, 3160), FVector(12, 300, 160));
+				if (!Test.TestTrue(TEXT("Cover"), Wall.IsValid())) return true;
+				for (int32 I = 0; I < 2; ++I)
+				{
+					auto* Pawn = CastChecked<ACharacter>(Owners[I]->GetPawn().Get());
+					Pawn->GetCharacterMovement()->DisableMovement();
+					const FVector Center(I * 410, 0, 3100);
+					const FRotator Rotation(-69, I == 0 ? 0 : 180, 0);
+					Pawn->SetActorLocation(Center, false, nullptr, ETeleportType::TeleportPhysics);
+					Owners[I]->SetControlRotation(Rotation);
+					Owners[I]->ClientSetLocation(Center, Rotation);
+					Clients[I]->SetControlRotation(Rotation);
+					Test.TestTrue(TEXT("New life has both charges"), Gear(Clients[I])->GetFragCount() && Gear(Clients[I])->GetFlashCount());
+				}
+				Next = Now + .45;
+				break;
+			case 1:
+				Tap(Clients[0], EKeys::Five);
+				Tap(Clients[0], EKeys::Five);
+				Tap(Clients[0], EKeys::Four);
+				break;
+			case 2:
+			{
+				int32 Count = 0;
+				for (TActorIterator<AFieldGrenade> It(Server); It; ++It)
+				{
+					++Count;
+					bObservedBounce |= It->GetVelocity().Z > 100.;
+					Test.TestTrue(TEXT("Server spawns the correct throw"), !It->IsFrag() && It->GetInstigator() == Owners[0]->GetPawn());
+				}
+				if (Count > 1)
+				{
+					Test.AddError(TEXT("Duplicate or simultaneous grenade accepted"));
+					return true;
+				}
+				bObservedFlight |= bool(TActorIterator<AFieldGrenade>(Clients[1]->GetWorld()));
+				if (Gear(Clients[0])->GetFlashAlpha() < .5f) return Test.HasAnyErrors();
+				Test.TestTrue(TEXT("Remote flight and server bounce"), bObservedFlight && bObservedBounce);
+				Test.TestTrue(TEXT("Only one charge consumed"), !Gear(Clients[0])->GetFlashCount() && Gear(Clients[0])->GetFragCount());
+				Test.TestTrue(TEXT("Wall blocks the other player's flash"), Gear(Clients[1])->GetFlashAlpha() == 0.f);
+				Next = Now + 2.4;
+				break;
+			}
+			case 3:
+				Test.TestTrue(TEXT("Flash dissipates"), Gear(Clients[0])->GetFlashAlpha() == 0.f);
+				Test.TestTrue(TEXT("No delayed wash behind cover"), Gear(Clients[1])->GetFlashAlpha() == 0.f);
+				if (!Test.TestTrue(TEXT("Cover must persist"), Wall.IsValid())) return true;
+				Wall->Destroy();
+				Tap(Clients[1], EKeys::Five);
+				break;
+			case 4:
+				if (Gear(Clients[0])->GetFlashAlpha() < .5f) return false;
+				Test.TestTrue(TEXT("Clear lane reaches opponent"), !Gear(Clients[1])->GetFlashCount());
+				Tap(Clients[1], EKeys::Four);
+				break;
+			case 5:
+				if (Gear(Owners[1])->GetFragCount()) return false;
+				Next = Now + .8;
+				break;
+			case 6:
+				if (!Test.TestTrue(TEXT("Opponent is still alive before fuse"), Gear(Owners[0]) && Gear(Clients[0]))) return true;
+				Tap(Clients[0], EKeys::Four);
+				break;
+			case 7:
+				if (!Test.TestNotNull(TEXT("Late throw belongs to the first life"), Gear(Owners[0]))) return true;
+				if (Gear(Owners[0])->GetFragCount()) return false;
+				break;
+			case 8:
+				if (Owners[0]->GetPawn()) return false;
+				Test.TestTrue(TEXT("One frag elimination for the correct player"), State->Snapshot().OrangeScore == 1);
+				Next = Now + 1.3;
+				break;
+			case 9:
+			{
+				const auto* Health = Owners[1]->GetPawn()->FindComponentByClass<UFieldHealthComponent>();
+				Test.TestTrue(TEXT("Late throw cannot damage after owner dies"), Health && Health->GetHealth() == 100.f);
+				Test.TestTrue(TEXT("No refill during a match life"), !Gear(Clients[1])->GetFragCount() && !Gear(Clients[1])->GetFlashCount());
+				break;
+			}
+			default:
+				if (!Gear(Clients[0]) || !Gear(Owners[0])) return false;
+				Test.TestTrue(TEXT("Fresh charges on respawn"), Gear(Clients[0])->GetFragCount() && Gear(Clients[0])->GetFlashCount());
+				Test.TestTrue(TEXT("Surviving player stays out of charges"), !Gear(Owners[1])->GetFragCount() && !Gear(Owners[1])->GetFlashCount());
+				Test.AddInfo(TEXT("Dedicated Wawa duel: flight, cover, fade, open flash, frag score and lifetime validated"));
+				return true;
+			}
+			++Step;
+			return Test.HasAnyErrors();
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldGrenadeTest, "CallOfProMod.Field.Grenades",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFieldGrenadeTest::RunTest(const FString& Parameters)
+{
+	using namespace FieldGrenadeTuning;
+	TestTrue(TEXT("Frag damage is bounded and falls off"), Damage(0.f) == 130.f && Damage(300.f) > Damage(450.f) &&
+		Damage(450.f) > 0.f && Damage(FragRange) == 0.f && Damage(-1.f) == 0.f);
+	TestTrue(TEXT("Turning and distance diminish exposure"), Exposure(50.f, 1.f) > Exposure(50.f, 0.f) &&
+		Exposure(50.f, 0.f) > Exposure(50.f, -1.f) && Exposure(700.f, 1.f) < Exposure(50.f, 1.f) &&
+		Exposure(FlashRange, 1.f) == 0.f);
+	TestTrue(TEXT("Fade is time-based and limited"), Fade(1.f, 0.f) < 1.f && Fade(1.f, 0.f) > Fade(1.f, 1.f) &&
+		Fade(1.f, 1.f) > 0.f && Fade(1.f, 2.3f) == 0.f && Fade(.1f, 1.f) == 0.f);
+	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa.Lvl_Wawa");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	P.EditorPlaySettings->SetPlayNumberOfClients(2);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17956);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 640;
+	P.EditorPlaySettings->NewWindowHeight = 360;
+	P.AdditionalUrlOptions = TEXT("?ProModMode=DM?MaxPlayers=2");
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(FieldGrenadeTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif

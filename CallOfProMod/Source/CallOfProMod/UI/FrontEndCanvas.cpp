@@ -5,11 +5,15 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Equipment/FieldFeedback.h"
+#include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldHealthComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
 #include "UI/LoadoutsWeapon.h"
+#include "UI/FieldMatchHud.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
@@ -36,6 +40,61 @@ struct FHudPainter
 {
 	AHUD& Hud;
 	UCanvas& Canvas;
+
+	void Injury(const UFieldHealthComponent& Health, float ViewYaw, float S) const
+	{
+		const float Age = Health.GetDamageAge();
+		const float Edge = FieldFeedback::EdgeOpacity(Health.GetHealth(), Age);
+		if (Edge <= 0.f) return;
+		const FVector2D Mid(Canvas.ClipX * .5, Canvas.ClipY * .5);
+		// One batched mesh, feathered towards a clear central window. The
+		// irregular inner radius is fixed in screen space, even during a pulse.
+		const auto Ring = [&](int32 I, int32 Layer)
+		{
+			const float Angle = I * (2.f * UE_PI / 96.f);
+			const FVector2D Ray(FMath::Cos(Angle), FMath::Sin(Angle));
+			const double Square = Ray.GetAbsMax();
+			const double Scale = Layer == 0 ? Square : Layer == 1 ? .63*Square + .37 : 1.;
+			const float Ripple = .034f * FMath::Sin(Angle*13) + .025f * FMath::Sin(Angle*5);
+			const float Radius = Layer == 0 ? 1.f : Layer == 1 ? .86f + Ripple*.4f : .56f + Ripple;
+			return Mid + Mid * Ray * (Radius / Scale);
+		};
+		FCanvasUVTri Tri{};
+		FCanvasTriangleItem Border(Tri, GWhiteTexture);
+		Border.TriangleList.Reset(384);
+		const FLinearColor Red[] = { {.31f,.001f,.002f,Edge}, {.42f,.004f,.003f,.32f*Edge}, {.36f,0,0,0} };
+		for (int32 I = 0; I < 96; ++I)
+		{
+			for (int32 L = 0; L < 2; ++L)
+			{
+				Tri.V0_Pos = Ring(I,L); Tri.V1_Pos = Ring(I+1,L); Tri.V2_Pos = Ring(I,L+1);
+				Tri.V0_Color = Tri.V1_Color = Red[L];
+				Tri.V2_Color = Red[L+1];
+				Border.TriangleList.Add(Tri);
+				Tri.V0_Pos = Ring(I+1,L+1);
+				Tri.V0_Color = Red[L+1];
+				Border.TriangleList.Add(Tri);
+			}
+		}
+		Border.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Border);
+
+		const float Alpha = FieldFeedback::DirectionOpacity(Age);
+		if (Alpha <= 0.f) return;
+		const float Bearing = FMath::DegreesToRadians(Health.GetDamageYaw() - ViewYaw);
+		const auto Arc = [&](float Offset)
+		{
+			const float Angle = Bearing + Offset * .046f;
+			return Mid + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * (112.f * S);
+		};
+		for (int32 I = -10; I < 10; ++I)
+		{
+			const FVector2D A = Arc(I), B = Arc(I + 1);
+			const float Weight = 1.f - FMath::Abs(I + .5f) * .1f;
+			const int32 Opacity = FMath::RoundToInt(255.f * Alpha * FMath::Sqrt(Weight));
+			if (Opacity) Line(A.X, A.Y, B.X, B.Y, (1.f+Weight*5.f)*S, (uint32(Opacity)<<24) | 0xFF4637);
+		}
+	}
 
 	void Rect(float X, float Y, float W, float H, unsigned Color) const
 	{
@@ -110,6 +169,10 @@ struct FFrontLayout
 
 	FBox2D Row(EFrontPage Page, int32 I) const
 	{
+		if (Page == EFrontPage::Home && I == ProMod::MatchShortcut)
+		{
+			return FBox2D(FVector2D(Left + 340, Top + 258), FVector2D(Left + 668, Top + 303));
+		}
 		float Y = Top + 258 + 51 * I;
 		float Width = 328;
 		float Height = 45;
@@ -117,6 +180,16 @@ struct FFrontLayout
 		{
 			Height = 53;
 			Y = Top + 258 + 60 * I + (I == ProMod::PracticeLevelCount ? 35 : 0);
+		}
+		if (Page == EFrontPage::SearchDestroy)
+		{
+			if (I == ProMod::RulesShortcut)
+			{
+				return FBox2D(FVector2D(Left + 246, Top + 174), FVector2D(Left + 424, Top + 212));
+			}
+			Width = 424;
+			Y = Top + 249 + I * 41 + (I >= 4 ? 12 : 0) + (I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? 8 : 0);
+			Height = 37;
 		}
 		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
 		if (Page == EFrontPage::Profile)
@@ -266,6 +339,14 @@ int32 AProModHUD::PointerItem() const
 		return INDEX_NONE;
 	}
 	const FFrontLayout Layout(W, H);
+	if (Page == EFrontPage::Home && CanChooseLevel() && Layout.Row(Page, ProMod::MatchShortcut).IsInside(Point / Layout.S))
+	{
+		return ProMod::MatchShortcut;
+	}
+	if (Page == EFrontPage::SearchDestroy && Layout.Row(Page, ProMod::RulesShortcut).IsInside(Point / Layout.S))
+	{
+		return ProMod::RulesShortcut;
+	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
 		if (Layout.Row(Page, I).IsInside(Point / Layout.S)) return I;
@@ -293,19 +374,79 @@ void AProModHUD::DrawHUD()
 		P.Label(Left * S, CenterY * S, Width * S, Size * S, Color, Label, bCenter, bBold, Tracking * S);
 	};
 
-	if (IsBoardVisible() && !bMatch && FPlatformTime::Seconds() >= NextPracticeUpdate)
-	{
-		RefreshPractice();
-	}
 	if (Page == EFrontPage::Play)
 	{
+		const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+		if (FPlatformTime::Seconds() >= NextRosterUpdate)
+		{
+			if (Match) RefreshMatch(*Match);
+			else if (IsBoardVisible() && !bMatch) RefreshPractice();
+		}
+		if (Match || Range)
+		{
+			const APawn* Body = PC->GetPawn();
+			const auto* Health = Body ? Body->FindComponentByClass<UFieldHealthComponent>() : nullptr;
+			const auto* Grenades = Body ? Body->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
+			const bool bActive = Health && Health->IsAlive() && (!Match || !Match->IsBetweenRounds());
+			if (bActive)
+			{
+				P.Injury(*Health, PC->GetControlRotation().Yaw, S);
+				if (Grenades)
+				{
+					const float Flash = Grenades->GetFlashAlpha();
+					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
+				}
+			}
+			if (!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
+			{
+				if (bActive && Grenades)
+				{
+					const auto& Keys = Preferences.Desktop;
+					const float Scale = Match ? S*Controls.Scale() : S;
+					const float Y = H - (Match ? 124.f : 110.f)*Scale;
+					const float Right = W - (Match ? 22.f : 28.f)*Scale;
+					const auto Slot = [&](float Left, FKey Key, const TCHAR* Name, int32 Count)
+					{
+						const FString Button = Keys.KeyLabel(Keys.KeyForAction(Key));
+						const FString Label = FString::Printf(TEXT("%s   %s   %d"), *Button, Name, Count);
+						P.Rect(Left,Y-13*Scale,106*Scale,26*Scale,0xDE101920);
+						P.Label(Left+53*Scale,Y,98*Scale,14*Scale,Count ? C::Ink : C::Muted,TCHAR_TO_UTF8(*Label),true,true);
+					};
+					Slot(Right-216*Scale,EKeys::Four,TEXT("FRAG"),Grenades->GetFragCount());
+					Slot(Right-106*Scale,EKeys::Five,TEXT("FLASH"),Grenades->GetFlashCount());
+				}
+				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())
+				{
+					float Alpha = 0.f;
+					const int32 Value = Player->ScorePopup(Alpha);
+					const uint32 Opacity = FMath::RoundToInt(255.f * FMath::Clamp(Alpha,0.f,1.f));
+					if (Value > 0 && Opacity)
+					{
+						const std::string Label = "+" + std::to_string(Value);
+						const float Y = H*.5f - (73.f-Alpha*15.f)*S;
+						P.Label(W*.5f+S,Y+2*S,148*S,32*S,(Opacity<<24)|0x231A09,Label,true,true);
+						P.Label(W*.5f,Y,148*S,32*S,(Opacity<<24)|0xFFDB6B,Label,true,true);
+					}
+				}
+			}
+		}
+		// Explicit menus and the held scoreboard take precedence. During the
+		// case close-up skip the score strip, world markers, gun and reticle.
+		if (Match && Match->IsCaseViewActive() && !IsBoardVisible())
+		{
+			ProMod::RenderCaseView(P, *PC, Model, Preferences.Desktop, bGamepad, S*Controls.Scale(), W, H);
+			return;
+		}
 		if (bMatch || IsBoardVisible())
 		{
 			const auto& Keys = Preferences.Desktop;
 			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible(),
-				TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))), TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
+				bGamepad ? "VIEW" : TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))),
+				bGamepad ? "MENU" : TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
 		}
-		if (!IsBoardVisible() && Range && Range->GetEquippedIndex() < 2)
+		if (IsBoardVisible()) return;
+		if (Match && !ProMod::RenderFieldMatch(P, *PC, *Match, Model, Preferences.Desktop, bGamepad, S*Controls.Scale(), W, H)) return;
+		if (!Match && Range && Range->GetEquippedIndex() < 2)
 		{
 			const auto& Action = Range->GetCombat();
 			const bool bAuto = Range->GetEquippedIndex() == 0;
@@ -333,7 +474,7 @@ void AProModHUD::DrawHUD()
 				}
 			}
 		}
-		if (!IsBoardVisible() && Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
+		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
 			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
 			else for (float Sign : {-1.f, 1.f})
@@ -354,13 +495,16 @@ void AProModHUD::DrawHUD()
 		else
 		{
 			const int32 Item = PointerItem();
-			if (Item != INDEX_NONE) Selection = Item;
+			if (Item >= 0) Selection = Item;
 		}
 	}
 
 	Selection = FMath::Clamp(Selection, 0, ItemCount() - 1);
-	const bool bLevels = Page == EFrontPage::Levels;
-	const int32 Preview = Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
+	const bool bSearch = Page == EFrontPage::SearchDestroy;
+	const bool bLevels = Page == EFrontPage::Levels || bSearch;
+	const bool bHost = bSearch && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode;
+	const int32 Preview = bSearch ? ProMod::MatchDestinations[Selection == BackItem() ? 0 : Selection].Level :
+		Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
 	if (bLevels)
 	{
 		// The Training capture includes an ammo display below the usable area.
@@ -404,9 +548,57 @@ void AProModHUD::DrawHUD()
 	{
 		Text(X, T + Offset, 360, 26, C::Accent, Title, true, 2);
 	};
-	if (bLevels)
+	if (bHome && CanChooseLevel())
 	{
-		Heading("SELECT MAP", 213);
+		const FBox2D Button = Layout.Row(Page, ProMod::MatchShortcut);
+		const float Left = Button.Min.X;
+		const float Y = Button.GetCenter().Y;
+		const bool bHover = !bGamepad && PointerItem() == ProMod::MatchShortcut;
+		const unsigned Tint = bHover ? C::Panel : C::Accent;
+		P.Rect(Left*S, Button.Min.Y*S, Button.GetSize().X*S, Button.GetSize().Y*S, bHover ? C::Accent : 0xEC101B23);
+		P.Rect(Left*S, Button.Min.Y*S, 3*S, Button.GetSize().Y*S, C::Accent);
+		Text(Left+18,Y,221,22,bHover ? C::Panel : C::Ink,"MULTIPLAYER",true,1.3f);
+		Text(Left+275,Y,49,14,Tint,bGamepad ? "D-PAD" : "RIGHT",true,.5f,true);
+		for (float Sign : {-1.f, 1.f}) P.Line((Left+307)*S,(Y+Sign*5)*S,(Left+312)*S,Y*S,1.8f*S,Tint);
+		if (const auto* Service = Servers())
+		{
+			const FString& Error = Service->GetLastError();
+			if (!Error.IsEmpty()) Text(X,T+635,550,17,C::Warning,TCHAR_TO_UTF8(*Error));
+		}
+	}
+	if (bSearch)
+	{
+		Heading("MULTIPLAYER", 193);
+		if (bHost)
+		{
+			const auto Toggle = Layout.Row(Page, ProMod::RulesShortcut);
+			const bool bHover = !bGamepad && PointerItem() == ProMod::RulesShortcut;
+			const unsigned Tint = bHover ? C::Panel : bProModHost ? C::Accent : C::Ink;
+			P.Rect(Toggle.Min.X*S,Toggle.Min.Y*S,Toggle.GetSize().X*S,Toggle.GetSize().Y*S,bHover ? C::Accent : C::Tile);
+			Text(Toggle.GetCenter().X,T+193,134,17,Tint,bProModHost ? "PROMOD   ON" : "PROMOD   OFF",true,1,true);
+			for (float Sign : {-1.f,1.f}) for (float DY : {-5.f,5.f})
+			{
+				P.Line((Toggle.GetCenter().X+Sign*70)*S,(T+193+DY)*S,(Toggle.GetCenter().X+Sign*75)*S,(T+193)*S,2*S,Tint);
+			}
+		}
+		Text(X,T+226,420,17,C::Ink,bHost ? "Host LAN   /   Left or right toggles ProMod rules." :
+			"Host a LAN match or practice the objective.");
+		P.Fade(X*S,(T+242)*S,424*S,1,0x96D5DDE5);
+		P.Fade(X*S,(T+417)*S,424*S,1,0x96D5DDE5);
+		if (!Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil)
+		{
+			Text(X,T+590,460,18,C::Accent,TCHAR_TO_UTF8(*Notice));
+		}
+		else if (Selection != BackItem())
+		{
+			Text(X,T+582,460,18,C::Ink,ProMod::MatchDestinations[Selection].Description);
+			Text(X,T+609,460,17,C::Muted,bHost ? "Join via Refresh LAN or Direct Connect." :
+				"Test slots fill the roster. No bots.");
+		}
+	}
+	else if (bLevels)
+	{
+		Heading("SOLO   /   SELECT MAP", 213);
 		P.Fade(X * S, (T + 242) * S, 343 * S, 1, 0x96D5DDE5);
 		P.Fade(X * S, (T + 452) * S, 343 * S, 1, 0x96D5DDE5);
 		const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
@@ -468,8 +660,10 @@ void AProModHUD::DrawHUD()
 		{
 			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
 			MenuIcon(P, (X + 29) * S, Y * S, S, Item.Page, bFocus ? C::Accent : C::Muted);
-			const char* Label = Item.Page == EFrontPage::Loadout && bClassRules ? "CHOOSE CLASS" : Item.Label;
-			Text(X + 59, Y, 240, 24, Tint, I == 0 && bEnteredPlay ? "RESUME" : Label, true, 1.6f);
+			const char* Label = I == 0 && bEnteredPlay ? "RESUME" :
+				Item.Page == EFrontPage::Levels && IsFieldMatch() ? "PLAY SOLO" :
+				Item.Page == EFrontPage::Loadout && bClassRules ? "CHOOSE CLASS" : Item.Label;
+			Text(X + 59, Y, I == 0 ? 138 : 240, 24, Tint, Label, true, 1.6f);
 			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel())
 			{
 				Text(X + 248, Y, 100, 15, Tint, ProMod::PracticeLevels[CurrentLevel].Name, true, 1, true);
@@ -480,12 +674,18 @@ void AProModHUD::DrawHUD()
 			const char* Label = Page == EFrontPage::Quit ? (I ? "QUIT GAME" : "CANCEL") : "BACK";
 			Text(X + 18, Y, 250, 20, Tint, Label, true, 1.2f);
 		}
+		else if (bSearch)
+		{
+			const auto& Route = ProMod::MatchDestinations[I];
+			Text(X+18,Y,116,19,Tint,ProMod::PracticeLevels[Route.Level].Name,true,1.4f);
+			Text(X+155,Y,235,17,bFocus ? Tint : C::Muted,Route.Mode,true,1);
+		}
 		else if (bLevels)
 		{
 			const FString Number = FString::Printf(TEXT("%02d"), I + 1);
 			Text(X + 18, Y, 29, 16, bFocus ? Tint : C::Muted, TCHAR_TO_UTF8(*Number), true, 1);
 			Text(X + 59, Y, 150, 23, Tint, ProMod::PracticeLevels[I].Name, true, 1.6f);
-			if (CurrentLevel == I) Text(X + 249, Y, 86, 14, Tint, "CURRENT", true, 1, true);
+			if (CurrentLevel == I && !IsFieldMatch()) Text(X + 249, Y, 86, 14, Tint, "CURRENT", true, 1, true);
 		}
 		else if (bEditing && bFocus)
 		{
@@ -530,7 +730,8 @@ void AProModHUD::DrawHUD()
 	else
 	{
 		Hint(X, 62, bGamepad ? "D-PAD" : "ARROWS", "Navigate");
-		const char* Action = bLevels && Selection != BackIndex ? (Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
+		const char* Action = bLevels && Selection != BackIndex ? (bHost ? "Host" :
+			!bSearch && !IsFieldMatch() && Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
 		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", Action);
 		if (!bHome || bEnteredPlay)
 		{
@@ -545,7 +746,7 @@ void AProModHUD::DrawHUD()
 	}
 	Text(Right - 190, Footer, 101, 17, C::Ink, bLevels ? ProMod::PracticeLevels[Preview].Name : "LOCKYARD", true, 1.5f);
 	P.Rect((Right - 85) * S, (Footer - 7) * S, 1, 14 * S, 0x90FFFFFF);
-	Text(Right - 72, Footer, 78, 16, C::Muted, bLevels ? "SOLO" : "BELGIUM", false, 1.1f);
+	Text(Right - 72, Footer, 78, 16, C::Muted, bHost ? "LAN" : bLevels ? "SOLO" : "BELGIUM", false, 1.1f);
 }
 
 void AProModHUD::DrawSettings()
@@ -639,8 +840,8 @@ void AProModHUD::DrawSettings()
 		if (bBack) Name = TEXT("BACK");
 		else if (bKeys)
 		{
-			Name = bButton ? TEXT("RESET BINDINGS") : Keys.Label(I);
-			if (!bButton) Value = Keys.KeyLabel(Keys.Key(I));
+			Name = bButton ? TEXT("RESET BINDINGS") : Keys.Label(BindingIndex(I));
+			if (!bButton) Value = Keys.KeyLabel(Keys.Key(BindingIndex(I)));
 		}
 		else if (bVideo)
 		{
@@ -741,7 +942,7 @@ void AProModHUD::DrawSettings()
 		Box(300,238,680,239,0xFF13202A);
 		Box(300,238,680,3,C::Accent);
 		Text(640,281,580,17,C::Accent,TEXT("CHANGE BINDING"),true,true,2);
-		Text(640,326,615,32,C::Ink,Keys.Label(Selection),true);
+		Text(640,326,615,32,C::Ink,Keys.Label(BindingIndex(Selection)),true);
 		Text(640,379,625,20,bNotice ? C::Warning : C::Ink,
 			bNotice ? Notice : TEXT("Press a key or mouse button"),true,false);
 		Text(640,435,600,16,C::Muted,TEXT("BACKSPACE   CANCEL"),true);
@@ -782,7 +983,7 @@ void AProModHUD::DrawLoadouts()
 	Text(632, 144, 530, 15, C::Muted, bClasses ? TEXT("SERVER EQUIPMENT") :
 		FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
 
-	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : ClassMenu.Confirmed) : Slots.Active;
+	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : FMath::Max(0, ClassMenu.Confirmed)) : Slots.Active;
 	const bool bHasWeapon = !bClasses || ClassMenu.HasWeapon(Preview);
 	const bool bAlder = !bClasses && GetActiveLoadout().Weapon == 1;
 	Box(632, 164, 540, 212, 0xF113212B);
@@ -871,13 +1072,16 @@ void AProModHUD::DrawLoadouts()
 	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
 		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Your class is locked for this match.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
-	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply in Training and Wawa.");
+	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
+	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply in Training, Wawa and standard matches.");
 	else Status = bEnteredPlay ? TEXT("Saved for your next spawn. Current kit unchanged.") :
 		TEXT("Your active preset equips when you start playing.");
 	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
 	Box(106, 619, 1066, 1, C::Line);
 	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select") : TEXT("ARROWS   Navigate       ENTER   Select");
-	if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
+	if (bClasses && BackItem() != INDEX_NONE) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       B   Back") :
+		TEXT("ARROWS   Navigate       ENTER   Select       BACKSPACE   Back");
+	else if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
 		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
 	else if (!bClasses) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
 		TEXT("ARROWS   Navigate       ENTER   Select       RIGHT   Edit preset       BACKSPACE   Back");

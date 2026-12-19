@@ -42,6 +42,10 @@ Document author, source, applicable license, permitted redistribution, modificat
 
 ## Field collection
 
+The [Field impact marks](docs/impacts.md) are original procedural artwork.
+The linked notes document the authoring script, two Unreal packages, sources
+and applicable terms.
+
 The Call Of ProMod Character & Weapon Art Team authored the Field operator,
 Alder and Kestrel models, motions, texture atlas and renders procedurally with
 Codex for this project. The [MIT license](LICENSE) covers these original works
@@ -49,8 +53,9 @@ in `ArtSource/` and their previews in `docs/art/` as well as the generators in
 `tools/art/`. Commercial use, changes and redistribution are permitted with
 the copyright and permission notice in LICENSE. No separate credit is required.
 
-The 51 Unreal packages in the five [Field import folders](docs/art/Import.md)
+The 51 operator and weapon packages in the five [Field import folders](docs/art/Import.md)
 contain these same original works, converted for use in Unreal Engine 5.9.
+The two separately documented impact packages are outside this count.
 The imported content retains the attribution and terms above. The Epic
 terms in this notice continue to apply to Unreal Engine technology.
 
