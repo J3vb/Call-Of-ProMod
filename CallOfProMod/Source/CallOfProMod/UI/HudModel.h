@@ -13,6 +13,7 @@ inline constexpr int HudSlotsPerSide = 5;
 enum class EHudSide { Unassigned, Blue, Orange };
 enum class EHudPhase { Waiting, Live, Planted, RoundOver, MatchOver };
 enum class EHudSite { Inactive, A, B };
+enum class EHudMode { SearchDestroy, TeamDeathmatch, Duel, FreeForAll };
 
 struct FHudSlot
 {
@@ -24,6 +25,7 @@ struct FHudSlot
 	std::optional<int> Assists{};
 	std::optional<int> Deaths{};
 	std::optional<int> Ping{}; // Round-trip time in milliseconds.
+	bool bReady = true;
 };
 
 struct FHudColumn
@@ -106,6 +108,25 @@ struct FHudModel
 	EHudSide LocalTeam = EHudSide::Unassigned;
 	bool bUrgent = false;
 	bool bPractice = false;
+	EHudMode Mode = EHudMode::SearchDestroy;
+	std::string Announcement;
+
+	const char* Title() const
+	{
+		if (bPractice) return "PRACTICE";
+		if (Mode == EHudMode::TeamDeathmatch) return "TEAM DEATHMATCH";
+		if (Mode == EHudMode::Duel) return "DEATHMATCH  /  1v1";
+		if (Mode == EHudMode::FreeForAll) return "DEATHMATCH  /  FFA";
+		return "SEARCH & DESTROY";
+	}
+
+	std::string Caption() const
+	{
+		if (Mode == EHudMode::TeamDeathmatch) return "TDM";
+		if (Mode == EHudMode::Duel) return "DUEL";
+		if (Mode == EHudMode::FreeForAll) return "FFA";
+		return "ROUND " + Round;
+	}
 };
 
 // Names share a single line with numeric columns. Keep at most 20 complete
@@ -208,7 +229,8 @@ inline FHudModel BuildHudModel(const FHudInput& Match, std::uint32_t LocalPlayer
 			Row.bAlive = Player.bAlive;
 			Row.bLocal = Player.Id == LocalPlayerId;
 			Row.Label = HudName(Player.Name, Row.Id);
-			Row.Status = !Match.bPractice && Match.Phase == EHudPhase::Waiting ? "READY" : Player.bAlive ? "ALIVE" : "OUT";
+			Row.Status = !Match.bPractice && Match.Phase == EHudPhase::Waiting ?
+				(Player.bReady ? "READY" : "WAIT") : Player.bAlive ? "ALIVE" : "OUT";
 			const auto Stat = [](std::optional<int> Value) { return Value ? std::to_string(*Value) : "-"; };
 			const auto Ping = Player.Ping && *Player.Ping >= 0 ? Player.Ping : std::nullopt;
 			Row.Stats = {Stat(Player.Score), Stat(Player.Kills), Stat(Player.Assists), Stat(Player.Deaths), Stat(Ping)};

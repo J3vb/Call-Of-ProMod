@@ -2,16 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "Input/DesktopControls.h"
+#include "UI/Loadouts.h"
 
 namespace ProMod
 {
-// Local presentation choices. Multiplayer authority never depends on these values.
+// Local preferences. The server validates any requested equipment separately.
 struct FPlayerPreferences
 {
 	FString Callsign;
 	int32 Highlight = 0;
+	// Template preview indices have a different meaning from the Field IDs.
 	int32 Primary = 0;
 	int32 StartSlot = 0;
+	FLoadouts Loadouts;
 	int32 ScaleIndex = 0;
 	int32 Crosshair = 0;
 	bool bRain = true;
@@ -27,6 +30,11 @@ struct FPlayerPreferences
 
 	static bool IsCallsign(const FString& Value);
 	void Load();
+	// Keep settings changes and standard preset edits independent.
 	void Save() const;
+	void SaveLoadouts() const;
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+	static void SetTestProfile(const FString& Ini);
+#endif
 };
 }
