@@ -30,6 +30,8 @@ REQUIRED_TESTS = {
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.Servers.Browser",
+    "CallOfProMod.Servers.Lobby",
 }
 
 
