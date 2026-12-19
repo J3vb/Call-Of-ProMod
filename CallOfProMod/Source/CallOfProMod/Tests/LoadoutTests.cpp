@@ -53,12 +53,13 @@ namespace LoadoutTests
 	void CheckSlots(FAutomationTestBase& Test, const FLoadouts& Slots)
 	{
 		const FLoadouts Defaults;
+		const int32 Weapons[] = { 5, 0, 3, 2, 1, 4 };
 		for (int32 I = 0; I < Slots.Count; ++I)
 		{
 			const auto& Slot = Slots.Presets[I];
 			const auto Original = Defaults.Presets[I].Choice;
 			Test.TestEqual(TEXT("Independent name"), Slot.Name, FString::Printf(TEXT("KIT %d"), I + 1));
-			Test.TestEqual(TEXT("Independent weapon"), int32(Slot.Choice.Weapon), Original.Weapon ^ 1);
+			Test.TestEqual(TEXT("Independent weapon"), int32(Slot.Choice.Weapon), Weapons[I]);
 			Test.TestEqual(TEXT("Independent outfit"), int32(Slot.Choice.Outfit), Original.Outfit ^ 1);
 		}
 	}
@@ -133,7 +134,7 @@ namespace LoadoutTests
 					CheckSlots(Test, Slots);
 					Test.TestEqual(TEXT("Active preset across editor restart"), Slots.Active, 1);
 					Press(EKeys::Enter);
-					Step = 12;
+					Step = 13;
 					Next = Now + 1.5;
 					break;
 				}
@@ -163,7 +164,19 @@ namespace LoadoutTests
 					}
 					for (FKey Key : { EKeys::K, EKeys::I, EKeys::T, EKeys::SpaceBar, Numbers[I], EKeys::Enter }) Press(Key);
 					Press(EKeys::Down);
-					Press(EKeys::Gamepad_DPad_Left);
+					Press(I == 2 ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_DPad_Left);
+					if (I == 4)
+					{
+						Press(EKeys::Left);
+						Press(EKeys::Left);
+					}
+					if (I == 0)
+					{
+						Test.TestEqual(TEXT("Previous wraps to scope"), int32(Slots.Current().Choice.Weapon), 5);
+						Press(EKeys::Right);
+						Test.TestEqual(TEXT("Next wraps to Kestrel"), int32(Slots.Current().Choice.Weapon), 0);
+						Press(EKeys::Left);
+					}
 					Press(EKeys::Down);
 					Press(EKeys::Right);
 					Press(EKeys::Up);
@@ -236,9 +249,8 @@ namespace LoadoutTests
 				Press(EKeys::Enter);
 				Check(EPage::Levels, 0);
 				Press(EKeys::Down);
-				Press(EKeys::Down);
 				Press(EKeys::Enter);
-				Expected = TEXT("Lvl_Wawa");
+				Expected = TEXT("Lvl_Crash");
 				break;
 			case 9:
 				Check(EPage::Play);
@@ -248,9 +260,27 @@ namespace LoadoutTests
 				break;
 			case 10:
 				CheckGear(Test, *Gear, false, false);
+				if (Expected == TEXT("Lvl_Crash"))
+				{
+					Press(EKeys::LeftMouseButton);
+					Next = Now + .2;
+					break;
+				}
 				Capture(TEXT("WawaKestrelModern.png"));
+				Step = 12;
 				break;
 			case 11:
+				Test.TestEqual(TEXT("Saved Kestrel fires after travel to Crash"), Gear->GetCombat().Ammo, 29);
+				Press(EKeys::M);
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Check(EPage::Levels, 1);
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Expected = TEXT("Lvl_Wawa");
+				Step = 9;
+				break;
+			case 12:
 				// A late profile change must also discard an open rename even with a confirmed kit.
 				Press(EKeys::M);
 				OpenLoadouts(*PC, true);
@@ -263,30 +293,48 @@ namespace LoadoutTests
 				CheckSlots(Test, Slots);
 				ClassState.Confirmed = INDEX_NONE;
 				ClassState.bTeam = true;
-				for (bool& Value : ClassState.Available) Value = true; // UI must still reject the unfinished kits.
+				for (bool& Value : ClassState.Available) Value = true;
+				ClassState.Available[1] = false;
+				ClassState.Taken[1] = ClassState.Limits[1];
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Check(EPage::Classes, 0);
 				Capture(TEXT("Classes.png"));
-				Step = 13;
+				Step = 14;
 				break;
-			case 12:
+			case 13:
 				Check(EPage::Play);
 				CheckGear(Test, *Gear, false, false);
 				Test.AddInfo(TEXT("Fresh editor process restored the six edited presets and mounted the saved pair."));
 				return true;
-			case 13:
+			case 14:
 				Press(EKeys::BackSpace);
 				Check(EPage::Classes, 0);
-				for (int32 I = 1; I < 4; ++I)
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Test.TestEqual(TEXT("Full class cannot be requested"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				ClassState.Available[1] = true;
+				--ClassState.Taken[1];
+				for (int32 I = 1; I < ClassState.Count; ++I)
 				{
-					Press(EKeys::Down);
+					ClassState.bRejected = false;
+					FLoadoutTestAccess::Present(*HUD, ClassState);
+					if (I > 1) Press(EKeys::Down);
 					Press(EKeys::Enter);
 					Check(EPage::Classes, I);
-					Test.TestEqual(TEXT("Unfinished class never requested"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+					Test.TestEqual(TEXT("Request for available class"), FLoadoutTestAccess::Pending(*HUD), I);
+					if (I + 1 < ClassState.Count)
+					{
+						ClassState.bRejected = true;
+						FLoadoutTestAccess::Present(*HUD, ClassState);
+					}
 				}
 				Capture(TEXT("SniperPending.png"));
 				break;
-			case 14:
+			case 15:
+				ClassState.bRejected = true;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				ClassState.bRejected = false;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Press(EKeys::Down);
 				Press(EKeys::Enter);
 				Press(EKeys::M);
@@ -304,7 +352,7 @@ namespace LoadoutTests
 				ClassState.Confirmed = 0;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Check(EPage::Play);
-				for (FKey Key : { EKeys::Two, EKeys::Three, EKeys::One })
+				for (FKey Key : { EKeys::Two, EKeys::Three, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::One })
 				{
 					Press(Key);
 					Test.TestEqual(TEXT("Fixed class ignores practice slots"), Gear->GetEquippedIndex(), 0);
@@ -442,7 +490,9 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	{
 		TestFalse(TEXT("Reject unsafe or oversized name"), FLoadouts::IsValidName(Name));
 	}
-	TestFalse(TEXT("Unknown weapon"), FLoadoutChoice{ 2, 0 }.IsValid());
+	for (uint8 I = 0; I < 6; ++I) TestTrue(TEXT("Valid standard weapon"), FLoadoutChoice{ I, 0 }.IsValid());
+	TestFalse(TEXT("Unarmed is not a starting weapon"), FLoadoutChoice{ 6, 0 }.IsValid());
+	TestFalse(TEXT("Invalid class cannot index the roster"), FClassMenu::HasWeapon(-1) || FClassMenu::HasWeapon(4));
 	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
 
 	// An optional GUID joins two independent editor processes without accepting an arbitrary file path.

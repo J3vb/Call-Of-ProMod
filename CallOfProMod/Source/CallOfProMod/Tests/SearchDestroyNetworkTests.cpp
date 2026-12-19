@@ -101,6 +101,17 @@ public:
 		const auto View = GS->Snapshot();
 		auto ClientState = [&](int32 Id) { return Clients[Id]->GetWorld()->GetGameState<ASearchDestroyGameState>(); };
 		auto Player = [&](int32 Id) { return Clients[Id]->GetPlayerState<ASearchDestroyPlayerState>(); };
+		auto Equipped = [&](int32 Id, int32 Slot)
+		{
+			for (auto* PC : {Owners[Id], Clients[Id]})
+			{
+				const auto* Gun = PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+				if (!Gun || Gun->GetWeaponIndex() != Slot) return false;
+			}
+			return true;
+		};
+		// Slots three and ten first try to exceed a specialist limit, then complete these lineups.
+		constexpr uint8 Classes[] = {255, 0,3,1,1,2, 1,2,3,1,0};
 		auto Key = [&](int32 Id, FKey Button, bool bDown)
 		{
 			if (const auto* HUD = Cast<AProModHUD>(Clients[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
@@ -157,7 +168,7 @@ public:
 			{
 				Test.TestNull(TEXT("No life before class selection"), Owners[I]->GetPawn());
 				Test.TestFalse(TEXT("Unselected class is not ready"), Player(I)->bReadyForSpawn);
-				if (I != 1) Player(I)->RequestClass(I == 2 ? 3 : I == 7 ? 2 : I == 3 ? 1 : 0);
+				if (I != 1 && I != 3 && I != 10) Player(I)->RequestClass(Classes[I]);
 			}
 			break;
 		case 1:
@@ -169,55 +180,99 @@ public:
 				--Step;
 				return false;
 			}
-			if (!Player(2)->bClassRejected || !Player(7)->bClassRejected || !Player(3)->bClassRejected)
+			if (Player(3)->ClassCount(3) != 1 || Player(10)->ClassCount(1) != 2)
 			{
 				--Step;
 				return false;
 			}
-			Player(2)->RequestClass(0);
-			Player(7)->RequestClass(0);
+			Test.TestTrue(TEXT("Team limits close full classes in the menu"),
+				!Player(3)->CanSelectClass(3) && !Player(10)->CanSelectClass(1));
+			Player(3)->RequestClass(3);
+			Player(10)->RequestClass(1);
 			Player(2)->RequestLoadout(1, 1);
+			Player(2)->RequestClass(0);
 			break;
 		case 2:
-			Test.TestTrue(TEXT("Unavailable classes rejected, including sniper without scope"),
-				Player(3)->SelectedClass == 255 && !Player(3)->CanSelectClass(3) && Player(3)->bClassRejected &&
-				!Player(3)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);
-			Player(3)->RequestClass(0);
+			if (!Player(2)->bClassRejected || !Player(3)->bClassRejected || !Player(10)->bClassRejected)
+			{
+				--Step;
+				return false;
+			}
+			Test.TestTrue(TEXT("Server rejects a second sniper, third Spec Ops and a class change"),
+				Player(2)->SelectedClass == 3 && Player(3)->SelectedClass == 255 && Player(10)->SelectedClass == 255 &&
+				!Player(3)->bReadyForSpawn && !Player(10)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);
+			Player(3)->RequestClass(Classes[3]);
+			Player(10)->RequestClass(Classes[10]);
 			break;
 		case 3:
+		{
 			for (int32 I = 1; I <= 10; ++I)
 			{
 				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
 					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
-					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier ||
+					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier || Player(I)->SelectedClass != Classes[I] ||
+					!Equipped(I, FieldTuning::ClassWeapon(Classes[I])) ||
 					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(CrashObjectiveStarts), false);
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				const APawn* Pawn = Owners[I]->GetPawn();
+				Query.AddIgnoredActor(Pawn);
+				const FVector Zone = I <= 5 ? FVector(3975,-2246,0) : FVector(-5593,-855,0);
+				Test.TestTrue(TEXT("Crash objective start in the marked zone facing inward"),
+					FVector::Dist2D(Pawn->GetActorLocation(), Zone) < 550. &&
+					Pawn->GetActorForwardVector().X * (I <= 5 ? -1. : 1.) > .9);
+				const auto* Remote = ClientState(I);
+				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
+					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
+					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+			}
+			int32 Exposed = 0;
+			for (int32 Attacker = 1; Attacker <= 5; ++Attacker)
+				for (int32 Defender = 6; Defender <= 10; ++Defender)
+					if (!Server->LineTraceTestByChannel(Owners[Attacker]->GetPawn()->GetPawnViewLocation(),
+						Owners[Defender]->GetPawn()->GetPawnViewLocation(), ECC_Visibility, Query)) ++Exposed;
+			Test.AddInfo(FString::Printf(TEXT("Crash S&D clear enemy spawn sight lines %d/25"), Exposed));
+			Test.TestEqual(TEXT("Opposing objective starts have cover"), Exposed, 0);
 			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),
 				!GS->bPractice && !Player(2)->bCarrier && !Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
-			Test.TestTrue(TEXT("ProMod ignores custom loadout"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
+			Test.TestTrue(TEXT("ProMod keeps the scoped rifle despite custom loadout and class requests"), Equipped(2, 5));
+			Key(2, EKeys::Seven, true);
+			Key(2, EKeys::Seven, false);
+			Key(7, EKeys::Six, true);
+			Key(7, EKeys::Six, false);
 			Move(1, Point, 180);
 			FirstCarrier = Owners[1]->GetPawn();
-			Move(6, Point - FVector(620,0,0), 0);
+			Move(6, Point + FVector(0,360,0), -90);
 			Next = Now + .8;
 			break;
+		}
 		case 4:
+			if (!Equipped(7, 2)) { --Step; return false; }
+			Test.TestTrue(TEXT("Sniper cannot switch to Shrike"), Equipped(2, 5));
 			Key(1, EKeys::F, true);
 			Key(2, EKeys::Two, true);
 			Key(2, EKeys::Two, false);
 			break;
 		case 5:
-			if (!Player(1)->bHolding) { --Step; return false; }
+			if (!Player(1)->bHolding || !Equipped(2, 2)) { --Step; return false; }
 			Test.TestTrue(TEXT("Plant blocks new fire but keeps earlier throws live"),
 				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
-			Test.TestTrue(TEXT("Fixed Assault cannot switch"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
+			Test.TestTrue(TEXT("Both sidearm shortcuts equip Harrier"), Equipped(2, 2) && Equipped(7, 2));
 			Key(6, EKeys::LeftMouseButton, true);
+			// A rejected switch must leave a held automatic burst running.
+			Key(6, EKeys::Eight, true);
+			Key(6, EKeys::Eight, false);
 			Start = Now;
 			break;
 		case 6:
 			if (Owners[1]->GetPawn() && Now < Start + 2.) { --Step; return false; }
 			Key(6, EKeys::LeftMouseButton, false);
 			Key(1, EKeys::F, false);
+			Test.TestTrue(TEXT("Forbidden Osprey switch preserves the Shrike burst"), Equipped(6, 3) &&
+				Owners[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetAmmo() <= FieldTuning::Shrike.Capacity - 3);
 			Test.TestTrue(TEXT("Server shots kill carrier, cancel plant and drop case"),
 				!View.Players[0].bAlive && GS->bDropped && !Owners[1]->GetPawn() && View.Phase == EMatchPhase::Live);
 			Test.TestTrue(TEXT("Eliminated Field body is non-blocking and cannot recover"),
@@ -236,10 +291,14 @@ public:
 		case 7:
 			if (!ClientState(2)->bDropped || !ClientState(6)->bDropped) { --Step; return false; }
 			Test.TestNotNull(TEXT("Eliminated player watches a teammate"), Cast<APawn>(Owners[1]->GetViewTarget()));
+			Key(2, EKeys::One, true);
+			Key(2, EKeys::One, false);
 			Move(2, Point, 180);
 			Next = Now + .6;
 			break;
 		case 8:
+			if (!Equipped(2, 5)) { --Step; return false; }
+			Test.AddInfo(TEXT("Both teams equipped all four classes. Harrier switched back to scoped Alder. Shrike stopped the plant."));
 			Test.TestTrue(FString::Printf(TEXT("Living carrier replacement near case %s, pawn %s"),
 				*GS->CaseLocation.ToString(), Owners[2]->GetPawn() ? *Owners[2]->GetPawn()->GetActorLocation().ToString() : TEXT("absent")),
 				View.Players[1].bAlive && GS->CanReach(Owners[2]->GetPawn(), GS->CaseLocation, 180));
@@ -255,7 +314,7 @@ public:
 			if (View.Phase == EMatchPhase::Live) { --Step; return false; }
 			Key(2, EKeys::F, false);
 			Test.TestTrue(TEXT("Full remote plant"), View.ActiveSite == ESite::A && Now >= Start + 4.99 && View.RemainingMs > 44000);
-			Move(2, Point - FVector(0, 440, 0), 0);
+			Move(2, Point - FVector(0, 300, 0), 0);
 			Move(6, Point, 0);
 			Next = Now + .6;
 			break;
@@ -275,7 +334,11 @@ public:
 			for (int32 I = 1; I <= 10; ++I)
 			{
 				const auto Local = ClientState(I)->Snapshot();
-				if (Local.Round != 2 || Local.OrangeScore != 1 || !Clients[I]->GetPawn()) { --Step; return false; }
+				if (Local.Round != 2 || Local.OrangeScore != 1 || !Equipped(I, FieldTuning::ClassWeapon(Classes[I])))
+				{
+					--Step;
+					return false;
+				}
 			}
 			if (Player(2)->GetScore() != 3.f || Player(6)->GetScore() != 8.f) { --Step; return false; }
 			Test.TestEqual(TEXT("Interrupted plant has no personal award"), Player(1)->GetScore(), 0.f);

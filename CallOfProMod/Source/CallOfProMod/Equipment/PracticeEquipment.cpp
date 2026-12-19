@@ -105,7 +105,7 @@ void UPracticeEquipment::Equip(int32 WeaponIndex)
 {
 	if (IsFieldRange())
 	{
-		if (WeaponIndex != 0 && WeaponIndex != 1 && WeaponIndex != 3) return;
+		if (!FieldTuning::IsWeapon(WeaponIndex) && WeaponIndex != FieldTuning::Unarmed) return;
 		EquippedIndex = WeaponIndex;
 		auto* PC = Cast<APlayerController>(GetOwner());
 		auto* Character = Cast<ACallOfProModCharacter>(PC->GetPawn());
@@ -115,7 +115,7 @@ void UPracticeEquipment::Equip(int32 WeaponIndex)
 			StartRange(PC, Character);
 			return;
 		}
-		if (EquippedIndex == 3) ClearOperator();
+		if (EquippedIndex == FieldTuning::Unarmed) ClearOperator();
 		else if (!View) DressOperator(PC, Character);
 		return;
 	}
@@ -217,7 +217,7 @@ bool UPracticeEquipment::IsFieldRange() const
 	if (!PC || !PC->IsLocalPlayerController() || PC->GetNetMode() != NM_Standalone ||
 		!PC->GetGameInstance() || PC->GetGameInstance()->GetNumLocalPlayers() != 1) return false;
 	const FString Level = UGameplayStatics::GetCurrentLevelName(PC, true);
-	return Level == TEXT("Lvl_FirstPerson") || Level == TEXT("Lvl_Wawa");
+	return Level == TEXT("Lvl_FirstPerson") || Level == TEXT("Lvl_Wawa") || Level == TEXT("Lvl_Crash");
 }
 
 void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacter* Character)
@@ -241,7 +241,7 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		HiddenBody = Character->GetMesh();
 		HiddenBody->SetVisibility(false);
 	}
-	if (EquippedIndex < 2) DressOperator(PC,Character);
+	if (FieldTuning::IsWeapon(EquippedIndex)) DressOperator(PC,Character);
 	const auto SpawnTarget = [this](const FVector& Floor, const FRotator& Facing)
 	{
 		const int32 I = Targets.Num();
@@ -266,7 +266,7 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 	}
 	else
 	{
-		// In Training, find clear lanes relative to the selected spawn.
+		// Training and Crash have multiple starts. Find clear lanes from the selected spawn.
 		const FVector Eye = Character->GetPawnViewLocation();
 		const double Yaw = Character->GetActorRotation().Yaw;
 		for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
@@ -306,7 +306,7 @@ void UPracticeEquipment::ClearRange()
 void UPracticeEquipment::DressOperator(APlayerController* PC, ACallOfProModCharacter* Character)
 {
 	ClearOperator();
-	if (EquippedIndex >= 2 || !Feet || !PC->PlayerCameraManager) return;
+	if (!FieldTuning::IsWeapon(EquippedIndex) || !Feet || !PC->PlayerCameraManager) return;
 	View = NewObject<UFieldView>(this);
 	BodyView = NewObject<UFieldView>(this);
 	if (!View->Setup(Character,PC->PlayerCameraManager->GetRootComponent(),true,bHeritage,EquippedIndex) ||
@@ -374,8 +374,8 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	const FName Motion = MovementPose(*Character,Dt);
 	if (View && BodyView)
 	{
-		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
-		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
+		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
+		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 	}
 	for (AFieldPracticeTarget* Target : Targets)
 	{

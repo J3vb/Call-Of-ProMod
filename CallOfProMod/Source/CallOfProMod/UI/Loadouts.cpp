@@ -45,7 +45,7 @@ void FLoadouts::Load(const FString& Ini)
 		{
 			Preset.Name = MoveTemp(Name);
 		}
-		Preset.Choice.Weapon = uint8(ReadId(*FString::Printf(TEXT("Weapon%d"), I), 2, Preset.Choice.Weapon));
+		Preset.Choice.Weapon = uint8(ReadId(*FString::Printf(TEXT("Weapon%d"), I), FieldTuning::WeaponCount, Preset.Choice.Weapon));
 		Preset.Choice.Outfit = uint8(ReadId(*FString::Printf(TEXT("Outfit%d"), I), 2, Preset.Choice.Outfit));
 	}
 }

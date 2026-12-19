@@ -160,22 +160,24 @@ void FFieldCombat::ShowEffects(APlayerController& PC, const FHitResult& Hit)
 
 void FFieldCombat::Fire(APlayerController& PC)
 {
-	const auto& Spec = Current == 0 ? FieldTuning::Kestrel : FieldTuning::Alder;
+	const auto& Spec = FieldTuning::Spec(Current);
 	--Magazines[Current].Loaded;
 	++ShotCount;
 	Cooldown += Spec.Interval;
-	if (!Spec.bAutomatic)
+	if (FieldTuning::Cycles(Current))
 	{
-		bBoltPending = bCycling = true;
+		Magazines[Current].bNeedsCycle = bCycling = true;
 		Reload = UE_SMALL_NUMBER;
 	}
 
 	const FVector Direction = PC.GetControlRotation().Vector();
-	const auto Shot = FieldShot::Resolve(*PC.GetPawn(), Direction);
+	TArray<FieldShot::FResult, TInlineAllocator<8>> Shots;
+	FieldShot::Fire(*PC.GetPawn(), Direction, Current, Shots);
+	if (Shots.IsEmpty()) return;
 
 	Kick = 1.f;
 	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
-	ShowEffects(PC, Shot.Contact);
+	ShowEffects(PC, Shots[0].Contact);
 	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
 	if (Audio)
 	{
@@ -183,20 +185,23 @@ void FFieldCombat::Fire(APlayerController& PC)
 		if (bCycling) Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Bolt);
 	}
 
-	AActor* Target = Shot.Hit.GetActor();
-	if (IsValid(Target) && Target->ActorHasTag(TEXT("FieldTarget")))
+	bool bConfirmed = false;
+	for (const auto& Shot : Shots)
 	{
+		AActor* Target = Shot.Hit.GetActor();
+		if (!IsValid(Target) || !Target->ActorHasTag(TEXT("FieldTarget"))) continue;
 		auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
-		if (!Health || !Health->IsAlive()) return;
+		if (!Health || !Health->IsAlive()) continue;
 		const float Before = Health->GetHealth();
-		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Direction, Shot.Hit, &PC, PC.GetPawn(), nullptr);
-		// TakeDamage's return value alone cannot tell whether a receiver rejected the hit.
-		if (Health->GetHealth() < Before)
-		{
-			++HitCount;
-			HitFeedback = 1.f;
-			if (Audio) Audio->ConfirmedHit(*PC.GetPawn());
-		}
+		const FVector Ray = (Shot.Hit.ImpactPoint - PC.GetPawn()->GetPawnViewLocation()).GetSafeNormal();
+		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Ray, Shot.Hit, &PC, PC.GetPawn(), nullptr);
+		bConfirmed |= Health->GetHealth() < Before;
+	}
+	if (bConfirmed)
+	{
+		++HitCount;
+		HitFeedback = 1.f;
+		if (Audio) Audio->ConfirmedHit(*PC.GetPawn());
 	}
 }
 
@@ -207,15 +212,15 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	auto* Lens = IsValid(Pawn) ? Pawn->GetFirstPersonCameraComponent() : nullptr;
 	if (Slot != Current)
 	{
-		bSwitchSound = Current == 0 || Current == 1;
+		bSwitchSound = FieldTuning::IsWeapon(Current);
 		bRaiseSound = true;
 		CancelInput();
 		ClearView(PC);
-		RaiseTime = (Current == 0 || Current == 1) ? SwitchSeconds : RaiseSeconds;
+		RaiseTime = bSwitchSound ? SwitchSeconds : RaiseSeconds;
 		Cooldown = 0.f;
 		Current = Slot;
 	}
-	const bool bField = Current == 0 || Current == 1;
+	const bool bField = FieldTuning::IsWeapon(Current);
 	const auto* Health = IsValid(Pawn) ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
 	if (!bEnabled || !bField || !IsValid(Lens) || !PC->IsLocalPlayerController() ||
 		PC->GetNetMode() != NM_Standalone || !Pawn->HasAuthority() || !Health || !Health->IsAlive() ||
@@ -234,7 +239,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		Camera = Lens;
 		BaseFOV = Lens->FieldOfView;
 	}
-	const auto& Spec = Current == 0 ? FieldTuning::Kestrel : FieldTuning::Alder;
+	const auto& Spec = FieldTuning::Spec(Current);
 	FMagazine& Mag = Magazines[Current];
 	auto* Audio = PC->GetWorld()->GetSubsystem<UGameAudio>();
 	if (bRaiseSound)
@@ -260,7 +265,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 
 	if (RaiseTime == 0.f && Reload == 0.f)
 	{
-		bCycling = Current == 1 && bBoltPending;
+		bCycling = Mag.bNeedsCycle;
 		if (bCycling || (bReloadRequested && Mag.Loaded < Spec.Capacity && Mag.Spare > 0))
 		{
 			Reload = UE_SMALL_NUMBER;
@@ -271,13 +276,15 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	}
 	if (Reload > 0.f)
 	{
-		Reload += DT / (Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
+		const float Duration = bCycling ? FieldTuning::CycleSeconds(Current) :
+			(Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
+		Reload += DT / Duration;
 		if (!bCycling) bReloadRequested = false;
 		if (Reload >= 1.f - UE_KINDA_SMALL_NUMBER)
 		{
 			if (bCycling)
 			{
-				bBoltPending = false;
+				Mag.bNeedsCycle = false;
 			}
 			else
 			{

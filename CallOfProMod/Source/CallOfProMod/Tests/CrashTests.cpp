@@ -26,11 +26,13 @@ namespace Crash
 
 	void CheckStreets(FAutomationTestBase& Test, UWorld* World)
 	{
-		int32 Starts = 0;
+		int32 Starts = 0, Garage = 0, Apartments = 0;
 		for (TActorIterator<APlayerStart> It(World); It; ++It)
 		{
 			++Starts;
 			const FVector Pos = It->GetActorLocation();
+			if (Pos.X > 4500 && Pos.Y < -1750 && It->GetActorForwardVector().X < -.9) ++Garage;
+			if (Pos.X < -5100 && Pos.Y > 1200 && It->GetActorForwardVector().X > .9) ++Apartments;
 			FCollisionQueryParams Params(NAME_None, false, *It);
 			Params.AddIgnoredActor(World->GetFirstPlayerController()->GetPawn());
 			Test.TestFalse(TEXT("Standing clearance"), World->OverlapBlockingTestByChannel(Pos,
@@ -40,6 +42,8 @@ namespace Crash
 				Pos - FVector(0, 0, 125), ECC_Pawn, Params) && FMath::Abs(Hit.ImpactPoint.Z) < 1);
 		}
 		Test.TestEqual(TEXT("Player starts"), Starts, 10);
+		Test.TestEqual(TEXT("Southwest garage starts facing in"), Garage, 5);
+		Test.TestEqual(TEXT("Northeast apartment starts facing in"), Apartments, 5);
 
 		// UE's default ray query uses render triangles. Test the simple shapes the pawn uses.
 		const FCollisionQueryParams Simple(NAME_None, false);

@@ -47,6 +47,20 @@ namespace SettingsTests
 			{
 				Test.TestTrue(FString(TEXT("Saved binding for ")) + Controls.Label(I), Restored.Key(I) == Controls.Key(I));
 			}
+			const TCHAR* Section = TEXT("CallOfProMod.DesktopControls");
+			GConfig->RemoveKey(Section, TEXT("Harrier"), Ini);
+			GConfig->RemoveKey(Section, TEXT("AlderScope"), Ini);
+			GConfig->SetString(Section, TEXT("Jump"), TEXT("Six"), Ini);
+			GConfig->SetString(Section, TEXT("Reload"), TEXT("Nine"), Ini);
+			Restored.Load(Ini);
+			Test.TestTrue(TEXT("Old profiles keep custom number keys and receive usable slots"),
+				Restored.KeyForAction(EKeys::SpaceBar) == EKeys::Six && Restored.KeyForAction(EKeys::R) == EKeys::Nine &&
+				Restored.KeyForAction(EKeys::Six) != EKeys::Six && Restored.KeyForAction(EKeys::Nine) != EKeys::Nine);
+			for (FKey Action : { EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine })
+			{
+				FKey Key = Restored.KeyForAction(Action);
+				Test.TestTrue(TEXT("Weapon shortcut routes to the requested slot"), Restored.Route(Key) && Key == Action);
+			}
 			// A hand-edited profile must not leave movement and shooting on the same button.
 			GConfig->SetString(TEXT("CallOfProMod.DesktopControls"), TEXT("Forward"), TEXT("K"), Ini);
 			GConfig->SetInt(TEXT("CallOfProMod.DesktopControls"), TEXT("Sensitivity"), -10, Ini);
@@ -198,7 +212,8 @@ namespace SettingsTests
 				Tap(EKeys::Enter);
 				Tap(EKeys::Z);
 				Tap(EKeys::Right);
-				Check(EPage::Controls, 10);
+				Check(EPage::Controls, 13);
+				Tap(EKeys::Up, 3);
 				Tap(EKeys::Enter);
 				Tap(EKeys::K);
 				Test.TestTrue(TEXT("Movement and fire rebound"), Controls.Key(0) == EKeys::Z && Controls.Key(10) == EKeys::K);
@@ -282,13 +297,22 @@ namespace SettingsTests
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down, 3);
 				Tap(EKeys::Enter);
-				Tap(EKeys::Up, 5);
+				Tap(EKeys::Up, 3);
+				Check(EPage::Controls, 24);
+				Tap(EKeys::Enter);
+				Tap(EKeys::J);
+				Test.TestTrue(TEXT("Scope shortcut is rebindable"), Controls.KeyForAction(EKeys::Nine) == EKeys::J);
+				Tap(EKeys::Up, 6);
 				Check(EPage::Controls, 18);
 				Tap(EKeys::Enter);
 				Tap(EKeys::P);
 				Tap(EKeys::BackSpace, 2);
 				Tap(EKeys::P);
 				Check(EPage::Play, 0);
+				Tap(EKeys::Nine);
+				Test.TestEqual(TEXT("Old scope shortcut inactive"), Gear->GetEquippedIndex(), 0);
+				Tap(EKeys::J);
+				Test.TestEqual(TEXT("Rebound scope shortcut active"), Gear->GetEquippedIndex(), 5);
 				Tap(EKeys::M);
 				Check(EPage::Play, 0);
 				Tap(EKeys::P);

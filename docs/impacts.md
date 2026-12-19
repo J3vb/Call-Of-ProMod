@@ -1,6 +1,6 @@
 # Field impact marks
 
-In matches and on the solo range, the Kestrel and Alder leave temporary marks on solid scenery. The normal flash and the feedback for damaging a target still run separately.
+In matches and on the solo range, all six Field weapons leave temporary marks on solid scenery. The normal flash and the feedback for damaging a target still run separately.
 
 ## Placement and budget
 
@@ -25,7 +25,7 @@ $report = Join-Path (Split-Path $project) ("Saved/Automation/Impacts-" + (Get-Da
 & "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -unattended -NoSound -NoSplash -RenderOffscreen -NoP4 -NoLiveCoding -NoCrashDialog -ImpactScreens "-ReportExportPath=$report" '-ExecCmds=t.MaxFPS 45,Automation RunTests CallOfProMod.Impacts;Quit'
 ```
 
-Check `Saved/Impacts` under the project for before, after and detail captures. Training also exercises the receiver filter, a missing triangle, replacement, eviction and timed cleanup. Wawa covers a crate, a steel skip with mismatched collision and the ground. Crash uses a test-only Field combat instance and the real firing code against the café. Crash has no solo Field range on this revision.
+Check `Saved/Impacts` under the project for before, after and detail captures. Training also exercises the receiver filter, a missing triangle, replacement, eviction and timed cleanup. Wawa covers a crate, a steel skip with mismatched collision and the ground. On Crash the player fires the equipped Kestrel at the café via the controller. Check that the magazine spends one round, the wall shows one mark and the player receives no hit marker.
 
 ## Artwork and regeneration
 

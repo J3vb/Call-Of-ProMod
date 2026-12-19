@@ -5,6 +5,24 @@
 #include "FieldView.generated.h"
 
 class UAnimSequence;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/** Cosmetic translations for rigid moving parts on the three unanimated Field rigs. */
+UCLASS(Transient)
+class UFieldWeaponDriver : public USkeletalMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	void SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump);
+	virtual void FinalizeBoneTransform() override;
+
+private:
+	FVector BoltTravel = FVector::ZeroVector;
+	FVector MagazineTravel = FVector::ZeroVector;
+	FVector PumpTravel = FVector::ZeroVector;
+};
 
 /** In-place poses. The character movement component owns the camera and capsule. */
 UCLASS(Transient)
@@ -14,11 +32,16 @@ class UFieldPoseDriver : public USkeletalMeshComponent
 
 public:
 	void Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment);
+	void SetGripOffsets(const FQuat& Basis, const FVector& Grip, const FVector& Support);
 	void SetReaction(float Stagger, float Side, float Down);
 	virtual void FinalizeBoneTransform() override;
 
 private:
+	void FitArms();
 	void ApplyReaction();
+	FQuat GripBasis = FQuat::Identity;
+	FVector GripOffset = FVector::ZeroVector;
+	FVector SupportOffset = FVector::ZeroVector;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
@@ -36,21 +59,29 @@ class CALLOFPROMOD_API UFieldView : public UObject
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
 	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
-	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion);
+	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
+	UStaticMeshComponent* GetScope() const { return Scope; }
 	USkeletalMeshComponent* GetDriver() const { return Driver; }
 
 private:
 	void Mount(int32 Slot);
+	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldPoseDriver> Driver;
 
 	UPROPERTY(Transient)
-	TObjectPtr<USkeletalMeshComponent> Weapon;
+	TObjectPtr<UFieldWeaponDriver> Weapon;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Scope;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> ScopeMesh;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Followers;
@@ -65,9 +96,12 @@ private:
 	TMap<FName, TObjectPtr<UAnimSequence>> Clips;
 
 	FQuat Alignment = FQuat::Identity;
+	FQuat GripBasis = FQuat::Identity;
 	FName ActiveClip;
 	float ClipTime = 0.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;
 	bool bViewArms = false;
+	bool bPlayerOwner = false;
+	bool bThroughScope = false;
 };

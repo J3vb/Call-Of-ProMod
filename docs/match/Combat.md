@@ -1,12 +1,12 @@
 # Combat playtest
 
-Use the same compiled version on every machine. Version `0.1.0.2` added replicated combat state. The [audio integration](../audio/Runtime.md) requires `0.1.0.3` because the shot message now includes the weapon slot. No downloadable package is produced by these tests.
+Use the same compiled version on every machine. Version `0.1.0.2` added replicated combat state. The [audio integration](../audio/Runtime.md) requires `0.1.0.3` because the shot message now includes the weapon slot. Build `0.1.0.4` enables the six Field weapons in solo Crash and updates the replicated loadout and weapon state. No downloadable package is produced by these tests.
 
 ## Two-player route
 
-1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
+1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training, Crash or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
 2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Nearby players facing it get a brief pale wash. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
-3. Fire a single close Kestrel headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The current Alder uses iron sights. A future magnified optic needs its own visibility rule.
+3. Fire a single close Kestrel headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
 4. Stop firing. After five uninterrupted seconds, health above 55 returns to 100. At 55 or less, recovery adds 10 every 50 ms starting at that same deadline. Another hit restarts the delay. Breathing stops at 35 HP, death or loss of the pawn. Death requires a new life.
 5. On the next exchange finish the kill. The shooter sees **+5**. **Tab** shows the lasting score, kills, assists and deaths. Try a **frag** with **4** after respawn. Both throw keys can be reassigned in Controls. **F** and **G** remain available for the case.
 

@@ -1,7 +1,7 @@
 # Field solo practice
 
 With one player in standalone mode, choose **Play** for Training or
-**Select Map** and then **Wawa** for the courtyard. To launch Training
+**Select Map** and then **Crash** or **Wawa**. To launch Training
 from the repository root, set `UE_ROOT` to your UE 5.9 installation directory.
 
 ```powershell
@@ -15,13 +15,20 @@ Choose **Play** or press **Enter**. Try both outfits with each weapon. Change th
 | 1 | Kestrel, hold fire for automatic bursts, 30 rounds |
 | 2 | Alder, press once per shot, automatic bolt cycle, 5 rounds |
 | 3 | Put the weapon away |
+| 4 / 5 | Throw frag / flash |
+| 6 | Harrier semi-automatic pistol, 12 rounds |
+| 7 | Shrike automatic SMG, 32 rounds |
+| 8 | Osprey pump shotgun, 6 shells |
+| 9 | Alder with a scope, 5 rounds |
 | V | Switch between Modern and Heritage |
 | Left mouse | Fire after raising the weapon and leaving sprint |
-| Hold right mouse | Aim down sights, with stronger zoom on the Alder |
+| Hold right mouse | Aim down sights or look through the scope |
 | R | Reload from reserve |
 | M | Open the menu or resume |
 
-In Training, look around your spawn for three stationary operators.
+In Training and Crash, look around your spawn for three stationary operators.
+On Crash, targets are placed on open ground in sight of the chosen start.
+For this range choose **Select Map**. The solo S&D drill uses match rules.
 In Wawa, find two along the south wall and the third opposite them.
 Aim at a torso and compare the hit marker and counter with a shot into cover.
 Each stationary operator has 100 HP. Only confirmed damage earns a marker.
@@ -32,6 +39,15 @@ The targets do not block movement or return fire.
 Changing kit preserves magazines. Switching
 weapons during a reload cancels the refill. Cycling the Alder bolt never
 adds ammunition. Open **Settings** to choose a dot, cross or no reticle.
+
+The six options have independent ammunition in practice and Standard matches.
+Each Osprey shot casts a central ray and seven spread rays. The pump cycles
+before the next shot. Reload transfers the missing shells together at the end
+of a single action. The scope uses a zoomed camera and a centered mask.
+The [ProMod class rules](../ui/loadouts.md) restrict the allowed weapons.
+The [arsenal importer](../../tools/art/import_arsenal.py) consumes the standalone
+weapon FBX files after the base Field import. It verifies existing packages
+on the second pass. Use the same project in an unattended UE Python commandlet.
 
 This is an uncooked local playtest. Other maps and network sessions retain
 their existing equipment. Field meshes and clips load by name. Verify cook
@@ -99,6 +115,11 @@ one elimination, replicated HP and explicit round reset. For visual checks run
 `Automation RunTests CallOfProMod.Equipment.FieldPractice` in a rendering editor
 launched with `-FieldScreens`. The test writes gameplay captures under
 `CallOfProMod/Saved/Field/Field*.png`.
+For Crash run `CallOfProMod.Crash.FieldPractice` with the same flag
+and inspect `CallOfProMod/Saved/Crash/Field*.png`.
+Run `CallOfProMod.Crash.Arsenal` to respawn at each of the ten starts, verify
+three targets per start, then aim, hit and reload. The six weapon views are
+under `Saved/Crash/Kit*_*.png` with `-FieldScreens`.
 For the courtyard run `CallOfProMod.Wawa.FieldPractice` with the same flag
 and inspect `CallOfProMod/Saved/Wawa/Field*.png`. Compare Ready, Hit, Fall
 and Down for Modern and Heritage in each folder.

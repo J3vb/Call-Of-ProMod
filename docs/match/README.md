@@ -13,7 +13,7 @@ From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select
 
 The two team games wait for ten ready players. Wawa waits for both and resets the duel if a player leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Team modes block friendly damage. Free-for-all chooses a clear spawn with distance and cover from live opponents. Its final standings retain departed players. The match ends on the scoreboard. To leave or close a host use **M** and **Server Browser**.
 
-ProMod defaults to off. Choose one of the six personal presets in **Loadout**. In standard play use **1** for Kestrel and **2** for the iron-sight Alder. Changing the preset affects the next spawn. In ProMod, confirm **Assault** on the class screen before joining the action. The choice is locked for the match. Only the server assigns a fixed Kestrel and outfit. Spec Ops and Demolitions await original weapons. Sniper awaits a scoped rifle. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
+ProMod defaults to off. Choose one of the six personal presets in **Loadout**. In standard play use **1** for Kestrel, **2** for the iron-sight Alder and **6–9** for Harrier, Shrike, Osprey or the scoped Alder. Changing the preset affects the next spawn. In ProMod, the server locks the confirmed class for the match. Press **1** for the class weapon and **2** for Harrier. Assault carries Kestrel. Spec Ops, Demolitions and Sniper carry Shrike, Osprey and scoped Alder. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
 
 | Input | Action |
 | --- | --- |
@@ -27,13 +27,29 @@ ProMod defaults to off. Choose one of the six personal presets in **Loadout**. I
 
 Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
+## Crash starts
+
+The [2007 strategy guide](https://www.scribd.com/document/887771978/Call-of-Duty-4-Modern-Warfare)
+describes the southwest and northeast ends in TDM and the garage and apartments
+for team play. These are zone references. No original spawn coordinates or
+free-for-all point list were verified. Team Deathmatch and the solo shooting range
+use five starts by the southwest garage and five by the northeast flats. Deathmatch
+also considers two approaches by the wreck and garden, scoring distance and exposure.
+
+Search & Destroy and its solo drill use the separate tactical overview supplied for
+the local study. Attack starts by the western wrecked car, defence in the eastern
+palm courtyard. The teams switch ends at halftime. The two yellow markers carry
+no letters, so the north house ground floor is A and the eastern courtyard is B
+in this project. The positions fit local collision, planting space and cover.
+The level packages are unchanged.
+
 ## Search & Destroy
 
 Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn ends swap while team scores stay put. Each player gets one life per round. The first active attacking slot carries the case. Reach A or B and hold Use for five continuous seconds. The live clock is 105 seconds. A completed plant starts a fresh 45 seconds. Defenders must hold Use for seven seconds at the armed site. Deadline ties favor expiry. Letting go, opening the menu, moving out of reach, losing sight or dying cancels progress. A new press starts from zero.
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once all required seats are filled. A replacement cannot revive an eliminated seat mid-round. The server assigns seats per connection and provides no persistent player identity across reconnects.
 
-**Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. Crash A is near the wreck approach, B near the garden. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
+**Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. On Crash, find A inside the north house and B in the eastern courtyard. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
 
 ## Authority and integration
 
@@ -51,7 +67,7 @@ The host URL selects `/Script/CallOfProMod.SearchDestroyGameMode`. The match use
 - [Combat](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyCombat.cpp) validates the equipped magazine, cooldown, reload, sprint, round and team. The server traces the first blocking capsule or cover from the server eye using the latest control rotation. There is no rewind. [Field tuning](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldTuning.h) maps the hit region and range to final player damage once. [Field health](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHealthComponent.h) checks attribution and cover and owns health and recovery. Each spawn starts with 100 HP. Recovery starts after five seconds, in ten-point steps every 50 ms for HP at or below 55.
 - [Case presentation](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyPresentation.cpp) displays a single [KITE case](Case.md) on rendering clients and the listen host. It uses the ground contact point at the site, the server drop position or the visible carrier's pawn. The local view samples the replicated hold and fuse. The actor never resolves an interaction.
 - [LAN hosting](../multiplayer/README.md) uses `UProModLanServers::Host(Map, Mode, bProMod)`. Login keeps the server session's exact build check. Profile and mode come from the host URL. Clients cannot opt out at login.
-- The [loadout menu](../ui/loadouts.md) calls `RequestClass(Id)` on the local match PlayerState and waits for `SelectedClass` or `bClassRejected`. In standard games it calls `RequestLoadout(Weapon, Outfit)` after slot assignment and on changes. Each ID must be 0 or 1. The server applies these values only on spawn. If no first preset arrives in three seconds it uses Kestrel with the team outfit.
+- The [loadout menu](../ui/loadouts.md) calls `RequestClass(Id)` on the local match PlayerState and waits for `SelectedClass` or `bClassRejected`. In standard games it calls `RequestLoadout(Weapon, Outfit)` after slot assignment and on changes. Weapon IDs are 0–5 and outfit IDs are 0–1. The server applies these values only on spawn. If no first preset arrives in three seconds it uses Kestrel with the team outfit.
 
 ## Verify
 

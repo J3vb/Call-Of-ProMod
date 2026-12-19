@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
+#include "Equipment/FieldTuning.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -60,7 +61,7 @@ namespace FieldShotTests
 		Front->SetStaticMesh(Pallets);
 		const auto Through = Trace();
 		Test.TestTrue(TEXT("Crash pallets reduce and cap damage"), Through.ThroughCover() &&
-			Through.Hit.GetActor() == &Target && Through.Damage(1) == 80 && Through.Damage(3) == 0);
+			Through.Hit.GetActor() == &Target && Through.Damage(1) == 80 && Through.Damage(FieldTuning::Unarmed) == 0);
 		Front->SetWorldScale3D(FVector(2,1,1));
 		Test.TestFalse(TEXT("Deep wood blocks"), Trace().Hit.bBlockingHit);
 		Front->SetWorldScale3D(FVector::OneVector);

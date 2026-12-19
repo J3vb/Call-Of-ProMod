@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyCombat.h"
 #include "UI/ProModHUD.h"
@@ -64,6 +65,8 @@ class FSession final : public IAutomationLatentCommand
 	int32 Step = 0;
 	uint64 DownAt = 0;
 	int32 NextWeapon = INDEX_NONE;
+	int32 DrawIndex = 0;
+	uint64 Next = 0;
 	bool bSeenDown[2] = {};
 
 public:
@@ -73,7 +76,7 @@ public:
 	{
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("Wawa duel timed out at step %d"), Step));
+			Test.AddError(FString::Printf(TEXT("Wawa duel timed out at step %d, weapon draw %d"), Step, DrawIndex));
 			return true;
 		}
 		UWorld* Server = nullptr;
@@ -116,6 +119,7 @@ public:
 			if (PS && PS->Slot == 6) Victim = PC->GetPawn();
 		}
 		const uint64 Now = uint64(Server->GetTimeSeconds() * 1000.);
+		if (Now < Next) return false;
 		if (Step == 0)
 		{
 			if (!Killer || !Victim || !Agrees(Server, 0, true)) return false;
@@ -130,11 +134,11 @@ public:
 			if (NextWeapon == INDEX_NONE)
 			{
 				Test.TestEqual(TEXT("First life uses the saved preset"), Gun->GetWeaponIndex(), int32(HUD->GetActiveLoadout().Weapon));
-				NextWeapon = 1 - Gun->GetWeaponIndex();
+				NextWeapon = Gun->GetWeaponIndex() == 5 ? 4 : 5;
 				auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>();
 				Player->RequestLoadout(NextWeapon, 1);
 				Player->RequestLoadout(255, 0);
-				Player->RequestLoadout(1 - NextWeapon, 2);
+				Player->RequestLoadout(0, 2);
 				return false;
 			}
 			const auto* PS = Victim->GetPlayerState<ASearchDestroyPlayerState>();
@@ -152,10 +156,97 @@ public:
 			const bool bCover = Server->LineTraceTestByChannel(Killer->GetPawnViewLocation(),
 				Victim->GetPawnViewLocation(), ECC_Visibility, Query);
 			Test.TestTrue(TEXT("Wawa spawn line has cover"), bCover);
-			DownAt = Now;
-			Mode->Eliminate(Victim, Killer);
-			Test.TestTrue(TEXT("Single kill leaves only slot one alive"), Agrees(Server, 1, false));
-			++Step;
+			// A clear lane at close range. All subsequent equipment changes and
+			// damage go through the owning controller's remapped input path.
+			for (int32 I = 0; I < 2; ++I)
+			{
+				APawn* Pawn = I ? Victim : Killer;
+				const FRotator Look = I ? FRotator(0,180,0) : FRotator(-10,0,0);
+				if (!Test.TestTrue(TEXT("Open duel lane"), Pawn->TeleportTo(
+					FVector(I ? -50 : -300,-345,105), FRotator(0,Look.Yaw,0)))) return true;
+				auto* Controller = CastChecked<APlayerController>(Pawn->GetController());
+				Controller->SetControlRotation(Look);
+				Controller->ClientSetLocation(Pawn->GetActorLocation(), Look);
+				Clients[I]->GetFirstPlayerController()->SetControlRotation(Look);
+			}
+			Step = 5;
+			Next = Now + 800;
+			return Test.HasAnyErrors();
+		}
+		if (Step >= 5)
+		{
+			auto* PC = Clients[0]->GetFirstPlayerController();
+			const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+			if (!Killer || !PC->GetPawn() || !HUD || HUD->GetPage() != ProMod::EFrontPage::Play) return false;
+			const auto* Gun = Killer->FindComponentByClass<USearchDestroyCombat>();
+			const auto* Own = PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>();
+			auto Key = [&](FKey Button, bool bDown)
+			{
+				Button = HUD->GetDesktopControls().KeyForAction(Button);
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+			};
+			auto Tap = [&](FKey Button) { Key(Button, true); Key(Button, false); };
+			if (Step == 9)
+			{
+				if (Victim || Own->GetAmmo() != 5) return false;
+				Test.TestTrue(TEXT("One Osprey shell earns one kill and leaves only slot one alive"),
+					Gun->GetAmmo() == 5 && Agrees(Server, 1, false));
+				Step = 1;
+				return Test.HasAnyErrors();
+			}
+			struct FDraw { FKey Key; int32 Slot; };
+			const FDraw Order[] = {
+				{EKeys::One, 0}, {EKeys::Two, 1}, {EKeys::Six, 2}, {EKeys::Seven, 3},
+				{EKeys::Nine, 5}, {EKeys::Gamepad_DPad_Left, 0}, {EKeys::Eight, 4}
+			};
+			const int32 Slot = Order[DrawIndex].Slot;
+			if (Step == 5)
+			{
+				Tap(Order[DrawIndex].Key);
+				Next = Now + 650;
+				Step = 6;
+				return false;
+			}
+			const USearchDestroyCombat* Proxy = nullptr;
+			for (TActorIterator<APawn> It(Clients[1]); It; ++It)
+			{
+				const auto* Player = It->GetPlayerState<ASearchDestroyPlayerState>();
+				if (Player && Player->Slot == 1) Proxy = It->FindComponentByClass<USearchDestroyCombat>();
+			}
+			if (Gun->GetWeaponIndex() != Slot || Own->GetWeaponIndex() != Slot ||
+				!Proxy || Proxy->GetWeaponIndex() != Slot) return false;
+			if (Step == 6 && Slot == 2)
+			{
+				Key(EKeys::LeftMouseButton, true);
+				Next = Now + 600;
+				Step = 7;
+				return false;
+			}
+			if (Step == 7)
+			{
+				if (Own->GetAmmo() == 12) return false;
+				Key(EKeys::LeftMouseButton, false);
+				Test.TestTrue(TEXT("Held Harrier fires once and only its owner receives the new ammo"),
+					Gun->GetAmmo() == 11 && Own->GetAmmo() == 11 && Proxy->GetAmmo() == 12);
+				Tap(EKeys::R);
+				Step = 8;
+				return Test.HasAnyErrors();
+			}
+			if (Step == 8)
+			{
+				if (Own->GetAmmo() != 12 || Own->GetReserve() != FieldTuning::Reserve(2) - 1) return false;
+				Test.TestEqual(TEXT("Harrier reserve remains private"), Proxy->GetReserve(), FieldTuning::Reserve(2));
+			}
+			if (Slot == 4)
+			{
+				Test.AddInfo(TEXT("Six shortcuts and D-pad wrap agree on server, owner and opponent. Harrier fired once and reloaded privately."));
+				DownAt = Now;
+				Tap(EKeys::LeftMouseButton);
+				Step = 9;
+				return Test.HasAnyErrors();
+			}
+			++DrawIndex;
+			Step = 5;
 			return Test.HasAnyErrors();
 		}
 		if (Step == 1)

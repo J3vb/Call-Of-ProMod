@@ -265,9 +265,47 @@ namespace
 				Tap(EKeys::Three);
 				break;
 			case 18:
-				CheckEquipment(3);
-				Tap(EKeys::One);
+			{
+				const FKey Keys[] = { EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+				const TCHAR* Names[] = { TEXT("Harrier.png"), TEXT("Shrike.png"), TEXT("Osprey.png"), TEXT("AlderScope.png") };
+				if (ArsenalStep == 0) CheckEquipment(FieldTuning::Unarmed);
+				if (ArsenalStep < 8)
+				{
+					const int32 I = ArsenalStep / 2;
+					if (ArsenalStep % 2 == 0)
+					{
+						Tap(Keys[I]);
+						Next = Now + (bScreens ? .8 : .1);
+					}
+					else
+					{
+						CheckEquipment(2 + I);
+						Capture(Names[I]);
+					}
+				}
+				else if (ArsenalStep == 8)
+				{
+					Key(EKeys::RightMouseButton, true);
+					Next = Now + .9;
+				}
+				else if (ArsenalStep == 9)
+				{
+					const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
+					Test.TestTrue(TEXT("Alder scope fully raised"), Gear && Gear->GetCombat().Aim >= .95f);
+					Capture(TEXT("Scope.png"));
+				}
+				else
+				{
+					Key(EKeys::RightMouseButton, false);
+					Tap(EKeys::Gamepad_DPad_Left);
+					CheckEquipment(0);
+					Tap(EKeys::One);
+					break;
+				}
+				++ArsenalStep;
+				Step = 18;
 				break;
+			}
 			case 19:
 				CheckEquipment(0);
 				Key(EKeys::Tab, true);
@@ -355,6 +393,7 @@ namespace
 		const double Deadline = FPlatformTime::Seconds() + 90;
 		double Next = 0;
 		int32 Step = 0;
+		int32 ArsenalStep = 0;
 		FVector Start = FVector::ZeroVector;
 		FPlayViewportCapture Shot;
 	};

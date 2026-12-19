@@ -31,8 +31,8 @@ const FDesktopAction DesktopActions[] = {
 	{ TEXT("Fire"),       TEXT("FIRE"),          EKeys::LeftMouseButton },
 	{ TEXT("Aim"),        TEXT("AIM DOWN SIGHTS"), EKeys::RightMouseButton },
 	{ TEXT("Reload"),     TEXT("RELOAD"),        EKeys::R },
-	{ TEXT("Primary"),    TEXT("PRIMARY"),       EKeys::One },
-	{ TEXT("Secondary"),  TEXT("SECONDARY"),     EKeys::Two },
+	{ TEXT("Primary"),    TEXT("KESTREL / CLASS PRIMARY"), EKeys::One },
+	{ TEXT("Secondary"),  TEXT("ALDER / CLASS SIDEARM"), EKeys::Two },
 	{ TEXT("Unarmed"),    TEXT("UNARMED"),       EKeys::Three },
 	{ TEXT("Outfit"),     TEXT("SWITCH OUTFIT"), EKeys::V },
 	{ TEXT("Scoreboard"), TEXT("SCOREBOARD"),    EKeys::Tab },
@@ -40,7 +40,11 @@ const FDesktopAction DesktopActions[] = {
 	{ TEXT("UseCase"),    TEXT("USE CASE"),      EKeys::F },
 	{ TEXT("DropCase"),   TEXT("DROP CASE"),     EKeys::G },
 	{ TEXT("Frag"),       TEXT("THROW FRAG"),    EKeys::Four },
-	{ TEXT("Flash"),      TEXT("THROW FLASH"),   EKeys::Five }
+	{ TEXT("Flash"),      TEXT("THROW FLASH"),   EKeys::Five },
+	{ TEXT("Harrier"),    TEXT("HARRIER"),       EKeys::Six },
+	{ TEXT("Shrike"),     TEXT("SHRIKE"),        EKeys::Seven },
+	{ TEXT("Osprey"),     TEXT("OSPREY"),        EKeys::Eight },
+	{ TEXT("AlderScope"), TEXT("ALDER WITH SCOPE"), EKeys::Nine }
 };
 }
 
@@ -157,11 +161,10 @@ void FDesktopControls::Load(const FString& Ini)
 		{
 			Bindings[I] = Value.Len() < NAME_SIZE ? FKey(FName(*Value, FNAME_Find)) : FKey();
 		}
-		else if ((Bindings[I] == EKeys::F || Bindings[I] == EKeys::G ||
-			Bindings[I] == EKeys::Four || Bindings[I] == EKeys::Five) && Used.Contains(Bindings[I]))
+		else if (Used.Contains(Bindings[I]))
 		{
-			// An older profile may already use F, G, 4 or 5. Keep every legacy
-			// action and assign the new action an unoccupied canonical key.
+			// New actions are appended. If an older profile already uses their
+			// default, keep the saved action and use a free key for the new one.
 			for (const auto& Action : DesktopActions)
 			{
 				if (!Bindings.Contains(Action.Original))

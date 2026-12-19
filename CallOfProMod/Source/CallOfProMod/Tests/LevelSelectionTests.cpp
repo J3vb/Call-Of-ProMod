@@ -82,7 +82,7 @@ namespace LevelSelectionTests
 				Tap(EKeys::Enter);
 				Check(EPage::Levels, Current);
 			};
-			auto Arrived = [&](bool bFieldRange)
+			auto Arrived = [&]()
 			{
 				Test.AddInfo(FString::Printf(TEXT("Entered %s via the level menu"), *Expected));
 				Check(EPage::Play);
@@ -90,7 +90,7 @@ namespace LevelSelectionTests
 				const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
 				if (Test.TestNotNull(TEXT("Practice equipment after travel"), Gear))
 				{
-					Test.TestEqual(TEXT("Expected Field range for this map"), Gear->IsFieldRange(), bFieldRange);
+					Test.TestTrue(TEXT("Field range active after travel"), Gear->IsFieldRange());
 					Test.TestEqual(TEXT("Starting weapon equipped"), Gear->GetEquippedIndex(), 0);
 				}
 				if (bScreens) Next = Now + 2.0;
@@ -121,7 +121,7 @@ namespace LevelSelectionTests
 				Expected = TEXT("Lvl_Crash");
 				break;
 			case 4:
-				Arrived(false);
+				Arrived();
 				break;
 			case 5:
 				Capture(TEXT("PlayCrash.png"));
@@ -153,7 +153,7 @@ namespace LevelSelectionTests
 				Expected = TEXT("Lvl_Wawa");
 				break;
 			case 9:
-				Arrived(true);
+				Arrived();
 				break;
 			case 10:
 				Capture(TEXT("PlayWawa.png"));
@@ -171,7 +171,7 @@ namespace LevelSelectionTests
 				Expected = TEXT("Lvl_FirstPerson");
 				break;
 			default:
-				Arrived(true);
+				Arrived();
 				return true;
 			}
 			return Test.HasAnyErrors();
