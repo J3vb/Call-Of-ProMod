@@ -1,10 +1,12 @@
 """One-time Unreal Editor import. Read docs/art/Import.md before running."""
 
+import os
 from pathlib import Path
 
 import unreal as ue
 
-SOURCE = Path(__file__).resolve().parents[2] / "ArtSource"
+PROJECT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
+SOURCE = PROJECT.parent / "ArtSource"
 ROOT = "/Game/ProMod"
 CHAR = ROOT + "/Characters/Field"
 GUN = ROOT + "/Weapons/Field"
@@ -42,6 +44,15 @@ def check_inputs():
         with path.open("rb") as stream:
             if stream.read(len(signature)) != signature:
                 raise RuntimeError(f"Invalid source or LFS pointer: {path.name}")
+
+
+def set_source(asset, path, directory):
+    # ArtSource lives outside the uproject. Do not serialize a machine-specific drive path.
+    package_dir = PROJECT / "Content" / directory.removeprefix("/Game/")
+    data = asset.get_editor_property("asset_import_data")
+    data.scripted_add_filename(Path(os.path.relpath(path, package_dir)).as_posix(), 0, "")
+    if Path(data.get_first_filename()).resolve() != path.resolve():
+        raise RuntimeError(f"Unable to resolve source for {path.name}")
 
 
 def import_asset(path, directory, skeleton=None):
@@ -82,10 +93,13 @@ def import_asset(path, directory, skeleton=None):
             data.set_editor_property("normal_import_method", ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         task.set_editor_property("factory", ue.FbxFactory())
         task.set_editor_property("options", options)
+    else:
+        task.set_editor_property("factory", ue.TextureFactory())
     TOOLS.import_asset_tasks([task])
     assets = [obj for obj in task.get_objects() if isinstance(obj, expected)]
     if len(assets) != 1 or assets[0].get_path_name() != f"{directory}/{path.stem}.{path.stem}":
         raise RuntimeError(f"Unexpected importer result for {path.name}. Check the importer and Output Log.")
+    set_source(assets[0], path, directory)
     return assets[0]
 
 
@@ -134,6 +148,16 @@ def create_materials(textures):
 
 def main():
     check_inputs()
+    flag = "Interchange.FeatureFlags.Import.Enable"
+    previous = ue.SystemLibrary.get_console_variable_bool_value(flag)
+    try:
+        ue.SystemLibrary.execute_console_command(None, f"{flag} 0")
+        import_collection()
+    finally:
+        ue.SystemLibrary.execute_console_command(None, f"{flag} {int(previous)}")
+
+
+def import_collection():
     textures, rigs, materials = {}, {}, {}
     for path, directory, rig in sources():
         asset = import_asset(path, directory, rigs.get(rig))
@@ -149,8 +173,11 @@ def main():
             slots = asset.get_editor_property("materials")
             if len(slots) != 1:
                 raise RuntimeError(f"Expected a single trim slot on {path.name}")
-            slots[0].set_editor_property("material_interface", materials[directory])
+            slot = slots[0].copy()
+            slot.set_editor_property("material_interface", materials[directory])
+            slots[0] = slot
             asset.set_editor_property("materials", slots)
+            ue.log(f"Field mesh {path.stem}: {asset.get_bounds()}")
     for folder in (SURFACE, FINISH, CHAR, GUN, ANIM):
         if not EDITOR.save_directory(folder):
             raise RuntimeError(f"Save failed for {folder}")

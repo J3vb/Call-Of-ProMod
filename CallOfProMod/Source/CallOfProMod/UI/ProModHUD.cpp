@@ -1,4 +1,6 @@
 #include "UI/ProModHUD.h"
+#include "UI/PracticeLevels.h"
+#include "UI/SettingsLayout.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -10,7 +12,9 @@
 #include "GameFramework/PlayerState.h"
 #include "ImageUtils.h"
 #include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/PackageName.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 #if WITH_EDITOR
@@ -18,6 +22,11 @@
 #endif
 
 using ProMod::EFrontPage;
+
+namespace
+{
+constexpr const TCHAR* PracticeOption = TEXT("ProModPractice");
+}
 
 void AProModHUD::BeginPlay()
 {
@@ -28,23 +37,39 @@ void AProModHUD::BeginPlay()
 		return;
 	}
 	Preferences.Load();
+	ApplyVolume();
+	if (const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>())
+	{
+		bFieldRange = Gear->IsFieldRange();
+	}
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
 	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
-	// A connection to an existing server must not strand the player on the title screen.
-	bEnteredPlay = GetNetMode() != NM_Standalone || GetGameInstance()->GetNumLocalPlayers() > 1;
+	const FString Level = UGameplayStatics::GetCurrentLevelName(this, true);
+	for (int32 I = 0; I < ProMod::PracticeLevelCount; ++I)
+	{
+		if (Level == FPackageName::GetShortName(ProMod::PracticeLevels[I].Package))
+		{
+			CurrentLevel = I;
+			break;
+		}
+	}
+	// A direct launch shows Home. A menu selection already confirmed Play.
+	bEnteredPlay = !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
 	if (!bEnteredPlay)
 	{
 		SetMenuOpen(true);
 	}
 	else
 	{
-		Equip(Preferences.StartingWeapon());
+		Equip(bFieldRange ? RangePrimary : Preferences.StartingWeapon());
 	}
 }
 
 void AProModHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+	CancelSettingInput();
+	if (Video.IsConfirming()) Video.Revert();
 	if (Page != EFrontPage::Play && IsValid(GetOwningPlayerController()))
 	{
 		APlayerController* PC = GetOwningPlayerController();
@@ -81,7 +106,7 @@ void AProModHUD::SetMenuOpen(bool bOpen)
 	{
 		if (!bEnteredPlay || bEquipOnResume)
 		{
-			Equip(Preferences.StartingWeapon());
+			Equip(bFieldRange ? RangePrimary : Preferences.StartingWeapon());
 			bEquipOnResume = false;
 		}
 		bEnteredPlay = true;
@@ -162,13 +187,19 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return 6;
+	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1);
+	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::Servers:
 		if (GetNetMode() != NM_Standalone) return 2;
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout:
 	case EFrontPage::Profile: return 3;
-	case EFrontPage::Settings: return 5;
+	case EFrontPage::Settings: return 8;
+	case EFrontPage::Controls: return Preferences.Desktop.Count() + 2;
+	case EFrontPage::Mouse: return 5;
+	case EFrontPage::Video: return Video.Count() + 2;
+	case EFrontPage::ConfirmVideo:
+	case EFrontPage::ResetBindings: return 2;
 	case EFrontPage::Quit: return 2;
 	default: return 1; // Back
 	}
@@ -191,10 +222,21 @@ int32 AProModHUD::BackItem() const
 
 void AProModHUD::Back()
 {
-	if (Page == EFrontPage::Controls)
+	CancelSettingInput();
+	Notice.Reset();
+	if (Page == EFrontPage::ConfirmVideo)
 	{
+		FinishVideo(false);
+	}
+	else if (Page == EFrontPage::ResetBindings)
+	{
+		Page = EFrontPage::Controls;
+		Selection = Preferences.Desktop.Count();
+	}
+	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video)
+	{
+		Selection = Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
 		Page = EFrontPage::Settings;
-		Selection = 3;
 	}
 	else if (Page != EFrontPage::Home)
 	{
@@ -211,6 +253,37 @@ void AProModHUD::Back()
 		Selection = 0;
 		Page = EFrontPage::Quit;
 	}
+}
+
+bool AProModHUD::CanChooseLevel() const
+{
+	return GetNetMode() == NM_Standalone && GetGameInstance()->GetNumLocalPlayers() == 1;
+}
+
+void AProModHUD::ActivateLevel()
+{
+	if (!CanChooseLevel() || Selection == BackItem())
+	{
+		Back();
+		return;
+	}
+	if (Selection == CurrentLevel)
+	{
+		SetMenuOpen(false);
+		return;
+	}
+	if (Servers() && Servers()->IsBusy())
+	{
+		SetNotice(TEXT("Wait for the LAN operation to finish."));
+		return;
+	}
+	const TCHAR* Package = ProMod::PracticeLevels[Selection].Package;
+	if (!FPackageName::DoesPackageExist(Package))
+	{
+		SetNotice(TEXT("This map is missing from this installation."));
+		return;
+	}
+	UGameplayStatics::OpenLevel(this, FName(Package), true, PracticeOption);
 }
 
 void AProModHUD::ActivateServer()
@@ -339,11 +412,25 @@ void AProModHUD::Activate(int32 Direction)
 			SetMenuOpen(false);
 			return;
 		}
-		constexpr EFrontPage Pages[] = { EFrontPage::Servers, EFrontPage::Loadout,
-			EFrontPage::Profile, EFrontPage::Settings, EFrontPage::Quit };
 		HomeSelection = Selection;
-		Page = Pages[Selection - 1];
+		Page = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
 		Selection = 0;
+		if (Page == EFrontPage::Levels)
+		{
+			Selection = FMath::Max(0, CurrentLevel);
+			if (LevelPreviews.IsEmpty() && FApp::CanEverRender())
+			{
+				const FString Root = FPaths::ProjectDir() / TEXT("Resources/FrontEnd");
+				for (const auto& Level : ProMod::PracticeLevels)
+				{
+					LevelPreviews.Add(FImageUtils::ImportFileAsTexture2D(Root / Level.Preview));
+				}
+			}
+		}
+	}
+	else if (Page == EFrontPage::Levels)
+	{
+		ActivateLevel();
 	}
 	else if (Page == EFrontPage::Servers)
 	{
@@ -351,6 +438,16 @@ void AProModHUD::Activate(int32 Direction)
 	}
 	else if (Page == EFrontPage::Loadout && Selection < 2)
 	{
+		if (bFieldRange)
+		{
+			if (Selection == 0) RangePrimary ^= 1;
+			else if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
+			{
+				Gear->ToggleOutfit();
+			}
+			bEquipOnResume = true;
+			return;
+		}
 		if (Selection == 0) Preferences.Primary ^= 1;
 		else Preferences.StartSlot = (Preferences.StartSlot + Direction + 3) % 3;
 		bEquipOnResume = true;
@@ -369,18 +466,9 @@ void AProModHUD::Activate(int32 Direction)
 			SavePreferences();
 		}
 	}
-	else if (Page == EFrontPage::Settings && Selection < 4)
+	else if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
-		if (Selection == 3)
-		{
-			Page = EFrontPage::Controls;
-			Selection = 0;
-			return;
-		}
-		if (Selection == 0) Preferences.ScaleIndex = (Preferences.ScaleIndex + Direction + 3) % 3;
-		if (Selection == 1) Preferences.Crosshair = (Preferences.Crosshair + Direction + 3) % 3;
-		if (Selection == 2) Preferences.bRain = !Preferences.bRain;
-		SavePreferences();
+		ActivateSetting(Direction);
 	}
 	else if (Page == EFrontPage::Quit && Selection == 1)
 	{
@@ -403,7 +491,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 {
 	const FKey Key = Input.Key;
 	const bool bPress = Input.Event == IE_Pressed;
-	const bool bMenuKey = Key == EKeys::M || Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape;
+	// InputKey translates gameplay keys only. Keep physical menu navigation available after a swap.
+	const bool bNavigation = Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right;
+	const bool bMenuKey = Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape ||
+		(Page == EFrontPage::Play ? Key == EKeys::M : !bNavigation && Key == Preferences.Desktop.Key(18));
 	if (Page == EFrontPage::Play)
 	{
 		if (bPress && bMenuKey && GetGameInstance()->GetNumLocalPlayers() == 1)
@@ -423,14 +514,15 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		}
 		if (bPress)
 		{
-			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { Equip(Preferences.Primary); return true; }
-			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { Equip(2); return true; }
+			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { RangePrimary = 0; Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
+			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { RangePrimary = 1; Equip(bFieldRange ? 1 : 2); return true; }
 			if (Key == EKeys::Three || Key == EKeys::Gamepad_DPad_Down) { Equip(3); return true; }
 		}
 		return false;
 	}
 
 	// Consume every menu event before Enhanced Input sees it, including movement axes.
+	if (ProMod::FSettingsLayout::IsSettings(Page) && HandleSettingInput(Input)) return true;
 	if (!bPress) return true;
 	bGamepad = Key.IsGamepadKey();
 	if (bEditing)
@@ -464,7 +556,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		Selection = (Selection + 1) % ItemCount();
 	}
-	else if ((Page == EFrontPage::Settings && Selection < 3) || (Page == EFrontPage::Loadout && Selection < 2)
+	else if ((Page == EFrontPage::Loadout && Selection < 2)
 		|| (Page == EFrontPage::Profile && Selection == 1))
 	{
 		if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Activate(-1);
