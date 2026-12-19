@@ -1,0 +1,276 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/NetDriver.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyCombat.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
+
+namespace SearchDestroyNetwork
+{
+using namespace ProMod;
+
+class FMatch final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	int32 Step = 0;
+	double Deadline = FPlatformTime::Seconds() + 150.;
+	double Next = 0.;
+	double Start = 0.;
+	int32 LastStep = -1;
+
+public:
+	explicit FMatch(FAutomationTestBase& InTest) : Test(InTest) {}
+
+	virtual bool Update() override
+	{
+		UWorld* Server = nullptr;
+		APlayerController* Clients[11] = {};
+		APlayerController* Owners[11] = {};
+		int32 Connected = 0;
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			auto* World = Context.World();
+			if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay()) continue;
+			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+			if (World->GetNetMode() != NM_Client || !World->GetGameState<ASearchDestroyGameState>()) continue;
+			auto* PC = World->GetFirstPlayerController();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (!PS || !PS->Slot || PS->Slot > 10 || Clients[PS->Slot]) continue;
+			Clients[PS->Slot] = PC;
+			++Connected;
+		}
+		if (FPlatformTime::Seconds() > Deadline)
+		{
+			Test.AddError(FString::Printf(TEXT("5v5 timeout at step %d, server=%d, clients=%d"), Step, !!Server, Connected));
+			return true;
+		}
+		if (!Server || Server->GetTimeSeconds() < Next) return false;
+		if (Step == 14)
+		{
+			auto* GS = Server->GetGameState<ASearchDestroyGameState>();
+			if (Connected != 9 || !GS || GS->PlayerArray.Num() != 9 || !Clients[2]) return false;
+			const auto* Remote = Clients[2]->GetWorld()->GetGameState<ASearchDestroyGameState>();
+			if (!Remote->bDropped) return false;
+			Test.TestTrue(TEXT("Disconnect drops at the carrier and removes its life"),
+				GS->bDropped && FVector::Dist2D(GS->CaseLocation, GS->SiteA + FVector(-120,0,0)) < 10. &&
+				!GS->Snapshot().Players[0].bAlive && Remote->CaseLocation.Equals(GS->CaseLocation, 1.));
+			Test.AddInfo(TEXT("Carrier left the server. Nine connected clients remain and slot two sees the drop."));
+			return true;
+		}
+		if (Connected < 10) return false;
+		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+		{
+			auto* PC = It->Get();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->Slot && PS->Slot <= 10) Owners[PS->Slot] = PC;
+		}
+		for (int32 I = 1; I <= 10; ++I) if (!Owners[I]) return false;
+		auto* GS = Server->GetGameState<ASearchDestroyGameState>();
+		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
+		if (!Test.TestNotNull(TEXT("Authoritative mode"), Mode) || !Test.TestNotNull(TEXT("Match state"), GS)) return true;
+
+		const auto View = GS->Snapshot();
+		auto ClientState = [&](int32 Id) { return Clients[Id]->GetWorld()->GetGameState<ASearchDestroyGameState>(); };
+		auto Player = [&](int32 Id) { return Clients[Id]->GetPlayerState<ASearchDestroyPlayerState>(); };
+		auto Key = [&](int32 Id, FKey Button, bool bDown)
+		{
+			if (const auto* HUD = Cast<AProModHUD>(Clients[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
+			Clients[Id]->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+		};
+		auto Move = [&](int32 Id, FVector At, double Yaw)
+		{
+			const FRotator Rotation(0, Yaw, 0);
+			APawn* Pawn = Owners[Id]->GetPawn();
+			if (Test.TestNotNull(TEXT("Move active operator"), Pawn))
+			{
+				Test.TestTrue(TEXT("Clear lane position"), Pawn->TeleportTo(At, Rotation));
+				Owners[Id]->SetControlRotation(Rotation);
+				Owners[Id]->ClientSetLocation(Pawn->GetActorLocation(), Rotation);
+			}
+		};
+		const double Now = Server->GetTimeSeconds();
+		const FVector Point = GS->SiteA + FVector(-120,0,105);
+		if (Step != LastStep)
+		{
+			Deadline = FPlatformTime::Seconds() + 22.;
+			LastStep = Step;
+			UE_LOG(LogTemp, Display, TEXT("5v5 step %d round %u phase %d at %.2f"), Step, View.Round, int32(View.Phase), Now);
+		}
+		Next = Now + .15;
+		switch (Step++)
+		{
+		case 0:
+			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::Waiting && GS->bProMod);
+#if DO_ENABLE_NET_TEST
+			if (FParse::Param(FCommandLine::Get(), TEXT("SearchLatency")))
+			{
+				FPacketSimulationSettings Settings;
+				Settings.PktLag = 40;
+				Settings.PktLoss = 2;
+				Server->GetNetDriver()->SetPacketSimulationSettings(Settings);
+				for (int32 I = 1; I <= 10; ++I)
+				{
+					Clients[I]->GetWorld()->GetNetDriver()->SetPacketSimulationSettings(Settings);
+				}
+				Test.AddInfo(TEXT("Dedicated server and all ten clients simulate 40 ms and 2% loss each way"));
+			}
+#endif
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				Test.TestNull(TEXT("No life before class selection"), Owners[I]->GetPawn());
+				Test.TestFalse(TEXT("Unselected class is not ready"), Player(I)->bReadyForSpawn);
+				Player(I)->RequestClass(I == 2 ? 3 : I == 7 ? 2 : I == 3 ? 1 : 0);
+			}
+			break;
+		case 1:
+			if (!Player(2)->bClassRejected || !Player(7)->bClassRejected || !Player(3)->bClassRejected)
+			{
+				--Step;
+				return false;
+			}
+			Player(2)->RequestClass(0);
+			Player(7)->RequestClass(0);
+			Player(2)->RequestLoadout(1, 1);
+			break;
+		case 2:
+			Test.TestTrue(TEXT("Unavailable classes rejected, including sniper without scope"),
+				Player(3)->SelectedClass == 255 && !Player(3)->CanSelectClass(3) && Player(3)->bClassRejected &&
+				!Player(3)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);
+			Player(3)->RequestClass(0);
+			break;
+		case 3:
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
+					!Owners[I]->GetPawn() || !Player(I)->bReadyForSpawn || !Player(1)->bCarrier) { --Step; return false; }
+			}
+			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
+			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),
+				!GS->bPractice && !Player(2)->bCarrier && !Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
+			Test.TestTrue(TEXT("ProMod ignores custom loadout"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
+			Move(1, Point, 180);
+			Move(6, Point - FVector(620,0,0), 0);
+			Next = Now + .8;
+			break;
+		case 4:
+			Key(1, EKeys::F, true);
+			Key(2, EKeys::Two, true);
+			Key(2, EKeys::Two, false);
+			break;
+		case 5:
+			if (!Player(1)->bHolding) { --Step; return false; }
+			Test.TestTrue(TEXT("Fixed Assault cannot switch"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
+			Key(6, EKeys::LeftMouseButton, true);
+			Start = Now;
+			break;
+		case 6:
+			if (Owners[1]->GetPawn() && Now < Start + 2.) { --Step; return false; }
+			Key(6, EKeys::LeftMouseButton, false);
+			Key(1, EKeys::F, false);
+			Test.TestTrue(TEXT("Server shots kill carrier, cancel plant and drop case"),
+				!View.Players[0].bAlive && GS->bDropped && !Owners[1]->GetPawn() && View.Phase == EMatchPhase::Live);
+			Mode->RestartPlayer(Owners[1]);
+			Test.TestNull(TEXT("Eliminated player cannot request a life"), Owners[1]->GetPawn());
+			Test.TestTrue(TEXT("Spectate only living teammates"),
+				Mode->CanSpectate(Owners[1], Owners[2]->PlayerState) &&
+				!Mode->CanSpectate(Owners[1], Owners[6]->PlayerState) &&
+				!Mode->CanSpectate(nullptr, Owners[2]->PlayerState) &&
+				!Mode->CanSpectate(Owners[1], Owners[1]->PlayerState));
+			// Allow the trigger release to reach the server before entering its line of fire.
+			Next = Now + .45;
+			break;
+		case 7:
+			if (!ClientState(2)->bDropped || !ClientState(6)->bDropped) { --Step; return false; }
+			Test.TestNotNull(TEXT("Eliminated player watches a teammate"), Cast<APawn>(Owners[1]->GetViewTarget()));
+			Move(2, Point, 180);
+			Next = Now + .6;
+			break;
+		case 8:
+			Test.TestTrue(FString::Printf(TEXT("Living carrier replacement near case %s, pawn %s"),
+				*GS->CaseLocation.ToString(), Owners[2]->GetPawn() ? *Owners[2]->GetPawn()->GetActorLocation().ToString() : TEXT("absent")),
+				View.Players[1].bAlive && GS->CanReach(Owners[2]->GetPawn(), GS->CaseLocation, 180));
+			Key(2, EKeys::F, true);
+			Key(2, EKeys::F, false);
+			break;
+		case 9:
+			if (!Player(2)->bCarrier) { --Step; return false; }
+			Key(2, EKeys::F, true);
+			Start = Now;
+			break;
+		case 10:
+			if (View.Phase == EMatchPhase::Live) { --Step; return false; }
+			Key(2, EKeys::F, false);
+			Test.TestTrue(TEXT("Full remote plant"), View.ActiveSite == ESite::A && Now >= Start + 4.99 && View.RemainingMs > 44000);
+			Move(2, Point - FVector(0, 440, 0), 0);
+			Move(6, Point, 0);
+			Next = Now + .6;
+			break;
+		case 11:
+			Test.TestTrue(TEXT("Replicated plant and synchronized clock"), ClientState(2)->Snapshot().ActiveSite == ESite::A &&
+				ClientState(6)->Snapshot().ActiveSite == ESite::A && FMath::Abs(int32(ClientState(6)->Snapshot().RemainingMs) - int32(View.RemainingMs)) < 1000);
+			Key(6, EKeys::F, true);
+			Start = Now;
+			break;
+		case 12:
+			if (View.Phase == EMatchPhase::Planted) { --Step; return false; }
+			Key(6, EKeys::F, false);
+			Test.TestTrue(TEXT("Remote defender holds seven seconds"), View.Result == ERoundResult::Defused &&
+				View.OrangeScore == 1 && Now >= Start + 6.99);
+			break;
+		default:
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				const auto Local = ClientState(I)->Snapshot();
+				if (Local.Round != 2 || Local.OrangeScore != 1 || !Clients[I]->GetPawn()) { --Step; return false; }
+			}
+			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart"));
+			Move(1, Point, 0);
+			// Leave via absolute client travel so UE tears down the connection
+			// and calls PawnLeavingGame and Logout in its normal order.
+			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
+			Deadline = FPlatformTime::Seconds() + 30.;
+			break;
+		}
+		return Test.HasAnyErrors();
+	}
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyNetwork, "CallOfProMod.SearchDestroy.FiveVsFive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyNetwork::RunTest(const FString& Parameters)
+{
+	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash.Lvl_Crash");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	P.EditorPlaySettings->SetPlayNumberOfClients(10);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17952);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 640;
+	P.EditorPlaySettings->NewWindowHeight = 360;
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	P.AdditionalUrlOptions = TEXT("?ProModMode=SD?ProModRules=1?MaxPlayers=10");
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(SearchDestroyNetwork::FMatch(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+#endif

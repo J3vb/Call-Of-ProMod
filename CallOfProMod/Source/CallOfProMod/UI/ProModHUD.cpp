@@ -1,6 +1,10 @@
 #include "UI/ProModHUD.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
+#include "UI/MatchHudAdapter.h"
+#include "Match/RespawnRules.h"
+
+#include <algorithm>
 
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -14,6 +18,7 @@
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Match/SearchDestroyState.h"
 #include "Misc/PackageName.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
@@ -26,6 +31,10 @@ using ProMod::EFrontPage;
 namespace
 {
 constexpr const TCHAR* PracticeOption = TEXT("ProModPractice");
+constexpr const TCHAR* MatchOption = TEXT("game=/Script/CallOfProMod.SearchDestroyGameMode");
+
+// In a match, the two objective bindings replace Unarmed and Outfit.
+constexpr int32 VisibleBindings = 19;
 }
 
 void AProModHUD::BeginPlay()
@@ -38,10 +47,8 @@ void AProModHUD::BeginPlay()
 	}
 	Preferences.Load();
 	ApplyVolume();
-	if (const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>())
-	{
-		bFieldRange = Gear->IsFieldRange();
-	}
+	const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
+	bFieldRange = !IsFieldMatch() && Gear && Gear->IsFieldRange();
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
 	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
@@ -55,7 +62,7 @@ void AProModHUD::BeginPlay()
 		}
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
-	bEnteredPlay = !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
+	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
 	if (!bEnteredPlay)
 	{
 		SetMenuOpen(true);
@@ -120,6 +127,95 @@ void AProModHUD::PresentMatch(const ProMod::FHudInput& Snapshot, uint32 LocalPla
 	Model = ProMod::BuildHudModel(Snapshot, LocalPlayerId);
 }
 
+void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
+{
+	using namespace ProMod;
+	const auto View = State.Snapshot();
+	auto Roster = MakeHudInput(View);
+	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	const uint32 LocalId = Local ? Local->Slot : 0;
+	const bool bFree = State.Mode == EFieldMode::FreeForAll;
+	const bool bDuel = State.Mode == EFieldMode::Duel;
+	constexpr uint32 Slots = 2 * HudSlotsPerSide;
+	const ASearchDestroyPlayerState* Owners[Slots] = {};
+	int32 Ready = 0;
+	for (const APlayerState* Player : State.PlayerArray)
+	{
+		const auto* MatchPlayer = Cast<ASearchDestroyPlayerState>(Player);
+		if (!IsValid(MatchPlayer) || !MatchPlayer->Slot || MatchPlayer->Slot > Slots) continue;
+		Owners[MatchPlayer->Slot - 1] = MatchPlayer;
+		if (MatchPlayer->bReadyForSpawn) ++Ready;
+	}
+
+	std::array<FHudSlot, Slots> Players{};
+	for (uint32 I = 0; I < Slots; ++I)
+	{
+		auto& Row = Players[I];
+		const auto* Player = Owners[I];
+		if (bDuel && I % HudSlotsPerSide) continue;
+		if (!Player && !State.bPractice) continue;
+		Row = I < HudSlotsPerSide ? Roster.Blue.Slots[I] : Roster.Orange.Slots[I - HudSlotsPerSide];
+		if (!Player)
+		{
+			Row.Name = "TEST SLOT " + TwoDigits(I + 1);
+			continue;
+		}
+		Row.Name = TCHAR_TO_UTF8(*Player->GetPlayerName());
+		Row.Kills = bFree ? int32(View.Kills[I]) : Player->Kills;
+		Row.Deaths = Player->Deaths;
+		if (Player->GetPingInMilliseconds() > 0) Row.Ping = FMath::RoundToInt(Player->GetPingInMilliseconds());
+	}
+
+	// In FFA the existing two columns form a single ranked list. Team
+	// assignments are never displayed or used to resolve friendly markers.
+	if (bFree)
+	{
+		std::sort(Players.begin(), Players.end(), [](const auto& A, const auto& B)
+		{
+			return A.Kills != B.Kills ? A.Kills > B.Kills : A.Id < B.Id;
+		});
+		Roster.Blue.Score = LocalId && LocalId <= Slots ? View.Kills[LocalId - 1] : 0;
+		Roster.Orange.Score = Players.front().Kills.value_or(0);
+	}
+	for (int32 I = 0; I < HudSlotsPerSide; ++I)
+	{
+		Roster.Blue.Slots[I] = Players[I];
+		Roster.Orange.Slots[I] = Players[I + HudSlotsPerSide];
+	}
+	PresentMatch(Roster, LocalId);
+	if (bDuel) Model.Mode = EHudMode::Duel;
+	else if (bFree) Model.Mode = EHudMode::FreeForAll;
+	else if (State.Mode == EFieldMode::TeamDeathmatch) Model.Mode = EHudMode::TeamDeathmatch;
+
+	if (View.Phase == EMatchPhase::Waiting)
+	{
+		Model.Announcement = std::string(Model.Title()) + "    /    " + std::to_string(Ready) +
+			(bFree ? " READY   /   MIN 2" : bDuel || State.bPractice ? " / 2 READY" : " / 10 READY");
+	}
+	else if (View.Phase == EMatchPhase::MatchOver || View.Phase == EMatchPhase::RoundOver)
+	{
+		if (bFree && View.WinnerId && View.WinnerId <= Slots)
+		{
+			const auto* Winner = Owners[View.WinnerId - 1];
+			Model.Objective = HudName(Winner ? TCHAR_TO_UTF8(*Winner->GetPlayerName()) : "", View.WinnerId) + " WINS";
+		}
+		switch (View.Result)
+		{
+		case ERoundResult::Detonation: Model.Announcement = "DETONATED"; break;
+		case ERoundResult::Defused: Model.Announcement = "DEFUSED"; break;
+		case ERoundResult::Timeout: Model.Announcement = "TIME EXPIRED"; break;
+		case ERoundResult::Elimination: Model.Announcement = "ELIMINATION"; break;
+		default: break;
+		}
+	}
+	else if (State.Mode != EFieldMode::SearchDestroy)
+	{
+		const auto Limit = bDuel ? FRespawnRules::DuelLimit : bFree ? FRespawnRules::FreeForAllLimit : FRespawnRules::TeamLimit;
+		Model.Objective = View.RemainingMs ? "FIRST TO " + std::to_string(Limit) : "SUDDEN DEATH";
+	}
+	NextRosterUpdate = FPlatformTime::Seconds() + .1;
+}
+
 void AProModHUD::RefreshPractice()
 {
 	// Practice has no team service. Use roster order only, never infer match stats.
@@ -160,7 +256,7 @@ void AProModHUD::RefreshPractice()
 		}
 	}
 	Model = ProMod::BuildHudModel(Roster, LocalId);
-	NextPracticeUpdate = FPlatformTime::Seconds() + 0.5;
+	NextRosterUpdate = FPlatformTime::Seconds() + 0.5;
 }
 
 UProModLanServers* AProModHUD::Servers() const
@@ -170,10 +266,21 @@ UProModLanServers* AProModHUD::Servers() const
 
 void AProModHUD::Equip(int32 WeaponIndex)
 {
+	if (IsFieldMatch()) return;
 	if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
 	{
 		Gear->Equip(WeaponIndex);
 	}
+}
+
+bool AProModHUD::IsFieldMatch() const
+{
+	return GetWorld()->GetGameState<ASearchDestroyGameState>() != nullptr;
+}
+
+int32 AProModHUD::BindingIndex(int32 Row) const
+{
+	return IsFieldMatch() && (Row == 15 || Row == 16) ? Row + 4 : Row;
 }
 
 void AProModHUD::SavePreferences()
@@ -187,15 +294,16 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1);
+	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1) - (IsFieldMatch() ? 1 : 0);
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
+	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
 		if (GetNetMode() != NM_Standalone) return 2;
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout:
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
-	case EFrontPage::Controls: return Preferences.Desktop.Count() + 2;
+	case EFrontPage::Controls: return VisibleBindings + 2;
 	case EFrontPage::Mouse: return 5;
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
@@ -231,7 +339,12 @@ void AProModHUD::Back()
 	else if (Page == EFrontPage::ResetBindings)
 	{
 		Page = EFrontPage::Controls;
-		Selection = Preferences.Desktop.Count();
+		Selection = ItemCount() - 2;
+	}
+	else if (Page == EFrontPage::SearchDestroy && bHostFromBrowser)
+	{
+		Page = EFrontPage::Servers;
+		Selection = 1;
 	}
 	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video)
 	{
@@ -260,6 +373,22 @@ bool AProModHUD::CanChooseLevel() const
 	return GetNetMode() == NM_Standalone && GetGameInstance()->GetNumLocalPlayers() == 1;
 }
 
+void AProModHUD::OpenLevelMenu(EFrontPage Menu)
+{
+	bHostFromBrowser = Page == EFrontPage::Servers;
+	if (!bHostFromBrowser) HomeSelection = Selection;
+	Page = Menu;
+	Selection = Menu == EFrontPage::SearchDestroy ? 0 : FMath::Max(0, CurrentLevel);
+	if (LevelPreviews.IsEmpty() && FApp::CanEverRender())
+	{
+		const FString Root = FPaths::ProjectDir() / TEXT("Resources/FrontEnd");
+		for (const auto& Level : ProMod::PracticeLevels)
+		{
+			LevelPreviews.Add(FImageUtils::ImportFileAsTexture2D(Root / Level.Preview));
+		}
+	}
+}
+
 void AProModHUD::ActivateLevel()
 {
 	if (!CanChooseLevel() || Selection == BackItem())
@@ -267,7 +396,8 @@ void AProModHUD::ActivateLevel()
 		Back();
 		return;
 	}
-	if (Selection == CurrentLevel)
+	const bool bSearch = Page == EFrontPage::SearchDestroy;
+	if (!bSearch && !IsFieldMatch() && Selection == CurrentLevel)
 	{
 		SetMenuOpen(false);
 		return;
@@ -277,13 +407,45 @@ void AProModHUD::ActivateLevel()
 		SetNotice(TEXT("Wait for the LAN operation to finish."));
 		return;
 	}
-	const TCHAR* Package = ProMod::PracticeLevels[Selection].Package;
+	const int32 Level = bSearch ? ProMod::MatchDestinations[Selection].Level : Selection;
+	const TCHAR* Package = ProMod::PracticeLevels[Level].Package;
 	if (!FPackageName::DoesPackageExist(Package))
 	{
 		SetNotice(TEXT("This map is missing from this installation."));
 		return;
 	}
-	UGameplayStatics::OpenLevel(this, FName(Package), true, PracticeOption);
+	if (bSearch && ProMod::MatchDestinations[Selection].HostMode)
+	{
+		HostMatch(Selection);
+		return;
+	}
+	const FString Options = bSearch ? FString(MatchOption) + TEXT("?ProModMode=SD?Practice=1") : FString(PracticeOption);
+	UGameplayStatics::OpenLevel(this, FName(Package), true, Options);
+}
+
+void AProModHUD::HostMatch(int32 Route)
+{
+	// Use the map-aware LAN browser when available and support direct
+	// connect on branches that still host the default map only.
+	const auto& Match = ProMod::MatchDestinations[Route];
+	const bool bDuel = Match.Level == 2;
+	const auto Host = [&](auto* Browser)
+	{
+		const FString Mode = Match.HostMode;
+		if constexpr (requires(const FString& Map) { Browser->Host(Map, Mode, bProModHost); })
+		{
+			if (Browser)
+			{
+				const FString Map = bDuel ? TEXT("Wawa") : TEXT("Crash");
+				Browser->Host(Map, Mode, bProModHost);
+				return;
+			}
+		}
+		const FString Options = FString::Printf(TEXT("%s?listen?LAN?ProModMode=%s?MaxPlayers=%d?ProModRules=%d"),
+			MatchOption, *Mode, bDuel ? 2 : 10, bProModHost ? 1 : 0);
+		UGameplayStatics::OpenLevel(this, FName(ProMod::PracticeLevels[Match.Level].Package), true, Options);
+	};
+	Host(Servers());
 }
 
 void AProModHUD::ActivateServer()
@@ -305,7 +467,7 @@ void AProModHUD::ActivateServer()
 	}
 	else if (Selection == 1)
 	{
-		Browser->Host();
+		OpenLevelMenu(EFrontPage::SearchDestroy);
 	}
 	else if (Selection == 2)
 	{
@@ -342,7 +504,7 @@ void AProModHUD::EditInput(FKey Key)
 			Preferences.Callsign = Draft;
 			SavePreferences();
 			GetOwningPlayerController()->SetName(Draft);
-			NextPracticeUpdate = 0;
+			NextRosterUpdate = 0;
 		}
 		else
 		{
@@ -412,23 +574,17 @@ void AProModHUD::Activate(int32 Direction)
 			SetMenuOpen(false);
 			return;
 		}
-		HomeSelection = Selection;
-		Page = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
-		Selection = 0;
-		if (Page == EFrontPage::Levels)
+		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel(), IsFieldMatch()).Page;
+		if (Destination == EFrontPage::Levels)
 		{
-			Selection = FMath::Max(0, CurrentLevel);
-			if (LevelPreviews.IsEmpty() && FApp::CanEverRender())
-			{
-				const FString Root = FPaths::ProjectDir() / TEXT("Resources/FrontEnd");
-				for (const auto& Level : ProMod::PracticeLevels)
-				{
-					LevelPreviews.Add(FImageUtils::ImportFileAsTexture2D(Root / Level.Preview));
-				}
-			}
+			OpenLevelMenu(Destination);
+			return;
 		}
+		HomeSelection = Selection;
+		Page = Destination;
+		Selection = 0;
 	}
-	else if (Page == EFrontPage::Levels)
+	else if (Page == EFrontPage::Levels || Page == EFrontPage::SearchDestroy)
 	{
 		ActivateLevel();
 	}
@@ -497,9 +653,9 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		(Page == EFrontPage::Play ? Key == EKeys::M : !bNavigation && Key == Preferences.Desktop.Key(18));
 	if (Page == EFrontPage::Play)
 	{
+		if (bPress) bGamepad = Key.IsGamepadKey();
 		if (bPress && bMenuKey && GetGameInstance()->GetNumLocalPlayers() == 1)
 		{
-			bGamepad = Key.IsGamepadKey();
 			SetMenuOpen(true);
 			return true;
 		}
@@ -508,11 +664,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			if (bPress || Input.Event == IE_Released)
 			{
 				(Key == EKeys::Tab ? bTab : bView) = bPress;
-				NextPracticeUpdate = 0;
+				NextRosterUpdate = 0;
 			}
 			return true;
 		}
-		if (bPress)
+		if (bPress && !IsFieldMatch())
 		{
 			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { RangePrimary = 0; Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
 			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { RangePrimary = 1; Equip(bFieldRange ? 1 : 2); return true; }
@@ -530,12 +686,22 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		EditInput(Key);
 		return true;
 	}
-	if (Key == EKeys::LeftMouseButton)
+	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem() : INDEX_NONE;
+	const bool bRight = Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right;
+	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode &&
+		(Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
-		const int32 Item = PointerItem();
-		if (Item != INDEX_NONE)
+		bProModHost = !bProModHost;
+	}
+	else if (Page == EFrontPage::Home && CanChooseLevel() && (bRight || Click == ProMod::MatchShortcut))
+	{
+		OpenLevelMenu(EFrontPage::SearchDestroy);
+	}
+	else if (Key == EKeys::LeftMouseButton)
+	{
+		if (Click >= 0)
 		{
-			Selection = Item;
+			Selection = Click;
 			Activate();
 		}
 	}

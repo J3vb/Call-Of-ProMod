@@ -11,7 +11,7 @@ struct FHomeItem
 };
 
 inline constexpr FHomeItem HomeItems[] = {
-	{ EFrontPage::Play, "PLAY" },
+	{ EFrontPage::Play, "PLAY SOLO" },
 	{ EFrontPage::Levels, "SELECT MAP" },
 	{ EFrontPage::Servers, "SERVER BROWSER" },
 	{ EFrontPage::Loadout, "LOADOUT" },
@@ -20,11 +20,17 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Quit, "QUIT GAME" }
 };
 
-// Keep drawing and activation in sync when the solo-only row is hidden.
-inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
+// Hide map travel on a server and practice loadouts in a match.
+inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bMatch)
 {
-	return HomeItems[Index + (!bSolo && Index > 0 ? 1 : 0)];
+	if (!bSolo && Index > 0) ++Index;
+	if (bMatch && Index >= 3) ++Index;
+	return HomeItems[Index];
 }
+
+// Separate horizontal shortcut. Vertical navigation stays in the original menu.
+inline constexpr int32 MatchShortcut = -2;
+inline constexpr int32 RulesShortcut = -3;
 
 struct FPracticeLevel
 {
@@ -42,4 +48,21 @@ inline constexpr FPracticeLevel PracticeLevels[] = {
 	{ TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), TEXT("Wawa.png"), "WAWA", "Fire the Kestrel and Alder at fixed targets." }
 };
 inline constexpr int32 PracticeLevelCount = UE_ARRAY_COUNT(PracticeLevels);
+
+struct FMatchDestination
+{
+	int32 Level;
+	const char* Mode;
+	const char* Description;
+	const TCHAR* HostMode = nullptr;
+};
+
+inline constexpr FMatchDestination MatchDestinations[] = {
+	{1, "SEARCH & DESTROY", "5v5   /   One life per round. First to seven.", TEXT("SD")},
+	{1, "TEAM DEATHMATCH", "5v5   /   First team to 50 kills.", TEXT("TDM")},
+	{1, "DEATHMATCH", "Free for all   /   First player to 20 kills.", TEXT("DM")},
+	{2, "DEATHMATCH", "1v1   /   First to 10 kills.", TEXT("DM")},
+	{0, "S&D   /   SOLO DRILL", "Plant as the attacker, then switch to defense."},
+	{1, "S&D   /   SOLO DRILL", "Plant as the attacker, then switch to defense."}
+};
 }

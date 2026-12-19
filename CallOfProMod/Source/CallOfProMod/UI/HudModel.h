@@ -13,6 +13,7 @@ inline constexpr int HudSlotsPerSide = 5;
 enum class EHudSide { Unassigned, Blue, Orange };
 enum class EHudPhase { Waiting, Live, Planted, RoundOver, MatchOver };
 enum class EHudSite { Inactive, A, B };
+enum class EHudMode { SearchDestroy, TeamDeathmatch, Duel, FreeForAll };
 
 struct FHudSlot
 {
@@ -106,6 +107,25 @@ struct FHudModel
 	EHudSide LocalTeam = EHudSide::Unassigned;
 	bool bUrgent = false;
 	bool bPractice = false;
+	EHudMode Mode = EHudMode::SearchDestroy;
+	std::string Announcement;
+
+	const char* Title() const
+	{
+		if (bPractice) return "PRACTICE";
+		if (Mode == EHudMode::TeamDeathmatch) return "TEAM DEATHMATCH";
+		if (Mode == EHudMode::Duel) return "DEATHMATCH  /  1v1";
+		if (Mode == EHudMode::FreeForAll) return "DEATHMATCH  /  FFA";
+		return "SEARCH & DESTROY";
+	}
+
+	std::string Caption() const
+	{
+		if (Mode == EHudMode::TeamDeathmatch) return "TDM";
+		if (Mode == EHudMode::Duel) return "DUEL";
+		if (Mode == EHudMode::FreeForAll) return "FFA";
+		return "ROUND " + Round;
+	}
 };
 
 // Names share a single line with numeric columns. Keep at most 20 complete

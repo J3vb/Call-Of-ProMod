@@ -29,6 +29,17 @@ REQUIRED_TESTS = {
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.SearchDestroy.Damage",
+    "CallOfProMod.SearchDestroy.CrashFFAPIE",
+    "CallOfProMod.SearchDestroy.CrashTDMPIE",
+    "CallOfProMod.SearchDestroy.Drill",
+    "CallOfProMod.SearchDestroy.DrillCrash",
+    "CallOfProMod.SearchDestroy.DuelPIE",
+    "CallOfProMod.SearchDestroy.FiveVsFive",
+    "CallOfProMod.SearchDestroy.FreeForAll",
+    "CallOfProMod.SearchDestroy.RespawnResults",
+    "CallOfProMod.SearchDestroy.RespawnSlots",
+    "CallOfProMod.SearchDestroy.Weapons",
 }
 
 

@@ -1,50 +1,62 @@
-# Search & Destroy match rules
+# Competitive matches
 
-[MatchRules.h](../../CallOfProMod/Source/CallOfProMod/Match/MatchRules.h) exposes one portable C++17 rules object per match. The server owns it. Presentation code can read a copy of [MatchSnapshot.h](../../CallOfProMod/Source/CallOfProMod/Match/MatchSnapshot.h). These files add no Unreal dependencies or startup hooks. The template game mode still runs until a separate integration wires up the server and presentation.
+## Play
 
-## Play a round
+From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select a host row with Up and Down. Switch the **ProMod** rules profile with Left or Right or click its toggle. Press Enter to host. Other players use **Server Browser** and the host's address and port (normally UDP 7777). Use compatible local builds on a trusted LAN. **Play Solo** still starts the regular practice range.
 
-The server assigns ten distinct nonzero player IDs to Blue and Orange, five each. The roster locks when round 1 starts. Blue attacks in rounds 1–6. Orange attacks from round 7 through the possible 6–6 decider. Scores follow the teams across the swap. First to seven wins.
+| Map | Mode | Players | Win condition |
+| --- | --- | --- | --- |
+| Crash | Search & Destroy | 5 vs 5 | First to seven rounds |
+| Crash | Team Deathmatch | 5 vs 5 | First team to 50 kills |
+| Crash | Deathmatch | 2 to 10 | First individual to 20 kills |
+| Wawa | Deathmatch | 1 vs 1 | First individual to 10 kills |
 
-```cpp
-#include "Match/MatchRules.h"
+The two team games wait for ten ready players. Wawa waits for both and resets the duel if a player leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Team modes block friendly damage. Scores stay on the final board until the host leaves.
 
-ProMod::FMatchRules Rules;
-for (unsigned Id = 1; Id <= 10; ++Id)
-{
-    Rules.AddPlayer(Id, Id <= 5 ? ProMod::ETeam::Blue : ProMod::ETeam::Orange);
-}
-Rules.StartRound(1, 0);
-Rules.Plant(1, 1, ProMod::ESite::B, 500);
-Rules.Eliminate(1, 1, 1200);
-const auto View = Rules.Snapshot(); // B remains active with 39,300 ms left.
-Rules.Defuse(1, 6, ProMod::ESite::B, 1700); // Orange scores.
-Rules.StartRound(2, 6000); // Only the next round restores eliminated players.
+ProMod defaults to off. In standard play use **1** for Kestrel and **2** for the iron-sight Alder. In ProMod, confirm **Assault** before joining the action. The standalone picker accepts **1** or D-pad Up. Only the server assigns a fixed Kestrel and outfit. Spec Ops and Demolitions await original weapons. Sniper awaits a scoped rifle. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
+
+| Input | Action |
+| --- | --- |
+| Left and right mouse | Fire and aim |
+| R | Reload |
+| F or gamepad X | Pick up, hold to plant or hold to defuse |
+| G or gamepad Y | Drop the case |
+| Tab | Hold the scoreboard |
+| M | Open the menu and cancel held inputs |
+
+Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. Static site bearings help with navigation. The dropped case label needs a clear line of sight.
+
+## Search & Destroy
+
+Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn ends swap while team scores stay put. Each player gets one life per round. The first active attacking slot carries the case. Reach A or B and hold Use for five continuous seconds. The live clock is 105 seconds. A completed plant starts a fresh 45 seconds. Defenders must hold Use for seven seconds at the armed site. Deadline ties favor expiry. Letting go, opening the menu, moving out of reach, losing sight or dying cancels progress. A new press starts from zero.
+
+Death or departure drops a carried case to the ground. A living attacker can pick it up. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once all required seats are filled. A replacement cannot revive an eliminated seat mid-round. The branch assigns seats per connection and provides no persistent player identity across reconnects.
+
+**Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. Crash A is near the wreck approach, B near the garden. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
+
+## Authority and integration
+
+The host URL selects `/Script/CallOfProMod.SearchDestroyGameMode`. The match uses the existing first-person Blueprint pawn, controller and HUD. The normal map defaults remain intact. Example host options:
+
+```text
+/Game/ProMod/Maps/Crash/Lvl_Crash?game=/Script/CallOfProMod.SearchDestroyGameMode?listen?LAN?ProModMode=SD?MaxPlayers=10?ProModRules=1
+/Game/ProMod/Maps/Crash/Lvl_Crash?game=/Script/CallOfProMod.SearchDestroyGameMode?listen?LAN?ProModMode=TDM?MaxPlayers=10?ProModRules=0
+/Game/ProMod/Maps/Wawa/Lvl_Wawa?game=/Script/CallOfProMod.SearchDestroyGameMode?listen?LAN?ProModMode=DM?MaxPlayers=2?ProModRules=0
+/Game/FirstPerson/Lvl_FirstPerson?game=/Script/CallOfProMod.SearchDestroyGameMode?ProModMode=SD?Practice=1
 ```
 
-All commands return a boolean indicating acceptance. The last argument of each timed command is **absolute, monotonic server time in milliseconds**. Call `AdvanceTo(NowMs)` on ticks or scheduled deadlines even when no actions arrive. Sending the same timestamp twice costs no extra time. An action for the current round processes the clock before validation, so a failed action can still settle an expired round. Read the resulting state even on rejection.
+- [GameMode](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp) resolves controller ownership, stable slots 1–5 and 6–10, movement, sight and time. Only explicit practice enables incomplete team masks. Interaction radii are 220 cm for planting and 180 cm for pickup and defusing, with a 160 cm vertical limit.
+- [MatchRules](../../CallOfProMod/Source/CallOfProMod/Match/MatchRules.h) and [RespawnRules](../../CallOfProMod/Source/CallOfProMod/Match/RespawnRules.h) consume monotonic whole server milliseconds. Only a valid repeated hold at the same site can complete. GameState replicates a public round, alive mask and synchronized deadline. Carrier and hold details go to the owner. Clients cannot submit deadlines, hit points or scores.
+- [Combat](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyCombat.cpp) validates the equipped magazine, cooldown, reload, sprint, round and team. The server traces cover from its own view with the latest control rotation and intersects approximate Field pose volumes. There is no rewind. [Damage](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyDamage.h) prefers the shared Field tuning when present. Its fallback applies the player multiplier once. Health starts at 100 and recovers after five seconds, in ten-point steps every 50 ms for HP at or below 55. Keep one health owner when integrating the separate Field health and reaction component.
+- [Case presentation](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyState.cpp) uses an engine cube. Replace the placeholder at `UpdateCasePresentation` with the local cosmetic `AObjectiveCase` from `Objective/ObjectiveCase.h`. Use the ground pivot at `CaseLocation`, or the nearby site during a local plant. Feed `SetPresentation(Progress, bDefusing, bArmed)` and `SetRemainingSeconds` from the local presentation tick. Only the interacting owner sees moving hands. Keep all validation in GameMode.
+- The host menu uses `UProModLanServers::Host(Map, Mode, bProMod)` if available. The branch fallback opens a fixed listen URL and accepts direct connections. Advertising and build compatibility belong to the separate Servers integration.
+- When `UI/Loadouts.h` is present the dedicated picker replaces the minimal one. Call `RequestClass(Id)` on the local match PlayerState and await `SelectedClass` or `bClassRejected`. In standard games call `RequestLoadout(Weapon, Outfit)` after slot assignment and on changes. Each ID must be 0 or 1. The server reads these values only on spawn. Rebuild after combining optional headers.
 
-| Phase | Server behavior |
-| --- | --- |
-| Waiting | Accept team assignments until both sides are full. Start explicitly with round 1. |
-| Live | Attackers have 90 seconds to plant at A or B. Losing the last player loses the round. Timeout awards defense. |
-| Planted | Replace the live clock with 40 seconds. A living defender can defuse at the active site. Attackers win on expiry or the loss of all defenders. An attacker wipe leaves the timer running. |
-| RoundOver | Keep the winner, result and final player statuses. Clear the active site and clock. The server schedules the next numbered round. |
-| MatchOver | Final score and winner are immutable. Construct a fresh instance for a new match. |
+## Verify
 
-Deadline ties favor expiry. Other same-millisecond actions use server dispatch order. A round ends once, even when notifications are duplicated. The expected round number rejects delayed actions from earlier rounds. Plant and defuse represent completed, validated interactions. No spatial checks, interaction durations or equipment rules are simulated here.
+Run `python tools/check.py` and `python tools/unreal.py` from the repository root with this project's editor closed. For the rendered drills use a rendering UE 5.9 editor with `-RenderOffscreen -SearchScreens` and `"-ExecCmds=t.MaxFPS 60,Automation RunTests CallOfProMod.SearchDestroy.Drill;Quit"`. Images go to `CallOfProMod/Saved/SearchDestroy/`. The drill tests use real menu and interaction key events, with server teleports between checkpoints. They do not measure navigation time.
 
-## Connect to Unreal 5.9
-
-1. In a future competitive `AGameModeBase` subclass, own a private `ProMod::FMatchRules` instance on the authority, called serially on the game thread. Map authenticated players to stable match IDs and choose teams on the server. Start only with ten present players. Use one server clock origin for the match and convert to whole milliseconds once per dispatch. Schedule a wakeup for the current deadline and reschedule after an accepted plant.
-2. Use the owning connection for objective requests. Resolve the ID from its authenticated player state. Rate-limit and validate session, round, request sequence, site overlap and any hold duration on the server. Pass the original round token through to the rules. Clients never supply authoritative time, eliminations, roster or scores. Reject duplicate sequence numbers, including retries of previously invalid requests. Only server gameplay events may call `Eliminate`.
-3. Block automatic pawn respawns until the next successful `StartRound`. On disconnect during play, eliminate the player's current slot and reserve it. A returning owner spectates until the next round. Wait for the full roster before restarting. A permanent departure requires a host policy such as match cancellation.
-4. Copy the snapshot into a replicated `USTRUCT` on `AGameStateBase`. The portable struct itself has no Unreal reflection. Publish a coherent update on transitions and deaths with a match ID, increasing revision and deadline expressed in synchronized server time. Deliver the latest snapshot on join, and ignore stale revisions. Use `OnRep` for remote viewers and the same presentation function on the listen server. Derive a display countdown from synchronized time, clamped to zero. Clients never decide that expiry awarded a point.
-5. On a Windows UE 5.9 host, test a server with two connected clients and eight server-controlled test slots. Confirm owner, remote viewer and server agree after planting, disconnecting, defusing, swapping sides and closing a match. Repeat under latency and packet loss. Verify that late requests, retries and reconnects neither award twice nor restore an eliminated player. This is a manual integration check once the bridge exists.
-
-## Run the portable tests
-
-On Linux, `python tools/check.py` discovers `tools/test_match_rules.py` and runs the C++17 suite on the hosted runner. To run it directly from the repository root with GCC or Clang, use the following command. The output goes to a new temporary directory.
+`CallOfProMod.SearchDestroy.FiveVsFive` uses a dedicated PIE server and ten clients on Crash. It plays through a scoring round and disconnects the carrier in round two. Add `-SearchLatency` to simulate 40 ms and 2% packet loss each way after connecting. `CrashTDMPIE` checks all 25 opposing spawn sight lines and ten clients. `CrashFFAPIE` uses three players. `DuelPIE` checks a dedicated server and two clients on Wawa. The other cases check damage, weapon timing, score limits and respawns. The portable suite covers interrupted holds, exact deadline boundaries and all 3,432 paths to seven wins.
 
 ```sh
 out="$(mktemp -d)/match-tests"
@@ -53,5 +65,3 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
     "$module/Match/MatchRules.cpp" docs/match/MatchRulesTests.cpp -o "$out" &&
 "$out"
 ```
-
-The standalone test entry point lives outside the Unreal module. It checks team capacity, eligibility, stale and duplicate events, deadline boundaries, both team wipes before and after a plant, and every one of the 3,432 first-to-seven win sequences. It exits nonzero on the first failure, including in release mode.

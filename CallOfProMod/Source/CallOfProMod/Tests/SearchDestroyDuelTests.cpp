@@ -1,0 +1,187 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+
+namespace SearchDestroyDuel
+{
+bool AtStart(APawn* Pawn, FName Tag)
+{
+	if (!Pawn || !Pawn->HasActorBegunPlay()) return false;
+	for (TActorIterator<APlayerStart> It(Pawn->GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == Tag)
+		{
+			return FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()) < 30.;
+		}
+	}
+	return false;
+}
+
+// GameState and the two PlayerStates replicate independently. Wait for all three.
+bool Agrees(UWorld* World, int32 Score, bool bAlive)
+{
+	auto* GS = World->GetGameState<ASearchDestroyGameState>();
+	if (!GS || GS->Mode != EFieldMode::Duel || GS->bPractice || GS->PlayerArray.Num() != 2) return false;
+	const auto View = GS->Snapshot();
+	if (View.Phase != ProMod::EMatchPhase::Live || View.BlueScore != uint32(Score) ||
+		View.OrangeScore || View.ActiveSite != ProMod::ESite::Inactive || GS->bDropped) return false;
+	for (const auto& Player : View.Players)
+	{
+		if (Player.bAlive != (Player.Id == 1 || (Player.Id == 6 && bAlive))) return false;
+	}
+	bool bBlue = false, bOrange = false;
+	for (const APlayerState* Player : GS->PlayerArray)
+	{
+		const auto* PS = Cast<ASearchDestroyPlayerState>(Player);
+		if (!PS || PS->bCarrier || PS->bHolding) return false;
+		if (PS->Slot == 1 && PS->Kills == Score && PS->Deaths == 0) bBlue = true;
+		if (PS->Slot == 6 && PS->Kills == 0 && PS->Deaths == Score) bOrange = true;
+	}
+	return bBlue && bOrange;
+}
+
+class FSession final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	const double Deadline = FPlatformTime::Seconds() + 90.;
+	int32 Step = 0;
+	uint64 DownAt = 0;
+	bool bSeenDown[2] = {};
+
+public:
+	explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+
+	virtual bool Update() override
+	{
+		if (FPlatformTime::Seconds() > Deadline)
+		{
+			Test.AddError(FString::Printf(TEXT("Wawa duel timed out at step %d"), Step));
+			return true;
+		}
+		UWorld* Server = nullptr;
+		UWorld* Clients[2] = {};
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			auto* World = Context.World();
+			if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay() ||
+				!World->GetMapName().EndsWith(TEXT("Lvl_Wawa"))) continue;
+			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+			if (World->GetNetMode() != NM_Client) continue;
+			auto* PC = World->GetFirstPlayerController();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PC->IsLocalPlayerController() && (PS->Slot == 1 || PS->Slot == 6))
+			{
+				Clients[PS->Slot == 1 ? 0 : 1] = World;
+			}
+		}
+		if (!Server || !Clients[0] || !Clients[1]) return false;
+		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
+		if (!Test.TestNotNull(TEXT("Authoritative duel mode"), Mode)) return true;
+		APawn* Killer = nullptr;
+		APawn* Victim = nullptr;
+		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+		{
+			auto* PC = It->Get();
+			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->Slot == 1) Killer = PC->GetPawn();
+			if (PS && PS->Slot == 6) Victim = PC->GetPawn();
+		}
+		const uint64 Now = uint64(Server->GetTimeSeconds() * 1000.);
+		if (Step == 0)
+		{
+			if (!Killer || !Victim || !Agrees(Server, 0, true)) return false;
+			for (auto* Client : Clients)
+			{
+				if (!Agrees(Client, 0, true) || !Client->GetFirstPlayerController()->GetPawn()) return false;
+			}
+			Test.TestTrue(TEXT("Wawa spawns at opposing starts"), AtStart(Killer, TEXT("Yard1")) && AtStart(Victim, TEXT("Yard2")));
+			Test.TestTrue(TEXT("Opponents can fight"), Mode->CanDamage(Killer, Victim));
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyWawaSpawns), false, Killer);
+			Query.AddIgnoredActor(Victim);
+			const bool bCover = Server->LineTraceTestByChannel(Killer->GetPawnViewLocation(),
+				Victim->GetPawnViewLocation(), ECC_Visibility, Query);
+			Test.TestTrue(TEXT("Wawa spawn line has cover"), bCover);
+			DownAt = Now;
+			Mode->Eliminate(Victim, Killer);
+			Test.TestTrue(TEXT("Single kill leaves only slot one alive"), Agrees(Server, 1, false));
+			++Step;
+			return Test.HasAnyErrors();
+		}
+		if (Step == 1)
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				bSeenDown[I] |= Agrees(Clients[I], 1, false);
+			}
+			if (!Victim) return false;
+			Test.TestTrue(TEXT("No early respawn"), Now - DownAt >= 3000);
+			Test.TestTrue(TEXT("Respawn within a second of deadline"), Now - DownAt < 4000);
+			Test.TestTrue(TEXT("Both clients received death and score"), bSeenDown[0] && bSeenDown[1]);
+			Test.TestTrue(TEXT("Server restores slot six at its start"), AtStart(Victim, TEXT("Yard2")) && Agrees(Server, 1, true));
+			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));
+			++Step;
+			return Test.HasAnyErrors();
+		}
+		if (Step == 3)
+		{
+			const auto View = Server->GetGameState<ASearchDestroyGameState>()->Snapshot();
+			if (!Victim)
+			{
+				Test.TestFalse(TEXT("Unexpected pawn loss spends a life"), View.Players[5].bAlive);
+				return Test.HasAnyErrors();
+			}
+			Test.TestTrue(TEXT("Unexpected pawn loss still requires the full respawn delay"),
+				Now - DownAt >= 3000 && View.BlueScore == 1 && View.OrangeScore == 0);
+			return true;
+		}
+		for (auto* Client : Clients)
+		{
+			if (!Agrees(Client, 1, true) || !Client->GetFirstPlayerController()->GetPawn()) return false;
+		}
+		Test.AddInfo(TEXT("Dedicated server and both Wawa clients agree on 1-0 after respawn"));
+		DownAt = Now;
+		Victim->Destroy();
+		++Step;
+		return false;
+	}
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyDuelTest, "CallOfProMod.SearchDestroy.DuelPIE",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyDuelTest::RunTest(const FString& Parameters)
+{
+	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa.Lvl_Wawa");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	P.EditorPlaySettings->SetPlayNumberOfClients(2);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17953);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 640;
+	P.EditorPlaySettings->NewWindowHeight = 360;
+	P.AdditionalUrlOptions = TEXT("?ProModMode=DM?MaxPlayers=2");
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(SearchDestroyDuel::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif
