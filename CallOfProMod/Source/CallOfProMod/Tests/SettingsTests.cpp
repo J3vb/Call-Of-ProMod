@@ -282,7 +282,7 @@ namespace SettingsTests
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down, 3);
 				Tap(EKeys::Enter);
-				Tap(EKeys::Up, 3);
+				Tap(EKeys::Up, 5);
 				Check(EPage::Controls, 18);
 				Tap(EKeys::Enter);
 				Tap(EKeys::P);

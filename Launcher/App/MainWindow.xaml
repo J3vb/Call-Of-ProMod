@@ -93,6 +93,42 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="LogChoice" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#F6F3EB"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Row" Background="Transparent" BorderThickness="1" Padding="12,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="Box" Width="17" Height="17" Margin="0,0,12,0"
+                                        BorderBrush="#9FB3BF" BorderThickness="1">
+                                    <Path x:Name="Tick" Data="M0,5 L4,9 L11,1" Stroke="#08121D"
+                                          StrokeThickness="2" Visibility="Hidden"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Amber}"/>
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Amber}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#22FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Row" Property="BorderBrush" Value="#F6F3EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -272,8 +308,12 @@
 
                 <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="0,76,0,0" Background="#B0060D14"
                       KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
-                    <Border Padding="32,26,32,32" Width="416" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            Background="#FC0B151D" BorderThickness="1" BorderBrush="{StaticResource Line}" Margin="74,0,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="490"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Border Padding="32,26,32,32" VerticalAlignment="Top"
+                            Background="#FC0B151D" BorderThickness="1" BorderBrush="{StaticResource Line}" Margin="74,78,0,0">
                         <StackPanel>
                             <Grid>
                                 <TextBlock x:Name="SettingsTitle" FontSize="26" FontWeight="SemiBold" FontFamily="Bahnschrift"
@@ -292,6 +332,52 @@
                                     Content="Check for updates"/>
                             <Button x:Name="RollbackButton" Click="RollbackClick" Style="{StaticResource SettingAction}"
                                     Content="Restore previous" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Padding="32,26,32,26" VerticalAlignment="Top" Margin="24,78,74,0"
+                            Background="#FC0B151D" BorderThickness="1" BorderBrush="{StaticResource Line}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock x:Name="SupportTitle" FontSize="26" FontWeight="SemiBold" FontFamily="Bahnschrift"
+                                           Text="Support logs" VerticalAlignment="Center"/>
+                                <Button x:Name="OpenLogsButton" Click="OpenLogsClick" Style="{StaticResource FooterAction}"
+                                        HorizontalAlignment="Right" Content="Open folder" Tag="M0,0 H7 L9,3 H18 V14 H0 Z"/>
+                            </Grid>
+                            <TextBlock x:Name="SupportHint" TextWrapping="Wrap" Foreground="#C5D1D8" LineHeight="21"
+                                       Margin="0,12,0,18"
+                                       Text="Only validated events from the daily logs you select go into a local ZIP in Diagnostics. Nothing is sent."/>
+                            <Border Height="192" BorderThickness="1" BorderBrush="{StaticResource Line}" Background="#070F14">
+                                <Grid>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  Focusable="False" Padding="4">
+                                        <ItemsControl x:Name="LogsList" AutomationProperties.LabeledBy="{Binding ElementName=SupportTitle}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Label}" AutomationProperties.Name="{Binding Label}"
+                                                              IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, FallbackValue=False}"
+                                                              Click="SelectionClick" Style="{StaticResource LogChoice}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="NoLogsText" Text="No support logs yet." Foreground="#B8C6CC"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasItems, ElementName=LogsList}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </Border>
+                            <Button x:Name="ExportButton" Click="ExportClick" IsEnabled="False"
+                                    Content="Export selected" Style="{StaticResource SettingAction}" Foreground="{StaticResource Amber}"/>
+                            <TextBlock x:Name="ExportStatus" TextWrapping="Wrap" Margin="0,12,0,0" MinHeight="42"
+                                       LineHeight="21" Foreground="#D0DBE4" AutomationProperties.LiveSetting="Polite"/>
                         </StackPanel>
                     </Border>
                 </Grid>
