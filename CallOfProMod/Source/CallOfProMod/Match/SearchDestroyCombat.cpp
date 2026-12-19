@@ -9,6 +9,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldShot.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -210,7 +212,6 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	else if (Input == ESearchDestroyGunInput::Reload) Rifle.StartReload(Pose, Now);
 	if (bTriggerHeld && Rifle.TryShot(Pose, Now))
 	{
-		MulticastShot();
 		TraceShot(Shooter, *Mode);
 	}
 	if (!GetAmmo() || !Pose.Spec().bAutomatic || IsReloading()) bTriggerHeld = false;
@@ -220,25 +221,33 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 {
 	// Never accept a client origin, hit, damage, timestamp or direction. Use the
 	// server's movement pose, collision-limited lean and latest control rotation.
-	const FVector Eye = Shooter.GetPawnViewLocation();
 	const FVector Direction = Shooter.GetControlRotation().Vector();
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyShot), false, &Shooter);
-	if (Eye.ContainsNaN() || Direction.ContainsNaN() ||
-		GetWorld()->LineTraceTestByChannel(Shooter.GetActorLocation(), Eye, ECC_Visibility, Query)) return;
-
-	// The first blocking capsule, teammate or piece of cover stops the shot.
-	FHitResult Hit;
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, Query)) return;
+	const auto Shot = FieldShot::Resolve(Shooter, Direction);
+	// Only the public, first scenery contact travels with the cosmetic shot.
+	// Never serialize the hidden victim or the remainder of the server ray.
+	FHitResult Scenery;
+	if (Shot.Contact.IsValidBlockingHit() && Cast<UStaticMeshComponent>(Shot.Contact.GetComponent()) &&
+		!Cast<APawn>(Shot.Contact.GetActor()))
+	{
+		Scenery = Shot.Contact;
+		Scenery.TraceStart = Scenery.ImpactPoint - Direction * FMath::Min(Scenery.Distance, 32.f);
+		Scenery.TraceEnd = Scenery.ImpactPoint;
+		Scenery.Time = 1.f;
+		Scenery.Distance = float(FVector::Dist(Scenery.TraceStart, Scenery.TraceEnd));
+	}
+	MulticastShot(Scenery);
+	const auto& Hit = Shot.Hit;
 	auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
 	if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) return;
 	const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
 	if (!Health || !Health->IsAlive()) return;
 
 	const float Before = Health->GetHealth();
-	const int32 Damage = FieldTuning::BulletDamage(Pose.Slot, Hit.Distance, FieldTuning::HitZone(Hit));
-	UGameplayStatics::ApplyPointDamage(Target, Damage, Direction, Hit, Shooter.GetController(), &Shooter, nullptr);
+	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	const bool bShowMarker = State && Shot.AllowsMarker(State->bProMod);
+	UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Pose.Slot), Direction, Hit, Shooter.GetController(), &Shooter, nullptr);
 	// The receiver independently checks cover and attribution before accepting damage.
-	if (Health->GetHealth() < Before) ClientHit();
+	if (bShowMarker && Health->GetHealth() < Before) ClientHit();
 }
 
 int32 USearchDestroyCombat::GetHealth() const
@@ -285,9 +294,11 @@ void USearchDestroyCombat::ClientHit_Implementation()
 	HitFeedback = 1.f;
 }
 
-void USearchDestroyCombat::MulticastShot_Implementation()
+void USearchDestroyCombat::MulticastShot_Implementation(const FHitResult& Scenery)
 {
-	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer || !FApp::CanEverRender()) return;
+	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
+	UFieldImpactSubsystem::Show(Scenery);
+	if (!FApp::CanEverRender()) return;
 	Kick = 1.f;
 	if (!Flash)
 	{

@@ -212,6 +212,19 @@ namespace FieldDamageTests
 			}
 			case 2:
 				if (!BothSee(58)) return false;
+				for (auto* Copy : Replicas)
+				{
+					if (Copy->GetOwner() == RemoteVictim)
+					{
+						Test.TestTrue(TEXT("Observer gets no incoming direction"), Copy->GetDamageAge() == MAX_flt);
+					}
+					else
+					{
+						if (Copy->GetDamageAge() == MAX_flt) return false;
+						Test.TestTrue(TEXT("Victim gets private bearing back to source"), Copy->GetDamageAge() < 2.f &&
+							FMath::Abs(FMath::FindDeltaAngleDegrees(Copy->GetDamageYaw(), 180.f)) < 2.f);
+					}
+				}
 				WaitingFor = TEXT("normal recovery");
 				break;
 			case 3:

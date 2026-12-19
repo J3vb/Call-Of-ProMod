@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Match/SearchDestroyState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
@@ -31,6 +32,7 @@ ACallOfProModCharacter::ACallOfProModCharacter(const FObjectInitializer& ObjectI
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 96.0f);
 	CreateDefaultSubobject<USearchDestroyCombat>(TEXT("MatchCombat"));
+	CreateDefaultSubobject<UFieldGrenadeComponent>(TEXT("FieldGrenades"));
 
 	// Create the first person mesh that will be viewed only by this character's owner
 	FirstPersonMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("First Person Mesh"));

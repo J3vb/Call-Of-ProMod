@@ -4,6 +4,11 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "Equipment/FieldGrenade.h"
+#include "Equipment/FieldGrenadeTuning.h"
+#include "Equipment/FieldShot.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
 #include "Net/UnrealNetwork.h"
 
 UFieldHealthComponent::UFieldHealthComponent()
@@ -15,6 +20,22 @@ void UFieldHealthComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UFieldHealthComponent, Health);
+	DOREPLIFETIME_CONDITION(UFieldHealthComponent, LastInjury, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UFieldHealthComponent, DamageBearing, COND_OwnerOnly);
+}
+
+float UFieldHealthComponent::GetDamageAge() const
+{
+	const auto* State = GetWorld()->GetGameState();
+	return State && LastInjury >= 0. && IsAlive() && Health < FieldTuning::MaxHealth
+		? float(FMath::Max(0., State->GetServerWorldTimeSeconds() - LastInjury)) : MAX_flt;
+}
+
+void UFieldHealthComponent::ClearInjury()
+{
+	LastInjury = -1.;
+	DamageBearing = 0;
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->ClearWounds(GetOwner());
 }
 
 void UFieldHealthComponent::BeginPlay()
@@ -39,6 +60,7 @@ void UFieldHealthComponent::ResetForRound()
 	{
 		GetWorld()->GetTimerManager().ClearTimer(RecoveryTimer);
 		Health = FieldTuning::MaxHealth;
+		ClearInjury();
 		GetOwner()->ForceNetUpdate();
 	}
 }
@@ -48,7 +70,11 @@ void UFieldHealthComponent::Recover()
 	if (!GetOwner()->HasAuthority() || !IsAlive()) return;
 	Health = bGradualRecovery ? FMath::Min(Health + FieldTuning::RecoveryStep, FieldTuning::MaxHealth)
 		: FieldTuning::MaxHealth;
-	if (Health == FieldTuning::MaxHealth) GetWorld()->GetTimerManager().ClearTimer(RecoveryTimer);
+	if (Health == FieldTuning::MaxHealth)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(RecoveryTimer);
+		ClearInjury();
+	}
 	GetOwner()->ForceNetUpdate();
 }
 
@@ -59,35 +85,64 @@ void UFieldHealthComponent::ReceivePointDamage(AActor* Victim, float Damage, ACo
 		!Victim->CanBeDamaged() || !IsAlive() || !FMath::IsFinite(Damage) || Damage <= 0.f ||
 		!IsValid(HitComponent) || HitComponent->GetOwner() != Victim || Point.ContainsNaN()) return;
 
-	const APawn* Shooter = IsValid(InstigatedBy) ? InstigatedBy->GetPawn() : nullptr;
+	APawn* Shooter = IsValid(InstigatedBy) ? InstigatedBy->GetPawn() : nullptr;
 	if (!IsValid(Shooter) || Shooter == Victim || !Shooter->HasAuthority() ||
 		!IsValid(Causer) || (Causer != Shooter && !Causer->IsOwnedBy(Shooter))) return;
 	const auto* Source = Shooter->FindComponentByClass<UFieldHealthComponent>();
 	if (!Source || !Source->IsAlive()) return;
 
-	// Recheck cover from the server pawn's stance and lean, independent of the reported hit.
-	// Extend just inside the surface so an endpoint exactly on a capsule still registers.
-	const FVector Eye = Shooter->GetPawnViewLocation();
-	const FVector End = Point + (Point - Eye).GetSafeNormal() * 2.;
-	FHitResult First;
-	GetWorld()->LineTraceSingleByChannel(First, Eye, End, ECC_Visibility,
-		FCollisionQueryParams(SCENE_QUERY_STAT(FieldDamage), false, Shooter));
-	if (First.GetActor() != Victim) return;
+	if (!FieldShot::Revalidate(*Shooter, *HitComponent, Point, Damage)) return;
+	ApplyWound(Shooter, Causer, Damage, Point, Shooter->GetPawnViewLocation());
+}
 
+void UFieldHealthComponent::ReceiveGrenadeDamage(AActor* Source, APawn* Shooter, float Damage, FVector Origin)
+{
+	auto* Victim = GetOwner();
+	const auto* Grenade = Cast<AFieldGrenade>(Source);
+	if (!IsValid(Victim) || !Victim->HasAuthority() || GetNetMode() == NM_Client || !Victim->CanBeDamaged() ||
+		!IsAlive() || !IsValid(Shooter) || Shooter == Victim || !Shooter->HasAuthority() ||
+		!IsValid(Grenade) || !Grenade->IsFrag() || !Grenade->IsDetonating() ||
+		Grenade->GetOwner() != Shooter || Grenade->GetInstigator() != Shooter || Origin.ContainsNaN() ||
+		!Origin.Equals(Grenade->GetActorLocation(), .1) || !FMath::IsFinite(Damage) || Damage <= 0.f) return;
+	auto* World = GetWorld();
+	auto* Mode = World->GetAuthGameMode<ASearchDestroyGameMode>();
+	if (Mode)
+	{
+		const auto* State = World->GetGameState<ASearchDestroyGameState>();
+		if (!State || Grenade->GetThrowRound() != State->Snapshot().Round ||
+			!Mode->CanDamage(Shooter, Cast<APawn>(Victim))) return;
+	}
+	else if (GetNetMode() != NM_Standalone || !Victim->ActorHasTag(TEXT("FieldTarget"))) return;
+
+	const FVector Center = Victim->GetActorLocation() + (Mode ? FVector::ZeroVector : FVector(0, 0, 89));
+	if (Damage != FieldGrenadeTuning::Damage(float(FVector::Dist(Origin, Center)))) return;
+	if (!FieldGrenadeTuning::HasBlastPath(*World, Origin, Center)) return;
+	ApplyWound(Shooter, Source, Damage, Center, Origin);
+}
+
+void UFieldHealthComponent::ApplyWound(APawn* Shooter, AActor* Causer, float Damage, FVector Point, FVector Origin)
+{
+	auto* Victim = GetOwner();
 	Health = FMath::Max(0.f, Health - Damage);
 	Victim->ForceNetUpdate();
 	auto& Timers = GetWorld()->GetTimerManager();
 	if (IsAlive())
 	{
+		if (const auto* State = GetWorld()->GetGameState())
+		{
+			LastInjury = State->GetServerWorldTimeSeconds();
+			DamageBearing = FRotator::CompressAxisToByte((Origin - Victim->GetActorLocation()).Rotation().Yaw);
+		}
 		// Replacing the timer also restarts the full delay if a round interrupts recovery.
 		bGradualRecovery = Health <= FieldTuning::CriticalHealth;
 		Timers.SetTimer(RecoveryTimer, this, &UFieldHealthComponent::Recover,
 			FieldTuning::RecoveryInterval, true, FieldTuning::RecoveryDelay);
+		if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->RecordWound(Victim, Shooter);
 		OnWounded.Broadcast(Point);
 	}
 	else
 	{
 		Timers.ClearTimer(RecoveryTimer);
-		OnEliminated.Broadcast(Victim, InstigatedBy, Causer);
+		OnEliminated.Broadcast(Victim, Shooter->GetController(), Causer);
 	}
 }

@@ -1,0 +1,51 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "FieldGrenade.generated.h"
+
+class USphereComponent;
+class UProjectileMovementComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class UFieldGrenadeComponent;
+
+/** Simulated only by the server. Clients receive the flight and a single burst. */
+UCLASS(Transient, NotPlaceable)
+class CALLOFPROMOD_API AFieldGrenade : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AFieldGrenade();
+	bool IsFrag() const { return bFrag; }
+	bool IsDetonating() const { return bApplying; }
+	uint32 GetThrowRound() const { return ThrowRound; }
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	friend class UFieldGrenadeComponent;
+
+	void Detonate();
+	void Affect(AActor& Target);
+	void Dress();
+
+	UFUNCTION()
+	void OnRep_Burst();
+
+	UPROPERTY() TObjectPtr<USphereComponent> Collision;
+	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Band;
+	UPROPERTY() TObjectPtr<UStaticMesh> Sphere;
+	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
+	UPROPERTY(Replicated) bool bFrag = true;
+	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
+	uint32 ThrowRound = 0;
+	bool bApplying = false;
+	float PulseAge = 0.f;
+};

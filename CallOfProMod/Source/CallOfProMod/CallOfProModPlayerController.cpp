@@ -17,6 +17,8 @@
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldFeedback.h"
 
 ACallOfProModPlayerController::ACallOfProModPlayerController()
 {
@@ -41,6 +43,13 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		if (Display->HandleInput(Routed))
 		{
 			return true;
+		}
+	}
+	if (APawn* Controlled = GetPawn(); Controlled && (Routed.Key == EKeys::Four || Routed.Key == EKeys::Five))
+	{
+		if (auto* GearSlot = Controlled->FindComponentByClass<UFieldGrenadeComponent>())
+		{
+			if (GearSlot->HandleInput(Routed.Key, Routed.Event)) return true;
 		}
 	}
 	if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>())
@@ -85,6 +94,7 @@ void ACallOfProModPlayerController::PreInitializeComponents()
 void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
+	if (IsLocalPlayerController()) FieldFeedback::UpdateBreath(*this, InjuryVoice, NextBreath);
 	if (IsLocalPlayerController() && FApp::CanEverRender())
 	{
 		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);

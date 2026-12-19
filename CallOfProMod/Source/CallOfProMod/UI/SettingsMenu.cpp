@@ -206,10 +206,10 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		else if (FSettingsLayout::Adjustable(Page, Selection, ItemCount())) ActivateSetting(bLeft ? -1 : 1);
 		else if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
-			const int32 Split = (ItemCount() - 1) / 2;
+			const int32 Split = FSettingsLayout::ColumnSplit(Page, ItemCount());
 			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 1 : 2);
 			else if (bRight && Selection < Split) Selection = FMath::Min(Selection + Split, ItemCount() - 3);
-			else if (bLeft && Selection >= Split) Selection -= Split;
+			else if (bLeft && Selection >= Split) Selection = FMath::Min(Selection - Split, Split - 1);
 		}
 		return true;
 	}

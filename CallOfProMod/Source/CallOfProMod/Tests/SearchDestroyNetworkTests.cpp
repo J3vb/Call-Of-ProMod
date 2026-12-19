@@ -208,6 +208,8 @@ public:
 			break;
 		case 5:
 			if (!Player(1)->bHolding) { --Step; return false; }
+			Test.TestTrue(TEXT("Plant blocks new fire but keeps earlier throws live"),
+				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
 			Test.TestTrue(TEXT("Fixed Assault cannot switch"), Owners[2]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex() == 0);
 			Key(6, EKeys::LeftMouseButton, true);
 			Start = Now;
@@ -275,7 +277,9 @@ public:
 				const auto Local = ClientState(I)->Snapshot();
 				if (Local.Round != 2 || Local.OrangeScore != 1 || !Clients[I]->GetPawn()) { --Step; return false; }
 			}
-			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart"));
+			if (Player(2)->GetScore() != 3.f || Player(6)->GetScore() != 8.f) { --Step; return false; }
+			Test.TestEqual(TEXT("Interrupted plant has no personal award"), Player(1)->GetScore(), 0.f);
+			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart. Planter +3, killer and defuser +8."));
 			Test.TestFalse(TEXT("Eliminated body has expired"), FirstCarrier.IsValid());
 			Move(1, Point, 0);
 			// Leave via absolute client travel so UE tears down the connection

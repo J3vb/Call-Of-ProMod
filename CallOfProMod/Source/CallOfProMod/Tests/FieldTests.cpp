@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldCombat.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldTuning.h"
 #include "Equipment/FieldView.h"
@@ -193,6 +194,14 @@ namespace FieldPracticeTests
 				break;
 			case 9:
 				CheckReload(*Kit, TEXT("AS_Kestrel_ReloadKestrel"));
+				Tap(EKeys::Four);
+				Tap(EKeys::Five);
+				if (const auto* Charges = Pawn->FindComponentByClass<UFieldGrenadeComponent>())
+				{
+					Test.TestTrue(TEXT("Reload blocks both throws on the range"),
+						Charges->GetFragCount() == 1 && Charges->GetFlashCount() == 1);
+				}
+				else Test.AddError(TEXT("Missing grenade slots"));
 				Test.TestEqual(TEXT("No premature refill"), C.Ammo, 30 - Spent);
 				Capture(TEXT("FieldReload.png"));
 				Delay = 2.25f;

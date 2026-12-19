@@ -35,7 +35,7 @@ constexpr const TCHAR* PracticeOption = TEXT("ProModPractice");
 constexpr const TCHAR* MatchOption = TEXT("game=/Script/CallOfProMod.SearchDestroyGameMode");
 
 // In a match, the two objective bindings replace Unarmed and Outfit.
-constexpr int32 VisibleBindings = 19;
+constexpr int32 VisibleBindings = 21;
 }
 
 void AProModHUD::BeginPlay()
@@ -172,7 +172,8 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		auto& Row = Players[I];
 		const auto* Player = Owners[I];
 		if (bDuel && I % HudSlotsPerSide) continue;
-		const bool bFinal = bFree && State.FinalNames.IsValidIndex(I) && State.FinalDeaths.IsValidIndex(I) &&
+		const bool bFinal = State.FinalNames.IsValidIndex(I) && State.FinalDeaths.IsValidIndex(I) &&
+			State.FinalScores.IsValidIndex(I) && State.FinalAssists.IsValidIndex(I) &&
 			State.FinalDeaths[I] != INDEX_NONE;
 		if (!Player && !State.bPractice && !bFinal) continue;
 		Row = I < HudSlotsPerSide ? Roster.Blue.Slots[I] : Roster.Orange.Slots[I - HudSlotsPerSide];
@@ -181,6 +182,8 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 			Row.Name = TCHAR_TO_UTF8(*State.FinalNames[I]);
 			Row.Kills = View.Kills[I];
 			Row.Deaths = State.FinalDeaths[I];
+			Row.Score = State.FinalScores[I];
+			Row.Assists = State.FinalAssists[I];
 			continue;
 		}
 		if (!Player)
@@ -192,6 +195,8 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		Row.bReady = Player->bReadyForSpawn;
 		Row.Kills = bFree ? int32(View.Kills[I]) : Player->Kills;
 		Row.Deaths = Player->Deaths;
+		Row.Score = FMath::RoundToInt(Player->GetScore());
+		Row.Assists = Player->Assists;
 		if (Player->GetPingInMilliseconds() > 0) Row.Ping = FMath::RoundToInt(Player->GetPingInMilliseconds());
 	}
 
@@ -311,6 +316,7 @@ bool AProModHUD::IsFieldMatch() const
 
 int32 AProModHUD::BindingIndex(int32 Row) const
 {
+	if (Row >= 19) return Row + 2; // The two case actions reuse the range-only rows below.
 	return IsFieldMatch() && (Row == 15 || Row == 16) ? Row + 4 : Row;
 }
 

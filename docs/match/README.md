@@ -19,12 +19,13 @@ ProMod defaults to off. Choose one of the six personal presets in **Loadout**. I
 | --- | --- |
 | Left and right mouse | Fire and aim |
 | R | Reload |
+| 4 and 5 | Throw frag and flash |
 | F or gamepad X | Pick up, hold to plant or hold to defuse |
 | G or gamepad Y | Drop the case |
 | Tab | Hold the scoreboard |
 | M | Open the menu and cancel held inputs |
 
-Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. Static site bearings help with navigation. The dropped case label needs a clear line of sight.
+Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
 ## Search & Destroy
 

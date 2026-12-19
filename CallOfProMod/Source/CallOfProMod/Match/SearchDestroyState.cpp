@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Match/MatchRules.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/RespawnRules.h"
@@ -17,6 +18,8 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, SiteB);
 	DOREPLIFETIME(ASearchDestroyGameState, FinalNames);
 	DOREPLIFETIME(ASearchDestroyGameState, FinalDeaths);
+	DOREPLIFETIME(ASearchDestroyGameState, FinalScores);
+	DOREPLIFETIME(ASearchDestroyGameState, FinalAssists);
 	DOREPLIFETIME(ASearchDestroyGameState, bPractice);
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
@@ -37,21 +40,28 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	Status.Site = uint8(View.ActiveSite);
 	Status.Winner = uint8(View.Winner);
 	Status.WinnerId = uint8(View.WinnerId);
-	if (Mode == EFieldMode::FreeForAll)
+	if (Mode == EFieldMode::FreeForAll && View.Phase != EMatchPhase::MatchOver)
 	{
 		Status.Kills.Reset();
 		for (auto Score : View.Kills) Status.Kills.Add(uint8(Score));
-		if (View.Phase == EMatchPhase::MatchOver && FinalNames.IsEmpty())
+	}
+	if (View.Phase == EMatchPhase::MatchOver && FinalNames.IsEmpty())
+	{
+		FinalNames.SetNum(2 * PlayersPerTeam);
+		FinalDeaths.Init(INDEX_NONE, FinalNames.Num());
+		FinalScores.Init(0, FinalNames.Num());
+		FinalAssists.Init(0, FinalNames.Num());
+		Status.Kills.Init(0, FinalNames.Num());
+		for (const APlayerState* Other : PlayerArray)
 		{
-			FinalNames.SetNum(2 * PlayersPerTeam);
-			FinalDeaths.Init(INDEX_NONE, FinalNames.Num());
-			for (const APlayerState* Other : PlayerArray)
-			{
-				const auto* Player = Cast<ASearchDestroyPlayerState>(Other);
-				if (!Player || !Player->Slot) continue;
-				FinalNames[Player->Slot - 1] = Player->GetPlayerName();
-				FinalDeaths[Player->Slot - 1] = Player->Deaths;
-			}
+			const auto* Player = Cast<ASearchDestroyPlayerState>(Other);
+			if (!Player || !Player->Slot) continue;
+			const int32 Index = Player->Slot - 1;
+			FinalNames[Index] = Player->GetPlayerName();
+			FinalDeaths[Index] = Player->Deaths;
+			FinalScores[Index] = FMath::RoundToInt(Player->GetScore());
+			FinalAssists[Index] = Player->Assists;
+			Status.Kills[Index] = uint8(Player->Kills);
 		}
 	}
 	Status.Result = uint8(View.Result);
@@ -137,12 +147,58 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME(ASearchDestroyPlayerState, bReadyForSpawn);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bClassRejected, COND_OwnerOnly);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Kills);
+	DOREPLIFETIME(ASearchDestroyPlayerState, Assists);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Deaths);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, Popup, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, PlacementSite, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bHolding, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, HoldStart, COND_OwnerOnly);
+}
+
+void FFieldScorePopup::Add(int32 Points, double Now)
+{
+	if (Points <= 0) return;
+	Total = Now < ExpiresAt ? Total + Points : Points;
+	ExpiresAt = Now + 1.05;
+}
+
+int32 FFieldScorePopup::Read(double Now, float& OutAlpha) const
+{
+	// Full intensity for 750 ms, then fade over the last 300 ms.
+	OutAlpha = float(FMath::Clamp((ExpiresAt - Now) / .30, 0., 1.));
+	return OutAlpha > 0.f ? Total : 0;
+}
+
+int32 ASearchDestroyPlayerState::ScorePopup(float& OutAlpha) const
+{
+	OutAlpha = 0.f;
+	const auto* PC = GetPlayerController();
+	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	return PC && PC->IsLocalPlayerController() && GS ? Popup.Read(GS->GetServerWorldTimeSeconds(), OutAlpha) : 0;
+}
+
+void ASearchDestroyPlayerState::Award(EFieldAward Event)
+{
+	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	if (!HasAuthority() || !Slot || !GS) return;
+	const auto Points = FieldPoints(GS->Mode, GS->bProMod, Event);
+	if (!Points.Score) return;
+	if (Event == EFieldAward::Kill) ++Kills;
+	if (Event == EFieldAward::Assist) ++Assists;
+	SetScore(GetScore() + Points.Score);
+	Popup.Add(Points.Popup, GS->GetServerWorldTimeSeconds());
+	ForceNetUpdate();
+}
+
+void ASearchDestroyPlayerState::ResetStandings()
+{
+	if (!HasAuthority()) return;
+	Kills = Deaths = Assists = 0;
+	SetScore(0.f);
+	Popup = {};
+	ForceNetUpdate();
 }
 
 void ASearchDestroyPlayerState::PublishPrivate(const FMatchSnapshot& View)

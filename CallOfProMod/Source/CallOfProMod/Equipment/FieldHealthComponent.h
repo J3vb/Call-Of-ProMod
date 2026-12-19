@@ -10,7 +10,7 @@ class AController;
 class UDamageType;
 class UPrimitiveComponent;
 
-/** Replicated point-damage receiver. Only the authority decides when a new life begins. */
+/** Replicated damage receiver. Only the authority decides when a new life begins. */
 UCLASS(ClassGroup=(Field), meta=(BlueprintSpawnableComponent))
 class CALLOFPROMOD_API UFieldHealthComponent : public UActorComponent
 {
@@ -27,6 +27,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Field")
 	void ResetForRound();
+
+	void ReceiveGrenadeDamage(AActor* Source, APawn* Shooter, float Damage, FVector Origin);
+	float GetDamageAge() const;
+	float GetDamageYaw() const { return FRotator::DecompressAxisFromByte(DamageBearing); }
 
 	/** Server only, once per life. The owning mode controls collision, scoring and respawn. */
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FEliminated, AActor* /*Victim*/, AController* /*Instigator*/, AActor* /*DamageCauser*/);
@@ -47,7 +51,16 @@ private:
 	void ReceivePointDamage(AActor* Victim, float Damage, AController* InstigatedBy, FVector Point,
 		UPrimitiveComponent* HitComponent, FName Bone, FVector Direction, const UDamageType* Type, AActor* Causer);
 
+	void ApplyWound(APawn* Shooter, AActor* Causer, float Damage, FVector Point, FVector Origin);
 	void Recover();
+	void ClearInjury();
+
+	// No shooter identity or position is sent to the victim or observers.
+	UPROPERTY(Replicated)
+	double LastInjury = -1.;
+
+	UPROPERTY(Replicated)
+	uint8 DamageBearing = 0;
 	FTimerHandle RecoveryTimer;
 	bool bGradualRecovery = false;
 
