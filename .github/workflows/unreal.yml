@@ -1,28 +1,123 @@
 name: Trusted Windows build
 on:
   workflow_dispatch:
+    inputs:
+      pr:
+        description: Public PR number
+        required: true
+        type: string
+      revision:
+        description: Full reviewed commit SHA already present in the private mirror
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: trusted-ue-${{ inputs.revision }}
+  cancel-in-progress: false
+
+env:
+  PR_NUMBER: ${{ inputs.pr }}
+  REVISION: ${{ inputs.revision }}
+
 jobs:
-  unreal:
-    # Only enable in a separate, access-controlled private mirror. Restrict
-    # runner access outside this workflow too. See docs/ci.md.
+  start:
     if: >-
       github.event.repository.private &&
       !github.event.repository.fork &&
+      github.repository == vars.UE_MIRROR &&
       github.ref == 'refs/heads/main' &&
       github.ref_protected &&
+      github.run_attempt == '1' &&
+      vars.ENABLE_UE_CI == 'true'
+    environment: ue-status
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Read controller code only from this protected workflow revision.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.UE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.UE_APP_PRIVATE_KEY }}
+          owner: J3vb
+          repositories: Call-Of-ProMod
+          permission-statuses: write
+          permission-pull-requests: read
+      - run: python3 -I tools/ci/ue_status.py start
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+
+  unreal:
+    # External runner group restrictions and a fresh VM are mandatory. See docs/ci.md.
+    needs: start
+    if: >-
+      github.event.repository.private &&
+      !github.event.repository.fork &&
+      github.repository == vars.UE_MIRROR &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      github.run_attempt == '1' &&
       vars.ENABLE_UE_CI == 'true'
     environment: trusted-unreal
     runs-on: [self-hosted, Windows, X64, ue-5.9]
-    timeout-minutes: 75
+    timeout-minutes: 90
+    outputs:
+      verified: ${{ steps.verify.outputs.verified_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/reviewed/${{ inputs.revision }}
           persist-credentials: false
           lfs: true
-      - run: git lfs fsck
-      - run: python tools/check.py
-      - run: python tools/unreal.py
+      - name: Check approved tag before executing candidate code
+        shell: pwsh
+        run: |
+          $head = git rev-parse --verify HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:REVISION) { throw "Review tag mismatch" }
+      - id: verify
+        shell: pwsh
+        run: python -I tools/unreal.py --clean --revision "$env:REVISION"
+
+  finish:
+    needs: [start, unreal]
+    if: >-
+      always() && !cancelled() && needs.start.result == 'success' &&
+      github.event.repository.private &&
+      !github.event.repository.fork &&
+      github.repository == vars.UE_MIRROR &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      github.run_attempt == '1' &&
+      vars.ENABLE_UE_CI == 'true'
+    environment: ue-status
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Read controller code only from this protected workflow revision.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          lfs: false
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.UE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.UE_APP_PRIVATE_KEY }}
+          owner: J3vb
+          repositories: Call-Of-ProMod
+          permission-statuses: write
+          permission-pull-requests: read
+      - run: python3 -I tools/ci/ue_status.py finish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BUILD_RESULT: ${{ needs.unreal.result }}
+          VERIFIED_SHA: ${{ needs.unreal.outputs.verified }}
