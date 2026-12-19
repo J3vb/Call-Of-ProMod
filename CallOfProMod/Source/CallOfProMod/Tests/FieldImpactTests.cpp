@@ -1,0 +1,307 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/DecalComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Editor.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Engine/World.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "Equipment/PracticeEquipment.h"
+#include "FileHelpers.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/Material.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "Tests/PlayViewportCapture.h"
+
+namespace FieldImpactTests
+{
+	struct FLane
+	{
+		const TCHAR* Name;
+		FVector Feet, Point;
+		int32 FirstTile;
+	};
+
+	const FLane Training[] = {{TEXT("Training"), {-1560,810,106}, {-1800,810,134}, 0}};
+	const FLane Wawa[] = {
+		{TEXT("WawaWood"), {-473,-475,99}, {-473,-707,113}, 4},
+		{TEXT("WawaMetal"), {871,-235,99}, {871,-421,124}, 7},
+		{TEXT("WawaGround"), {-473,-475,99}, {-473,-560,0}, 10}
+	};
+	const FLane Crash[] = {{TEXT("Crash"), {-682,-390,106}, {-682,-134,156}, 0}};
+
+	int32 Count(AActor* Owner)
+	{
+		return TInlineComponentArray<UDecalComponent*>(Owner).Num();
+	}
+
+	void CheckBudget(FAutomationTestBase& Test, FHitResult Hit)
+	{
+		auto* Owner = Hit.GetActor();
+		auto* Mesh = Hit.GetComponent();
+		UFieldImpactSubsystem::Show(Hit);
+		Test.TestEqual(TEXT("Repeated point replaces existing mark"), Count(Owner), 1);
+		auto* First = Owner->FindComponentByClass<UDecalComponent>();
+		Hit.ImpactPoint.Z -= 25.;
+		Hit.bBlockingHit = false;
+		UFieldImpactSubsystem::Show(Hit);
+		Hit.bBlockingHit = true;
+		Hit.bStartPenetrating = true;
+		UFieldImpactSubsystem::Show(Hit);
+		Hit.bStartPenetrating = false;
+		Mesh->SetReceivesDecals(false);
+		UFieldImpactSubsystem::Show(Hit);
+		Mesh->SetReceivesDecals(true);
+		Owner->Tags.Add(TEXT("FieldTarget"));
+		UFieldImpactSubsystem::Show(Hit);
+		Owner->Tags.Remove(TEXT("FieldTarget"));
+		Test.TestEqual(TEXT("Miss, penetration, opted-out receiver and operator ignored"), Count(Owner), 1);
+		// A simple blocker aligned with empty space must not leave a floating mark.
+		FHitResult Gap = Hit;
+		Gap.ImpactPoint.X += 65.;
+		UFieldImpactSubsystem::Show(Gap);
+		Test.TestEqual(TEXT("No triangle near blocker"), Count(Owner), 1);
+		for (int32 I = 0; I < UFieldImpactSubsystem::MaxMarks; ++I)
+		{
+			FHitResult Wall;
+			const FVector Start = Hit.TraceStart + FVector(0, I * 2., -45);
+			if (!Test.TestTrue(TEXT("Training wall sample"), Owner->GetWorld()->LineTraceSingleByChannel(Wall, Start,
+				Start - FVector(400,0,0), ECC_Visibility, FCollisionQueryParams(NAME_None, false,
+					Owner->GetWorld()->GetFirstPlayerController()->GetPawn())) && Wall.GetComponent() == Mesh)) return;
+			UFieldImpactSubsystem::Show(Wall);
+		}
+		Test.TestEqual(TEXT("Shared impact cap"), Count(Owner), UFieldImpactSubsystem::MaxMarks);
+		Test.TestFalse(TEXT("Oldest mark evicted"), IsValid(First));
+	}
+
+	class FSession final : public IAutomationLatentCommand
+	{
+	public:
+		FSession(FAutomationTestBase& InTest, TConstArrayView<FLane> InLanes) : Test(InTest), Lanes(InLanes) {}
+
+		virtual bool Update() override
+		{
+			const FLane& Lane = Lanes[Index];
+			if (FPlatformTime::Seconds() > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("%s PIE timeout at step %d"), Lane.Name, Step));
+				return true;
+			}
+			UWorld* World = GEditor->PlayWorld;
+			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->PlayerCameraManager ||
+				World->GetTimeSeconds() < Next || Shot.IsPending()) return false;
+			auto* Kit = PC->FindComponentByClass<UPracticeEquipment>();
+			if (!Test.TestNotNull(TEXT("Local equipment"), Kit)) return true;
+			const bool bCrash = Lanes.GetData() == Crash;
+			const auto& Combat = bCrash ? Probe : Kit->GetCombat();
+			auto Tap = [PC](FKey Key)
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+			};
+			auto Capture = [&](const TCHAR* Phase)
+			{
+				if (bScreens) Shot.Request(FString::Printf(TEXT("Impacts/%s_%s.png"), Lane.Name, Phase));
+			};
+			float Delay = .12f;
+			switch (Step++)
+			{
+			case 0:
+				if (PC->IsMoveInputIgnored()) Tap(EKeys::Enter);
+				break;
+			case 1:
+				PC->SetViewTarget(Pawn);
+				Pawn->SetActorHiddenInGame(false);
+				if (PC->GetHUD()) PC->GetHUD()->bShowHUD = true;
+				Test.TestTrue(TEXT("Practice enabled where supported"), Kit->IsFieldRange() == !bCrash);
+				Test.TestTrue(TEXT("Place player on shot lane"),
+					Pawn->SetActorLocation(Lane.Feet, false, nullptr, ETeleportType::TeleportPhysics));
+				if (bCrash)
+				{
+					// Crash has no solo Field loadout. Exercise the real Fire path only in this test world.
+					if (!Pawn->FindComponentByClass<UFieldHealthComponent>())
+						NewObject<UFieldHealthComponent>(Pawn, NAME_None, RF_Transient)->RegisterComponent();
+					Probe.Tick(PC, .4f, 0, true);
+				}
+				else if (Index == 1) Tap(EKeys::Two);
+				Delay = .85f;
+				break;
+			case 2:
+				PC->SetControlRotation((Lane.Point - PC->PlayerCameraManager->GetCameraLocation()).Rotation());
+				Delay = bScreens ? 1.6f : .2f;
+				break;
+			case 3:
+			{
+				FVector Eye;
+				FRotator View;
+				PC->GetPlayerViewPoint(Eye, View);
+				if (!Test.TestTrue(TEXT("Solid shot lane"), World->LineTraceSingleByChannel(Hit, Eye,
+					Eye + View.Vector() * 10000., ECC_Visibility, FCollisionQueryParams(NAME_None, false, Pawn)) &&
+					Hit.GetActor() && Hit.GetComponent() && Hit.GetComponent()->IsA<UStaticMeshComponent>())) return true;
+				Test.AddInfo(FString::Printf(TEXT("%s simple hit %s at %s"), Lane.Name,
+					*GetNameSafe(Hit.GetActor()), *Hit.ImpactPoint.ToString()));
+				Test.TestEqual(TEXT("Clean receiver"), Count(Hit.GetActor()), 0);
+				Shots = Combat.ShotCount;
+				Hits = Combat.HitCount;
+				if (!bCrash) Test.TestEqual(TEXT("Active Field weapon"), Kit->GetEquippedIndex(), Index ? 1 : 0);
+				Capture(TEXT("Before"));
+				break;
+			}
+			case 4:
+				if (bCrash)
+				{
+					Probe.Input(EKeys::LeftMouseButton, IE_Pressed);
+					Probe.Input(EKeys::LeftMouseButton, IE_Released);
+					Probe.Tick(PC, .016f, 0, true);
+					Probe.Tick(PC, .5f, 0, true);
+				}
+				else Tap(EKeys::LeftMouseButton);
+				Delay = bScreens ? 1.4f : .36f;
+				break;
+			case 5:
+			{
+				Test.TestEqual(TEXT("One real Field round"), Combat.ShotCount, Shots + 1);
+				Test.TestEqual(TEXT("No damage feedback on scenery"), Combat.HitCount, Hits);
+				if (!Test.TestEqual(TEXT("One persistent mark per shot"), Count(Hit.GetActor()), 1)) return true;
+				auto* Mark = Hit.GetActor()->FindComponentByClass<UDecalComponent>();
+				const auto* Material = Mark->GetDecalMaterial();
+				Test.TestTrue(TEXT("Original deferred decal"), Material && Material->GetMaterial() &&
+					Material->GetMaterial()->MaterialDomain == MD_DeferredDecal && Material->GetFName() == TEXT("M_FieldImpacts"));
+				Test.TestTrue(TEXT("Cosmetic component on hit mesh"), Mark->GetAttachParent() == Hit.GetComponent() &&
+					Mark->HasAnyFlags(RF_Transient) && !Mark->GetIsReplicated() && !Mark->bDestroyOwnerAfterFade);
+				const FLinearColor UV = Mark->DecalColor;
+				const int32 Tile = FMath::RoundToInt(4*UV.R + 16*UV.G);
+				const FVector Center = Mark->GetComponentLocation();
+				Test.AddInfo(FString::Printf(TEXT("%s tile %d at %s"), Lane.Name, Tile, *Center.ToString()));
+				Test.TestTrue(TEXT("Material family"), Tile >= Lane.FirstTile && Tile < Lane.FirstTile + (Lane.FirstTile ? 3 : 4));
+				Test.TestTrue(TEXT("Visible face and inward projection"), Center.Equals(Lane.Point, 2.) &&
+					FVector::DotProduct(Mark->GetForwardVector(), Hit.ImpactNormal) < -.95 && Mark->DecalSize.X < .4);
+				Test.TestTrue(TEXT("Finite fade after flash"), Mark->FadeStartDelay > 1 && Mark->FadeDuration > 0);
+				Capture(TEXT("After"));
+				break;
+			}
+			case 6:
+				if (bScreens)
+				{
+					const FVector View = (Lane.Point - Hit.TraceStart).GetSafeNormal();
+					Pawn->SetActorHiddenInGame(true);
+					if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;
+					auto* Camera = World->SpawnActor<ACameraActor>(Lane.Point - View * 55., View.Rotation());
+					if (!Test.TestNotNull(TEXT("Detail camera"), Camera)) return true;
+					Camera->GetCameraComponent()->SetFieldOfView(39.f);
+					Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+					PC->SetViewTarget(Camera);
+					Delay = 1.3f;
+				}
+				break;
+			case 7:
+				Capture(TEXT("Detail"));
+				break;
+			case 8:
+				if (Lanes.GetData() == Training)
+				{
+					CheckBudget(Test, Hit);
+					UGameplayStatics::SetGlobalTimeDilation(World, 10.f);
+					Delay = 18.f;
+				}
+				else
+				{
+					if (bCrash) Probe.Reset(PC);
+					if (++Index >= Lanes.Num()) return true;
+					Step = 1;
+				}
+				break;
+			default:
+				Test.TestTrue(TEXT("Fade removes marks and preserves wall"), IsValid(Hit.GetActor()) && Count(Hit.GetActor()) == 0);
+				return true;
+			}
+			Next = World->GetTimeSeconds() + Delay;
+			return Test.HasAnyErrors();
+		}
+
+	private:
+		FAutomationTestBase& Test;
+		TConstArrayView<FLane> Lanes;
+		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens"));
+		const double Deadline = FPlatformTime::Seconds() + 150.;
+		int32 Step = 0, Index = 0, Shots = 0, Hits = 0;
+		double Next = 0.;
+		FHitResult Hit;
+		FFieldCombat Probe;
+		FPlayViewportCapture Shot;
+	};
+
+	class FRestore final : public IAutomationLatentCommand
+	{
+	public:
+		virtual bool Update() override
+		{
+			if (GEditor->PlayWorld) return false;
+			UEditorLoadingAndSavingUtils::LoadMap(UGameMapsSettings::GetGameDefaultMap());
+			return true;
+		}
+	};
+
+	bool Run(FAutomationTestBase& Test, TConstArrayView<FLane> Lanes, FString Map)
+	{
+		TArray<UPackage*> Dirty;
+		FEditorFileUtils::GetDirtyWorldPackages(Dirty);
+		auto* World = GEditor->GetEditorWorldContext().World();
+		const FString DefaultMap = UGameMapsSettings::GetGameDefaultMap();
+		if (!Test.TestTrue(TEXT("Open clean startup map and stop PIE"), !GEditor->PlayWorld && Dirty.IsEmpty() &&
+			World && World->GetPackage()->GetName() == DefaultMap)) return false;
+		if (FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens")) &&
+			!Test.TestTrue(TEXT("Captures require renderer"), FApp::CanEverRender())) return false;
+		if (Map != DefaultMap && !Test.TestNotNull(TEXT("Impact map loads"), UEditorLoadingAndSavingUtils::LoadMap(Map))) return false;
+		FRequestPlaySessionParams P;
+		P.bAllowOnlineSubsystem = false;
+		P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+		P.EditorPlaySettings->SetPlayNetMode(PIE_Standalone);
+		P.EditorPlaySettings->SetPlayNumberOfClients(1);
+		P.EditorPlaySettings->SetRunUnderOneProcess(true);
+		P.EditorPlaySettings->bLaunchSeparateServer = false;
+		P.EditorPlaySettings->NewWindowWidth = 1600;
+		P.EditorPlaySettings->NewWindowHeight = 900;
+		GEditor->RequestPlaySession(P);
+		ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, Lanes));
+		ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+		if (Map != DefaultMap) { ADD_LATENT_AUTOMATION_COMMAND(FRestore()); }
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrainingImpactTest, "CallOfProMod.Impacts.Training",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FTrainingImpactTest::RunTest(const FString& Parameters)
+{
+	return FieldImpactTests::Run(*this, FieldImpactTests::Training, UGameMapsSettings::GetGameDefaultMap());
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWawaImpactTest, "CallOfProMod.Impacts.Wawa",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FWawaImpactTest::RunTest(const FString& Parameters)
+{
+	return FieldImpactTests::Run(*this, FieldImpactTests::Wawa, TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCrashImpactTest, "CallOfProMod.Impacts.Crash",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FCrashImpactTest::RunTest(const FString& Parameters)
+{
+	return FieldImpactTests::Run(*this, FieldImpactTests::Crash, TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"));
+}
+#endif

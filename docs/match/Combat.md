@@ -1,0 +1,36 @@
+# Combat playtest
+
+Use the same compiled version on every machine. This change uses `0.1.0.2` because the pawn, player state and match state now replicate new fields. No downloadable package is produced by these tests.
+
+## Two-player route
+
+1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
+2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Nearby players facing it get a brief pale wash. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
+3. Fire a single close Kestrel headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The current Alder uses iron sights. A future magnified optic needs its own visibility rule.
+4. Stop firing. After five uninterrupted seconds, health above 55 returns to 100. At 55 or less, recovery adds 10 every 50 ms starting at that same deadline. Another hit restarts the delay. Breathing stops at 35 HP, death or loss of the pawn. Death requires a new life.
+5. On the next exchange finish the kill. The shooter sees **+5**. **Tab** shows the lasting score, kills, assists and deaths. Try a **frag** with **4** after respawn. Both throw keys can be reassigned in Controls. **F** and **G** remain available for the case.
+
+## Scoring
+
+| Personal award | ProMod | Standard S&D, board / popup | Standard TDM | Standard DM and duel |
+| --- | ---: | ---: | ---: | ---: |
+| Kill including a headshot | 5 | 5 / 50 | 10 | 5 |
+| Assist in team modes | 3 | 2 / 20 | 2 | — |
+| Completed plant or defuse | 3 in S&D | 10 / 100 | — | — |
+
+The owner sees a running sum for quick events within 1.05 seconds of the previous award. Three rapid ProMod kills display **+15**. The Standard S&D popup uses an XP-style scale. It does not create persistent XP. Each other damaging teammate contributes at most one assist per victim until full recovery, departure or a new life. Team victory conditions use rounds in S&D (+1 for the winning side) and kills in respawn games. There is no flat personal round bonus.
+
+## Server rules and tuning
+
+- [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
+- [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass. The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A subsequent case interaction leaves an existing fuse active.
+- World geometry blocks blasts, including penetrable wood. Characters do not shield others. Frags damage enemies and solo targets, never the thrower or allies. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
+- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes and burst sounds are original runtime placeholders. No hand animation, smoke option, stun, controller throw binding or dedicated result for blast hitmarkers is included.
+
+## Automated checks
+
+Run `python tools/check.py --hydrated` and `python tools/unreal.py`. In addition to the health, settings and 5v5 tests, run the editor command executable with the project, `-unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -CombatScreens -ExecCmds="Automation RunTests CallOfProMod.Match.CombatView;Quit"` to save the two-client Wawa sequence under `Saved/CombatView`. Do not commit the screenshots. The automated runs do not establish playback quality. Check breathing, attenuation, throw timing and readability during a live session.
+
+## Behaviour references
+
+The [ProMod class rules](https://github.com/cod4mw/promod/blob/d22de10be2625674f252be29448530220db48228/maps/mp/gametypes/_class.gsc#L21-L40) support one frag and either flash or smoke. Stun is absent from that selection. See also the [competitive settings](https://github.com/cod4mw/promod/blob/d22de10be2625674f252be29448530220db48228/promod/comp.gsc#L118-L147), [score rules](https://github.com/cod4mw/promod/blob/d22de10be2625674f252be29448530220db48228/maps/mp/gametypes/_rank.gsc), [damage overlay](https://github.com/cod4mw/promod/blob/d22de10be2625674f252be29448530220db48228/maps/mp/gametypes/_healthoverlay.gsc) and [standard S&D](https://github.com/cod4mw/CoD4-Mod-Tools/blob/95c76d6a470bea43fdd5ab591afe8475fac7699d/raw/maps/mp/gametypes/sd.gsc#L276-L284). This project implements its own timings, traces, graphics, scoring presentation and sounds.

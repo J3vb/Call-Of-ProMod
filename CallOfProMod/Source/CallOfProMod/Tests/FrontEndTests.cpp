@@ -17,6 +17,7 @@
 #include "Servers/ProModLanServers.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "Tests/DiagnosticsTests.h"
 #include "UI/ProModHUD.h"
 #include "Tests/PlayViewportCapture.h"
 
@@ -115,6 +116,8 @@ namespace
 			{
 			case 0:
 				Check(EPage::Home, 0);
+				CheckGameDiagnostics(Test, *PC, *HUD);
+				Check(EPage::Home, 0);
 				PC->SetControlRotation(FRotator(-7, 32, 0));
 				Next = Now + (bScreens ? 2.5 : 0.25);
 				break;
@@ -208,6 +211,8 @@ namespace
 				Capture(TEXT("Settings.png"));
 				break;
 			case 11:
+				Tap(EKeys::F6);
+				Test.TestFalse(TEXT("No support shortcut over settings"), HUD->GetSupportConsole().IsOpen());
 				Tap(EKeys::Enter);
 				Test.TestEqual(TEXT("Largest interface"), HUD->GetScaleIndex(), 2);
 				Tap(EKeys::Enter);
@@ -315,9 +320,25 @@ namespace
 			case 28:
 				Key(EKeys::Tab, false);
 				break;
-			default:
+			case 29:
 				Check(EPage::Play);
 				Test.TestFalse(TEXT("Released match board"), HUD->IsBoardVisible());
+				Tap(EKeys::F6);
+				Test.TestFalse(TEXT("Support never opens directly over gameplay"), HUD->GetSupportConsole().IsOpen());
+				Tap(EKeys::M);
+				Tap(EKeys::F6);
+				Tap(EKeys::Up);
+				Tap(EKeys::Enter);
+				Test.TestTrue(TEXT("Support available from match menu"), HUD->GetSupportConsole().IsOpen());
+				break;
+			case 30:
+				if (FParse::Param(FCommandLine::Get(), TEXT("SupportScreen"))) Shot.Request(TEXT("FrontEnd/Support.png"));
+				break;
+			default:
+				Tap(EKeys::F6);
+				Check(EPage::Home);
+				Tap(EKeys::M);
+				Check(EPage::Play);
 				return true;
 			}
 			return Test.HasAnyErrors();

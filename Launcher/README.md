@@ -22,7 +22,9 @@ in memory, builds two successive packages and a third recovery case from inert t
 and substitutes an HTTP handler and a process-start recorder. It exercises the real WPF
 actions, packer, storage and verification on disk, including cancelled, short and corrupt
 downloads. It never connects to GitHub or executes a fixture. Inspect rendered client areas
-in `Launcher/out/checks/`. No Unreal automation registration is required.
+in `Launcher/out/checks/`. The diagnostics fixtures need a local Windows volume with
+hard link support. They use a controlled clock, two hidden test processes and a
+substitute for Explorer. No Unreal automation registration is required.
 
 To produce a standalone preview, run the following command. The first build needs the
 Microsoft runtime packs from NuGet. Keep the executable, LICENSE and notices together.
@@ -66,6 +68,28 @@ separately before distribution. The project [license](../LICENSE) and
   server admission, LAN filtering and direct-connect checks before shipping.
 - **Restore previous** verifies the previous build before switching. This also turns
   automatic updates off so the next startup keeps the restored version.
+
+## Support logs
+
+Open **Settings → Support logs** to select individual launcher or game days.
+**Export selected** creates a local `Support-<id>.zip` in
+`%LOCALAPPDATA%\CallOfProMod\Saved\Diagnostics`. **Open folder** opens that
+directory. Review the ZIP before sharing it yourself. Nothing is sent automatically.
+Delete exports yourself when you no longer need them.
+
+The launcher appends to `Launcher-YYYY-MM-DD.log` by local date, up to 1 MiB per
+day. On first use each day, it removes recognized launcher logs older than the
+current and preceding 13 local days. The game manages its own `Game-YYYY-MM-DD.log`.
+Locked, damaged or inaccessible files can leave gaps. Logging failures do not
+block normal launcher operations.
+
+Each UTF-8 record ends in LF and contains six tab-separated fields in order.
+They are UTC time (`yyyy-MM-ddTHH:mm:ssZ`), four-part product version, a random
+16-digit hexadecimal code for this session, component, event code and fixed English
+status. See [launcher events](Core/SupportEvents.cs) and the [game event list and
+validation rules](Core/SupportFormat.cs). Export rebuilds only recognized records
+from the selected days in the retention window. It skips malformed or unknown
+entries and creates no archive if none qualify.
 
 ## Local data and recovery
 
