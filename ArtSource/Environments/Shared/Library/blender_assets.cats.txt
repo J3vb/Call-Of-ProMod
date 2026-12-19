@@ -1,0 +1,6 @@
+VERSION 1
+
+cca5f68b-7a61-55d5-9562-be83df1101aa:Foundry/Bays:Foundry-Bays
+8a1705ad-aaee-5c03-9fff-c375774c9b9e:Foundry/Street:Foundry-Street
+3c945504-10ab-53d2-b867-4f85f9a2d28d:Foundry/Fixtures:Foundry-Fixtures
+e209dc51-a83f-595a-9851-accc9516b57e:Foundry/Finishes:Foundry-Finishes
