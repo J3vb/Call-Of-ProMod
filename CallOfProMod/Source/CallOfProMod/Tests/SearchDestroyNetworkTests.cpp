@@ -128,6 +128,15 @@ public:
 		switch (Step++)
 		{
 		case 0:
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				const auto* HUD = Cast<AProModHUD>(Clients[I]->GetHUD());
+				if (!HUD || HUD->GetPage() != EFrontPage::Classes || !Player(I)->CanSelectClass(0))
+				{
+					--Step;
+					return false;
+				}
+			}
 			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::Waiting && GS->bProMod);
 #if DO_ENABLE_NET_TEST
 			if (FParse::Param(FCommandLine::Get(), TEXT("SearchLatency")))
@@ -147,10 +156,18 @@ public:
 			{
 				Test.TestNull(TEXT("No life before class selection"), Owners[I]->GetPawn());
 				Test.TestFalse(TEXT("Unselected class is not ready"), Player(I)->bReadyForSpawn);
-				Player(I)->RequestClass(I == 2 ? 3 : I == 7 ? 2 : I == 3 ? 1 : 0);
+				if (I != 1) Player(I)->RequestClass(I == 2 ? 3 : I == 7 ? 2 : I == 3 ? 1 : 0);
 			}
 			break;
 		case 1:
+			// Confirm through the real pre-spawn menu on the carrier's client.
+			if (Player(1)->SelectedClass == 255)
+			{
+				Key(1, EKeys::Enter, true);
+				Key(1, EKeys::Enter, false);
+				--Step;
+				return false;
+			}
 			if (!Player(2)->bClassRejected || !Player(7)->bClassRejected || !Player(3)->bClassRejected)
 			{
 				--Step;
@@ -170,7 +187,8 @@ public:
 			for (int32 I = 1; I <= 10; ++I)
 			{
 				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
-					!Owners[I]->GetPawn() || !Player(I)->bReadyForSpawn || !Player(1)->bCarrier) { --Step; return false; }
+					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
+					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
 			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),

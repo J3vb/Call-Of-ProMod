@@ -11,6 +11,30 @@
 
 namespace ProMod
 {
+// Only show the synchronized clock and a server-confirmed hold near the
+// screen edges. The objective actor and its local camera own the centre.
+template<class TPainter>
+void RenderCaseView(TPainter& P, APlayerController& PC, const FHudModel& Model,
+	const FDesktopControls& Keys, bool bGamepad, float Scale, float Width, float Height)
+{
+	namespace C = HudColor;
+	const float Mid = Width * .5f;
+	P.Rect(Mid-60*Scale, 16*Scale, 120*Scale, 42*Scale, 0xEA0C1218);
+	P.Label(Mid, 37*Scale, 104*Scale, 28*Scale, Model.bUrgent ? C::Warning : C::Ink, Model.Clock, true, true);
+
+	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
+	if (!IsValid(Local) || !Local->bHolding) return;
+	const FString Use = bGamepad ? TEXT("X") : Keys.KeyLabel(Keys.KeyForAction(EKeys::F));
+	const FString Prompt = FString::Printf(TEXT("%s    /    RELEASE  %s  TO CANCEL"),
+		Local->bCarrier ? TEXT("PLANTING") : TEXT("DEFUSING"), *Use);
+	const float Progress = Local->HoldProgress();
+	const float Top = Height - 73*Scale;
+	P.Rect(Mid-204*Scale, Top, 408*Scale, 43*Scale, 0xEA0C1218);
+	P.Label(Mid, Top+21*Scale, 382*Scale, 17*Scale, C::Ink, TCHAR_TO_UTF8(*Prompt), true, true);
+	P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale, 5*Scale, C::Line);
+	if (Progress > 0) P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale*Progress, 5*Scale, C::Accent);
+}
+
 // Supplement the shared score strip and roster. All timing, identities and
 // eligibility come from the server. Local traces affect presentation only.
 template<class TPainter>
@@ -41,29 +65,6 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		Text(Mid-22, H-41, 186, 15, C::Accent, "DRILL   /   TEST SLOTS");
 	}
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
-#if !__has_include("UI/Loadouts.h")
-	// Minimal keyboard/controller picker until the dedicated loadout UI is present.
-	if (State.bProMod && Local && Local->Slot && Local->SelectedClass == 255 && Model.Phase != EHudPhase::MatchOver)
-	{
-		const float Top = H/2 - 100;
-		Box(Mid-258, Top, 516, 200, 0xF6090F15);
-		Box(Mid-258, Top, 516, 3, C::Accent);
-		Text(Mid, Top+29, 462, 22, Local->bClassRejected ? C::Warning : C::Ink,
-			Local->bClassRejected ? "CLASS UNAVAILABLE   /   CHOOSE AGAIN" : "PROMOD   /   CHOOSE A CLASS");
-		Box(Mid-239, Top+53, 478, 40, C::Tile);
-		Text(Mid-168, Top+73, 121, 17, C::Accent, bGamepad ? "D-PAD UP" : "1");
-		Text(Mid+7, Top+73, 224, 18, C::Ink, "ASSAULT   /   KESTREL");
-		Text(Mid+180, Top+73, 100, 15, 0x9FE5C3, "OPEN");
-		Text(Mid, Top+122, 460, 16, C::Muted, "SPEC OPS    /    DEMOLITIONS    /    UNAVAILABLE");
-		Text(Mid, Top+163, 460, 16, C::Muted, "SNIPER IN DEVELOPMENT   /   SCOPE PENDING");
-		return false;
-	}
-	if (State.bProMod && Local && Local->SelectedClass != 255 && !State.bPractice)
-	{
-		Box(Mid-124, H-59, 204, 36, C::Panel);
-		Text(Mid-22, H-41, 186, 15, C::Accent, "PROMOD   /   ASSAULT");
-	}
-#endif
 	if (!Model.Announcement.empty())
 	{
 		Banner(Model.Announcement);
@@ -170,7 +171,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		FString Prompt;
 		if (Local->bHolding)
 		{
-			Prompt = bPlanted ? TEXT("DEFUSING") : TEXT("PLANTING");
+			Prompt = FString::Printf(TEXT("%s    /    RELEASE  %s  TO CANCEL"),
+				Local->bCarrier ? TEXT("PLANTING") : TEXT("DEFUSING"), *Use);
 			const float Progress = Local->HoldProgress();
 			Box(Mid-192,H-128,384,5,C::Line);
 			if (Progress > 0) Box(Mid-192,H-128,384*Progress,5,C::Accent);

@@ -3,13 +3,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "UI/HudModel.h"
+#include "UI/LoadoutsMenu.h"
 #include "UI/PlayerPreferences.h"
 #include "UI/VideoOptions.h"
 #include "ProModHUD.generated.h"
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -34,6 +35,7 @@ public:
 	const FString& GetCallsign() const { return Preferences.Callsign; }
 	bool IsBoardVisible() const;
 	bool IsFieldRange() const { return bFieldRange; }
+	ProMod::FLoadoutChoice GetActiveLoadout() const { return Preferences.Loadouts.Current().Choice; }
 	bool IsProModHostSelected() const { return bProModHost; }
 
 protected:
@@ -43,6 +45,7 @@ protected:
 private:
 	void SetMenuOpen(bool bOpen);
 	void Back();
+	void OpenClasses();
 	void Activate(int32 Direction = 1);
 	int32 ItemCount() const;
 	int32 BackItem() const;
@@ -52,6 +55,16 @@ private:
 	bool IsFieldMatch() const;
 	int32 BindingIndex(int32 Row) const;
 	void Equip(int32 WeaponIndex);
+	void EquipStartingLoadout();
+	bool UsesMatchLoadouts() const;
+	void ActivateLoadout();
+	void RefreshLoadoutRules();
+	void UpdateClassMenu(const ProMod::FClassMenu& State);
+	void ChooseClass();
+	void RequestLoadout();
+	void DrawLoadouts();
+	UFUNCTION()
+	void OnLoadoutPawnChanged(APawn* Previous, APawn* Current);
 	void SavePreferences();
 	void ApplyVolume();
 	void DrawSettings();
@@ -99,9 +112,14 @@ private:
 	bool bEditing = false;
 	bool bHostFromBrowser = false;
 	bool bProModHost = false;
-	bool bEquipOnResume = false;
 	bool bFieldRange = false;
-	int32 RangePrimary = 0;
+	bool bClassRules = false;
+	ProMod::FClassMenu ClassMenu;
+	int32 PendingClass = INDEX_NONE;
+	double ClassDeadline = 0;
+	FTimerHandle LoadoutTimer;
+	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	friend struct FLoadoutTestAccess;
 	FString Draft;
 	FString EditError;
 	FString LastAddress;

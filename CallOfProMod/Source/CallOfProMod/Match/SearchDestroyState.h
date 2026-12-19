@@ -42,6 +42,7 @@ public:
 	ProMod::FMatchSnapshot Snapshot() const;
 	static constexpr double IntermissionSeconds = 5.;
 	bool IsBetweenRounds() const;
+	bool IsCaseViewActive() const { return bCaseView; }
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
 	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
 
@@ -59,6 +60,7 @@ public:
 private:
 	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) FSearchDestroyRound Status;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Placeholder;
+	bool bCaseView = false;
 	UFUNCTION() void UpdateCasePresentation();
 };
 

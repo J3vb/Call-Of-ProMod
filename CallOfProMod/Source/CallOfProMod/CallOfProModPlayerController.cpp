@@ -30,20 +30,6 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	FInputKeyEventArgs Routed = Params;
 	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
 	{
-#if !__has_include("UI/Loadouts.h")
-		// The fallback picker uses physical menu shortcuts, even with remapped gameplay keys.
-		const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
-		auto* Local = GetPlayerState<ASearchDestroyPlayerState>();
-		if (Display->GetPage() == ProMod::EFrontPage::Play && Match && Match->bProMod &&
-			Local && Local->Slot && Local->SelectedClass == 255 && Params.Event == IE_Pressed)
-		{
-			if (Params.Key == EKeys::One || Params.Key == EKeys::Gamepad_DPad_Up)
-			{
-				Local->RequestClass(0);
-				return true;
-			}
-		}
-#endif
 		// Route both edges through the same map before HUD, equipment and Enhanced Input.
 		// Menu navigation and binding capture always receive the actual physical button.
 		if (Display->GetPage() == ProMod::EFrontPage::Play &&

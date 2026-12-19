@@ -115,10 +115,8 @@ void ASearchDestroyGameMode::HandleStartingNewPlayer_Implementation(APlayerContr
 		Seats[Index] = NewPlayer;
 		PS->Slot = Index + 1;
 		PS->NextOutfit = PS->IsBlue() ? 0 : 1;
-#if __has_include("UI/Loadouts.h")
 		// Give the joining HUD time to submit its validated first-life preset.
 		if (!State()->bProMod) PS->LoadoutDeadline = GetWorld()->GetTimeSeconds() + 3.;
-#endif
 		Publish();
 		return;
 	}

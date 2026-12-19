@@ -1,4 +1,5 @@
 #include "UI/ProModHUD.h"
+#include "TimerManager.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 #include "UI/MatchHudAdapter.h"
@@ -49,6 +50,7 @@ void AProModHUD::BeginPlay()
 	ApplyVolume();
 	const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
 	bFieldRange = !IsFieldMatch() && Gear && Gear->IsFieldRange();
+	if (bFieldRange) PC->OnPossessedPawnChanged.AddDynamic(this, &AProModHUD::OnLoadoutPawnChanged);
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
 	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
@@ -69,12 +71,18 @@ void AProModHUD::BeginPlay()
 	}
 	else
 	{
-		Equip(bFieldRange ? RangePrimary : Preferences.StartingWeapon());
+		EquipStartingLoadout();
 	}
+	RefreshLoadoutRules();
 }
 
 void AProModHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+	GetWorldTimerManager().ClearTimer(LoadoutTimer);
+	if (auto* PC = GetOwningPlayerController())
+	{
+		PC->OnPossessedPawnChanged.RemoveDynamic(this, &AProModHUD::OnLoadoutPawnChanged);
+	}
 	CancelSettingInput();
 	if (Video.IsConfirming()) Video.Revert();
 	if (Page != EFrontPage::Play && IsValid(GetOwningPlayerController()))
@@ -88,8 +96,22 @@ void AProModHUD::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
+void AProModHUD::OpenClasses()
+{
+	Page = EFrontPage::Classes;
+	Selection = FMath::Max(0, ClassMenu.Confirmed);
+	if (IsFieldMatch()) RefreshLoadoutRules();
+}
+
 void AProModHUD::SetMenuOpen(bool bOpen)
 {
+	// An unconfirmed player can reach the server browser and leave. Resume
+	// restores the picker with the existing menu focus until the server replies.
+	if (!bOpen && Page == EFrontPage::Home && bClassRules && ClassMenu.Confirmed == INDEX_NONE)
+	{
+		OpenClasses();
+		return;
+	}
 	APlayerController* PC = GetOwningPlayerController();
 	PC->FlushPressedKeys();
 	PC->SetIgnoreMoveInput(bOpen);
@@ -111,11 +133,7 @@ void AProModHUD::SetMenuOpen(bool bOpen)
 	}
 	else
 	{
-		if (!bEnteredPlay || bEquipOnResume)
-		{
-			Equip(bFieldRange ? RangePrimary : Preferences.StartingWeapon());
-			bEquipOnResume = false;
-		}
+		if (!bEnteredPlay) EquipStartingLoadout();
 		bEnteredPlay = true;
 		PC->SetInputMode(FInputModeGameOnly());
 	}
@@ -307,13 +325,14 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1) - (IsFieldMatch() ? 1 : 0);
+	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1);
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
 		if (GetNetMode() != NM_Standalone) return 2;
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
-	case EFrontPage::Loadout:
+	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
+	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
 	case EFrontPage::Controls: return VisibleBindings + 2;
@@ -333,6 +352,7 @@ bool AProModHUD::IsBoardVisible() const
 
 int32 AProModHUD::BackItem() const
 {
+	if (Page == EFrontPage::Classes && ClassMenu.Confirmed == INDEX_NONE && !IsFieldMatch()) return INDEX_NONE;
 	// Discovery may complete between hover and click. Always append results
 	// below the fixed action rows so Back can never turn into Join.
 	if (Page == EFrontPage::Servers) return GetNetMode() == NM_Standalone ? 3 : 1;
@@ -343,6 +363,13 @@ int32 AProModHUD::BackItem() const
 
 void AProModHUD::Back()
 {
+	if (Page == EFrontPage::Classes && ClassMenu.Confirmed == INDEX_NONE)
+	{
+		if (!IsFieldMatch()) return;
+		// Avoid reopening over Home, Settings or Leave while the class is
+		// unconfirmed. OpenClasses refreshes the state and restarts polling.
+		GetWorldTimerManager().ClearTimer(LoadoutTimer);
+	}
 	CancelSettingInput();
 	Notice.Reset();
 	if (Page == EFrontPage::ConfirmVideo)
@@ -438,27 +465,16 @@ void AProModHUD::ActivateLevel()
 
 void AProModHUD::HostMatch(int32 Route)
 {
-	// Use the map-aware LAN browser when available and support direct
-	// connect on branches that still host the default map only.
-	const auto& Match = ProMod::MatchDestinations[Route];
-	const bool bDuel = Match.Level == 2;
-	const auto Host = [&](auto* Browser)
+	auto* Browser = Servers();
+	if (!Browser)
 	{
-		const FString Mode = Match.HostMode;
-		if constexpr (requires(const FString& Map) { Browser->Host(Map, Mode, bProModHost); })
-		{
-			if (Browser)
-			{
-				const FString Map = bDuel ? TEXT("Wawa") : TEXT("Crash");
-				Browser->Host(Map, Mode, bProModHost);
-				return;
-			}
-		}
-		const FString Options = FString::Printf(TEXT("%s?listen?LAN?ProModMode=%s?MaxPlayers=%d?ProModRules=%d"),
-			MatchOption, *Mode, bDuel ? 2 : 10, bProModHost ? 1 : 0);
-		UGameplayStatics::OpenLevel(this, FName(ProMod::PracticeLevels[Match.Level].Package), true, Options);
-	};
-	Host(Servers());
+		SetNotice(TEXT("LAN unavailable."));
+		return;
+	}
+	const auto& Match = ProMod::MatchDestinations[Route];
+	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
+	Browser->Host(Map, Match.HostMode, bProModHost);
+	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
 void AProModHUD::ActivateServer()
@@ -496,7 +512,8 @@ void AProModHUD::ActivateServer()
 void AProModHUD::EditInput(FKey Key)
 {
 	const bool bProfile = Page == EFrontPage::Profile;
-	const int32 Limit = bProfile ? 16 : 21;
+	const bool bLoadout = Page == EFrontPage::Loadout;
+	const int32 Limit = bLoadout ? ProMod::FLoadouts::MaxNameLength : bProfile ? 16 : 21;
 	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem() : INDEX_NONE;
 	EditError.Reset();
 	if (Key == EKeys::Escape || Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_FaceButton_Right
@@ -507,7 +524,18 @@ void AProModHUD::EditInput(FKey Key)
 	}
 	if (Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom || Click == Selection)
 	{
-		if (bProfile)
+		if (bLoadout)
+		{
+			Draft.TrimStartAndEndInline();
+			if (!ProMod::FLoadouts::IsValidName(Draft))
+			{
+				EditError = TEXT("Enter a name using letters or numbers.");
+				return;
+			}
+			Preferences.Loadouts.Presets[Preferences.Loadouts.Active].Name = Draft;
+			Preferences.SaveLoadouts();
+		}
+		else if (bProfile)
 		{
 			if (!ProMod::FPlayerPreferences::IsCallsign(Draft))
 			{
@@ -539,7 +567,8 @@ void AProModHUD::EditInput(FKey Key)
 	}
 	if (Key.IsGamepadKey())
 	{
-		const FString Alphabet = bProfile ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") : TEXT("0123456789.:");
+		const FString Alphabet = bLoadout ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_ ") :
+			bProfile ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") : TEXT("0123456789.:");
 		if (Key == EKeys::Gamepad_DPad_Right && Draft.Len() < Limit) Draft.AppendChar(Alphabet[0]);
 		if (Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_DPad_Down)
 		{
@@ -567,11 +596,12 @@ void AProModHUD::EditInput(FKey Key)
 			return;
 		}
 	}
-	if (bProfile)
+	if (bProfile || bLoadout)
 	{
 		const FString Letter = Key.GetFName().ToString().ToUpper();
 		if (Letter.Len() == 1 && Letter[0] >= 'A' && Letter[0] <= 'Z') Draft += Letter;
 		else if (Key == EKeys::Hyphen || Key == EKeys::Subtract) Draft.AppendChar('-');
+		else if (bLoadout && Key == EKeys::SpaceBar) Draft.AppendChar(' ');
 		else if (Key == EKeys::SpaceBar || Key == EKeys::Underscore) Draft.AppendChar('_');
 	}
 	else if (Key == EKeys::Period || Key == EKeys::Decimal) Draft.AppendChar('.');
@@ -587,7 +617,7 @@ void AProModHUD::Activate(int32 Direction)
 			SetMenuOpen(false);
 			return;
 		}
-		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel(), IsFieldMatch()).Page;
+		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
 		if (Destination == EFrontPage::Levels)
 		{
 			OpenLevelMenu(Destination);
@@ -596,6 +626,11 @@ void AProModHUD::Activate(int32 Direction)
 		HomeSelection = Selection;
 		Page = Destination;
 		Selection = 0;
+		if (Page == EFrontPage::Loadout)
+		{
+			if (bClassRules) OpenClasses();
+			else Selection = Preferences.Loadouts.Active;
+		}
 	}
 	else if (Page == EFrontPage::Levels || Page == EFrontPage::SearchDestroy)
 	{
@@ -605,22 +640,14 @@ void AProModHUD::Activate(int32 Direction)
 	{
 		ActivateServer();
 	}
-	else if (Page == EFrontPage::Loadout && Selection < 2)
+	else if (Page == EFrontPage::Loadout)
 	{
-		if (bFieldRange)
-		{
-			if (Selection == 0) RangePrimary ^= 1;
-			else if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
-			{
-				Gear->ToggleOutfit();
-			}
-			bEquipOnResume = true;
-			return;
-		}
-		if (Selection == 0) Preferences.Primary ^= 1;
-		else Preferences.StartSlot = (Preferences.StartSlot + Direction + 3) % 3;
-		bEquipOnResume = true;
-		SavePreferences();
+		ActivateLoadout();
+	}
+	else if (Page == EFrontPage::Classes)
+	{
+		if (Selection == BackItem()) Back();
+		else ChooseClass();
 	}
 	else if (Page == EFrontPage::Profile && Selection < 2)
 	{
@@ -681,10 +708,12 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			}
 			return true;
 		}
-		if (bPress && !IsFieldMatch())
+		if (bPress)
 		{
-			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { RangePrimary = 0; Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
-			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { RangePrimary = 1; Equip(bFieldRange ? 1 : 2); return true; }
+			// The match controller routes slots to server combat and disables practice equipment.
+			if (UsesMatchLoadouts()) return false;
+			if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) { Equip(bFieldRange ? 0 : Preferences.Primary); return true; }
+			if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) { Equip(bFieldRange ? 1 : 2); return true; }
 			if (Key == EKeys::Three || Key == EKeys::Gamepad_DPad_Down) { Equip(3); return true; }
 		}
 		return false;
@@ -735,8 +764,19 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		Selection = (Selection + 1) % ItemCount();
 	}
-	else if ((Page == EFrontPage::Loadout && Selection < 2)
-		|| (Page == EFrontPage::Profile && Selection == 1))
+	else if (Page == EFrontPage::Loadout)
+	{
+		const bool bLeft = Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left;
+		using L = ProMod::FLoadoutLayout;
+		if (bRight && Selection < L::Name)
+		{
+			ActivateLoadout();
+			Selection = L::Name;
+		}
+		else if (bLeft && Selection == L::Name) Selection = Preferences.Loadouts.Active;
+		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout();
+	}
+	else if (Page == EFrontPage::Profile && Selection == 1)
 	{
 		if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Activate(-1);
 		if (Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right) Activate();

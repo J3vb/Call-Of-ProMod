@@ -20,12 +20,11 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Quit, "QUIT GAME" }
 };
 
-// Hide map travel on a server and practice loadouts in a match.
-inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bMatch)
+// Only solo map travel is hidden online. The kit row opens the preset
+// editor in standard matches and the server class list with ProMod on.
+inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
 {
-	if (!bSolo && Index > 0) ++Index;
-	if (bMatch && Index >= 3) ++Index;
-	return HomeItems[Index];
+	return HomeItems[Index + (!bSolo && Index > 0 ? 1 : 0)];
 }
 
 // Separate horizontal shortcut. Vertical navigation stays in the original menu.

@@ -10,6 +10,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyCombat.h"
+#include "UI/ProModHUD.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -60,6 +62,7 @@ class FSession final : public IAutomationLatentCommand
 	const double Deadline = FPlatformTime::Seconds() + 90.;
 	int32 Step = 0;
 	uint64 DownAt = 0;
+	int32 NextWeapon = INDEX_NONE;
 	bool bSeenDown[2] = {};
 
 public:
@@ -119,6 +122,23 @@ public:
 			{
 				if (!Agrees(Client, 0, true) || !Client->GetFirstPlayerController()->GetPawn()) return false;
 			}
+			auto* PC = Clients[1]->GetFirstPlayerController();
+			const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+			if (!HUD) return false;
+			const auto* Gun = Victim->FindComponentByClass<USearchDestroyCombat>();
+			if (NextWeapon == INDEX_NONE)
+			{
+				Test.TestEqual(TEXT("First life uses the saved preset"), Gun->GetWeaponIndex(), int32(HUD->GetActiveLoadout().Weapon));
+				NextWeapon = 1 - Gun->GetWeaponIndex();
+				auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>();
+				Player->RequestLoadout(NextWeapon, 1);
+				Player->RequestLoadout(255, 0);
+				Player->RequestLoadout(1 - NextWeapon, 2);
+				return false;
+			}
+			const auto* PS = Victim->GetPlayerState<ASearchDestroyPlayerState>();
+			if (PS->NextWeapon != NextWeapon || PS->NextOutfit != 1) return false;
+			Test.TestTrue(TEXT("Preset changes cannot switch an active weapon"), Gun->GetWeaponIndex() != NextWeapon);
 			Test.TestTrue(TEXT("Wawa spawns at opposing starts"), AtStart(Killer, TEXT("Yard1")) && AtStart(Victim, TEXT("Yard2")));
 			Test.TestTrue(TEXT("Opponents can fight"), Mode->CanDamage(Killer, Victim));
 			FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyWawaSpawns), false, Killer);
@@ -143,6 +163,8 @@ public:
 			Test.TestTrue(TEXT("Respawn within a second of deadline"), Now - DownAt < 4000);
 			Test.TestTrue(TEXT("Both clients received death and score"), bSeenDown[0] && bSeenDown[1]);
 			Test.TestTrue(TEXT("Server restores slot six at its start"), AtStart(Victim, TEXT("Yard2")) && Agrees(Server, 1, true));
+			Test.TestEqual(TEXT("Next spawn honors the last valid preset"),
+				Victim->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex(), NextWeapon);
 			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
