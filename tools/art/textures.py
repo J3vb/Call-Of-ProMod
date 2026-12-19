@@ -15,7 +15,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 TILES = (
     "wool", "twill", "webbing", "canvas",
     "leather", "glove", "rubber", "lens",
-    "walnut", "oak", "steel", "edge",
+    "walnut", "scarf", "steel", "edge",
     "polymer", "tan", "brass", "black",
 )
 OUTPUT = Path(__file__).resolve().parents[2] / "ArtSource" / "Materials"
@@ -55,37 +55,66 @@ def scuffs(rng):
     return np.asarray(mask.resize((N, N), Image.Resampling.LANCZOS), dtype=np.float32) / 255
 
 
+FABRICS = {
+    # Dyed sRGB, dry roughness, warp and weft counts, raised nap.
+    "wool": ((94, 89, 70), .86, 108, 126, .12),
+    "twill": ((77, 81, 78), .69, 154, 168, .053),
+    "webbing": ((102, 89, 69), .77, 148, 58, .062),
+    "canvas": ((74, 76, 62), .73, 104, 110, .074),
+    "glove": ((50, 50, 47), .72, 112, 90, .064),
+    "scarf": ((58, 55, 48), .85, 112, 100, .095),
+}
+
+
 def textile(name, rng, mottling):
-    color, roughness, count = {
-        "wool": ((103, 101, 73), .84, 85),
-        "twill": ((137, 133, 107), .76, 110),
-        "webbing": ((136, 110, 75), .79, 74),
-        "canvas": ((68, 79, 65), .81, 92),
-        "glove": ((57, 57, 54), .74, 106),
-    }[name]
-    # Two interlaced sets of yarn. Offset the repeat to create a twill wale.
-    u = count * X + .085 * noise(rng, 28, 8)
-    v = count * Y + .085 * noise(rng, 8, 28)
-    if name == "webbing":
-        u *= 2
-        v *= .72
+    color, roughness, nx, ny, nap = FABRICS[name]
+    # Slow lateral drift follows tension in each yarn. The slubs run along
+    # threads and stay visible where the fine weave fades into the mips.
+    u = nx * X + .14 * noise(rng, 28, 8)
+    v = ny * Y + .14 * noise(rng, 8, 28)
     warp = np.cos(u * TAU)
     weft = np.cos(v * TAU)
     over = np.cos((u - v) * TAU / (4 if name == "twill" else 2))
-    braid = .25 * (warp + weft + (warp - weft) * over) + .25 * over
-    if name == "webbing":
-        braid += .25 * np.cos(v * TAU / 3)
-    if name == "canvas":
-        # Heavier ripstop reinforcement at regular intervals.
-        braid += .55 * ((np.cos(u * TAU / 12) > .94) | (np.cos(v * TAU / 12) > .94))
+    braid = .25 * (warp + weft + (warp - weft) * over) + .21 * over
+    slub = .5 * (noise(rng, 246, 30) + noise(rng, 29, 232))
     fuzz = noise(rng, 490, 380)
-    relief = .32 * braid + (.07 if name == "wool" else .028) * fuzz
-    gain = 1 + .065 * mottling + .115 * braid + .024 * fuzz
-    return tint(color, gain), relief, roughness - .035 * braid + .027 * mottling, 0
+    grit = noise(rng, 98)
+    # The darkest tones hold moisture. The dry peaks catch warm flecks of
+    # pale earth and expose a little undyed cotton around individual knots.
+    wet = saturate(.34 - .41 * mottling + .17 * noise(rng, 17, 7))
+    dust = saturate(.52 * grit + .37 * mottling + .14 * fuzz - .66) * (1 - wet)
+    knots = saturate(slub + .31 * grit - 1.15)
+    yarn = .16 * braid + .069 * slub + .05 * fuzz + .28 * knots
+    gain = 1 + .098 * mottling + yarn - .13 * wet
+    base = tint(color, gain) + tint((45, 37, 27), dust)
+    relief = .32 * braid + nap * fuzz + .085 * slub + .17 * knots + .20 * dust
+    rough = roughness + .048 * grit - .043 * braid + .09 * dust - .19 * wet
+    if name == "webbing":
+        ribs = np.cos(v * TAU / 3)
+        relief += .22 * ribs
+        base *= (1 + .106 * ribs)[..., None]
+    if name in ("twill", "canvas"):
+        # A doubled pick across the bias weave, plus a broken olive/slate dye.
+        pitch = 16 if name == "twill" else 12
+        pick = np.maximum(np.cos(u * TAU / pitch), np.cos(v * TAU / pitch))
+        cord = saturate(12 * (pick - .91)) * (.75 + .25 * braid)
+        relief += .22 * cord
+        base *= (1 + .124 * cord)[..., None]
+        dye = np.tanh(1.45 * noise(rng, 7, 11) + .61 * noise(rng, 23) + .23 * grit)
+        base += tint((7, 3, -6), dye)
+    if name == "scarf":
+        # Lozenge checks woven into a loose dark ground. Vary the width
+        # and path of the crossing threads as the cloth stretches.
+        a = 23 * (X + Y) + .074 * noise(rng, 9)
+        b = 23 * (X - Y) + .074 * noise(rng, 8)
+        line = np.maximum(np.cos(a * TAU), np.cos(b * TAU))
+        check = saturate(5.5 * (line - .75))
+        base += tint((62, 58, 49), check * (1 + yarn))
+        relief += .49 * check
+    return base, relief, rough, 0
 
 
 def timber(name, rng, mottling):
-    dark = name == "walnut"
     # Bend the grain around two pin knots. Radius is anisotropic along the cut.
     y = Y + .014 * noise(rng, 4, 6) + .007 * noise(rng, 7, 17)
     burl = np.zeros_like(y)
@@ -99,7 +128,7 @@ def timber(name, rng, mottling):
     pore = saturate(noise(rng, 90, 468, y=y) - 1.18)
     tone = (.115 * noise(rng, 5, 37, y=y) + .055 * mottling + .071 * fiber
             - .17 * latewood - .22 * pore - .88 * burl)
-    color = (141, 78, 42) if dark else (178, 116, 62)
+    color = (141, 78, 42)
     gain = np.maximum(.25, 1 + tone)
     base = tint(color, gain)
     base[:, :, 1] *= gain ** .28
@@ -114,15 +143,16 @@ def finish(name, rng, mottling):
         "edge": ((180, 183, 184), .31, .98),
         "brass": ((193, 145, 78), .34, .96),
         "black": ((49, 53, 56), .49, .60),
-        "rubber": ((39, 39, 38), .78, 0),
-        "polymer": ((66, 69, 68), .59, 0),
-        "tan": ((155, 130, 93), .62, 0),
-        "leather": ((95, 60, 42), .57, 0),
-        "lens": ((91, 56, 27), .15, .38),
+        "rubber": ((35, 36, 35), .73, 0),
+        "polymer": ((55, 59, 58), .55, 0),
+        "tan": ((105, 92, 73), .58, 0),
+        "leather": ((83, 55, 41), .58, 0),
+        "lens": ((64, 44, 28), .14, .29),
     }[name]
     if name == "lens":
         # Opaque amber mirror coating. Lighting supplies the reflection.
-        return tint(color, 1 + .034 * mottling), .009 * mottling, .15 + .014 * mottling, metal
+        haze = saturate(.31 * mottling + .24 * noise(rng, 29) - .31)
+        return tint(color, 1 + .1 * haze), .009 * mottling, roughness + .09 * haze, metal
     abrasion = scuffs(rng)
     stipple = noise(rng, 390)
     if metal:
@@ -137,28 +167,55 @@ def finish(name, rng, mottling):
         rough = roughness + .05 * mottling + .10 * patina - .13 * bare
         return base, relief, rough, metal + (1 - metal) * bare - .14 * patina
     grain = noise(rng, 156)
+    wet = saturate(.28 - .44 * mottling)
+    wear = saturate(.43 * grain + .4 * mottling + .31 * stipple - .65)
     if name == "leather":
-        # Collagen creases with fine pores and pale, rubbed ridges.
+        # Cross-scale creases, fine pores and polished ridges.
         crease = np.exp(-5 * abs(noise(rng, 54, 80) + .16 * grain))
-        relief = .28 * grain - .58 * crease + .071 * stipple
-        gain = 1 + .12 * mottling + .07 * grain - .19 * crease + .22 * abrasion
+        grain_fold = np.exp(-6 * abs(noise(rng, 9, 20) + .05 * grain))
+        relief = .22 * grain - .52 * crease + .084 * stipple - .6 * grain_fold
+        gain = 1 + .14 * mottling + .075 * grain - .18 * crease - .15 * grain_fold
+        gain += .36 * abrasion + .075 * stipple
     else:
-        relief = .036 * grain + .063 * stipple - .14 * abrasion
-        gain = 1 + .037 * mottling + .035 * stipple + .24 * abrasion
-    return tint(color, gain), relief, roughness + .044 * mottling - .097 * abrasion, 0
+        relief = .055 * grain + .08 * stipple - .21 * abrasion
+        gain = 1 + .068 * mottling + .046 * stipple + .38 * abrasion
+    base = tint(color, gain - .11 * wet) + tint((39, 32, 24), wear)
+    rough = roughness + .053 * mottling - .15 * abrasion + .024 * grain - .12 * wet
+    return base, relief, rough, 0
+
+
+def droplets(rng, count):
+    """Sparse sub-centimetre rain beads held by the more water-resistant finishes."""
+    bead = np.zeros_like(X)
+    cx, cy = rng.uniform(0, N, (2, count, 1, 1)).astype(np.float32)
+    radius = 1.1 + 3.1 * rng.random(cx.shape, dtype=np.float32) ** 3
+    dy, dx = np.mgrid[-5:6, -5:6]
+    x = cx.astype(int) + dx
+    y = cy.astype(int) + dy
+    dome = np.maximum(0, 1 - ((x - cx) ** 2 + .84 * (y - cy) ** 2) / radius ** 2)
+    np.maximum.at(bead, (y % N, x % N), .52 * radius * dome)
+    return bead
 
 
 def maps(index, name, size):
     rng = np.random.default_rng(815 + index)
     mottling = (.65 * noise(rng, 6) + .45 * noise(rng, 19)
                 + .27 * noise(rng, 54) + .19 * noise(rng, 132))
-    if name in ("walnut", "oak"):
+    if name == "walnut":
         shader = timber
-    elif name in ("wool", "twill", "canvas", "webbing", "glove"):
+    elif name in FABRICS:
         shader = textile
     else:
         shader = finish
     base, height, roughness, metallic = shader(name, rng, mottling)
+    count = {"twill": 1280, "canvas": 1110, "tan": 765, "polymer": 960,
+             "leather": 540, "lens": 154, "rubber": 450}.get(name)
+    if count:
+        bead = droplets(rng, count)
+        cover = saturate(3 * bead)
+        height += bead
+        roughness += (.075 - roughness) * cover
+        base *= (1 - .09 * cover)[..., None]
     cavity = np.maximum(gaussian_filter(height, 2) - height, 0)
     # The PNG's increasing row direction opposes the texture's +V direction.
     dy, dx = np.gradient(height)

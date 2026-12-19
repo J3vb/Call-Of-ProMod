@@ -8,10 +8,13 @@ import bmesh
 import bpy
 from mathutils import Euler, Vector
 
+import cloth
+from distance import reduce_panels
+
 SURFACES = (
     "wool", "twill", "webbing", "canvas",
     "leather", "glove", "rubber", "lens",
-    "walnut", "oak", "steel", "edge",
+    "walnut", "scarf", "steel", "edge",
     "polymer", "tan", "brass", "black",
 )
 
@@ -37,15 +40,19 @@ def bounds(vertices):
 
 
 class Geometry:
-    def __init__(self):
+    def __init__(self, reduced=False):
+        self.reduced = reduced
         self.parts = defaultdict(list)
 
     def part(self, group, bone):
         self.group, self.bone = group, bone
 
-    def mesh(self, mat, verts, faces, smooth=False):
+    def mesh(self, mat, verts, faces, smooth=False, ring_size=None):
         verts = [tuple(v) for v in verts]
-        self.parts[self.group].append((verts, list(faces), self.bone, SURFACES.index(mat), smooth))
+        faces = list(faces)
+        if self.reduced:
+            verts, faces, ring_size = reduce_panels(verts, faces, smooth, ring_size)
+        self.parts[self.group].append((verts, faces, self.bone, SURFACES.index(mat), smooth, ring_size))
 
     def loft(self, mat, axis, sections, n=16, power=1.0):
         vertices = []
@@ -56,7 +63,7 @@ class Geometry:
                         cb + rb * copysign(abs(v)**power, v)]
                 pair.insert("xyz".index(axis), along)
                 vertices.append(pair)
-        self.mesh(mat, vertices, _bands(len(sections), n), True)
+        self.mesh(mat, vertices, _bands(len(sections), n), True, ring_size=n)
 
     def oval(self, mat, center, radii, n=16, rings=10, rot=(0, 0, 0)):
         x, y, z = radii
@@ -114,10 +121,14 @@ class Geometry:
     def bind(self, group, name, rig, material):
         """One section per module. Keep overlaps intentional inside each trim tile."""
         verts, faces, weights, patches = [], [], [], []
-        for vertices, polygons, bind, surface, smooth in self.parts[group]:
+        operator = name.startswith("SKM_Field")
+        for vertices, polygons, bind, surface, smooth, ring in self.parts[group]:
             offset = len(verts)
             verts.extend(vertices)
-            patch = surface, bounds(vertices), smooth
+            layout = None
+            if operator and ring and SURFACES[surface] in cloth.TEXTILES:
+                layout = cloth.unwrap(vertices, ring, offset)
+            patch = surface, bounds(vertices), smooth, layout
             patches.extend([patch] * len(vertices))
             faces.extend([tuple(i + offset for i in f) for f in polygons])
             weights.extend(bind(*v) if callable(bind) else {bind: 1.0} for v in vertices)
@@ -137,7 +148,8 @@ class Geometry:
         bm.normal_update()
         uv = bm.loops.layers.uv.new("FieldTrim")
         for face in bm.faces:
-            surface, extents, smooth = patches[face.verts[0].index]
+            surface, extents, smooth, layout = patches[face.verts[0].index]
+            panel = cloth.panel_uv(face, layout) if layout else None
             face.smooth = smooth
             # Keep longitudinal wood grain along X. Each projection is injective
             # within a triangle, even on non-planar garment folds.
@@ -146,15 +158,20 @@ class Geometry:
             a, b = [axis for axis in range(3) if axis != drop]
             width = max(extents[a][1] - extents[a][0], 12)
             height = max(extents[b][1] - extents[b][0], 12)
-            for loop in face.loops:
-                p = loop.vert.co
-                u = (p[a] - extents[a][0]) / width
-                v = (p[b] - extents[b][0]) / height
+            for i, loop in enumerate(face.loops):
+                if panel:
+                    u, v = panel[i]
+                else:
+                    p = loop.vert.co
+                    u = (p[a] - extents[a][0]) / width
+                    v = (p[b] - extents[b][0]) / height
                 loop[uv].uv = ((surface % 4 + .02 + .96 * u) / 4,
                                (3 - surface // 4 + .02 + .96 * v) / 4)
         bm.to_mesh(data)
         bm.free()
         data.update()
+        if operator:
+            cloth.shade_folds(data, [SURFACES[p[0]] for p in patches])
         obj = bpy.data.objects.new(name, data)
         bpy.context.collection.objects.link(obj)
         obj.parent = rig

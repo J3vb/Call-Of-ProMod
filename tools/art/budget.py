@@ -57,6 +57,40 @@ def mip_bytes(size):
     return sum(16 * ((2**level + 3) // 4)**2 for level in range(size.bit_length()))
 
 
+def distance_meshes(name):
+    parts = {}
+    for part in MODULES:
+        stem = f"SKM_{name}_{part}_LOD1"
+        path = ART / "Characters" / "LOD1" / f"{stem}.fbx"
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.fbx(filepath=str(path), colors_type='LINEAR')
+        obj, = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+        require(obj.name == stem and len(obj.material_slots) == 1, f"Unexpected module {stem}")
+        require(len(obj.find_armature().data.bones) <= 64, f"Extra joints on {stem}")
+        obj.data.calc_loop_triangles()
+        parts[part] = len(obj.data.loop_triangles)
+    print(f"{name} LOD1 triangles: {parts}")
+    return parts
+
+
+def loadouts(sources, tier, arm_cap, body_cap, total_cap):
+    # Choose the era of each module independently. One base-pass section per slot.
+    fp, tp, count = 0, 0, 0
+    for selection in product(OUTFITS, repeat=len(MODULES)):
+        parts = {key: sources[era][key] for key, era in zip(MODULES, selection)}
+        require(parts["Arms"] <= arm_cap and sum(parts.values()) <= body_cap,
+                f"Character triangle budget exceeded by {selection}")
+        for gun in WEAPONS:
+            count += 1
+            fp = max(fp, parts["Arms"] + sources[gun][gun])
+            tp = max(tp, sum(parts.values()) + sources[gun][gun])
+    fp_sections, tp_sections = 2, len(MODULES) + 1
+    require(fp <= 41_000 and tp <= total_cap and tp_sections <= 6, "Loadout budget exceeded")
+    print(f"LOD{tier}: {count} combinations. Peak FP {fp:,} triangles / {fp_sections} sections, "
+          f"TP {tp:,} triangles / {tp_sections} sections")
+    return fp, tp
+
+
 def main():
     textures = {}
     sources = {name: measure(name, textures) for name in (*OUTFITS, *WEAPONS)}
@@ -65,23 +99,16 @@ def main():
     require(mib <= 65, f"Shared texture budget exceeded at {mib:.2f} MiB")
     print(f"Shared mip estimate: {mib:.2f} MiB")
 
-    # Choose the era of each module independently. One base-pass section per slot.
-    fp, tp, count = 0, 0, 0
-    for selection in product(OUTFITS, repeat=len(MODULES)):
-        parts = {key: sources[era][key] for key, era in zip(MODULES, selection)}
-        require(parts["Arms"] <= 18_000 and sum(parts.values()) <= 40_000,
-                f"Character triangle budget exceeded by {selection}")
-        for gun in WEAPONS:
-            count += 1
-            fp = max(fp, parts["Arms"] + sources[gun][gun])
-            tp = max(tp, sum(parts.values()) + sources[gun][gun])
-    fp_sections, tp_sections = 2, len(MODULES) + 1
-    require(fp <= 41_000 and tp <= 63_000 and tp_sections <= 6, "Loadout budget exceeded")
-    print(f"{count} combinations. Peak FP {fp:,} triangles / {fp_sections} sections, "
-          f"TP {tp:,} triangles / {tp_sections} sections")
+    fp, tp = loadouts(sources, 0, 20_000, 50_000, 73_000)
+    reduced = {name: distance_meshes(name) for name in OUTFITS}
+    for name in OUTFITS:
+        for part in MODULES:
+            require(reduced[name][part] <= sources[name][part], f"LOD1 growth on {name} {part}")
+    _, mid = loadouts({**sources, **reduced}, 1, 18_000, 40_000, 63_000)
     for remote in (7, 15, 31):
-        print(f"FP + {remote} visible TP at LOD0: {fp + tp * remote:,} triangles, "
-              f"{fp_sections + tp_sections * remote} estimated base-pass draws")
+        print(f"FP + {remote} visible TP: {fp + tp * remote:,} triangles near, "
+              f"{fp + mid * remote:,} with remote LOD1, "
+              f"{2 + (len(MODULES) + 1) * remote} estimated base-pass draws")
 
 
 if __name__ == "__main__":

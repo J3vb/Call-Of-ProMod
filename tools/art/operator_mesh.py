@@ -60,7 +60,7 @@ def _shell(g, mat, sections, deform, n=24, power=.86):
         verts.append(tuple(sum(axis) / n for axis in zip(*ring)))
         for i in range(n):
             faces.append((start + i, start + (i + direction) % n, center))
-    g.mesh(mat, verts, faces, smooth=True)
+    g.mesh(mat, verts, faces, smooth=True, ring_size=n)
 
 
 def _boot(g, s, side, modern):
@@ -71,27 +71,31 @@ def _boot(g, s, side, modern):
     g.part('Body', lambda x, v, z: _transition(z, [(8, 'foot_' + side), (17, 'calf_' + side)]))
 
     def mold(x, v, z, angle):
-        # Toes splay slightly outward. Heel and arch are slimmer than the toe box.
-        width = .77 + .22 * min(1, max(0, (x + 5) / 17))
-        return x, y + v * width + s * x * .085, z + max(0, x - 18) * .28
+        # A waist under the arch, a curved toe spring and a beveled heel.
+        arch = exp(-((x - 3.2) / 4.65) ** 2)
+        width = .77 + .17 * min(1, max(0, (x + 5) / 15)) - .08 * arch
+        lift = max(0, x - 16.4) ** 1.55 * .145 + .62 * arch * max(0, 1 - z / 5)
+        return x, y + v * width + s * x * .069, z + lift
 
     _shell(g, 'rubber', [
-        (.55, 7, 0, 14.9, 6), (1.2, 7, 0, 15.3, 6.4),
-        (3.4, 7, 0, 15.3, 6.4), (3.8, 7, 0, 15, 6.2)
-    ], mold, 20, .58)
-    for x in (-5.5, -2, 7, 10.5, 14, 17.5):
-        g.loft('rubber', 'z', [(z, x, y + s * x * .085, 1.36, 5 if x < 1 else 6)
-                              for z in (0, 1.44)], n=8, power=.31)
+        (.46, 6.5, 0, 14.16, 5.85), (1.1, 6.5, 0, 14.6, 6.24),
+        (2.65, 6.5, 0, 14.7, 6.22), (3.15, 6.5, 0, 14.5, 5.89)
+    ], mold, 20, .64)
+    for x in (-5.1, -2.25, 7, 10.1, 13.2, 16.3):
+        g.loft('rubber', 'z', [(z, x, y + s * x * .069, 1.14, 4.43 if x < 1 else 5.25)
+                               for z in (0, 1.45)], n=8, power=.31)
     _shell(g, upper, [
-        (3.6, 7, 0, 14.9, 6.2), (5, 7, 0, 14.8, 6.1), (6.6, 6.8, 0, 14.2, 6),
-        (7.5, 6, 0, 12.5, 5.9), (8.5, 3.9, 0, 10.5, 5.8), (10, 2.1, 0, 8.6, 5.7),
-        (12, .5, 0, 7, 5.9), (15, 0, 0, 6.6, 6.4), (18, 0, 0, 6.9, 6.7),
-        (20, 0, 0, 6.8, 6.6)
-    ], mold, 20, .68)
+        (2.93, 6.5, 0, 14.38, 6), (4.38, 6.45, 0, 14.21, 5.99),
+        (5.66, 6.21, 0, 13.85, 5.91), (6.67, 5.42, 0, 12.57, 5.63),
+        (7.66, 4.1, 0, 11.1, 5.42), (8.45, 3.24, 0, 10.15, 5.47),
+        (10.4, 1.7, 0, 8.29, 5.63), (12, .5, 0, 6.91, 5.89),
+        (14.5, 0, 0, 6.21, 6.22), (16.1, -.4, 0, 6.57, 6.56),
+        (17.65, -.51, 0, 6.31, 6.28), (20, 0, 0, 6.64, 6.53)
+    ], mold, 20, .72)
     _shell(g, base, [
-        (3.4, 7, 0, 15.2, 6.3), (4.4, 7, 0, 15.1, 6.4),
-        (5, 7, 0, 14.9, 6.2)
-    ], lambda x, v, z, a: mold(x, v, z + max(0, z - 4.4) * max(x - 13, 0) * .26, a), 20, .6)
+        (2.87, 6.5, 0, 14.55, 6.23), (3.5, 6.5, 0, 14.56, 6.29),
+        (3.9, 6.5, 0, 14.43, 6.11)
+    ], lambda x, v, z, a: mold(x, v, z + max(0, z - 3.5) * max(x - 12, 0) * .53, a), 20, .64)
     g.loft(base, 'z', [(17, -.3, y, 7.1, 5.9), (19, -.3, y, 7.5, 6.2),
                        (20.6, -.3, y, 7.2, 6.1), (21, -.3, y, 6.8, 5.7)], n=12)
     g.loft('canvas' if modern else 'leather', 'z', [
@@ -102,18 +106,23 @@ def _boot(g, s, side, modern):
     g.loft(base, 'z', [(4.2, -4.7, y, 3.24, 4.93), (8.4, -4.2, y, 2.94, 4.2),
                        (11.4, -4.1, y, 2.63, 3.9)], n=10, power=.61)
     _shell(g, 'rubber' if modern else 'webbing', [
-        (3.5, 7, 0, 15.26, 6.42), (3.97, 7, 0, 15.19, 6.46)
+        (2.76, 6.5, 0, 14.72, 6.26), (3.03, 6.5, 0, 14.74, 6.34)
     ], mold, 20, .58)
     for k in (-1, 1):
-        _welt(g, base, [(-6, y + k * 3 - s * .45, 5), (1, y + k * 4.93, 7.8),
+        _welt(g, base, [(-6, y + k * 3 - s * .45, 4.5), (1, y + k * 4.35, 7.6),
                         (6, y + k * 4.15 + s * .5, 11), (8, y + k * 3.25 + s * .6, 12.5)], .39)
     last = []
-    for x, z in ((15.1, 8.2), (12.27, 10), (9.4, 11.8), (7.95, 13.7), (7.66, 15.7), (7.5, 17.7)):
+    for x, z in ((14.52, 7.9), (12.12, 9.5), (9.56, 11.02), (7.46, 12.79),
+                 (6.71, 14.51), (6.49, 16.3), (6.39, 18.1)):
         pair = [(x, y + s * x * .08 + k * 2.57, z) for k in (-1, 1)]
         for i, (a, v, h) in enumerate(pair):
-            g.rod('steel' if modern else 'brass', (a - 1.65, v, h - 1.3), (a, v, h), .49, n=6)
+            g.rod('steel' if modern else 'brass', (a - 1.65, v, h - 1.3), (a, v, h), .39, n=6)
             if last:
-                g.rod('webbing' if modern else 'black', last[1 - i], pair[i], .25, n=5)
+                start = last[1 - i]
+                mid = tuple((u + w) * .5 for u, w in zip(start, pair[i]))
+                # The upper crossing stands proud of its mate and the tongue.
+                crest = (mid[0] + .59 + .39 * i, mid[1], mid[2] + .3 + .24 * i)
+                _welt(g, 'wool' if modern else 'black', [start, crest, pair[i]], .205)
         last = pair
     g.loft('webbing' if modern else 'leather', 'z', [
         (17.95, 0, y, 7.57, 6.45), (20.3, 0, y, 7.57, 6.45)
@@ -129,9 +138,11 @@ def _cargo(g, s, modern):
     strap = 'webbing' if modern else 'leather'
 
     def wrap(x, depth, z, angle):
-        radius = depth - .044 * x * x + .21 * cos(2 * angle + z)
+        # Soften the bellows and tuck the corners where the straps carry weight.
+        depth -= .54 + .23 * cos(.74 * x + .53 * s) * cos(z * .7)
+        radius = depth - .042 * x * x + .21 * cos(2 * angle + z)
         return (.6 + .93 * x + .37 * radius, s * (10.4 + .93 * radius - .37 * x),
-                z + .095 * x + .29 * sin(.55 * x))
+                z + (.085 + .07 * s) * x + .29 * sin(.55 * x) + .61 * s)
 
     _shell(g, fabric, [
         (63.8, 0, 9.2, 6, 1.68), (64.9, 0, 9.45, 7.3, 2.85),
@@ -161,60 +172,93 @@ def _leg(g, s, side, modern):
             return _transition(z, [(81, thigh), (98, 'pelvis')])
         return _transition(z, [(44, calf), (58, thigh)])
 
+    # Oblique creases develop on the compressed side of the leg. Each line
+    # has a height, direction around the body, bias, half-width and amplitude.
+    folds = [
+        (22.5, .47, 2.45, 1.18, 1.01), (25.6, -.43, -3.1, 1.37, 1.23),
+        (28.8, 2.03, -3.48, 1.87, .92), (30.4, -.21, 4.36, 1.12, .73),
+        (36.2, -.94, -4.81, 1.82, .76), (39.5, 1.41, 5.12, 1.65, .87),
+        (42.9, -.3, 3.09, 1.27, .93), (45.7, 2.79, 3.37, 1.15, 1.08),
+        (48.2, -2.67, -3.65, 1.15, 1.17), (51, 3.03, 2.19, 1.45, 1.12),
+        (56, -2.57, -3.2, 1.79, .95), (59.5, -.11, -3.84, 1.32, .94),
+        (62.4, 1.62, 4.12, 1.52, 1.07), (65.4, -.72, -4.47, 1.26, .83),
+        (72.8, 2.67, 4.19, 2.04, .71), (76.4, -.81, -6.33, 1.45, 1.02),
+        (80.2, -.36, -4.56, 1.39, .87), (84.4, 2.78, -4.1, 1.74, .88)
+    ]
+
     def trouser(x, v, z, a):
-        # Tension runs diagonally from the fly and alternates across the bent knee.
-        fold = cos(.79 * z + 2.4 * cos(a + s) + 1.7 * sin(2 * a + s))
-        bunch = exp(-((z - 52) / 14) ** 2) + .83 * exp(-((z - 25) / 7) ** 2)
-        wave = 1.19 * _drape(a, z, s) + (.44 + .65 * bunch) * fold
-        h = (1.45 * sin(a * 2 + z * .08 + s) + .53 * cos(3 * a + s)
-             + 1.9 * sin(a + s * .6) * exp(-((z - 77) / 13) ** 2))
-        if modern and 43 < z < 59:
-            wave *= .37
-        return x + wave * cos(a), v + wave * sin(a), z + h
+        # The two sides have different fold lengths and twist under load.
+        angle = s * a + .15 * s + .22 * sin(.096 * z + 1.35 * s)
+        wave = .77 * _drape(a, z, s) + .19 * sin(5 * angle + .085 * z)
+        for h, direction, slope, width, amount in folds:
+            if abs(z - h) > 11:
+                continue
+            arc = angle - direction
+            bias = slope * sin(arc) + .69 * sin(2 * arc + s)
+            dist = (z - h - bias + s * cos(.4 * h)) / width
+            peak = exp(-dist * dist)
+            valley = exp(-((dist + 1.03) / .77) ** 2)
+            wave += amount * (.5 + .5 * cos(arc)) ** 3 * (peak - .76 * valley)
+        if modern:
+            wave *= 1 - .67 * exp(-((z - 51) / 8.6) ** 4) * max(cos(a), 0)
+        elif z < 31:
+            wave *= .19
+        relief = .59 * sin(2 * a + .17 * z) + .52 * sin(a + .063 * z + s)
+        return x + wave * cos(a), v + wave * sin(a), z + relief
 
     g.part('Body', leg_weights)
-    # Off-axis folds at the boot top and either side of the knee.
+    # Contour the Achilles, gastrocnemius, patella and upper thigh separately.
+    # A continuous taper leaves the compression and tension lines to the cloth.
     profile = [
-        (17, 0, 5.4, 5), (19.8, 0, 6.4, 5.9), (21.5, -.8, 8, 7.4),
-        (23.2, -.6, 8.3, 7.6), (24.4, -.4, 7.4, 6.7), (26.3, -.7, 8.2, 7.1),
-        (27.8, -.5, 7.3, 6.75), (31, -.4, 7.8, 7), (34, -.4, 7.94, 7.4),
-        (36, -.1, 8.6, 7.3), (39, .2, 8.3, 7.2), (42, .6, 7.4, 6.8), (44, 1, 8, 7.4),
-        (46, 1.2, 7.6, 6.8), (48, 1.8, 8.2, 7.3), (51, 2, 8, 7.4),
-        (54, 2.1, 8.2, 7.4), (56, 1.7, 7.6, 7.2), (57.6, 1.4, 8.4, 7.7),
-        (59, 1, 8.1, 7.4), (61, .8, 9.6, 8.3), (63, .7, 8.85, 7.98),
-        (65, .6, 9.3, 8.4), (68, .4, 9.86, 8.5), (70, .4, 10.3, 8.9),
-        (73, .3, 10.7, 9.1), (75, .1, 10.4, 9), (77, .2, 11.1, 9.3), (80, 0, 11.6, 9.6),
-        (82.5, -.3, 11, 9.3), (85, -.6, 12, 9.8), (89, -.8, 12.5, 9.7),
-        (93, -.8, 12, 9), (97, -.5, 10, 7.5)
+        (17, 0, 5.43, 5.18), (19.8, 0, 6.4, 5.9), (21, -.4, 7.31, 6.79),
+        (22, -.53, 7.75, 7.04), (23, -.45, 7.71, 6.98), (24, -.36, 7.48, 6.7),
+        (26, -.43, 7.43, 6.69), (27, -.57, 7.27, 6.53),
+        (28, -.66, 7.23, 6.5), (29, -.74, 7.14, 6.48), (30.5, -.81, 7.18, 6.5),
+        (32, -.88, 7.26, 6.56), (34, -.86, 7.54, 6.76), (36, -.72, 7.72, 6.86),
+        (38, -.41, 7.69, 6.92), (40, .05, 7.54, 6.85), (41.5, .46, 7.48, 6.78),
+        (43, .83, 7.39, 6.69), (44.5, 1.08, 7.25, 6.55), (46, 1.38, 7.01, 6.36),
+        (47.5, 1.68, 6.88, 6.43), (49, 1.97, 7.06, 6.49), (50.5, 2, 7.15, 6.53),
+        (52, 2, 7.18, 6.51), (54, 2.09, 7.23, 6.5), (56, 1.98, 7.48, 6.66),
+        (57.5, 1.63, 7.74, 6.83), (59, 1.44, 8.02, 7.22), (60, 1.31, 8.16, 7.42),
+        (62, 1.11, 8.54, 7.63), (63, 1.04, 8.69, 7.76),
+        (64.5, .96, 8.86, 7.88), (66, .84, 8.98, 7.95), (68, .68, 9.22, 8.15),
+        (70, .52, 9.41, 8.36), (72, .46, 9.72, 8.54), (74, .39, 10.03, 8.72),
+        (75.5, .3, 10.22, 8.94), (77, .05, 10.49, 9.06), (78.5, -.17, 10.64, 9.27),
+        (80, -.31, 10.84, 9.45), (81.5, -.64, 11.03, 9.62), (83, -.99, 11.22, 9.79),
+        (85, -1.27, 11.54, 9.93), (87, -1.54, 11.72, 9.97),
+        (93, -1.25, 11.56, 8.67), (97, -.5, 9.47, 7.35)
     ]
-    _shell(g, cloth, [(z, x, s * (12.7 - z * .032), dx, dy) for z, x, dx, dy in profile],
-           trouser, n=22)
-    # Raised outer seams follow the same fold function as the cloth.
-    _welt(g, cloth, [trouser(x, s * (12.7 - z * .032 + dy), z, s * tau / 4)
-                     for z, x, dx, dy in profile[2:]], .22)
+
+    def center(z):
+        return s * (12.44 - z * .029 - .93 * exp(-((z - 87) / 10.5) ** 2))
+
+    _shell(g, cloth, [(z, x, center(z), dx, dy) for z, x, dx, dy in profile],
+           trouser, n=24, power=.92)
+    _welt(g, cloth, [trouser(x, center(z) + s * dy, z, s * tau / 4)
+                     for z, x, dx, dy in profile[2:]], .155)
     if modern:
         for z, x in ((43, .9), (58.5, 1.2)):
-            g.loft('canvas', 'z', [(z + h, x, y, 9.32, 8.38) for h in (-1.6, 1.6)], n=16)
-            g.box('polymer', (3.5, y + s * 7.93, z), (4.1, 1.17, 3.53), .32, rot=(0, 0, -s * 16))
-            g.box('webbing', (3.5, y + s * 8.47, z), (2, .54, 2.83), rot=(0, 0, -s * 16))
-        g.loft('canvas', 'x', [(6, y, 51, 6.7, 9.8), (8, y, 51, 7, 10.7),
+            g.loft('canvas', 'z', [(z + h, x, y, 8.39, 7.48) for h in (-1.38, 1.38)], n=16)
+            g.box('polymer', (3.5, y + s * 7.05, z), (4.1, 1.17, 3.53), .32, rot=(0, 0, -s * 16))
+            g.box('webbing', (3.5, y + s * 7.52, z), (2, .54, 2.83), rot=(0, 0, -s * 16))
+        g.loft('canvas', 'x', [(5.5, y, 51, 6.39, 9.78), (7.51, y, 51, 6.49, 10.34),
                                (10.4, y, 51, 5.6, 8.1), (11.8, y, 51, 3, 4)], power=.57)
-        g.loft('tan', 'x', [(9.3, y, 51, 5.5, 7.5), (11.3, y, 51, 5.6, 6.5),
+        g.loft('polymer', 'x', [(9.3, y, 51, 5.5, 7.5), (11.3, y, 51, 5.6, 6.5),
                             (12.5, y, 51, 4.1, 4.7), (13, y, 51, 2, 2.8)], power=.67)
         for z in (48.5, 51, 53.5):
-            g.box('polymer', (13.01 - abs(z - 51) * .07, y, z), (.72, 5.26, .86), .24)
+            g.box('rubber', (13.01 - abs(z - 51) * .07, y, z), (.58, 4.74, .53), .18)
         for k in (-1, 1):
             for h in (-1, 1):
                 g.rod('steel', (11, y + k * 3.7, 51 + 4.23 * h),
                       (12.5, y + k * 3.7, 51 + 4.23 * h), .41, n=6)
     else:
         # The older cut gathers over a canvas gaiter with two leather keepers.
-        g.loft('canvas', 'z', [(18.9, -.24, y, 7.72, 7.2), (22, -.24, y, 8.84, 8.23),
-                               (26, -.4, y, 8.76, 8.12), (31, -.32, y, 8.76, 8.15)], n=18)
+        g.loft('canvas', 'z', [(18.9, -.24, y, 7.16, 6.58), (22, -.24, y, 7.94, 7.31),
+                               (26, -.4, y, 7.89, 7.3), (31, -.32, y, 7.77, 7.15)], n=18)
         for z in (22.5, 29):
-            g.loft('leather', 'z', [(z + h, -.3, y, 9.14, 8.54) for h in (-.91, .91)])
-            g.box('brass', (5, y + s * 6.91, z), (2.54, .74, 2.24), .18, rot=(0, 0, -42 * s))
-            g.box('leather', (5.3, y + s * 7.19, z), (1.45, .51, 1.66), rot=(0, 0, -42 * s))
+            g.loft('leather', 'z', [(z + h, -.3, y, 8.13, 7.55) for h in (-.91, .91)])
+            g.box('brass', (5, y + s * 5.95, z), (2.54, .74, 2.24), .18, rot=(0, 0, -42 * s))
+            g.box('leather', (5.3, y + s * 6.28, z), (1.45, .51, 1.66), rot=(0, 0, -42 * s))
     if modern or s > 0:
         g.part('Body', thigh)
         _cargo(g, s, modern)
@@ -226,28 +270,56 @@ def _backbone(x, y, z):
 
 
 def _jacket(g, modern):
-    g.part('Body', _backbone)
+    def coat_weights(x, y, z):
+        if z >= 94:
+            return _backbone(x, y, z)
+        pull = min(.91, (94 - z) / 18) * min(1, abs(y) / 7)
+        if pull < .001:
+            return {'pelvis': 1}
+        return {'pelvis': 1 - pull, 'thigh_l' if y > 0 else 'thigh_r': pull}
+
+    g.part('Body', coat_weights)
     cloth = 'twill' if modern else 'wool'
 
     def field_coat(x, y, z, a):
-        r = 1.32 * _drape(a, z, 0) + .47 * sin(9 * a + z * .46)
-        skirt = max(0, (96 - z) / 12)
-        hem = skirt * (3.15 * cos(a) + 1.28 * sin(4 * a) + (2 if modern else -1.6))
-        return x + r * cos(a), y + r * sin(a), z + .7 * sin(2 * a + z * .15) + hem
+        # Shape the vent at the fly and spread into deep folds over the hips.
+        skirt = min(1, max(0, (98 - z) / 15))
+        slit = max(cos(a), 0) ** 36
+        hem = skirt * (2.43 * cos(a) + 1.24 * sin(4 * a) + 4 * slit)
+        gather = exp(-((z - 106) / 8.3) ** 2)
+        shoulder = exp(-((z - 137) / 9.2) ** 2)
+        r = 1.11 * _drape(a, z, 0) + .21 * sin(9 * a + z * .46)
+        r += skirt * (.63 * sin(8 * a + .09 * z) - .82 * slit)
+        r += gather * (.49 * sin(10 * a - z * .25) + .49 * sin(.94 * z - 4.12 * sin(a)))
+        r += shoulder * .42 * sin(.84 * z - 7 * sin(a)) * sin(a) ** 2
+        return x + r * cos(a), y + r * sin(a), z + .59 * sin(2 * a + z * .15) + hem
 
-    profile = [
-        (84, -1.4, 12.65, 18.67), (85.6, -1.4, 13.37, 19.54),
-        (88, -1.3, 13.2, 19.3), (92, -1.2, 13, 18.4),
-        (95, -.8, 12.5, 18), (98, -.2, 11.5, 16.8), (103, 0, 11.2, 16.1),
-        (105, 0, 12, 16.8), (107, 0, 12.5, 17.4), (109, 0, 11, 16.8),
-        (112, -.3, 11.8, 17), (117, -.5, 11.7, 17.4), (124, -.5, 12.2, 18),
-        (131, -.1, 12.6, 18.7), (136, .1, 12.6, 19.5), (140, 0, 11.7, 21.1),
-        (143, 0, 10.2, 20.2), (145, -.1, 9.4, 16.6), (147, -.4, 8.7, 12.8),
-        (149, -.6, 7.8, 9)
+    skirt = ([(85.3, -1.78, 13.23, 18.91), (86.1, -1.59, 13.56, 19.43),
+              (88, -1.43, 13.47, 19.47)] if modern else
+             [(77.3, -1.12, 14.14, 20.94), (78.1, -1.2, 14.57, 21.34),
+              (80.4, -1.26, 14.47, 21.13), (83, -1.56, 14.19, 20.68),
+              (85.6, -1.68, 13.96, 20.2), (88, -1.61, 13.59, 19.78)])
+    profile = skirt + [
+        (90, -1.34, 13.19, 19.19), (93, -1.12, 12.95, 18.58),
+        (95, -.8, 12.67, 18), (98, -.2, 11.5, 16.8), (103, 0, 11.2, 16.1),
+        (104.5, -.11, 12.18, 16.81), (106, -.2, 12.54, 17.63), (107.5, -.21, 12.12, 17.3),
+        (109, -.24, 11.72, 17.19), (111, -.32, 11.96, 17.36), (114, -.28, 12.13, 17.74),
+        (117, -.27, 12.23, 18.21), (121, -.18, 12.32, 18.63), (125, -.18, 12.49, 19.07),
+        (129, -.1, 12.76, 19.64), (132, -.23, 12.91, 20.22), (135, -.31, 12.82, 20.78),
+        (138, -.51, 12.44, 21.47), (140, -.5, 11.99, 22.09), (142, -.44, 11.42, 21.8),
+        (144, -.31, 10.77, 20.3), (145.5, -.31, 10.26, 18.15), (147, -.33, 9.77, 14.58),
+        (149, -.63, 8.19, 10.76), (150, -.59, 7.61, 9.13)
     ]
     _shell(g, cloth, [(z, x, 0, dx, dy) for z, x, dx, dy in profile], field_coat, n=24)
-    g.loft(cloth, 'z', [(z, x + dx, 0, .7, 1.9) for z, x, dx, dy in profile[6:]],
-           n=8, power=.52)
+    # Lap the front seam and continue it under the pouch belt.
+    g.loft(cloth, 'z', [(z, x + dx, 0, .66, 1.69) for z, x, dx, dy in profile if z >= 88],
+           n=6, power=.52)
+    if not modern:
+        for sign in (-1, 1):
+            _welt(g, 'wool', [field_coat(x + dx * _curve(cos(a), .86),
+                                         dy * _curve(sin(a), .86), z, a)
+                               for z, x, dx, dy in skirt[:1]
+                               for a in (sign * j * tau / 28 for j in range(7))], .18)
     for z in (111, 121, 131, 141):
         x = 12 if z == 131 else 11.3
         g.rod('black', (x, 0, z), (x + 1.6, 0, z), .75, n=8)
@@ -281,13 +353,91 @@ def _jacket(g, modern):
             g.box('polymer', (.5, s * 21.76, 98.25), (3.4, 1.68, 4.36), .37)
             g.box('canvas', (.5, s * 22.34, 96.56), (2.37, .98, 3.72), .21)
 
-    # Neck gaiter with a dipped front edge.
-    g.part('Body', lambda x, y, z: _transition(z, [(144, 'spine_03'), (150, 'neck_01'), (157, 'head')]))
-    _shell(g, 'canvas' if modern else 'wool', [
-        (144, 0, 0, 9.4, 11), (146.5, 0, 0, 10, 11.6), (148, 0, 0, 9.2, 10.8),
-        (149.2, .4, 0, 9.8, 11.2), (151, .3, 0, 8.8, 10), (152.8, .6, 0, 9.1, 9.8),
-        (155, 0, 0, 7.7, 8.3), (157, 0, 0, 7.5, 7.8)
-    ], lambda x, y, z, a: (x, y, z - 1.8 * cos(a) + .7 * sin(a * 3 + z * .2)))
+    _collar(g, modern)
+
+
+def _collar(g, modern):
+    """Fold a snug inner collar under a heavier diagonal outer wrap."""
+    g.part('Body', lambda x, y, z: _transition(z, [(146, 'spine_03'), (152, 'neck_01'), (158, 'head')]))
+    mat = 'scarf' if modern else 'webbing'
+
+    def gathered(x, y, z, a):
+        front, side = cos(a), sin(a)
+        dip = -1.91 * front - 1.41 * side + .65 * sin(3 * a + .28 * z)
+        roll = .41 * sin(5 * a + .41 * z) + .23 * cos(8 * a - z)
+        return x + roll * front, y + roll * side, z + dip
+
+    _shell(g, mat, [
+        (144, -.27, 0, 10.2, 11.9), (146.6, -.33, 0, 11.91, 12.74),
+        (148, -.46, 0, 10.81, 11.96), (149.6, -.65, 0, 11.34, 12.45),
+        (150.8, -.61, 0, 10.49, 11.53), (151.6, -.48, 0, 10.82, 11.65),
+        (152.77, -.41, 0, 10.46, 10.84), (153.88, -.16, 0, 9.56, 9.98),
+        (155, 0, 0, 9.67, 9.75), (156.2, .14, 0, 8.11, 8.36), (157.2, .18, 0, 7.48, 7.8)
+    ], gathered, n=24)
+
+    def wrap(x, y, z, a):
+        front, side = cos(a), sin(a)
+        fall = -3.4 * max(0, front) ** 3 + 2.63 * side + .88 * sin(a * 2 + 1.13)
+        bias = .54 * cos(4 * a + z * .36) + .24 * sin(7 * a + z * .57)
+        # Keep the right shoulder pocket clear for the butt pad.
+        tuck = max(0, -side) ** 2 * max(0, front)
+        return (x + bias * front - 3.2 * tuck, y + bias * side + 2.85 * tuck,
+                z + fall + .44 * cos(5 * a - z * .43))
+
+    if modern:
+        _shell(g, mat, [
+            (144, -1.86, 1.18, 12.95, 13.61), (144.6, -1.47, 1.24, 15.33, 15.44),
+            (145.47, -1.36, 1.21, 15.91, 16.22), (146.51, -1.39, 1.17, 15.58, 15.76),
+            (147.69, -1.36, 1.09, 14.34, 14.28), (148.71, -1.24, .93, 14.94, 14.87),
+            (149.6, -1.33, .85, 14.77, 14.63), (150.79, -1.42, .69, 13.36, 13.29),
+            (151.44, -1.22, .58, 13.57, 13.54), (152.31, -.97, .44, 12.54, 12.16),
+            (153, -.61, .22, 10.43, 10.34), (153.61, -.48, 0, 9.23, 9.19)
+        ], wrap, n=28)
+        _scarf_tail(g, 1)
+        _scarf_tail(g, -1)
+    else:
+        _shell(g, 'wool', [
+            (144, -.47, 0, 11.3, 14.23), (145.27, -.68, 0, 12.53, 14.61),
+            (146.56, -.73, 0, 12.14, 14.49), (148.51, -.81, 0, 11.62, 13.67),
+            (149.43, -.64, 0, 10.75, 12.23)
+        ], wrap)
+
+
+def _scarf_tail(g, side):
+    # Drape each end over the grab loop, then let the lower corner hang free.
+    g.part("Body", _backbone)
+    short = side < 0
+    tip = 132.1 if short else 125.8
+    stations = [
+        (tip, -22.22 if not short else -18.76, 6.32, .29, 5.85),
+        (tip + 1.2, -22.07 if not short else -18.30, 6.21, .53, 6.72),
+        (tip + 2.2, -21.88 if not short else -18.08, 5.88, .61, 7.13),
+        (135.6, -17.48, 5.29, .75, 7.79),
+        (137.32, -16.84, 4.74, .94, 8.13), (140.32, -16.03, 4.48, 1.13, 8.39),
+        (143.61, -13.1, 4.21, 1.32, 8.18), (146.1, -12.64, 4.14, 1.39, 7.89),
+        (148.2, -12.98, 3.91, 1.66, 7.37), (150, -10.87, 3.79, 1.54, 6.32)
+    ]
+
+    def drape(x, y, z, a):
+        free = max(0, (141 - z) / (141 - tip))
+        u = y * side
+        pleat = .68 * sin(.85 * u + .16 * z) + .28 * sin(1.38 * u - .2 * z)
+        cut = (.76 * cos(u * 3.5) + .51 * sin(u * 1.7)) * free ** 3
+        # Mirror the depth so the fabric seam runs down the hidden face.
+        return (-x + pleat + .015 * u * u - (.42 if short else 0),
+                y + .44 * sin(z * .21 + side), z + free * (.42 * (u - 5)) + cut)
+
+    _shell(g, 'scarf', [(z, -x, side * y, dx, dy) for z, x, y, dx, dy in stations],
+           drape, n=20, power=.76)
+    # Start each bundle on a hem vertex so the fringe follows the folds.
+    _, cx, cy, dx, dy = stations[0]
+    for i in (-4, -3, -2, -1, 0, 1, 2, 4):
+        a = i * tau / 20
+        x, v, h = drape(-cx + dx * _curve(cos(a), .76),
+                        side * cy + dy * _curve(sin(a), .76), tip, a)
+        length = 1.47 + 1.06 * (1 + sin(9.54 * i + side))
+        _welt(g, 'scarf', [(x + .06, v, h + .12), (x - .34, v + .31 * sin(i), h - .74),
+                           (x + .19 * sin(3 * i), v + .36 * cos(i), h - length)], .145)
 
 
 def _carrier(g, modern):
@@ -316,9 +466,22 @@ def _carrier(g, modern):
         g.box('webbing', (16.15, 2.8, 134), (.54, 9.8, 3.5), .21, rot=(0, -8, 0))
         g.box('rubber', (16.1, -6.25, 134), (.58, 2.75, 3.41), .22)
         g.rod('steel', (16, -6.25, 134), (16.6, -6.25, 134), .68, n=10)
-        # A grab loop follows the shoulder yoke, between the back plate and collar.
-        _welt(g, 'webbing', [(-14, -7, 136), (-16.45, -5, 140), (-16.75, 0, 140.6),
-                             (-16.45, 5, 140), (-14, 7, 136)], 1.01)
+        # A shaped shoulder yoke supports the cloth behind the collar.
+        g.loft('canvas', 'z', [
+            (125, -14.81, 0, 3.32, 14.2), (128.7, -15.68, 0, 4.56, 14.3),
+            (131.4, -14.31, 0, 3.64, 14.47), (136.8, -13, 0, 3.1, 13.41),
+            (141.7, -10.6, 0, 2.91, 13.21), (144.6, -9.1, 0, 1.97, 11.6)
+        ], n=16, power=.51)
+        for side in (-1, 1):
+            g.loft('webbing', 'z', [
+                (126, -16.1, 12.35 * side, 1.36, 1.16),
+                (133, -15.36, 12.35 * side, 1.1, 1.27),
+                (140, -12.21, 12.35 * side, 1.15, 1.16),
+                (146, -7.78, 11.92 * side, 1.22, 1.21),
+            ], n=8, power=.48)
+        # Lay the grab loop flat against the yoke, clear of the scarf pleats.
+        _welt(g, 'webbing', [(-14, -7, 136), (-14.12, -5, 140), (-14.38, 0, 140.6),
+                             (-14.12, 5, 140), (-14, 7, 136)], .84)
 
     for s in (-1, 1):
         for front in (-1, 1):
@@ -380,8 +543,9 @@ def _gear(g, modern):
     if modern:
         for i in (-1, 0, 1):
             _pouch(g, 18.4, i * 8.82, 109.9, 8.58, 16.4 + i * .52, True)
-        _pouch(g, -17.9, 7, 111.5, 12.35, 18.6, True)
-        _pouch(g, -17.9, -6.5, 111.5, 12.35, 18.6, True)
+        for i in (-1, 0, 1):
+            _pouch(g, -18.15 + .8 * abs(i), i * 9.02, 107.5 + .43 * i,
+                   8.92, 17.5 - .81 * i, True)
         g.box('polymer', (-8, 18, 123), (7.4, 6.2, 16), .75)
         g.box('canvas', (-8, 18, 118.4), (8.5, 7.3, 11), .93)
         g.box('webbing', (-8, 21.64, 120.5), (8.68, .89, 2.45), .26)

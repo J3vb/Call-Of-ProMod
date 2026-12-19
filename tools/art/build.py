@@ -80,7 +80,7 @@ def skeleton(name):
     return rig
 
 
-def shade(material):
+def shade(material, operator):
     material.use_nodes = True
     nodes = material.node_tree.nodes
     link = material.node_tree.links.new
@@ -98,7 +98,20 @@ def shade(material):
     split.location = -430, 0
     normal = nodes.new("ShaderNodeNormalMap")
     normal.location = -430, -300
-    link(maps["BC"], shader.inputs["Base Color"])
+    base = maps["BC"]
+    if operator:
+        wear = nodes.new("ShaderNodeVertexColor")
+        wear.layer_name = "FieldWear"
+        wear.location = -850, 580
+        multiply = nodes.new("ShaderNodeMixRGB")
+        multiply.blend_type = 'MULTIPLY'
+        multiply.inputs[0].default_value = 1
+        multiply.location = -430, 360
+        link(base, multiply.inputs[1])
+        link(wear.outputs["Color"], multiply.inputs[2])
+        base = multiply.outputs["Color"]
+        nodes.active = maps["BC"].node
+    link(base, shader.inputs["Base Color"])
     link(maps["ORM"], split.inputs[0])
     link(split.outputs[1], shader.inputs["Roughness"])
     link(split.outputs[2], shader.inputs["Metallic"])
@@ -106,8 +119,8 @@ def shade(material):
     link(normal.outputs[0], shader.inputs["Normal"])
 
 
-def assemble(name, material):
-    g = Geometry()
+def assemble(name, material, reduced=False):
+    g = Geometry(reduced)
     rig = skeleton(name)
     if name in GUNS:
         GUNS[name].build(g)
@@ -118,6 +131,8 @@ def assemble(name, material):
     meshes = []
     for group in g.parts:
         asset = "SKM_" + (group if name in GUNS else name + "_" + group)
+        if reduced:
+            asset += "_LOD1"
         mesh = g.bind(group, asset, rig, material)
         print(asset, len(mesh.data.polygons), "triangles", flush=True)
         meshes.append(mesh)
@@ -131,7 +146,7 @@ def export(path, objects, animated=False):
         obj.select_set(True)
     result = bpy.ops.export_scene.fbx(
         filepath=str(path), use_selection=True, axis_forward='-Y', axis_up='Z',
-        use_mesh_modifiers=False, mesh_smooth_type='FACE', add_leaf_bones=False,
+        use_mesh_modifiers=False, mesh_smooth_type='FACE', add_leaf_bones=False, colors_type='LINEAR',
         bake_anim=animated, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
         bake_anim_simplify_factor=0, path_mode='STRIP', use_custom_props=False)
     if 'FINISHED' not in result:
@@ -154,7 +169,7 @@ def build(name):
             scene.frame_set(1)
             if name != "FieldHeritage":  # Same hierarchy and tracks as FieldModern.
                 export(folder / "Animations" / f"AS_{kind}_{clip}.fbx", [rig], animated=True)
-    shade(material)
+    shade(material, name not in GUNS)
     default = "AN_" + name + "_Reload" + name if name in GUNS else "AN_Field_Idle"
     rig.animation_data.action = bpy.data.actions[default]
     scene.frame_end = int(rig.animation_data.action.frame_range[1])
@@ -191,7 +206,17 @@ def build(name):
                                relative_remap=False, compress=True)
 
 
+def build_distance(name):
+    clear()
+    rig, meshes = assemble(name, bpy.data.materials.new("MI_Field"), reduced=True)
+    for obj in meshes:
+        export(ART / "Characters" / "LOD1" / (obj.name + ".fbx"), [rig, obj])
+
+
 if __name__ == "__main__":
-    targets = OUTFITS if "characters" in sys.argv else (*GUNS, *OUTFITS)
-    for asset in targets:
-        build(asset)
+    if "distance" not in sys.argv:
+        targets = OUTFITS if "characters" in sys.argv else (*GUNS, *OUTFITS)
+        for asset in targets:
+            build(asset)
+    for asset in OUTFITS:
+        build_distance(asset)

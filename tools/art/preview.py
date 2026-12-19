@@ -2,6 +2,7 @@
 
 from math import cos, radians, sin, tau
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import ART, GUNS, clear
+from motion import DURATIONS
 
 DEST = ART.parent / "docs" / "art"
 QUICK = "quick" in sys.argv
@@ -50,7 +52,7 @@ def studio(target, eye, width, resolution, samples=8):
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 4 if QUICK else samples
     scene.cycles.use_denoising = False
-    scene.cycles.max_bounces = 3
+    scene.cycles.max_bounces = 2
     scene.render.resolution_x, scene.render.resolution_y = resolution
     scene.render.resolution_percentage = 55 if QUICK else 100
     scene.view_settings.view_transform = 'AgX'
@@ -67,9 +69,9 @@ def studio(target, eye, width, resolution, samples=8):
     else:
         camera.data.angle = radians(70)
     for position, color, size, power in (
-            ((180, -145, 235), (1, .90, .77), 170, 1350000),
-            ((-110, 125, 145), (.68, .84, 1), 115, 1650000),
-            ((-200, -50, 90), (.72, .87, 1), 95, 550000),
+            ((180, -145, 235), (.94, .95, 1), 155, 1170000),
+            ((-110, 125, 145), (.63, .80, 1), 94, 1680000),
+            ((-200, -50, 90), (1, .61, .32), 83, 720000),
             ((55, 180, 95), (1, .85, .67), 140, 400000)):
         bpy.ops.object.light_add(type='AREA', location=Vector(target) + Vector(position))
         lamp = bpy.context.object
@@ -86,6 +88,11 @@ def render(name):
     bpy.ops.render.render(write_still=True)
 
 
+def watch():
+    from rainshot import portrait
+    portrait(studio, append, pose, render)
+
+
 def weapons():
     studio((0, 0, 0), (12, -240, 33), 120, (1800, 1080), 48)
     for name, pos in (("Alder", (-27, 0, 13)), ("Kestrel", (-14, 0, -12))):
@@ -95,8 +102,11 @@ def weapons():
     render("Weapons")
 
 
-def pair_stage():
-    scene = studio((0, 0, 89), (480, 0, 111), 268, (1600, 1200), 48)
+def pair_stage(moving=False):
+    if moving:
+        scene = studio((0, 0, 87), (480, 0, 109), 368, (960, 540), 7)
+    else:
+        scene = studio((0, 0, 89), (480, 0, 111), 268, (1600, 1200), 48)
     profile = [(475, 0), (-90, 0)]
     profile += [(-90 - 80 * sin(i * tau / 64), 80 - 80 * cos(i * tau / 64)) for i in range(1, 17)]
     profile.append((-170, 400))
@@ -112,7 +122,7 @@ def pair_stage():
     connect = mat.node_tree.links.new
     ambient = nodes.new("ShaderNodeAmbientOcclusion")
     ambient.inputs["Distance"].default_value = 40
-    ambient.samples = 8
+    ambient.samples = 2
     # A graduated backdrop separates dark kit and boots from the sweep.
     geometry = nodes.new("ShaderNodeNewGeometry")
     xyz = nodes.new("ShaderNodeSeparateXYZ")
@@ -205,6 +215,32 @@ def turntable():
         encode(Path(temp), "Turntable", 30)
 
 
+def stride():
+    """Play both gaits at the authored rate in profile and from behind."""
+    scene = pair_stage(moving=True)
+    scene.render.use_persistent_data = True
+    models = [(append("FieldHeritage"), append("Alder"), -92, 24),
+              (append("FieldModern"), append("Kestrel"), 92, 14)]
+    with TemporaryDirectory(dir=DEST) as temp:
+        folder = Path(temp)
+        start = 0
+        for yaw in (76, 148):
+            rotation = Matrix.Rotation(radians(yaw), 4, 'Z')
+            for clip, repeats in (("Walk", 3), ("Sprint", 4)):
+                # Omit the duplicated end key. Reuse identical frames between loops.
+                count = DURATIONS[clip]
+                for i in range(count):
+                    for body, gun, y, pivot in models:
+                        placement = MOVE((0, y, 0)) @ rotation @ MOVE((-pivot, 0, 0))
+                        pose(body, gun, clip, i + 1, placement)
+                    still = folder / f"{start + i:04d}"
+                    render(str(still))
+                    for repeat in range(1, repeats):
+                        copyfile(still.with_suffix(".png"), folder / f"{start+i+repeat*count:04d}.png")
+                start += count * repeats
+        encode(folder, "Stride", 30)
+
+
 def handling():
     with TemporaryDirectory(dir=DEST) as temp:
         i = 0
@@ -223,8 +259,8 @@ def handling():
 
 
 if __name__ == "__main__":
-    views = (weapons, pair, hands, detail, shoulder, alder, turntable, handling)
+    views = (watch, pair, detail, shoulder, weapons, hands, alder, turntable, handling, stride)
     requested = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for view in views:
-        if view.__name__ in requested or not requested and view not in (turntable, handling):
+        if view.__name__ in requested or not requested and view not in (turntable, handling, stride):
             view()

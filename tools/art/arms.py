@@ -1,6 +1,6 @@
 """Ambidextrous operator skeleton and fitted gloves in the shared rifle pose."""
 
-from math import cos, sin, sqrt, tau
+from math import atan2, cos, exp, sin, sqrt, tau
 
 
 def _offset(point, direction, length=1):
@@ -44,7 +44,7 @@ def _shell(g, mat, rows):
             a, b = j * n + i, j * n + (i + 1) % n
             faces.append((a, b, b + n, a + n))
     faces.append(tuple(range((len(rows) - 1) * n, len(rows) * n)))
-    g.mesh(mat, [p for row in rows for p in row], faces, smooth=True)
+    g.mesh(mat, [p for row in rows for p in row], faces, smooth=True, ring_size=n)
 
 
 def _sweep(g, mat, path, hint, n=12, power=1.0, fixed_axis=None):
@@ -144,95 +144,141 @@ def _sleeve(g, side, modern):
 
     g.part('Arms', weights)
     rows = []
-    segments = 22
+    segments = 24
+    sign = 1 if side == 'l' else -1
 
-    def section(center, normal, radius, warp):
-        ring = []
-        for i in range(segments):
-            theta = tau * i / segments
-            along = _cross(normal, width)
-            ripple = sin(6 * theta + warp) * .19 + sin(9 * theta - warp) * .12
-            p = _offset(center, normal, (radius + ripple) * cos(theta))
-            p = _offset(p, width, (radius + ripple) * sin(theta) * .93)
-            ring.append(_offset(p, along, .48 * sin(theta * 2 + warp)))
-        return ring
+    def section(center, normal, radius):
+        return [_offset(_offset(center, normal, radius * cos(tau * i / segments)),
+                        width, .95 * radius * sin(tau * i / segments)) for i in range(segments)]
 
-    for d, r in [(-6.3, 2.5), (-5.1, 5.6), (-3.6, 7.5), (-.8, 8.25), (2.9, 8.34),
-                 (5.6, 8.05), (7, 8.31), (8.5, 7.9), (12, 7.37), (14, 7.65)]:
-        rows.append(section(_offset(shoulder, a, d), na, r, d * .23))
+    # Round the shoulder into a set-in sleeve. Leave extra cloth below the
+    # deltoid and through the elbow, then gather it into the glove cuff.
+    for d, r in [(-7.3, 2.9), (-6.14, 5.26), (-4.65, 7.07), (-2.72, 8.29),
+                 (-1.24, 8.87), (0, 9.16), (1.72, 9.03), (3.4, 8.84),
+                 (5.16, 8.53), (7.21, 8.31), (9.1, 8.12), (11.4, 7.94), (13.19, 7.82)]:
+        rows.append(section(_offset(shoulder, a, d), na, r))
 
-    # Interpolate around the outside of the bend. The miter on the inside
-    # contracts so the cloth doesn't turn inside out at a flexed elbow.
-    start = section(_offset(elbow, a, -14.9), na, 6.72, 2.5)
-    end = section(_offset(elbow, b, 14.6), nb, 5.94, 3.8)
-    miter = section(elbow, outside, 6.33, 1.4)
+    # Contract the inside of the miter on the bent arm. The outer side has
+    # a longer arc, with room for an inset reinforcement across the point.
+    start = section(_offset(elbow, a, -15.85), na, 7.51)
+    end = section(_offset(elbow, b, 15.15), nb, 6.62)
+    miter = section(elbow, outside, 7.14)
     for i, p in enumerate(miter):
         radial = _dot(_diff(p, elbow), outside)
-        gain = 1.9 if radial > 0 else .85
+        gain = 1.94 if radial > 0 else .7
         miter[i] = _offset(p, outside, radial * (1 / _dot(na, outside) - 1) * gain)
-    for j in range(15):
-        t = j / 14
-        row = []
-        for i, (p, q, m) in enumerate(zip(start, end, miter)):
+    for j in range(23):
+        t = j / 22
+        rows.append([_mix(_mix(p, m, t), _mix(m, q, t), t) for p, q, m in zip(start, end, miter)])
+    for t, r in [(.11, 6.51), (.22, 6.43), (.33, 6.3), (.43, 6.18), (.54, 6.02),
+                 (.63, 5.92), (.74, 5.79), (.84, 5.64), (.9, 5.55), (.95, 4.93), (1, 4.21)]:
+        along = 15.15 + (sqrt(_dot(fore, fore)) - 21.60) * t
+        rows.append(section(_offset(elbow, b, along), nb, r))
+
+    # Each dart takes up fabric on one side, then spills it over a lip.
+    # Steer these independently so compression radiates from the inside of
+    # the elbow and steepens at the cuff instead of forming concentric bands.
+    darts = (
+        # row, rake around bend, skew across arm, depth, width in rows
+        (8.3, 2.6, 1.1, .61, 1.20), (12.8, -2.9, -.8, .83, 1.21),
+        (16.7, 2.15, -.41, 1.19, 1.05), (20.6, -2.84, 1.18, 1.03, .92),
+        (24.3, .46, -1.6, .88, 1.02), (27.7, 3.27, .7, 1.14, 1.18),
+        (31.8, -2.58, -.5, 1.18, 1.02), (34.6, .81, -1.21, .94, .94),
+        (38.2, 1.96, .7, .81, .94), (42.5, -.8, .6, .78, 1.09),
+    )
+    centers = []
+    for j, row in enumerate(rows):
+        center = tuple(sum(axis) / segments for axis in zip(*row))
+        centers.append(center)
+        for i, p in enumerate(row):
             theta = tau * i / segments
-            point = _mix(_mix(p, m, t), _mix(m, q, t), t)
-            pleat = sin(4 * tau * t + 2 * cos(theta)) * sin(t * tau * .5)
-            point = _offset(point, width, .74 * pleat * sin(theta))
-            row.append(_offset(point, outside, .63 * pleat * max(0, cos(theta))))
-        rows.append(row)
-    for d, r in [(-13.15, 6.19), (-12.3, 5.88), (-11.2, 6.35), (-10, 5.91),
-                 (-8.9, 6.14), (-7.2, 4.93), (-6.2, 4.36)]:
-        rows.append(section(_offset(wrist, b, d), nb, r, d * .38))
+            x, y = cos(theta), sign * sin(theta)
+            drape = sin(6 * theta + j * .21 + sign) * .27 + sin(9 * theta - j * .33) * .13
+            drape += sin(3 * theta + j * .33) * .24
+            for index, (at, rake, skew, depth, span) in enumerate(darts):
+                phase = index * 2.13 + sign * .52
+                d = (j - at - rake * x - skew * y - .48 * sin(2 * theta + phase)) / span
+                if abs(d) < 4:
+                    strength = depth * (.61 + .39 * cos(theta * 2 + phase))
+                    drape += strength * (exp(-.65 * (d - 1.13)**2) - 1.21 * exp(-1.26 * d**2))
+            radial = _unit(_diff(p, center))
+            # A fully contracted inside bend takes up slack along the
+            # seam. Excess relief here would invert the innermost quads.
+            bend = exp(-((j - 24) / 8)**2)
+            tension = 1 - bend * (max(0, -x)**.7 + .73 * max(0, x)**3)
+            drape *= tension * min(1, j / 4, (len(rows) - j - 1) / 3)
+            row[i] = _offset(p, radial, drape)
     _shell(g, mat, rows)
 
-    # Cut a low-profile elbow gusset directly from the sleeve pattern. Matching
-    # the original stations keeps the seam attached through the elbow bend.
+    def cloth(j, index, lift):
+        # Sample the finished sleeve so tailoring follows the same skin
+        # weights and folds at both ends of a moving joint.
+        i = int(index // 1)
+        k = int(j)
+
+        def ring(r):
+            return _mix(rows[r][i % segments], rows[r][(i + 1) % segments], index - i)
+
+        p = _mix(ring(k), ring(k + 1), j - k)
+        axis = _mix(centers[k], centers[k + 1], j - k)
+        return _offset(p, _unit(_diff(p, axis)), lift)
+
+    # Narrow scuff panel across the outside bend. Round its corners and
+    # topstitch the reinforced edges without flattening the fabric underneath.
     panel = []
-    for j in range(10, 25):
-        half = (2.1, 2.85, 3.35, 3.65)[min(j - 10, 24 - j, 3)]
-
-        def surface(k, lift):
-            step = k * half / 4
-            i = int(step // 1)
-            p = _mix(rows[j][i], rows[j][i + 1], step - i)
-            out = _unit(_diff(p, _mix(rows[j][0], rows[j][segments // 2], .5)))
-            return _offset(p, out, lift)
-
-        panel.append([surface(k, .22) for k in range(-4, 5)] +
-                     [surface(k, -.26) for k in range(4, -5, -2)])
+    for j in range(16, 34):
+        half = (1.4, 2.37, 2.88, 3.32)[min(j - 16, 33 - j, 3)]
+        bias = sign * (.67 + .31 * sin(.49 * j))
+        panel.append([cloth(j, bias + k * half / 4, .24) for k in range(-4, 5)] +
+                     [cloth(j, bias + k * half / 4, -.31) for k in range(4, -5, -2)])
     _shell(g, 'canvas' if modern else 'wool', panel)
     for k in (0, 8):
-        for p, q in zip(panel, panel[1:]):
-            g.rod(mat if modern else 'webbing', p[k], q[k], .074, 4)
+        _sweep(g, mat, [(p[k], .093, .093) for p in panel], width, 4)
 
-    # Curved sleeve pocket with flap and a double border of topstitching.
-    outward, across = _frame(a, (0, 1 if side == 'l' else -1, 0))
-    g.part('Arms', 'upperarm_' + side)
+    # Side seam from the sleeve cap to the padded wrist. Turn the seam
+    # forward at the elbow with the twist of the forearm.
+    line = [cloth(j, sign * (6.56 + .75 * sin(.145 * j)), .06) for j in range(4, 46)]
+    _sweep(g, mat, [(p, .117, .117) for p in line], width, 4)
+    crown = [cloth(4.5 + .68 * cos(tau * i / segments), i, .06) for i in range(segments + 1)]
+    _sweep(g, mat, [(p, .12, .12) for p in crown], a, 4)
 
-    def panel_point(d, angle, elevation):
-        radius = 8.39 - .07 * d + elevation
-        p = _offset(shoulder, a, d)
-        return _offset(_offset(p, outward, cos(angle) * radius), across, sin(angle) * radius)
+    # Bias-cut bellows pocket. Its body billows between stitched edges, the
+    # free lower edge of the flap stands proud over a shadowed return.
+    bearing = atan2(width[1] * sign, na[1] * sign) * segments / tau
 
-    def pocket_patch(material, first, last, height, arc):
-        path = []
-        for d, inset in ((first, .06), (first + .5, 0), (last - .5, 0), (last, .06)):
-            top = [panel_point(d, (arc - inset) * i / 7, height) for i in range(-7, 8, 2)]
-            base = [panel_point(d, (arc - inset) * i / 7, -.8) for i in range(7, -8, -2)]
-            path.append(top + base)
-        _shell(g, material, path)
+    def pocket(j, u, lift):
+        slope = (.61 + sign * .13) * u
+        offset = (j - 10) * .082 + 2.54 * u
+        bulge = (1 - u*u) * (.36 + .14 * sin(j * .92 + u * 3))
+        return cloth(j + slope, bearing + sign * offset, lift + bulge)
 
-    pocket_patch(mat, 1.2, 14.8, .67, .67)
-    pocket_patch('canvas' if modern else 'wool', .5, 4.35, 1.02, .72)
+    def layer(material, contour, border):
+        patch = []
+        for j, span, height in contour:
+            top = [pocket(j, span * i / 4, height) for i in range(-4, 5)]
+            back = [pocket(j, span * i / 4, border) for i in range(4, -5, -2)]
+            patch.append(top + back)
+        _shell(g, material, patch)
+
+    layer(mat, [(6.27, .9, .18), (6.6, 1, .51), (8, 1, .58), (9, 1, .72),
+                (10, 1, .65), (11, 1, .61), (12, 1, .66), (13, .96, .54),
+                (13.52, .78, .29)], -.61)
+    layer(mat, [(5.9, .89, .25), (6.16, 1.03, .77), (7.6, 1.06, 1.11),
+                (8.38, 1, 1.24), (8.63, .85, 1.16)], .07)
     if modern:
-        pocket_patch('canvas', 5.6, 11.6, .82, .46)
-    for sign in (-1, 1):
-        g.rod('black', panel_point(3.43, sign * .43, .83),
-              panel_point(3.43, sign * .43, 1.21), .46, 10)
-        for j in range(12):
-            d = 4.7 + .78 * j
-            g.rod('webbing', panel_point(d, sign * .58, .69),
-                  panel_point(d + .5, sign * .58, .69), .058, 4)
+        layer('canvas', [(9, .62, .81), (9.25, .71, .91), (10.24, .71, .88),
+                         (11.38, .68, .86), (11.65, .61, .8)], .29)
+    for u in (-.68, .68):
+        g.rod('black' if modern else 'brass', pocket(7.91, u, 1.12),
+              pocket(7.91, u, 1.32), .36, 8)
+    for i in range(-7, 7):
+        g.rod('canvas' if modern else 'webbing', pocket(8.27, i / 8, 1.25),
+              pocket(8.27, (i + .67) / 8, 1.25), .053, 4)
+    for u in (-.92, .92):
+        for j in range(8):
+            station = 8.88 + j * .49
+            g.rod('webbing' if modern else 'leather', pocket(station, u, .69),
+                  pocket(station + .27, u, .69), .058, 4)
 
 
 def _watch(g, wrist, axis, modern):
@@ -271,14 +317,27 @@ def _cuff(g, side, modern):
     base = 'glove' if modern else 'leather'
 
     def cuff(mat, sections):
-        path = [(_offset(wrist, axis, d), r, r * .96) for d, r in sections]
-        _sweep(g, mat, path, (0, 0, 1), 16)
+        # Pinch the gathered leather toward the fastener. Keep the strap
+        # and watch seat smooth, varying the creases either side of them.
+        up, across = _frame(axis, (0, 0, 1))
+        rows = []
+        for d, r in sections:
+            gather = min(1, max(0, abs(d + 5.43) - 1.2) / 1.3)
+            row = []
+            for i in range(16):
+                theta = (i + .5) * tau / 16
+                radius = r + gather * (.18 * sin(5 * theta - .9 * d) + .09 * cos(3 * theta + d))
+                station = d + gather * (.24 * cos(theta + .32 * d) + .13 * sin(3 * theta))
+                p = _offset(wrist, axis, station)
+                row.append(_offset(_offset(p, up, radius * cos(theta)), across, radius * .96 * sin(theta)))
+            rows.append(row)
+        _shell(g, mat, rows)
 
     cuff(base, [(-8.8, 4.5), (-8.15, 5.31), (-7.3, 5.12), (-6.9, 4.78),
                 (-4.2, 4.38), (-3.3, 4.49), (-2.85, 4.14), (-1.35, 3.94),
                 (-.81, 3.77), (.38, 3.49), (1.47, 3.11), (2.48, 2.35), (3.15, 1.72)])
     cuff(band, [(-6.83, 4.78), (-6.63, 4.97), (-4.23, 4.69), (-4.13, 4.32)])
-    for d, r in ((-7.42, 5.19), (-3.33, 4.57), (-1.4, 4.04), (-.9, 3.99)):
+    for d, r in ((-7.42, 5.19), (-3.33, 4.57), (-1.4, 4.04)):
         cuff('canvas' if modern else 'webbing', [(d - .13, r - .14), (d, r), (d + .15, r - .15)])
     if side == 'l':
         _watch(g, wrist, axis, modern)
@@ -342,6 +401,19 @@ def _palm(g, side, modern):
             (19, 3.14, -2, 3.23, .62), (20.1, 1.9, -1.26, 3.41, .72),
             (20.86, 1.02, -.79, 3.1, .46)
         ])
+    # Four individually fitted ribs sit on the back of the hand. They end
+    # before the flexion line so the index can extend without dragging them.
+    ribs = ([(-.92, -4.78, 1.73), (-.97, -4.95, -.26),
+             (-1.34, -4.96, -2.29), (-1.88, -4.78, -4.02)] if side == 'r' else
+            [(24.12, 1.27, -.61), (22.15, 1.15, -1.03),
+             (20.15, 1.17, -1.14), (18.23, 1.33, -.77)])
+    direction = (.94, .31, .46) if side == 'r' else (.03, -.94, .63)
+    for position in ribs:
+        center = _offset(_GRIP, position)
+        path = [(_offset(center, direction, d), w, h)
+                for d, w, h in ((-.95, .58, .22), (-.37, .82, .46),
+                                (.25, .79, .41), (.69, .6, .18))]
+        _sweep(g, 'rubber' if modern else 'leather', path, across, 6, .64)
     # A tapered thenar pad joins the base of each thumb into the palm.
     heel = ([(-6.21, -2.62, -4.04, 2.15, 2.03), (-5.49, -1.8, -3.82, 2.11, 2.44),
              (-4.91, -.55, -3.46, 1.68, 2.52), (-4.8, .83, -2.91, 1.53, 2.06),

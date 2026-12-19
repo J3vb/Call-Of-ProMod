@@ -10,35 +10,45 @@ Hydrate the LFS files or rebuild the sources. From the repository root run
 blender -b --factory-startup --python-exit-code 1 -P tools/art/budget.py
 ```
 
-The check opens four Blender files, counts triangulated meshes, bones, vertex influences and material slots, then prices all 64 choices of five independently selected outfit modules and one weapon. Use its peak totals when changing the models. The heaviest mix can exceed either complete outfit.
+The check opens four Blender masters and imports ten distance meshes. It counts triangles, bones, vertex influences and material slots for all 64 choices of five interchangeable outfit modules and one weapon at each detail level. The heaviest mix can exceed either complete outfit.
 
-| LOD0 component | Triangle cap | Skeletal meshes | Material slots | Rig bones | Weights per vertex |
+| Component | Near cap | LOD1 cap | Meshes / slots | Rig bones | Weights per vertex |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Owner arms and gloves | 18,000 | 1 | 1 | 64 | 4 |
-| World operator including arms | 40,000 | 5 | 5 | 64 shared | 4 |
-| Alder | 17,000 | 1 | 1 | 8 | 1 |
-| Kestrel | 23,000 | 1 | 1 | 8 | 1 |
-| First person with weapon | 41,000 | 2 | 2 | 64 + 8 | — |
-| Third person with weapon | 63,000 | 6 | 6 | 64 + 8 | — |
+| Arms and gloves | 20,000 | 18,000 | 1 / 1 | 64 | 4 |
+| Complete operator | 50,000 | 40,000 | 5 / 5 | 64 shared | 4 |
+| Alder | 17,000 | 17,000 | 1 / 1 | 8 | 1 |
+| Kestrel | 23,000 | 23,000 | 1 / 1 | 8 | 1 |
+| Owner arms with weapon | 41,000 | — | 2 / 2 | 64 + 8 | — |
+| World operator with weapon | 73,000 | 63,000 | 6 / 6 | 64 + 8 | — |
 
-The current peak measured in Blender is 36,524 triangles for the local arms with Kestrel. The heaviest world combination uses the Modern body, helmet, vest and arms, Heritage gear and Kestrel at 59,082 triangles. With 15 world operators at this peak plus the local view, the meshes total 922,754 triangles. Both clip sets use the same meshes. Budget a separate local pose evaluation and measure animation memory after Unreal compression.
+The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 69,852. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
 
-The operator budget reserves nearly half the triangles for the closest surfaces in first person. Keep a single opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Verify bone palettes and section splits on the target RHI.
+| Measured triangles | Near | LOD1 |
+| --- | ---: | ---: |
+| Modern, including arms | 49,348 | 38,584 |
+| Heritage, including arms | 43,788 | 33,192 |
+| Peak world loadout, Modern with Kestrel | 69,852 | 59,088 |
+| Owner at full detail plus 15 remote operators at the indicated level | 1,087,688 | 926,228 |
+
+Keep one opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Budget a separate local pose evaluation. Verify bone palettes, section splits and compressed animation memory on the target RHI.
 
 ## Scaling in Unreal
 
-Keep owner arms and sights at LOD0. Generate world LODs in the Skeletal Mesh Editor using the reduction tool. These starting values use Unreal screen size for the whole character. Synchronize its modules and weapon to the same LOD, since independent bounds can switch small pieces too early.
+Keep owner arms and sights at LOD0. [Import the supplied LOD1](Import.md#world-detail-levels) on each world module. It reduces garment cross sections while retaining the joints, finger sweeps, fasteners, scarf fringe and thin visor. Some modules already have minimal geometry and keep their original count. For a competitive preset, try LOD1 as the nearest world level and keep the full-detail owner view.
 
-| World LOD | Switch down below screen size | Target fraction of LOD0 | Equipped triangle cap |
-| --- | ---: | ---: | ---: |
-| 0 | — | 100% | 63,000 |
-| 1 | 0.40 | 50% | 31,500 |
-| 2 | 0.18 | 20% | 12,600 |
-| 3 | 0.08 | 8% | 5,040 |
+Use the Skeletal Mesh Editor reduction tool to build subsequent levels. The following screen sizes are starting points for the whole character. Synchronize body and attachments. Map both first world levels to the full weapon mesh, then reduce the weapon too. Independent bounds can switch small pieces too early.
 
-Use hysteresis and inspect transitions in motion. Preserve trim borders, the helmet outline, hand contact, muzzle and socket bones. Check prone and reload silhouettes from both sides. If the reducer breaks thin parts, simplify those details in a world-only copy before accepting the LOD. Retain the same collision and simulation timing across quality levels.
+| World LOD | Switch down below screen size | Source | Equipped triangle cap |
+| --- | ---: | --- | ---: |
+| 0 | — | Supplied, close | 73,000 |
+| 1 | 0.65 | Supplied, gameplay | 63,000 |
+| 2 | 0.40 | Editor target | 31,500 |
+| 3 | 0.18 | Editor target | 12,600 |
+| 4 | 0.08 | Editor target | 5,040 |
 
-With one owner and 15 visible remote operators, LOD0 caps imply 986,000 triangles and 92 nominal opaque base-pass draws. Two near, five mid and eight far operators at LODs 0, 1 and 2 bring the estimate to 425,300 triangles at the same section count. Shadow, depth, velocity and extra owner-world passes add cost. Check actual draws before considering a merged world mesh.
+Use hysteresis and inspect transitions in motion. Preserve trim borders, the helmet outline, hand contact, muzzle and socket bones. Check prone and reload silhouettes from both sides. Retain the same collision and simulation timing across quality levels.
+
+With one owner and 15 visible remote operators, the LOD0 caps imply 1,136,000 triangles and 92 nominal opaque base-pass draws. Two near, five mid and eight far operators at levels 1, 2 and 3 bring the cap to 425,300 triangles at the same section count. Shadow, depth, velocity and extra owner-world passes add cost. Check actual draws before considering a merged world mesh.
 
 Use one shared BC, normal and ORM texture set across all instances. At 16 bytes per 4×4 block per map, the full mip chains fit within 65 MiB at 4096² or 17 MiB at 2048² including block rounding. These are BC7/BC5 estimates before allocator overhead. Verify platform compression and residency with `ListTextures` and `stat streaming`. Cap the top mip at 2048 in the low device profile and inspect distant trim bleed.
 
