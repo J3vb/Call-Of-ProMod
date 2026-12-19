@@ -22,6 +22,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.DesktopKeys",
     "CallOfProMod.Movement.StrafeJump",
     "CallOfProMod.Movement.PawnIntegration",
+    "CallOfProMod.Objective.Case",
     "CallOfProMod.Equipment.FieldDamage",
     "CallOfProMod.Equipment.FieldPractice",
     "CallOfProMod.Equipment.FieldTuning",
