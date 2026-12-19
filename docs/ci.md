@@ -30,7 +30,7 @@ The runner requires successful processes and a fresh, complete report. A failed,
 
 ## Public checks
 
-[Checks](../.github/workflows/checks.yml) runs on every push, pull request and merge group on GitHub-hosted Ubuntu. Each job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce one job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
+[Checks](../.github/workflows/checks.yml) runs on every push, pull request and merge group on GitHub-hosted Ubuntu and Windows. Each test job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce an Ubuntu job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
 
 | Group | Required evidence |
 | --- | --- |
@@ -40,10 +40,24 @@ The runner requires successful processes and a fresh, complete report. A failed,
 | `ui` | Compile and run HUD, match integration and preview, parse the three SVG modes |
 | `automation` | Compare tracked Unreal declarations against `REQUIRED_TESTS` in both directions |
 | `tools` | Compile Python sources and run remaining discovered tests, including automation report failures, gate and status regressions |
+| `launcher` | Build and run the offline .NET 8 launcher tests with WPF on Windows, including assertion counts and fresh captures |
 
 Keep static project test names under `Source/CallOfProMod/Tests/*.cpp` in the project. Register new names in [tools/unreal.py](../tools/unreal.py) in the same change. The scanner rejects duplicates, missing names and unsupported declarations. Only Unreal can verify preprocessor conditions and actual execution. Extend the scanner and report checks together before introducing dynamic cases.
 
-Each hosted test group rejects missing mandatory cases, skips, expected failures and incomplete results. The default local command keeps platform skips visible on Windows, where the Linux match harness and symlink test can skip. Run `actionlint` after workflow edits. The **Repository checks** job has no checkout and always examines the six direct results. Only six explicit successes pass. Keep the job name unique across workflows. Add new required jobs to both the dependency list and the verdict, update the gate regression tests and exercise a failing case.
+Each hosted test group rejects missing mandatory cases, skips, expected failures and incomplete results. The default local command keeps platform skips visible on Windows, where the Linux match harness and symlink test can skip. Run `actionlint` after workflow edits. The **Repository checks** job has no checkout and always examines the seven direct results. Only seven explicit successes pass. Keep the job name unique across workflows. Add new required jobs to both the dependency list and the verdict, update the gate regression tests and exercise a failing case.
+
+### Windows launcher
+
+Run the separate launcher job from the repository root with Git LFS, Python and the .NET 8 SDK on Windows x64.
+
+```powershell
+git lfs pull --include="CallOfProMod/Resources/FrontEnd/Lockyard.png,CallOfProMod/Resources/FrontEnd/Wordmark.png"
+python tools/ci/launcher.py
+```
+
+Only these two images are hydrated on the hosted Windows runner using public LFS access. The app build checks their hashes. The [helper](../tools/ci/launcher.py) selects an installed 8.0 SDK with a temporary global.json, builds Launcher/Tests in Release and runs Tests.dll from the repository root. Both processes must succeed. The helper requires at least 76 matching assertion lines and checks the timestamps, PNG dimensions, chunk checksums and presence of image data and an end marker for ten offscreen captures in `Launcher/out/checks`. Review captures locally for visual quality. CI uploads no screenshots or binaries.
+
+The [suite](../Launcher/Tests/Program.cs) exercises English and Dutch UI states, verified updates, interruption, offline play requests, backups, repair, rollback and package rejection with temporary data, a disposable signing key and simulated GitHub responses. It intercepts process starts. Live downloads, production signing, an actual installation and launching a packaged game remain untested. No Unreal engine or private runner is involved.
 
 ## Verify protection on GitHub
 
@@ -62,7 +76,7 @@ gh api repos/J3vb/Call-Of-ProMod/actions/permissions/fork-pr-contributor-approva
 
 ## Activate trusted Unreal verification separately
 
-**Inactive by default.** Public CI has no Windows runner or simulated UE success. Leave **Repository checks** required throughout. Only add the separate **Unreal Win64** commit status after proving the whole route below. Keeping the status independent prevents a skipped Windows job or an edit to public workflow logic from satisfying it.
+**Inactive by default.** The hosted Windows launcher job cannot satisfy Unreal verification. Leave **Repository checks** required throughout. Only add the separate **Unreal Win64** commit status after proving the whole route below. Keeping the status independent prevents a skipped Windows job or an edit to public workflow logic from satisfying it.
 
 1. Never attach a self-hosted runner to the public repository. Use a separate private, non-fork mirror with protected `main` holding the reviewed [manual workflow](../.github/workflows/unreal.yml) and [status code](../tools/ci/ue_status.py). Restrict write, tag creation and dispatch access to trusted maintainers. Disable forking, automatic sync and unreviewed workflows. Protect `reviewed/*` tags against replacement or deletion. Respect [distribution limits](../NOTICE.md) before transferring any revision or LFS object.
 2. Restrict a [runner group](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access) externally to that private repo and only `.github/workflows/unreal.yml@refs/heads/main`. Use a new disposable Windows x64 VM per job, isolated from personal files, production networks, shared writable caches and credentials. Provide the `ue-5.9` label, Git LFS, PowerShell 7, Python, the licensed installed engine, `UE_ROOT` and the [toolchain](../README.md). Restrict the `trusted-unreal` environment to protected main with mandatory manual review. Give it no secrets. Keep the workflow disabled if isolation, environment approvals or external access restrictions are unavailable.

@@ -17,6 +17,7 @@ struct FDesktopControls
 	static int32 Count();
 	FString Label(int32 Index) const;
 	FKey Key(int32 Index) const;
+	FKey KeyForAction(FKey Original) const;
 	static FString KeyLabel(FKey Button);
 	int32 Find(FKey Button) const;
 	static bool CanBind(FKey Button);

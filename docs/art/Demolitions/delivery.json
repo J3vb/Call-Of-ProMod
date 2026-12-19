@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Weapons/Demolitions/SKM_Osprey.fbx",
+      "type": "skeletal_mesh",
+      "target": "/Game/ProMod/Weapons/Demolitions/SKM_Osprey",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Call Of ProMod contributors with Codex",
+        "origin": "Original procedural Field prop and rig from tools/art/demolitions. No third-party meshes, images or marks.",
+        "license": "MIT under the existing Field collection notice in NOTICE.md",
+        "redistribution": "permitted",
+        "attribution": "Retain the project copyright and permission notice in LICENSE.",
+        "modifications": "Triangulated the original Blender mesh and exported the skeletal bind pose in centimeters with one slot for the existing Field atlas."
+      }
+    }
+  ]
+}

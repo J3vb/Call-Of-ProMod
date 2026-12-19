@@ -96,7 +96,7 @@ void AProModHUD::ActivateSetting(int32 Direction)
 	}
 	else if (Page == EFrontPage::Controls)
 	{
-		if (Selection == Keys.Count())
+		if (Selection == ItemCount() - 2)
 		{
 			Page = EFrontPage::ResetBindings;
 			Selection = 0;
@@ -188,10 +188,11 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 			return true;
 		}
 		const int32 Other = Keys.Find(Key);
-		Keys.Rebind(Selection, Key);
+		const int32 Action = BindingIndex(Selection);
+		Keys.Rebind(Action, Key);
 		bBinding = false;
 		SavePreferences();
-		SetNotice(Other != INDEX_NONE && Other != Selection
+		SetNotice(Other != INDEX_NONE && Other != Action
 			? FString::Printf(TEXT("Swapped with %s"), *Keys.Label(Other)) : TEXT("Binding saved"));
 		return true;
 	}

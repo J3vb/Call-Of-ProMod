@@ -28,8 +28,10 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 	namespace C = HudColor;
 	constexpr float Span = 924;
 	constexpr float RowHeight = 34;
-	constexpr float TeamHeight = 46 + HudSlotsPerSide * RowHeight;
-	constexpr float BoardHeight = 72 + 2 * TeamHeight + 12;
+	const bool bFree = Model.Mode == EHudMode::FreeForAll;
+	const int Rows = bFree ? 2 * HudSlotsPerSide : Model.Mode == EHudMode::Duel ? 1 : HudSlotsPerSide;
+	const float TeamHeight = 46 + Rows * RowHeight;
+	const float BoardHeight = 72 + (bFree ? TeamHeight : 2 * TeamHeight + 12);
 	const float Left = (Width - Span * Scale) * 0.5f;
 	const float Top = (Height - (BoardHeight + (bPinned ? 26 : 0)) * Scale) * 0.5f;
 	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
@@ -52,7 +54,7 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 	{
 		Stroke(20 + 7 * I, 39, 26 + 7 * I, 21, 3, C::Accent);
 	}
-	Text(55, 30, 278, 24, C::Ink, Model.bPractice ? "PRACTICE" : "SEARCH & DESTROY", false, true);
+	Text(55, 30, 278, 24, C::Ink, Model.Title(), false, true);
 	if (Model.bPractice)
 	{
 		const int Total = Model.Blue.Occupied + Model.Orange.Occupied;
@@ -62,7 +64,7 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 	{
 		const unsigned ObjectiveColor = Model.Phase == EHudPhase::Planted ? C::Accent : C::Muted;
 		Text(Span / 2, 30, 238, 17, ObjectiveColor, Model.Objective, true, true);
-		Text(704, 30, 136, 16, C::Muted, "ROUND " + Model.Round);
+		Text(704, 30, 136, 16, C::Muted, Model.Caption());
 		Box(784, 18, 1, 24, C::Line);
 		Text(854, 30, 110, 30, Model.bUrgent ? C::Warning : C::Ink, Model.Clock, true, true);
 	}
@@ -70,19 +72,20 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 	// Both teams share numeric baselines. Only the name column is left-aligned.
 	constexpr float StatX[] = {487, 575, 662, 751, 846};
 	constexpr const char* Headings[] = {"SCORE", "KILLS", "ASSISTS", "DEATHS", "PING (ms)"};
-	for (int Side = 0; Side < 2; ++Side)
+	for (int Side = 0; Side < (bFree ? 1 : 2); ++Side)
 	{
 		const auto& Team = Side == 0 ? Model.Blue : Model.Orange;
-		const unsigned Color = Side == 0 ? C::Blue : C::Orange;
+		const unsigned Color = bFree ? C::Accent : Side == 0 ? C::Blue : C::Orange;
 		const float Y = 72 + Side * (TeamHeight + 12);
 		const float Center = Y + 23;
 		Box(0, Y, Span, 46, Side == 0 ? 0xF5173143 : 0xF53C281E);
 		Box(0, Y, 4, 46, Color);
 		Box(64, Y + 10, 1, 26, 0x50FFFFFF);
-		Text(34, Center, 50, 31, Color, Team.Score, true, true);
+		Text(34, Center, 50, bFree ? 17 : 31, Color, bFree ? "#" : Team.Score, true, true);
 		// Split pennant and twin spires remain distinct even without team colors.
 		for (int Sign : {-1, 1})
 		{
+			if (bFree) break;
 			const float Tip = 96 + Sign * 12;
 			if (Side == 0)
 			{
@@ -95,19 +98,21 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 				Stroke(96 + Sign * 5, Center + 9, 96, Center + 1, 3, Color);
 			}
 		}
-		Text(122, Center, 95, 21, Color, Side == 0 ? "BLUE" : "ORANGE", false, true);
-		if (!Model.bPractice)
+		if (bFree) Text(78, Center, 225, 21, Color, "FREE FOR ALL", false, true);
+		else Text(122, Center, 95, 21, Color, Side == 0 ? "BLUE" : "ORANGE", false, true);
+		if (!Model.bPractice && !bFree)
 		{
-			Text(269, Center, 90, 15, C::Ink, Team.bAttacking ? "ATTACK" : "DEFEND", true, true);
-			Text(382, Center, 110, 15, Color, std::to_string(Team.Alive) + " / 5 ALIVE", true, true);
+			if (Model.Mode == EHudMode::SearchDestroy)
+				Text(269, Center, 90, 15, C::Ink, Team.bAttacking ? "ATTACK" : "DEFEND", true, true);
+			Text(382, Center, 110, 15, Color, std::to_string(Team.Alive) + " / " + std::to_string(Rows) + " ALIVE", true, true);
 		}
 		for (int J = 0; J < 5; ++J)
 		{
 			Text(StatX[J], Center, 80, 14, C::Muted, Headings[J], true, true);
 		}
-		for (int I = 0; I < HudSlotsPerSide; ++I)
+		for (int I = 0; I < Rows; ++I)
 		{
-			const auto& Row = Team.Players[I];
+			const auto& Row = I < HudSlotsPerSide ? Team.Players[I] : Model.Orange.Players[I - HudSlotsPerSide];
 			const float R = Y + 46 + RowHeight * I;
 			const float Baseline = R + RowHeight / 2;
 			const unsigned Tint = Side == 0 ? (I % 2 ? 0xDF172634 : 0xDF0E1923) :
@@ -188,24 +193,31 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 	// Round strip. Stable left/right slots follow teams through a side swap.
 	Box(Mid - 330, 16, 660, 66, C::Panel);
 	Box(Mid - 63, 16, 126, 66, C::Tile);
-	Label(Mid, 35, 108, 14, C::Muted, "ROUND " + Model.Round, true);
+	Label(Mid, 35, 108, 14, C::Muted, Model.Caption(), true);
 	Label(Mid, 60, 110, 30, Model.bUrgent ? C::Warning : C::Ink, Model.Clock, true);
 	Box(Mid - 120, 84, 240, 32, C::Panel);
 	Label(Mid, 100, 220, 16, Model.Phase == EHudPhase::Planted ? C::Accent : C::Ink, Model.Objective, true);
 
+	const bool bFree = Model.Mode == EHudMode::FreeForAll;
 	for (int Side = 0; Side < 2; ++Side)
 	{
 		const auto& Team = Side == 0 ? Model.Blue : Model.Orange;
-		const auto Color = Side == 0 ? C::Blue : C::Orange;
+		const auto Color = bFree ? C::Accent : Side == 0 ? C::Blue : C::Orange;
 		const char* Name = Side == 0 ? "BLUE" : "ORANGE";
 		const float X = Mid + (Side == 0 ? -310 : 147);
 		Box(Mid + (Side == 0 ? -330 : 63), 16, 267, 4, Color);
 		Label(Mid + (Side == 0 ? -105 : 105), 51, 72, 39, Color, Team.Score, true);
-		Label(X, 40, 86, 17, C::Ink, Name);
-		Label(X + 95, 40, 63, 14, Color, Team.bAttacking ? "ATTACK" : "DEFEND");
-		for (int I = 0; I < HudSlotsPerSide; ++I)
+		if (bFree)
 		{
-			Box(X + I * 31, 60, 26, 6, I < Team.Alive ? Color : C::Line);
+			Label(X, 51, 158, 18, C::Ink, Side == 0 ? "YOUR KILLS" : "TOP SCORE");
+			continue;
+		}
+		Label(X, 40, 86, 17, C::Ink, Name);
+		if (Model.Mode == EHudMode::SearchDestroy)
+			Label(X + 95, 40, 63, 14, Color, Team.bAttacking ? "ATTACK" : "DEFEND");
+		for (int I = 0; I < (Model.Mode == EHudMode::Duel ? 1 : HudSlotsPerSide); ++I)
+		{
+			Box(X + I * 31, 60, Model.Mode == EHudMode::Duel ? 150 : 26, 6, I < Team.Alive ? Color : C::Line);
 		}
 	}
 
@@ -232,7 +244,7 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 		Label(Mid, Top + 268, 398, 15, C::Muted, "Up / Down  |  Enter or D-pad Right to select", true);
 	}
 
-	const auto LocalColor = Model.LocalTeam == EHudSide::Blue ? C::Blue :
+	const auto LocalColor = bFree ? C::Accent : Model.LocalTeam == EHudSide::Blue ? C::Blue :
 		Model.LocalTeam == EHudSide::Orange ? C::Orange : C::Muted;
 	Box(22, H - 64, 314, 46, C::Panel);
 	Box(22, H - 64, 5, 46, LocalColor);
@@ -248,7 +260,7 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 	{
 		Box(W - 370, H - 54, 48, 26, C::Tile);
 		Label(W - 346, H - 41, 42, 15, C::Accent, BoardKey, true);
-		Label(W - 310, H - 41, 136, 16, C::Ink, "Team rosters");
+		Label(W - 310, H - 41, 136, 16, C::Ink, bFree ? "Standings" : "Team rosters");
 		Box(W - 158, H - 54, 50, 26, C::Tile);
 		Label(W - 133, H - 41, 46, 15, C::Accent, MenuKey, true);
 		Label(W - 98, H - 41, 71, 16, C::Ink, "Menu");
