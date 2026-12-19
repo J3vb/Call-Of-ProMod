@@ -4,11 +4,12 @@
 #include "GameFramework/HUD.h"
 #include "UI/HudModel.h"
 #include "UI/PlayerPreferences.h"
+#include "UI/VideoOptions.h"
 #include "ProModHUD.generated.h"
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Servers, Loadout, Profile, Settings, Controls, Quit };
+enum class EFrontPage : uint8 { Play, Home, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -20,8 +21,11 @@ class CALLOFPROMOD_API AProModHUD : public AHUD
 public:
 	void PresentMatch(const ProMod::FHudInput& Snapshot, uint32 LocalPlayerId);
 	virtual void DrawHUD() override;
+	virtual void Tick(float DeltaSeconds) override;
 	bool HandleInput(const FInputKeyEventArgs& Input);
 	void ReleaseBoard() { bTab = bView = false; }
+	void CancelSettingInput();
+	const ProMod::FDesktopControls& GetDesktopControls() const { return Preferences.Desktop; }
 
 	ProMod::EFrontPage GetPage() const { return Page; }
 	int32 GetSelection() const { return Selection; }
@@ -43,6 +47,14 @@ private:
 	void RefreshPractice();
 	void Equip(int32 WeaponIndex);
 	void SavePreferences();
+	void ApplyVolume();
+	void DrawSettings();
+	void ActivateSetting(int32 Direction);
+	void FinishVideo(bool bKeep);
+	void CheckVideoTimer();
+	bool HandleSettingInput(const FInputKeyEventArgs& Input);
+	bool SetSlider(const FVector2D& Pointer, bool bDrag);
+	void SetNotice(const FString& Text);
 	void ActivateServer();
 	void EditInput(FKey Key);
 	class UProModLanServers* Servers() const;
@@ -56,6 +68,12 @@ private:
 	ProMod::FHudModel Model;
 	ProMod::FHudControls Controls;
 	ProMod::FPlayerPreferences Preferences;
+	ProMod::FVideoOptions Video;
+	bool bBinding = false;
+	bool bDragging = false;
+	double VideoDeadline = 0;
+	double NoticeUntil = 0;
+	FString Notice;
 	ProMod::EFrontPage Page = ProMod::EFrontPage::Play;
 	int32 Selection = 0;
 	int32 HomeSelection = 0;

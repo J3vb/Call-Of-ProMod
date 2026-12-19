@@ -22,6 +22,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.StrafeJump",
     "CallOfProMod.Movement.PawnIntegration",
     "CallOfProMod.UI.FrontEnd",
+    "CallOfProMod.UI.Settings",
 }
 
 

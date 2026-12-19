@@ -152,7 +152,7 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 // centered, width-limited UTF-8 labels.
 template<class TPainter>
 void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Model,
-	const FHudControls& Controls, bool bHoldBoard)
+	const FHudControls& Controls, bool bHoldBoard, std::string_view BoardKey = "TAB", std::string_view MenuKey = "M")
 {
 	if (Width <= 0 || Height <= 0)
 	{
@@ -247,11 +247,11 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 	else
 	{
 		Box(W - 370, H - 54, 48, 26, C::Tile);
-		Label(W - 346, H - 41, 42, 15, C::Accent, "TAB", true);
+		Label(W - 346, H - 41, 42, 15, C::Accent, BoardKey, true);
 		Label(W - 310, H - 41, 136, 16, C::Ink, "Team rosters");
-		Box(W - 152, H - 54, 30, 26, C::Tile);
-		Label(W - 137, H - 41, 28, 15, C::Accent, "M", true);
-		Label(W - 110, H - 41, 76, 16, C::Ink, "Menu");
+		Box(W - 158, H - 54, 50, 26, C::Tile);
+		Label(W - 133, H - 41, 46, 15, C::Accent, MenuKey, true);
+		Label(W - 98, H - 41, 71, 16, C::Ink, "Menu");
 	}
 }
 }

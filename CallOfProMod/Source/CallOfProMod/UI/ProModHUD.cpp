@@ -1,4 +1,5 @@
 #include "UI/ProModHUD.h"
+#include "UI/SettingsLayout.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -28,6 +29,7 @@ void AProModHUD::BeginPlay()
 		return;
 	}
 	Preferences.Load();
+	ApplyVolume();
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
 	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
@@ -45,6 +47,8 @@ void AProModHUD::BeginPlay()
 
 void AProModHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+	CancelSettingInput();
+	if (Video.IsConfirming()) Video.Revert();
 	if (Page != EFrontPage::Play && IsValid(GetOwningPlayerController()))
 	{
 		APlayerController* PC = GetOwningPlayerController();
@@ -168,7 +172,12 @@ int32 AProModHUD::ItemCount() const
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout:
 	case EFrontPage::Profile: return 3;
-	case EFrontPage::Settings: return 5;
+	case EFrontPage::Settings: return 8;
+	case EFrontPage::Controls: return Preferences.Desktop.Count() + 2;
+	case EFrontPage::Mouse: return 5;
+	case EFrontPage::Video: return Video.Count() + 2;
+	case EFrontPage::ConfirmVideo:
+	case EFrontPage::ResetBindings: return 2;
 	case EFrontPage::Quit: return 2;
 	default: return 1; // Back
 	}
@@ -191,10 +200,21 @@ int32 AProModHUD::BackItem() const
 
 void AProModHUD::Back()
 {
-	if (Page == EFrontPage::Controls)
+	CancelSettingInput();
+	Notice.Reset();
+	if (Page == EFrontPage::ConfirmVideo)
 	{
+		FinishVideo(false);
+	}
+	else if (Page == EFrontPage::ResetBindings)
+	{
+		Page = EFrontPage::Controls;
+		Selection = Preferences.Desktop.Count();
+	}
+	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video)
+	{
+		Selection = Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
 		Page = EFrontPage::Settings;
-		Selection = 3;
 	}
 	else if (Page != EFrontPage::Home)
 	{
@@ -369,18 +389,9 @@ void AProModHUD::Activate(int32 Direction)
 			SavePreferences();
 		}
 	}
-	else if (Page == EFrontPage::Settings && Selection < 4)
+	else if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
-		if (Selection == 3)
-		{
-			Page = EFrontPage::Controls;
-			Selection = 0;
-			return;
-		}
-		if (Selection == 0) Preferences.ScaleIndex = (Preferences.ScaleIndex + Direction + 3) % 3;
-		if (Selection == 1) Preferences.Crosshair = (Preferences.Crosshair + Direction + 3) % 3;
-		if (Selection == 2) Preferences.bRain = !Preferences.bRain;
-		SavePreferences();
+		ActivateSetting(Direction);
 	}
 	else if (Page == EFrontPage::Quit && Selection == 1)
 	{
@@ -403,7 +414,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 {
 	const FKey Key = Input.Key;
 	const bool bPress = Input.Event == IE_Pressed;
-	const bool bMenuKey = Key == EKeys::M || Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape;
+	// InputKey translates gameplay keys only. Keep physical menu navigation available after a swap.
+	const bool bNavigation = Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right;
+	const bool bMenuKey = Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape ||
+		(Page == EFrontPage::Play ? Key == EKeys::M : !bNavigation && Key == Preferences.Desktop.Key(18));
 	if (Page == EFrontPage::Play)
 	{
 		if (bPress && bMenuKey && GetGameInstance()->GetNumLocalPlayers() == 1)
@@ -431,6 +445,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	}
 
 	// Consume every menu event before Enhanced Input sees it, including movement axes.
+	if (ProMod::FSettingsLayout::IsSettings(Page) && HandleSettingInput(Input)) return true;
 	if (!bPress) return true;
 	bGamepad = Key.IsGamepadKey();
 	if (bEditing)
@@ -464,7 +479,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		Selection = (Selection + 1) % ItemCount();
 	}
-	else if ((Page == EFrontPage::Settings && Selection < 3) || (Page == EFrontPage::Loadout && Selection < 2)
+	else if ((Page == EFrontPage::Loadout && Selection < 2)
 		|| (Page == EFrontPage::Profile && Selection == 1))
 	{
 		if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Activate(-1);

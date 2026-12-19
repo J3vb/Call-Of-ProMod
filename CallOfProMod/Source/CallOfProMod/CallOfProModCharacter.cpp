@@ -10,6 +10,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "Movement/ClassicMovementComponent.h"
@@ -17,6 +18,7 @@
 #include "InputActionValue.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "CallOfProMod.h"
+#include "UI/ProModHUD.h"
 
 ACallOfProModCharacter::ACallOfProModCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer
@@ -94,7 +96,7 @@ void ACallOfProModCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 
 		// Looking/Aiming
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &ACallOfProModCharacter::LookInput);
-		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ACallOfProModCharacter::LookInput);
+		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ACallOfProModCharacter::MouseLookInput);
 	}
 	else
 	{
@@ -210,6 +212,25 @@ void ACallOfProModCharacter::LookInput(const FInputActionValue& Value)
 	// pass the axis values to the aim input
 	DoAim(LookAxisVector.X, LookAxisVector.Y);
 
+}
+
+void ACallOfProModCharacter::MouseLookInput(const FInputActionValue& Value)
+{
+	const auto* Player = Cast<APlayerController>(Controller);
+	const auto* Display = Player ? Cast<AProModHUD>(Player->GetHUD()) : nullptr;
+	if (!Display)
+	{
+		LookInput(Value);
+		return;
+	}
+
+	// Mouse samples are deltas. Only scale them once, independent of frame time and gamepad look.
+	const auto& Settings = Display->GetDesktopControls();
+	// The controller already maps the player's aim binding to the canonical button.
+	const float Gain = .01f * Settings.Sensitivity *
+		(Player->IsInputKeyDown(EKeys::RightMouseButton) ? .01f * Settings.AdsSensitivity : 1.f);
+	const FVector2D Delta = Value.Get<FVector2D>() * Gain;
+	DoAim(Delta.X, Settings.bInvertY ? -Delta.Y : Delta.Y);
 }
 
 void ACallOfProModCharacter::DoAim(float Yaw, float Pitch)

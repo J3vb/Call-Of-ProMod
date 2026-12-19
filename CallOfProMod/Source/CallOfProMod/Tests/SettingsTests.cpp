@@ -1,0 +1,359 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameMapsSettings.h"
+#include "Input/DesktopControls.h"
+#include "InputAction.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/ConfigCacheIni.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
+#include "UI/VideoOptions.h"
+#include "UnrealClient.h"
+
+namespace SettingsTests
+{
+	void CheckProfile(FAutomationTestBase& Test, const ProMod::FDesktopControls& Controls)
+	{
+		// Exercise the real config serializer without reading or writing a player's profile.
+		const FString Ini = FConfigCacheIni::NormalizeConfigIniPath(
+			FPaths::CreateTempFilename(*FPaths::ProjectSavedDir(), TEXT("Controls-"), TEXT(".ini")));
+		const FConfigFile Empty;
+		GConfig->SetFile(Ini, &Empty);
+		Controls.Save(Ini);
+		if (Test.TestTrue(TEXT("Write separate input profile"), GConfig->Flush(true, Ini) &&
+			IFileManager::Get().FileSize(*Ini) > 0))
+		{
+			GConfig->LoadFile(Ini);
+			ProMod::FDesktopControls Restored;
+			Restored.Load(Ini);
+			Test.TestEqual(TEXT("Saved sensitivity"), Restored.Sensitivity, Controls.Sensitivity);
+			Test.TestEqual(TEXT("Saved ADS sensitivity"), Restored.AdsSensitivity, Controls.AdsSensitivity);
+			Test.TestEqual(TEXT("Saved inversion"), Restored.bInvertY, Controls.bInvertY);
+			for (int32 I = 0; I < Controls.Count(); ++I)
+			{
+				Test.TestTrue(FString(TEXT("Saved binding for ")) + Controls.Label(I), Restored.Key(I) == Controls.Key(I));
+			}
+			// A hand-edited profile must not leave movement and shooting on the same button.
+			GConfig->SetString(TEXT("CallOfProMod.DesktopControls"), TEXT("Forward"), TEXT("K"), Ini);
+			GConfig->SetInt(TEXT("CallOfProMod.DesktopControls"), TEXT("Sensitivity"), -10, Ini);
+			Restored.Load(Ini);
+			Test.TestTrue(TEXT("Invalid profile recovers usable defaults"), Restored.Sensitivity == 100 &&
+				Restored.Key(0) == EKeys::W && Restored.Key(10) == EKeys::LeftMouseButton);
+			GConfig->UnloadFile(Ini);
+		}
+		IFileManager::Get().Delete(*Ini);
+	}
+
+	void CheckVideoDraft(FAutomationTestBase& Test)
+	{
+		ProMod::FVideoOptions Draft;
+		Draft.Begin();
+		Test.TestFalse(TEXT("Video starts clean"), Draft.IsDirty());
+		Draft.Change(0, 1);
+		Test.TestTrue(TEXT("Preset selects a named quality level"), Draft.Value(0) != TEXT("CUSTOM"));
+		Draft.Change(6, 1);
+		Test.TestTrue(TEXT("Texture override makes a custom draft"), Draft.IsDirty() && Draft.Value(0) == TEXT("CUSTOM"));
+		const FString Limit = Draft.Value(5);
+		const FString Sync = Draft.Value(4);
+		Draft.Change(4, 1);
+		Draft.Change(5, 1);
+		Test.TestTrue(TEXT("V-sync and frame limit can be adjusted"), Draft.Value(4) != Sync && Draft.Value(5) != Limit);
+		Draft.Begin();
+		Test.TestTrue(TEXT("Reopening video discards the draft"), !Draft.IsDirty() && Draft.Value(4) == Sync && Draft.Value(5) == Limit);
+		Draft.Change(1, 1);
+		Test.TestFalse(TEXT("PIE cannot apply display changes"), Draft.CanApply());
+		if (!Draft.CanApply())
+		{
+			Test.TestFalse(TEXT("PIE does not enter display confirmation"), Draft.Apply());
+			Test.TestFalse(TEXT("No pending mode change"), Draft.IsConfirming());
+		}
+	}
+
+	class FSession final : public IAutomationLatentCommand
+	{
+	public:
+		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+
+		virtual bool Update() override
+		{
+			if (FPlatformTime::Seconds() > Deadline)
+			{
+				Test.AddError(FString::Printf(TEXT("Settings timed out at step %d, pending %s"), Step, *Pending));
+				return true;
+			}
+			UWorld* World = GEditor->PlayWorld;
+			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+			APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+			if (!Pawn || !Pawn->HasActorBegunPlay() || !PC->GetHUD() || World->GetTimeSeconds() < Next) return false;
+			auto& Files = IFileManager::Get();
+			if (!Pending.IsEmpty() && (FScreenshotRequest::IsScreenshotRequested() ||
+				Files.GetTimeStamp(*Pending) == Previous || Files.FileSize(*Pending) < 3000)) return false;
+			Pending.Reset();
+
+			auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+			if (!Test.TestNotNull(TEXT("Settings HUD"), HUD)) return true;
+			const auto& Controls = HUD->GetDesktopControls();
+			using EPage = ProMod::EFrontPage;
+			auto Check = [&](EPage Expected, int32 Index)
+			{
+				const FString At = FString::Printf(TEXT("Step %d "), Step);
+				Test.TestEqual(At + TEXT("page"), int32(HUD->GetPage()), int32(Expected));
+				Test.TestEqual(At + TEXT("selection"), HUD->GetSelection(), Index);
+				Test.TestEqual(At + TEXT("look lock"), PC->IsLookInputIgnored(), Expected != EPage::Play);
+				Test.TestEqual(At + TEXT("move lock"), PC->IsMoveInputIgnored(), Expected != EPage::Play);
+			};
+			auto Key = [PC](FKey Button, bool bDown)
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+			};
+			auto Tap = [&](FKey Button, int32 Times = 1)
+			{
+				for (int32 I = 0; I < Times && !Test.HasAnyErrors(); ++I)
+				{
+					Key(Button, true);
+					Key(Button, false);
+				}
+			};
+			// Inject the same enhanced mouse action each time to avoid OS acceleration and smoothing.
+			auto Mouse = [&]()
+			{
+				auto* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
+				auto* Look = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_MouseLook.IA_MouseLook"));
+				if (!Test.TestNotNull(TEXT("Local input"), Input) || !Test.TestNotNull(TEXT("Mouse action"), Look)) return;
+				BeforeLook = PC->GetControlRotation();
+				Input->InjectInputForAction(Look, FInputActionValue(FVector2D(4, 2)), {}, {});
+			};
+			const FRotator Turn = (PC->GetControlRotation() - BeforeLook).GetNormalized();
+			float Delay = .1f;
+			switch (Step)
+			{
+			case 0:
+				Check(EPage::Home, 0);
+				Tap(EKeys::Enter);
+				Delay = .8f;
+				break;
+			case 1:
+				Check(EPage::Play, 0);
+				SpawnRotation = PC->GetControlRotation();
+				Mouse();
+				break;
+			case 2:
+				Baseline = Turn;
+				Test.TestTrue(TEXT("Mouse moves both axes"), FMath::Abs(Turn.Yaw) > .01 && FMath::Abs(Turn.Pitch) > .01);
+				Tap(EKeys::M);
+				Tap(EKeys::Down, 4);
+				Tap(EKeys::Enter);
+				Check(EPage::Settings, 0);
+				Delay = bScreens ? 1.f : .1f;
+				break;
+			case 3:
+				Capture(TEXT("Settings.png"));
+				break;
+			case 4:
+				Tap(EKeys::Down, 3);
+				Tap(EKeys::Enter);
+				Check(EPage::Controls, 0);
+				Capture(TEXT("Bindings.png"));
+				break;
+			case 5:
+				Tap(EKeys::Enter);
+				Capture(TEXT("BindingPrompt.png"));
+				break;
+			case 6:
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftMouseButton, IE_DoubleClick, 1.f));
+				Tap(EKeys::BackSpace);
+				Check(EPage::Controls, 0);
+				Test.TestTrue(TEXT("Cancel preserves forward"), Controls.Key(0) == EKeys::W);
+				Tap(EKeys::Enter);
+				Tap(EKeys::S);
+				Test.TestTrue(TEXT("Occupied key swaps actions"), Controls.Key(0) == EKeys::S && Controls.Key(1) == EKeys::W);
+				Tap(EKeys::Up, 2);
+				Tap(EKeys::Enter);
+				Check(EPage::ResetBindings, 0);
+				Tap(EKeys::Enter);
+				Test.TestTrue(TEXT("Default reset choice keeps edits"), Controls.Key(0) == EKeys::S);
+				Tap(EKeys::Enter);
+				Tap(EKeys::Right);
+				Tap(EKeys::Enter);
+				Check(EPage::Controls, 0);
+				Test.TestTrue(TEXT("Confirmed reset restores defaults"), Controls.Key(0) == EKeys::W && Controls.Key(1) == EKeys::S);
+				Tap(EKeys::Enter);
+				PC->FlushPressedKeys();
+				Tap(EKeys::Z);
+				Test.TestTrue(TEXT("Focus loss cancels key capture"), Controls.Key(0) == EKeys::W);
+				Tap(EKeys::Enter);
+				Tap(EKeys::Z);
+				Tap(EKeys::Right);
+				Check(EPage::Controls, 10);
+				Tap(EKeys::Enter);
+				Tap(EKeys::K);
+				Test.TestTrue(TEXT("Movement and fire rebound"), Controls.Key(0) == EKeys::Z && Controls.Key(10) == EKeys::K);
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 3);
+				Tap(EKeys::Down);
+				Tap(EKeys::Enter);
+				Check(EPage::Mouse, 0);
+				break;
+			case 7:
+				Tap(EKeys::Right, 10);
+				Tap(EKeys::Down);
+				Tap(EKeys::Left, 10);
+				Tap(EKeys::Down);
+				Tap(EKeys::Enter);
+				Test.TestEqual(TEXT("Mouse speed"), Controls.Sensitivity, 150);
+				Test.TestEqual(TEXT("ADS speed"), Controls.AdsSensitivity, 50);
+				Test.TestTrue(TEXT("Invert vertical look"), Controls.bInvertY);
+				CheckProfile(Test, Controls);
+				Capture(TEXT("Mouse.png"));
+				break;
+			case 8:
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 4);
+				Tap(EKeys::Down);
+				Tap(EKeys::Enter);
+				Check(EPage::Video, 0);
+				Tap(EKeys::Right);
+				Capture(TEXT("Video.png"));
+				break;
+			case 9:
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 5);
+				Tap(EKeys::BackSpace);
+				Tap(EKeys::M);
+				Check(EPage::Play, 0);
+				CheckVideoDraft(Test);
+				Delay = .3f;
+				break;
+			case 10:
+				Mouse();
+				break;
+			case 11:
+				Test.TestTrue(TEXT("150% mouse and inverted pitch"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * 1.5, .01) &&
+					FMath::IsNearlyEqual(Turn.Pitch, Baseline.Pitch * -1.5, .01));
+				Key(EKeys::RightMouseButton, true);
+				Delay = .5f;
+				break;
+			case 12:
+				Test.TestTrue(TEXT("Aim input is held"), PC->IsInputKeyDown(EKeys::RightMouseButton));
+				Mouse();
+				break;
+			case 13:
+				Key(EKeys::RightMouseButton, false);
+				Test.AddInfo(FString::Printf(TEXT("Yaw default %.3f, 150%% with half-speed ADS %.3f"), Baseline.Yaw, Turn.Yaw));
+				Test.TestTrue(TEXT("ADS multiplies mouse speed"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * .75, .01) &&
+					FMath::IsNearlyEqual(Turn.Pitch, Baseline.Pitch * -.75, .01));
+				PC->SetControlRotation(SpawnRotation);
+				Start = Pawn->GetActorLocation();
+				Key(EKeys::W, true);
+				Key(EKeys::LeftMouseButton, true);
+				Delay = .35f;
+				break;
+			case 14:
+				Key(EKeys::W, false);
+				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
+				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+				Key(EKeys::LeftMouseButton, false);
+				Key(EKeys::Z, true);
+				Key(EKeys::K, true);
+				Delay = .38f;
+				break;
+			case 15:
+				Key(EKeys::Z, false);
+				Test.TestTrue(TEXT("Z moves forward on the default map"), FVector::DotProduct(Pawn->GetActorLocation() - Start,
+					SpawnRotation.Vector().GetSafeNormal2D()) > 50.);
+				// The default practice map previews equipment. Verify both logical input edges.
+				Test.TestTrue(TEXT("K presses the remapped trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+				Key(EKeys::K, false);
+				break;
+			default:
+				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
+				Tap(EKeys::M);
+				Tap(EKeys::Down, 4);
+				Tap(EKeys::Enter);
+				Tap(EKeys::Down, 3);
+				Tap(EKeys::Enter);
+				Tap(EKeys::Up, 3);
+				Check(EPage::Controls, 18);
+				Tap(EKeys::Enter);
+				Tap(EKeys::P);
+				Tap(EKeys::BackSpace, 2);
+				Tap(EKeys::P);
+				Check(EPage::Play, 0);
+				Tap(EKeys::M);
+				Check(EPage::Play, 0);
+				Tap(EKeys::P);
+				Check(EPage::Home, 0);
+				Tap(EKeys::P);
+				Check(EPage::Play, 0);
+				return true;
+			}
+			Next = World->GetTimeSeconds() + Delay;
+			++Step;
+			return Test.HasAnyErrors();
+		}
+
+	private:
+		void Capture(const TCHAR* Name)
+		{
+			if (!bScreens) return;
+			Pending = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Options") / Name);
+			auto& Files = IFileManager::Get();
+			Files.MakeDirectory(*FPaths::GetPath(Pending), true);
+			Previous = Files.GetTimeStamp(*Pending);
+			FScreenshotRequest::RequestScreenshot(Pending, false, false);
+		}
+
+		FAutomationTestBase& Test;
+		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SettingsScreens"));
+		const double Deadline = FPlatformTime::Seconds() + 90;
+		float Next = 0;
+		int32 Step = 0;
+		FVector Start = FVector::ZeroVector;
+		FRotator SpawnRotation = FRotator::ZeroRotator;
+		FRotator BeforeLook = FRotator::ZeroRotator;
+		FRotator Baseline = FRotator::ZeroRotator;
+		FString Pending;
+		FDateTime Previous;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDesktopSettingsTest, "CallOfProMod.UI.Settings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FDesktopSettingsTest::RunTest(const FString& Parameters)
+{
+	if (FParse::Param(FCommandLine::Get(), TEXT("SettingsScreens")) &&
+		!TestTrue(TEXT("Captures require a renderer"), FApp::CanEverRender())) return false;
+	const UWorld* World = GEditor->GetEditorWorldContext().World();
+	if (!TestTrue(TEXT("Open the default map and stop any active Play session first"),
+		!GEditor->PlayWorld && World && World->GetPackage()->GetName() == UGameMapsSettings::GetGameDefaultMap()))
+	{
+		return false;
+	}
+
+	FRequestPlaySessionParams P;
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Standalone);
+	P.EditorPlaySettings->SetPlayNumberOfClients(1);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 1680;
+	P.EditorPlaySettings->NewWindowHeight = 1050;
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(SettingsTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif

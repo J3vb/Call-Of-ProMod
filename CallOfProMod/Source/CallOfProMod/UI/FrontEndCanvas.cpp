@@ -8,6 +8,7 @@
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
+#include "UI/SettingsLayout.h"
 
 namespace
 {
@@ -109,9 +110,7 @@ struct FFrontLayout
 		float Y = Top + 258 + 51 * I;
 		float Width = 328;
 		float Height = 45;
-		if (Page == EFrontPage::Settings) Y = Top + 270 + 51 * I + (I == 4 ? 15 : 0);
 		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
-		if (Page == EFrontPage::Controls) Y = Top + 547;
 		if (Page == EFrontPage::Loadout || Page == EFrontPage::Profile)
 		{
 			Width = 370;
@@ -228,6 +227,15 @@ int32 AProModHUD::PointerItem() const
 	if (!PC->GetMousePosition(Point.X, Point.Y)) return INDEX_NONE;
 	int32 W, H;
 	PC->GetViewportSize(W, H);
+	if (ProMod::FSettingsLayout::IsSettings(Page))
+	{
+		const ProMod::FSettingsLayout Options(W, H);
+		for (int32 I = 0; I < ItemCount(); ++I)
+		{
+			if (Options.Row(Page, I, ItemCount()).IsInside(Options.Local(Point))) return I;
+		}
+		return INDEX_NONE;
+	}
 	const FFrontLayout Layout(W, H);
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
@@ -263,7 +271,9 @@ void AProModHUD::DrawHUD()
 	{
 		if (bMatch || IsBoardVisible())
 		{
-			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible());
+			const auto& Keys = Preferences.Desktop;
+			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible(),
+				TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))), TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
 		}
 		if (!IsBoardVisible() && Preferences.Crosshair)
 		{
@@ -278,16 +288,25 @@ void AProModHUD::DrawHUD()
 	}
 
 	FVector2D Mouse;
-	if (!bEditing && PC->GetMousePosition(Mouse.X, Mouse.Y) && !Mouse.Equals(PreviousPointer, 1.0))
+	if (!bEditing && !bBinding && PC->GetMousePosition(Mouse.X, Mouse.Y) && !Mouse.Equals(PreviousPointer, 1.0))
 	{
 		PreviousPointer = Mouse;
 		bGamepad = false;
-		const int32 Item = PointerItem();
-		if (Item != INDEX_NONE) Selection = Item;
+		if (bDragging) SetSlider(ProMod::FSettingsLayout(W, H).Local(Mouse), true);
+		else
+		{
+			const int32 Item = PointerItem();
+			if (Item != INDEX_NONE) Selection = Item;
+		}
 	}
 
 	DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 	Selection = FMath::Clamp(Selection, 0, ItemCount() - 1);
+	if (ProMod::FSettingsLayout::IsSettings(Page))
+	{
+		DrawSettings();
+		return;
+	}
 	const bool bHome = Page == EFrontPage::Home;
 	if (Wordmark)
 	{
@@ -302,10 +321,6 @@ void AProModHUD::DrawHUD()
 
 	const char* Home[] = { bEnteredPlay ? "RESUME" : "PLAY", "SERVER BROWSER", "LOADOUT",
 		"PLAYER PROFILE", "SETTINGS", "QUIT GAME" };
-	const char* Options[] = { "HUD SCALE", "CROSSHAIR", "MENU RAIN", "CONTROLS", "BACK" };
-	const char* Scales[] = { "100%", "115%", "130%" };
-	const char* Reticles[] = { "OFF", "DOT", "CROSS" };
-	const char* Values[] = { Scales[Controls.ScaleIndex], Reticles[Preferences.Crosshair], Preferences.bRain ? "ON" : "OFF" };
 	const char* Weapons[] = { "RIFLE", "LAUNCHER", "PISTOL", "UNARMED" };
 	const char* Highlights[] = { "AMBER", "ICE", "MINT" };
 	const bool bServers = Page == EFrontPage::Servers;
@@ -327,7 +342,9 @@ void AProModHUD::DrawHUD()
 	{
 		Heading("LOADOUT");
 		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
-		Text(X + 17, T + 417, 346, 17, C::Ink, "1   Primary      /      2   Pistol      /      3   Unarmed");
+		const auto Bind = [this](int32 Index) { return Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(Index)); };
+		const FString Slots = FString::Printf(TEXT("%s  Primary     %s  Pistol     %s  Unarmed"), *Bind(13), *Bind(14), *Bind(15));
+		Text(X + 17, T + 417, 346, 17, C::Ink, TCHAR_TO_UTF8(*Slots));
 		Text(X + 17, T + 444, 346, 16, C::Muted, "Practice equipment only. Firing unavailable.");
 	}
 	else if (Page == EFrontPage::Profile)
@@ -341,24 +358,6 @@ void AProModHUD::DrawHUD()
 		const FString Tip = bEditing ? (EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    -    _") : EditError)
 			: TEXT("Your callsign is visible to other players.");
 		Text(X + 17, T + 447, 346, 16, C::Muted, TCHAR_TO_UTF8(*Tip));
-	}
-	else if (Page == EFrontPage::Controls)
-	{
-		Heading("CONTROLS", 207);
-		const char* Keys[] = { "W A S D", "SHIFT", "SPACE", "Q / E", "C / X", "1 / 2 / 3", "TAB", "M" };
-		const char* Actions[] = { "Move", "Sprint forward", "Jump / stand up", "Lean left / right",
-			"Crouch / prone", "Primary / pistol / unarmed", "Hold scoreboard", "Menu" };
-		for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); ++I)
-		{
-			const float Y = T + 254 + I * 33;
-			P.Fade(X * S, (Y - 16) * S, 353 * S, 1, 0x47D5DDE5);
-			Text(X + 4, Y, 108, 16, C::Accent, Keys[I], true, 1);
-			Text(X + 124, Y, 248, 19, C::Ink, Actions[I]);
-		}
-	}
-	else if (Page == EFrontPage::Settings)
-	{
-		Heading("SETTINGS");
 	}
 	else if (Page == EFrontPage::Quit)
 	{
@@ -417,11 +416,6 @@ void AProModHUD::DrawHUD()
 				Text(X + 18, Y, 314, 18, Tint, TCHAR_TO_UTF8(*Browser->ServerLabel(I - BackIndex - 1)), true, 0.6f);
 			}
 		}
-		else if (Page == EFrontPage::Settings)
-		{
-			Text(X + 18, Y, 205, 20, Tint, Options[I], true, 1.2f);
-			if (I < 3) Text(X + 261, Y, 76, 19, Tint, Values[I], true, 0.6f, true);
-		}
 		else if (Page == EFrontPage::Loadout)
 		{
 			Text(X + 18, Y, 158, 20, Tint, I ? "START WITH" : "PRIMARY", true, 1.2f);
@@ -467,4 +461,204 @@ void AProModHUD::DrawHUD()
 	Text(Right - 190, Footer, 106, 17, C::Ink, "LOCKYARD", true, 1.5f);
 	P.Rect((Right - 85) * S, (Footer - 7) * S, 1, 14 * S, 0x90FFFFFF);
 	Text(Right - 72, Footer, 78, 16, C::Muted, "BELGIUM", false, 1.1f);
+}
+
+void AProModHUD::DrawSettings()
+{
+	using ProMod::FSettingsLayout;
+	FHudPainter P{*this, *Canvas};
+	const FSettingsLayout L(Canvas->ClipX, Canvas->ClipY);
+	const float S = L.Scale;
+	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
+	{
+		P.Rect((X + L.Origin.X) * S, (Y + L.Origin.Y) * S, W*S, H*S, Color);
+	};
+	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
+		bool bCenter = false, bool bBold = true, float Spacing = .6f)
+	{
+		P.Label((X + L.Origin.X) * S, (Y + L.Origin.Y) * S, W*S, Size*S, Color,
+			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
+	};
+	const auto Chevron = [&](float X, float Y, int Sign, unsigned Color)
+	{
+		for (int Side : {-1, 1})
+		{
+			P.Line((L.Origin.X + X - 3*Sign)*S, (L.Origin.Y + Y + Side*5)*S,
+				(L.Origin.X + X + 2*Sign)*S, (L.Origin.Y + Y)*S, 1.8f*S, Color);
+		}
+	};
+	const auto Percent = [](int32 Value) { return FString::Printf(TEXT("%d%%"), Value); };
+	const bool bVideo = Page == EFrontPage::Video;
+	const bool bKeys = Page == EFrontPage::Controls;
+	const bool bMouse = Page == EFrontPage::Mouse;
+	const bool bConfirm = Page == EFrontPage::ConfirmVideo;
+	const bool bModal = FSettingsLayout::IsModal(Page);
+	const auto& Keys = Preferences.Desktop;
+	const int32 Count = ItemCount();
+	const double Now = FPlatformTime::Seconds();
+	const bool bNotice = !Notice.IsEmpty() && Now < NoticeUntil;
+
+	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x7B070D13);
+	if (bModal)
+	{
+		Box(320, 236, 640, 236, 0xFA101B23);
+		Box(320, 236, 640, 3, C::Accent);
+		Text(640, 284, 550, 29, C::Ink, bConfirm ? TEXT("KEEP DISPLAY SETTINGS?") : TEXT("RESET KEY BINDINGS?"), true);
+		const FString Info = bConfirm ? FString::Printf(TEXT("Reverting in %d seconds."), FMath::Max(0, FMath::CeilToInt32(VideoDeadline - Now))) :
+			TEXT("All keyboard and mouse bindings will return to their defaults.");
+		Text(640, 332, 560, 19, C::Muted, Info, true, false);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const auto R = L.Row(Page,I,Count);
+			Box(R.Min.X, R.Min.Y, R.GetSize().X, R.GetSize().Y, I == Selection ? C::Accent : C::Tile);
+			Text(R.GetCenter().X, R.GetCenter().Y, 245, 19, I == Selection ? C::Panel : C::Ink,
+				bConfirm ? (I ? TEXT("KEEP") : TEXT("REVERT")) : (I ? TEXT("RESET") : TEXT("CANCEL")), true);
+		}
+		return;
+	}
+
+	Box(84, 55, 1112, 602, 0xEA0C141C);
+	Box(84, 55, 1112, 2, 0x77445560);
+	Box(84, 55, 82, 3, C::Accent);
+	const TCHAR* Title = bKeys ? TEXT("KEY BINDINGS") : bMouse ? TEXT("MOUSE") : bVideo ? TEXT("GRAPHICS") : TEXT("SETTINGS");
+	Text(108, 94, 530, 34, C::Ink, Title, false, true, 1.8f);
+	const TCHAR* Status = bVideo ? (!Video.CanApply() ? TEXT("PREVIEW ONLY") :
+		Video.IsDirty() ? TEXT("UNAPPLIED CHANGES") : TEXT("CURRENT SETTINGS")) : TEXT("LOCAL PROFILE");
+	Text(1064, 94, 218, 16, C::Accent, Status, true, true, 1.4f);
+	Box(108, 121, 1064, 1, C::Line);
+	Text(110, 142, 480, 15, C::Muted, bKeys ? TEXT("MOVEMENT") : bVideo ? TEXT("DISPLAY  /  QUALITY") :
+		bMouse ? TEXT("LOOK CONTROLS") : TEXT("PLAYER OPTIONS"), false, true, 1.5f);
+	Text(bKeys || bVideo ? 656 : 707, 142, 410, 15, C::Muted, bKeys ? TEXT("COMBAT  /  INTERFACE") :
+		bVideo ? TEXT("DETAIL LEVELS") : bMouse ? TEXT("RELATIVE TURN SPEED") : TEXT("CURRENT CONTROLS"), false, true, 1.5f);
+
+	const TCHAR* General[] = { TEXT("HUD SCALE"), TEXT("CROSSHAIR"), TEXT("MENU RAIN"), TEXT("KEY BINDINGS"),
+		TEXT("MOUSE"), TEXT("GRAPHICS"), TEXT("MASTER VOLUME"), TEXT("BACK") };
+	const TCHAR* MouseRows[] = { TEXT("SENSITIVITY"), TEXT("AIM MULTIPLIER"), TEXT("INVERT Y-AXIS"), TEXT("RESET MOUSE"), TEXT("BACK") };
+	const TCHAR* Reticles[] = { TEXT("OFF"), TEXT("DOT"), TEXT("CROSS") };
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const auto Row = L.Row(Page,I,Count);
+		const float X = Row.Min.X, End = Row.Max.X, Y = Row.GetCenter().Y;
+		const bool bFocus = Selection == I;
+		const bool bBack = I == Count - 1;
+		const bool bButton = (bVideo || bKeys) && I >= Count - 2;
+		const bool bAdjust = L.Adjustable(Page, I, Count);
+		const unsigned Tint = bFocus ? C::Accent : C::Ink;
+		Box(X, Row.Min.Y, Row.GetSize().X, Row.GetSize().Y, bFocus ? 0xFF3B3530 : bButton ? 0xFF253743 : 0xCF192731);
+		if (bFocus)
+		{
+			Box(X, Row.Min.Y, 3, Row.GetSize().Y, C::Accent);
+			P.Fade((X + L.Origin.X)*S, (Row.Min.Y + L.Origin.Y)*S, 300*S, Row.GetSize().Y*S, 0x32FFB662);
+		}
+		FString Name, Value;
+		if (bBack) Name = TEXT("BACK");
+		else if (bKeys)
+		{
+			Name = bButton ? TEXT("RESET BINDINGS") : Keys.Label(I);
+			if (!bButton) Value = Keys.KeyLabel(Keys.Key(I));
+		}
+		else if (bVideo)
+		{
+			Name = bButton ? TEXT("APPLY CHANGES") : Video.Label(I);
+			if (!bButton) Value = Video.Value(I);
+		}
+		else if (bMouse)
+		{
+			Name = MouseRows[I];
+			if (I < 2) Value = Percent(I ? Keys.AdsSensitivity : Keys.Sensitivity);
+			if (I == 2) Value = Keys.bInvertY ? TEXT("ON") : TEXT("OFF");
+		}
+		else
+		{
+			Name = General[I];
+			if (I == 0) Value = Percent(100 + 15 * Controls.ScaleIndex);
+			if (I == 1) Value = Reticles[Preferences.Crosshair];
+			if (I == 2) Value = Preferences.bRain ? TEXT("ON") : TEXT("OFF");
+			if (I == 6) Value = Percent(Preferences.Volume);
+		}
+		Text(X+17, Y, bButton ? 217 : 262, bKeys || bVideo ? 17 : 19, Tint, Name);
+		if (bKeys && !bButton)
+		{
+			Box(End-164, Y-12, 149, 24, bFocus ? C::Accent : 0xFF101A22);
+			Text(End-90, Y, 138, 16, bFocus ? C::Panel : C::Ink, Value, true);
+		}
+		else if (bAdjust)
+		{
+			Chevron(L.DecrementX(Page,I,Row), Y, -1, bFocus ? C::Accent : C::Muted);
+			Chevron(End-21, Y, 1, bFocus ? C::Accent : C::Muted);
+			const bool bSlider = L.HasSlider(Page, I);
+			if (bSlider)
+			{
+				const float Fraction = bMouse ? (I ? (Keys.AdsSensitivity-5)/195.f : (Keys.Sensitivity-5)/395.f) : Preferences.Volume/100.f;
+				const float Track = L.SliderEnd-L.SliderStart;
+				Box(L.SliderStart, Y-2, Track, 4, C::Line);
+				Box(L.SliderStart, Y-2, Track*Fraction, 4, C::Accent);
+				Box(L.SliderStart+Track*Fraction-2, Y-8, 4, 16, C::Ink);
+			}
+			Text(bSlider ? End-68 : End-114, Y, bSlider ? 67 : 153, 17, bFocus ? Tint : C::Blue, Value, true);
+		}
+		else Chevron(End-21, Y, bBack ? -1 : 1, Tint);
+	}
+
+	if (bMouse)
+	{
+		const float Base = Keys.Sensitivity / 100.f;
+		const float Aim = Base * Keys.AdsSensitivity / 100.f;
+		const float Scale = 425 / FMath::Max3(1.f, Base, Aim);
+		for (int I = 0; I < 2; ++I)
+		{
+			const float Y = 211 + I * 107;
+			const float Factor = I ? Aim : Base;
+			Text(708,Y,230,18,C::Ink,I ? TEXT("AIMING") : TEXT("NORMAL LOOK"));
+			Text(1086,Y,100,24,I ? C::Accent : C::Blue,FString::Printf(TEXT("%.2f x"), Factor),true);
+			Box(708,Y+26,425,8,C::Line);
+			Box(708,Y+26,Factor*Scale,8,I ? C::Accent : C::Blue);
+		}
+		Box(708,400,425,1,C::Line);
+		Text(708,433,436,18,C::Ink,TEXT("100% keeps the same turn angle while aiming."),false,false,0);
+		Text(708,466,436,18,C::Muted,TEXT("Lower it for smaller corrections through the sight."),false,false,0);
+	}
+	else if (!bVideo && !bKeys)
+	{
+		const auto Keycap = [&](float X, float Y, int I)
+		{
+			Box(X,Y,77,50,0xFF2A3A46);
+			Box(X,Y+48,77,2,0xFF59717F);
+			Text(X+38,Y+24,69,21,C::Ink,Keys.KeyLabel(Keys.Key(I)),true);
+		};
+		Keycap(790,184,0);
+		Keycap(707,241,2);
+		Keycap(790,241,1);
+		Keycap(873,241,3);
+		const int32 Actions[] = { 10, 11, 12, 4, 18 };
+		for (int I = 0; I < UE_ARRAY_COUNT(Actions); ++I)
+		{
+			const float Y = 348 + I * 48;
+			Box(708,Y-23,441,1,C::Line);
+			Text(708,Y,249,17,C::Muted,Keys.Label(Actions[I]));
+			Text(1078,Y,145,17,C::Blue,Keys.KeyLabel(Keys.Key(Actions[I])),true);
+		}
+	}
+
+	FString Help;
+	if (bNotice) Help = Notice;
+	else if (bKeys) Help = TEXT("Select an action, then press a key or mouse button. An occupied key swaps the two actions.");
+	else if (bVideo) Help = Selection < Video.Count() ? Video.Hint(Selection) :
+		(Video.CanApply() ? TEXT("Apply to save. Back discards pending changes.") : TEXT("Launch standalone to apply graphics settings."));
+	else if (bMouse) Help = TEXT("Drag a slider for fine control. The aim multiplier scales your normal sensitivity.");
+	else Help = TEXT("Mouse, keyboard and interface changes save automatically on this device.");
+	Box(108,610,1064,1,C::Line);
+	Text(108,632,810,17,bNotice ? C::Accent : C::Muted,Help,false,false,0);
+	Text(1066,632,212,15,C::Ink,bGamepad ? TEXT("A   SELECT      B   BACK") : TEXT("ENTER   SELECT      RMB   BACK"),true);
+	if (bBinding)
+	{
+		P.Rect(0,0,Canvas->ClipX,Canvas->ClipY,0xBB050A0F);
+		Box(300,238,680,239,0xFF13202A);
+		Box(300,238,680,3,C::Accent);
+		Text(640,281,580,17,C::Accent,TEXT("CHANGE BINDING"),true,true,2);
+		Text(640,326,615,32,C::Ink,Keys.Label(Selection),true);
+		Text(640,379,625,20,bNotice ? C::Warning : C::Ink,
+			bNotice ? Notice : TEXT("Press a key or mouse button"),true,false);
+		Text(640,435,600,16,C::Muted,TEXT("BACKSPACE   CANCEL"),true);
+	}
 }
