@@ -1,0 +1,118 @@
+# Play on a private LAN
+
+1. Use the same game build on both machines. Start online. Open **Server Browser**
+   from Home or press **M** during play to reach the menu.
+2. The host chooses **Host LAN Game**. The original menu defaults to Crash
+   Search & Destroy, or Wawa Deathmatch when launched from Wawa. To select a
+   specific combination in a Development game, use the console commands below.
+3. Other players select **Refresh LAN**, wait about 2.5 seconds and choose the
+   matching row. Check map, mode, occupancy, ProMod profile and address.
+   Refresh again to pick up arrivals, departures and stopped servers.
+4. If broadcasts are unavailable, select **Direct Connect** and enter the host's
+   numerical IPv4 address and game port. The default is UDP 7777. Use the actual
+   port shown in the host's browser. `127.0.0.1:7777` works only on the host PC.
+5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
+   for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
+   ends the match for everyone. There is no host migration.
+
+| Development console command | Game |
+| --- | --- |
+| `ProMod.Host Wawa DM OFF` | One-on-one Deathmatch |
+| `ProMod.Host Crash SD ON` | Five-on-five Search & Destroy |
+| `ProMod.Host Crash TDM OFF` | Team Deathmatch |
+| `ProMod.Host Crash DM ON` | Deathmatch |
+
+Use `ON` or `OFF` with any row. ProMod defaults to off. This setting selects
+the server rules profile independently of the mode. The lobby opens on the
+playable map. The competitive game mode controls when the round begins.
+
+Discovery uses local UDP broadcasts on 14001 with up to five results. Use a
+trusted private IPv4 network. Discovery is unauthenticated and there is no
+public directory, account service, port forwarding or automatic internet
+discovery. A VPN or multiple adapters can interfere with broadcasts.
+Direct connect needs a reachable address. If the builds differ, update both
+installations before retrying.
+
+## Integration contract
+
+Use the game instance's `UProModLanServers` in `Servers/ProModLanServers.h`.
+`Host(const FString& Map, const FString& Mode, bool bProMod = false)` accepts these combinations.
+
+| Map | Mode | Player limit including host | Package |
+| --- | --- | ---: | --- |
+| Wawa | DM | 2 | /Game/ProMod/Maps/Wawa/Lvl_Wawa |
+| Crash | SD | 10 | /Game/ProMod/Maps/Crash/Lvl_Crash |
+| Crash | TDM | 10 | /Game/ProMod/Maps/Crash/Lvl_Crash |
+| Crash | DM | 10 | /Game/ProMod/Maps/Crash/Lvl_Crash |
+
+The host opens the package with `?listen?LAN?ProModMode=SD?MaxPlayers=10?MaxSpectators=0?ProModRules=1`
+for Crash Search & Destroy with ProMod enabled. It selects the native
+`/Script/CallOfProMod.SearchDestroyGameMode` when integrated. In the base
+checkout, the map's original game mode runs and only the networking layer
+is present. Read `ProModMode` and `ProModRules` from the server's
+`InitGame` options. Never take the mode from a joining player. Training stays
+offline. The match code owns teams, spawns, round start, scoring and damage.
+
+`Refresh()` discovers hosts. When `IsBusy()` clears, use `NumServers()` and
+`ServerLabel(Index)`. `Join(Index)` and `Connect(IPv4[:port])` travel by endpoint
+only. `GetStatus()` supplies the connected lobby summary. `Leave()` disconnects
+the client or stops hosting. Home can display `GetLastError()` after connection
+loss. A new attempt clears the last error. A replicated component on GameState
+supplies the lobby preset even on direct connections. PlayerState supplies the
+live count. Neither the LAN row nor the client's URL grants a slot or a team.
+
+## Release identity
+
+The single source is [GameVersion.txt](../../GameVersion.txt) at the repository
+root. Use one ASCII line `major.minor.patch.build` with a final LF or CRLF
+optional. Each of the first three numbers is 0 through 9999, the last is
+1 through 999999999. No leading zeroes, spaces, prefix or suffix. Assign a
+new, increasing build number to each distinct distributed build. Never reuse
+one for different packages. The launcher manifest and CI must compare the
+full value exactly, including the fourth field. The initial value is `0.1.0.1`.
+UnrealBuildTool tracks the file as an external dependency and embeds the value
+in the game module at compile time. Editing an installed text file cannot
+change the running version.
+
+The launcher can pass `-ProModExpectedBuild=0.1.0.1`. A mismatch or
+`-ProModOffline` disables the browser's network operations and Unreal network
+travel for this process. A development launch can omit both flags.
+
+The beacon validates Unreal's network version and the complete compiled
+version bytes. Old or malformed replies never become joinable. Unreal includes
+the version in its network checksum. The client also supplies the compiled
+`ProModBuild` on pending connections, including `open` and reconnect. The server
+checks the exact value during login approval before spawning a player. Keep
+the base game mode's session class and call the parent login checks when
+integrating another mode. This enforces release compatibility among ordinary
+builds. It cannot verify the integrity of a deliberately modified client.
+
+## Verification
+
+Run `python tools/check.py` and `python tools/unreal.py`. Check the fresh report
+for `CallOfProMod.Servers.Browser` and `CallOfProMod.Servers.Lobby`. For rendered
+PIE use the [front-end capture procedure](../ui/front-end.md#capture-the-interface)
+with `-ServerScreens` and the filter `CallOfProMod.Servers`. The three images in
+`Saved/Servers` exercise simulated packets and real menu input.
+
+For actual sockets run separate Development editor binaries with the project
+path and `-game -unattended -Multiprocess -NullRHI -NoSound -NoLiveCoding -LanProbe`.
+Give each process its own absolute `-AbsLog` path. The probe exists only in
+editor development tests. Its arguments are role, local game port and lifetime
+in seconds. It leaves three seconds before exiting. Wait for the host log to
+show its actual game port before launching clients.
+
+| Process | Additional arguments |
+| --- | --- |
+| Host | `-port=19349 -ExecCmds="ProMod.Host Crash SD ON,ProMod.LanProbe Host 19349 60"` |
+| Direct client | `-ExecCmds="ProMod.LanProbe Direct 19349 70"` |
+| Browser client | `-ExecCmds="ProMod.LanProbe Browser 19349 20"` |
+| Refresh only | `-ExecCmds="ProMod.LanProbe Scan 19349 8"` |
+
+Confirm three local players across processes, the host's 1 → 2 → 3 → 2
+population and the remaining client's return to Home when the host stops.
+Scan before and after the stop. Use the `Console` role to exercise `open`.
+Use `Missing` and `Wrong` instead of `Direct` to omit or alter the login
+build while retaining the same Unreal checksum. Both should produce a
+server-side pre-login rejection with no player added. For Wawa, check that
+the second remote player cannot join a full duel.

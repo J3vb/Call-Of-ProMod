@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Equipment/FieldTuning.h"
 #include "InputCoreTypes.h"
 
 class APlayerController;
@@ -37,7 +38,7 @@ private:
 		int32 Spare;
 	};
 
-	FMagazine Magazines[2] = { {30, 120}, {5, 30} };
+	FMagazine Magazines[2] = { {FieldTuning::Kestrel.Capacity, 120}, {FieldTuning::Alder.Capacity, 30} };
 	int32 Current = INDEX_NONE;
 	float RaiseTime = 0.f;
 	float Cooldown = 0.f;
