@@ -9,6 +9,7 @@
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
+#include "UI/LoadoutsWeapon.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
@@ -118,7 +119,7 @@ struct FFrontLayout
 			Y = Top + 258 + 60 * I + (I == ProMod::PracticeLevelCount ? 35 : 0);
 		}
 		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
-		if (Page == EFrontPage::Loadout || Page == EFrontPage::Profile)
+		if (Page == EFrontPage::Profile)
 		{
 			Width = 370;
 			Y = Top + 270 + 54 * I + (I == 2 ? 99 : 0);
@@ -246,6 +247,15 @@ int32 AProModHUD::PointerItem() const
 	if (!PC->GetMousePosition(Point.X, Point.Y)) return INDEX_NONE;
 	int32 W, H;
 	PC->GetViewportSize(W, H);
+	if (Page == EFrontPage::Loadout || Page == EFrontPage::Classes)
+	{
+		const ProMod::FLoadoutLayout Slots(W, H);
+		for (int32 I = 0; I < ItemCount(); ++I)
+		{
+			if (Slots.Row(Page == EFrontPage::Classes, I).IsInside(Slots.Local(Point))) return I;
+		}
+		return INDEX_NONE;
+	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		const ProMod::FSettingsLayout Options(W, H);
@@ -363,6 +373,11 @@ void AProModHUD::DrawHUD()
 	{
 		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 	}
+	if (Page == EFrontPage::Loadout || Page == EFrontPage::Classes)
+	{
+		DrawLoadouts();
+		return;
+	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		DrawSettings();
@@ -380,7 +395,6 @@ void AProModHUD::DrawHUD()
 		Text(X, T + 137, 338, 42, C::Ink, "CALL OF PROMOD", true);
 	}
 
-	const char* Weapons[] = { "RIFLE", "LAUNCHER", "PISTOL", "UNARMED" };
 	const char* Highlights[] = { "AMBER", "ICE", "MINT" };
 	const bool bServers = Page == EFrontPage::Servers;
 	const bool bConnected = GetNetMode() != NM_Standalone;
@@ -408,18 +422,6 @@ void AProModHUD::DrawHUD()
 		FString Message = Browser ? Browser->GetStatus() : TEXT("LAN unavailable.");
 		if (bEditing) Message = EditError.IsEmpty() ? TEXT("Enter IPv4 or IPv4:port. Default port 7777.") : EditError;
 		Text(X, T + 227, 385, 17, C::Ink, TCHAR_TO_UTF8(*Message));
-	}
-	else if (Page == EFrontPage::Loadout)
-	{
-		Heading(Range ? "FIELD   /   LOADOUT" : "LOADOUT");
-		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
-		const auto Bind = [this](int32 Index) { return Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(Index)); };
-		const FString Slots = FString::Printf(TEXT("%s  %s     %s  %s     %s  Unarmed"),
-			*Bind(13), Range ? TEXT("Kestrel") : TEXT("Primary"), *Bind(14), Range ? TEXT("Alder") : TEXT("Pistol"), *Bind(15));
-		const FString Actions = Range ? FString::Printf(TEXT("%s  Fire    %s  Aim    %s  Reload    %s  Kit"),
-			*Bind(10), *Bind(11), *Bind(12), *Bind(16)) : TEXT("Practice equipment only. Firing unavailable.");
-		Text(X + 17, T + 417, 346, 17, C::Ink, TCHAR_TO_UTF8(*Slots));
-		Text(X + 17, T + 444, 346, 16, C::Muted, TCHAR_TO_UTF8(*Actions));
 	}
 	else if (Page == EFrontPage::Profile)
 	{
@@ -466,7 +468,8 @@ void AProModHUD::DrawHUD()
 		{
 			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
 			MenuIcon(P, (X + 29) * S, Y * S, S, Item.Page, bFocus ? C::Accent : C::Muted);
-			Text(X + 59, Y, 240, 24, Tint, I == 0 && bEnteredPlay ? "RESUME" : Item.Label, true, 1.6f);
+			const char* Label = Item.Page == EFrontPage::Loadout && bClassRules ? "CHOOSE CLASS" : Item.Label;
+			Text(X + 59, Y, 240, 24, Tint, I == 0 && bEnteredPlay ? "RESUME" : Label, true, 1.6f);
 			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel())
 			{
 				Text(X + 248, Y, 100, 15, Tint, ProMod::PracticeLevels[CurrentLevel].Name, true, 1, true);
@@ -501,17 +504,6 @@ void AProModHUD::DrawHUD()
 			{
 				Text(X + 18, Y, 314, 18, Tint, TCHAR_TO_UTF8(*Browser->ServerLabel(I - BackIndex - 1)), true, 0.6f);
 			}
-		}
-		else if (Page == EFrontPage::Loadout && Range)
-		{
-			Text(X + 18, Y, 158, 20, Tint, I ? "OPERATOR" : "WEAPON", true, 1.2f);
-			Text(X + 271, Y, 134, 19, Tint, I ? (Range->IsHeritage() ? "HERITAGE" : "MODERN") :
-				(RangePrimary ? "ALDER" : "KESTREL"), true, .6f, true);
-		}
-		else if (Page == EFrontPage::Loadout)
-		{
-			Text(X + 18, Y, 158, 20, Tint, I ? "START WITH" : "PRIMARY", true, 1.2f);
-			Text(X + 271, Y, 134, 19, Tint, Weapons[I ? Preferences.StartingWeapon() : Preferences.Primary], true, 0.6f, true);
 		}
 		else if (Page == EFrontPage::Profile)
 		{
@@ -754,4 +746,140 @@ void AProModHUD::DrawSettings()
 			bNotice ? Notice : TEXT("Press a key or mouse button"),true,false);
 		Text(640,435,600,16,C::Muted,TEXT("BACKSPACE   CANCEL"),true);
 	}
+}
+
+void AProModHUD::DrawLoadouts()
+{
+	using L = ProMod::FLoadoutLayout;
+	FHudPainter P{*this, *Canvas};
+	const L Layout(Canvas->ClipX, Canvas->ClipY);
+	const float S = Layout.Scale;
+	const bool bClasses = Page == EFrontPage::Classes;
+	const auto& Slots = Preferences.Loadouts;
+	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
+	{
+		P.Rect((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, H*S, Color);
+	};
+	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
+		bool bBold = true, float Spacing = .6f, bool bCenter = false)
+	{
+		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
+			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
+	};
+	const TCHAR* Classes[] = { TEXT("ASSAULT"), TEXT("SPEC OPS"), TEXT("DEMOLITIONS"), TEXT("SNIPER") };
+	const TCHAR* Weapons[] = { TEXT("KESTREL"), TEXT("ALDER") };
+	const TCHAR* Outfits[] = { TEXT("MODERN"), TEXT("HERITAGE") };
+
+	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
+	Box(82, 54, 1114, 612, 0xEA0C141C);
+	Box(82, 54, 1114, 2, C::Line);
+	Box(82, 54, 90, 3, C::Accent);
+	Text(106, 94, 530, 34, C::Ink, bClasses ? TEXT("CHOOSE CLASS") : TEXT("LOADOUTS"), true, 1.8f);
+	Text(1040, 94, 258, 16, C::Accent, bClasses ? TEXT("PROMOD   /   FIXED KITS") :
+		TEXT("STANDARD   /   LOCAL PROFILE"), true, 1.4f, true);
+	Box(106, 121, 1066, 1, C::Line);
+	Text(106, 144, 280, 15, C::Muted, bClasses ? TEXT("CLASS") : TEXT("SAVED PRESETS"), true, 1.5f);
+	Text(632, 144, 530, 15, C::Muted, bClasses ? TEXT("SERVER EQUIPMENT") :
+		FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
+
+	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : ClassMenu.Confirmed) : Slots.Active;
+	const bool bHasWeapon = !bClasses || ClassMenu.HasWeapon(Preview);
+	const bool bAlder = !bClasses && GetActiveLoadout().Weapon == 1;
+	Box(632, 164, 540, 212, 0xF113212B);
+	for (int I = 1; I < 18; ++I) Box(632 + I*30, 164, 1, 212, 0x11497489);
+	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
+	if (bHasWeapon)
+	{
+		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, bAlder);
+		Text(654, 349, 200, 23, C::Ink, Weapons[bAlder ? 1 : 0], true, 1.8f);
+		Text(1034, 349, 222, 15, C::Blue, bAlder ? TEXT("BOLT ACTION   /   5 ROUNDS") :
+			TEXT("AUTOMATIC   /   30 ROUNDS"), true, 1, true);
+	}
+	else
+	{
+		Text(902, 248, 460, 28, C::Muted, Preview == 3 ? TEXT("SCOPE IN DEVELOPMENT") :
+			Preview == 1 ? TEXT("SMG") : TEXT("SHOTGUN"), true, 2, true);
+		Text(902, 292, 460, 18, C::Ink, Preview == 3 ? TEXT("The standard Alder has iron sights only.") :
+			TEXT("No weapon available yet"), false, .4f, true);
+	}
+	if (bClasses)
+	{
+		Text(650, 422, 500, 26, C::Ink, Classes[Preview], true, 1.6f);
+		Text(650, 460, 500, 19, C::Muted, TEXT("The server assigns your weapon and outfit."), false);
+		Text(650, 493, 500, 19, C::Muted, ClassMenu.bTeam ? TEXT("Class limits apply per team.") :
+			TEXT("No shared class limit in this match."), false);
+	}
+	for (int32 I = 0; I < ItemCount(); ++I)
+	{
+		const auto R = L::Row(bClasses, I);
+		const float X = R.Min.X, Y = R.GetCenter().Y;
+		const bool bFocus = Selection == I;
+		const unsigned Tint = bFocus ? C::Accent : C::Ink;
+		Box(X, R.Min.Y, R.GetSize().X, R.GetSize().Y, bFocus ? 0xFF3B3530 : 0xDD192731);
+		if (bFocus)
+		{
+			Box(X, R.Min.Y, 3, R.GetSize().Y, C::Accent);
+			P.Fade((X + Layout.Origin.X)*S, (R.Min.Y + Layout.Origin.Y)*S, R.GetSize().X*S, R.GetSize().Y*S, 0x30FFB662);
+		}
+		if (I == BackItem())
+		{
+			Text(X + 17, Y, 148, 18, Tint, TEXT("<   BACK"));
+		}
+		else if (bClasses)
+		{
+			const bool bReady = ClassMenu.CanRequest(I);
+			const int32 Limit = ClassMenu.Limits[I];
+			const FString LimitText = ClassMenu.bTeam && Limit > 0 ?
+				FString::Printf(TEXT("%d / %d"), ClassMenu.Taken[I], Limit) : TEXT("OPEN");
+			const TCHAR* Status = I == PendingClass ? TEXT("PENDING") : I == ClassMenu.Confirmed ? TEXT("SELECTED") :
+				!ClassMenu.HasWeapon(I) ? TEXT("COMING LATER") : bReady ? TEXT("AVAILABLE") :
+				ClassMenu.bTeam && Limit > 0 && ClassMenu.Taken[I] >= Limit ? TEXT("FULL") : TEXT("UNAVAILABLE");
+			Text(X + 20, Y - 12, 267, 23, bReady ? Tint : C::Muted, Classes[I], true, 1.3f);
+			Text(X + 20, Y + 16, 265, 16, C::Muted, I == 0 ? Weapons[0] : I == 3 ? TEXT("SCOPE IN DEVELOPMENT") :
+				I == 1 ? TEXT("SMG") : TEXT("SHOTGUN"));
+			Text(X + 381, Y - 12, 162, 16, bReady ? C::Blue : C::Muted, Status, true, 1, true);
+			if (ClassMenu.bTeam) Text(X + 381, Y + 16, 156, 16, C::Muted, LimitText, true, .6f, true);
+		}
+		else if (I < L::Name)
+		{
+			const auto& Slot = Slots.Presets[I];
+			Text(X + 18, Y, 36, 18, bFocus ? Tint : C::Muted, FString::Printf(TEXT("%02d"), I + 1));
+			Text(X + 70, Y - 11, 280, 21, Tint, Slot.Name, true, 1.1f);
+			Text(X + 70, Y + 12, 280, 14, C::Muted, FString::Printf(TEXT("%s   /   %s"),
+				Weapons[Slot.Choice.Weapon], Outfits[Slot.Choice.Outfit]), true, 1);
+			if (I == Slots.Active)
+			{
+				Box(X + 370, Y - 12, 92, 24, C::Accent);
+				Text(X + 416, Y, 80, 14, C::Panel, TEXT("ACTIVE"), true, 1.1f, true);
+			}
+		}
+		else
+		{
+			const auto& Active = Slots.Current();
+			const FString Value = I == L::Name ? (bEditing ? Draft + TEXT("_") : Active.Name) :
+				I == L::Weapon ? Weapons[Active.Choice.Weapon] : Outfits[Active.Choice.Outfit];
+			Text(X + 18, Y, 208, 18, Tint, I == L::Name ? TEXT("RENAME") :
+				I == L::Weapon ? TEXT("STARTING WEAPON") : TEXT("OUTFIT"));
+			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Value, true, .7f, true);
+			Text(X + 510, Y, 20, 19, Tint, TEXT(">"));
+			if (I != L::Name) Text(X + 233, Y, 20, 19, Tint, TEXT("<"));
+		}
+	}
+
+	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+	FString Status;
+	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
+		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Class changes apply at your next spawn.");
+	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
+	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply in Training and Wawa.");
+	else Status = bEnteredPlay ? TEXT("Saved for your next spawn. Current kit unchanged.") :
+		TEXT("Your active preset equips when you start playing.");
+	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
+	Box(106, 619, 1066, 1, C::Line);
+	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select") : TEXT("ARROWS   Navigate       ENTER   Select");
+	if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
+		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
+	else if (!bClasses) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
+		TEXT("ARROWS   Navigate       ENTER   Select       RIGHT   Edit preset       BACKSPACE   Back");
+	Text(106, 641, 950, 16, C::Muted, Help);
 }

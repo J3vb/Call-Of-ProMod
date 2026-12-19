@@ -23,6 +23,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.PawnIntegration",
     "CallOfProMod.Equipment.FieldPractice",
     "CallOfProMod.UI.FrontEnd",
+    "CallOfProMod.UI.Loadouts",
     "CallOfProMod.UI.LevelSelection",
     "CallOfProMod.UI.Settings",
     "CallOfProMod.UI.TrainingSettings",

@@ -90,7 +90,7 @@ namespace
 					Test.TestEqual(TEXT("Equipped weapon"), int32(Equipment->GetEquippedIndex()), Expected);
 				}
 			};
-			auto ChangeFieldWeapon = [&]()
+			auto ChangeStartingWeapon = [&](int32 Slot)
 			{
 				Tap(EKeys::M);
 				Check(EPage::Home, 0);
@@ -99,8 +99,10 @@ namespace
 				Tap(EKeys::Down);
 				Check(EPage::Home, 3);
 				Tap(EKeys::Enter);
-				Check(EPage::Loadout, 0);
+				Check(EPage::Loadout, Slot == 1 ? 0 : 1);
+				Tap(Slot == 1 ? EKeys::Down : EKeys::Up);
 				Tap(EKeys::Enter);
+				Test.TestEqual(TEXT("Preset queued for next spawn"), int32(HUD->GetActiveLoadout().Weapon), Slot);
 				Tap(EKeys::BackSpace);
 				Check(EPage::Home, 3);
 				Tap(EKeys::M);
@@ -292,14 +294,14 @@ namespace
 				Test.TestTrue(TEXT("Reopened menu consumes movement"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
 				Tap(EKeys::M);
 				Check(EPage::Play);
-				ChangeFieldWeapon();
+				ChangeStartingWeapon(1);
 				break;
 			case 24:
-				CheckEquipment(1);
-				Capture(TEXT("AlderLoadout.png"));
+				CheckEquipment(0);
+				Capture(TEXT("QueuedLoadout.png"));
 				break;
 			case 25:
-				ChangeFieldWeapon();
+				ChangeStartingWeapon(0);
 				break;
 			case 26:
 				CheckEquipment(0);
