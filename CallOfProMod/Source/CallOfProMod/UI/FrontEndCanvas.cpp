@@ -486,6 +486,24 @@ void AProModHUD::DrawHUD()
 		return;
 	}
 
+	if (Page == EFrontPage::Home && Support.IsOpen())
+	{
+		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
+		P.Rect(0, 0, W, H, 0xA804080C);
+		const float Left = (Layout.W - 850) * 0.5f;
+		P.Rect(Left * S, (T + 205) * S, 850 * S, 310 * S, 0xF40C1218);
+		P.Rect(Left * S, (T + 205) * S, 5 * S, 310 * S, C::Accent);
+		Text(Left + 38, T + 250, 400, 28, C::Ink, "SUPPORT CONSOLE", true, 2);
+		Text(Left + 660, T + 250, 155, 16, C::Accent, "LOCAL ONLY", true, 1.8f);
+		P.Rect((Left + 38) * S, (T + 286) * S, 774 * S, 58 * S, C::Tile);
+		Text(Left + 56, T + 315, 28, 24, C::Accent, ">", true);
+		Text(Left + 86, T + 315, 690, 24, C::Ink, TCHAR_TO_UTF8(*(Support.Prompt() + TEXT("_"))));
+		Text(Left + 38, T + 387, 774, 23, C::Blue, TCHAR_TO_UTF8(*Support.Result()));
+		Text(Left + 38, T + 444, 774, 17, C::Muted, "Type a command or choose with Up / Down. No data is sent.");
+		Text(Left + 38, T + 481, 774, 17, C::Ink, "ENTER / A   Run             F6 / B   Close", true, 0.5f);
+		return;
+	}
+
 	FVector2D Mouse;
 	if (!bEditing && !bBinding && PC->GetMousePosition(Mouse.X, Mouse.Y) && !Mouse.Equals(PreviousPointer, 1.0))
 	{
@@ -733,6 +751,7 @@ void AProModHUD::DrawHUD()
 		const char* Action = bLevels && Selection != BackIndex ? (bHost ? "Host" :
 			!bSearch && !IsFieldMatch() && Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
 		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", Action);
+		if (bHome) Hint(X + 460, 32, bGamepad ? "Y" : "F6", "Support");
 		if (!bHome || bEnteredPlay)
 		{
 			Hint(X + (bGamepad ? 250 : 280), bGamepad ? 23 : 86, bGamepad ? "B" : "BACKSPACE", "Back");

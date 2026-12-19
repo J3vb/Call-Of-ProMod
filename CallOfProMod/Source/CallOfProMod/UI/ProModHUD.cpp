@@ -726,6 +726,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	}
 
 	// Consume every menu event before Enhanced Input sees it, including movement axes.
+	if (Page == EFrontPage::Home && Support.Handle(Input, *GetOwningPlayerController())) return true;
 	if (ProMod::FSettingsLayout::IsSettings(Page) && HandleSettingInput(Input)) return true;
 	if (!bPress) return true;
 	bGamepad = Key.IsGamepadKey();
