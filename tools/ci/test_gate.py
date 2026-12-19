@@ -15,7 +15,7 @@ from .audit import ACTIONS, audit
 
 WORKFLOWS = check.ROOT / ".github/workflows"
 CHECKS = (WORKFLOWS / "checks.yml").read_text(encoding="utf-8")
-JOBS = {"rules", "assets", "match", "ui", "automation", "tools"}
+JOBS = {"rules", "assets", "match", "ui", "automation", "tools", "launcher"}
 
 
 class GateTests(unittest.TestCase):
@@ -34,9 +34,10 @@ class GateTests(unittest.TestCase):
         for name in JOBS:
             with self.subTest(missing=name):
                 self.assertFalse(passes({k: v for k, v in good.items() if k != name}))
-        for result in ("skipped", "cancelled", "failure", "neutral", "", None):
-            with self.subTest(result=result):
-                self.assertFalse(passes({**good, "match": {"result": result}}))
+        for job in ("match", "launcher"):
+            for result in ("skipped", "cancelled", "failure", "neutral", "", None):
+                with self.subTest(job=job, result=result):
+                    self.assertFalse(passes({**good, job: {"result": result}}))
         self.assertFalse(passes({**good, "assets": {}}))
 
     def test_public_jobs(self):
@@ -55,11 +56,19 @@ class GateTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"^  (\w+):$", jobs.split("jobs:\n")[1], re.M)), JOBS)
         for group in JOBS:
             body = jobs.split(f"  {group}:\n")[1].split("\n\n")[0]
-            self.assertIn("runs-on: ubuntu-24.04", body)
             self.assertIn("persist-credentials: false", body)
             self.assertRegex(body, r"actions/checkout@[0-9a-f]{40}\b")
-            self.assertIn(f"run: python3 tools/check.py --group {group}", body)
             self.assertNotIn("if:", body)
+            if group == "launcher":
+                self.assertIn("runs-on: windows-2025", body)
+                self.assertIn("lfs: false", body)
+                self.assertIn("timeout-minutes: 8", body)
+                images = ",".join(f"CallOfProMod/Resources/FrontEnd/{art}.png" for art in ("Lockyard", "Wordmark"))
+                self.assertIn(f'run: git lfs pull --include="{images}"\n', body)
+                self.assertIn("run: python tools/ci/launcher.py", body)
+            else:
+                self.assertIn("runs-on: ubuntu-24.04", body)
+                self.assertIn(f"run: python3 tools/check.py --group {group}", body)
 
     def test_private_runner_is_manual_and_separate(self):
         workflow = (WORKFLOWS / "unreal.yml").read_text(encoding="utf-8")

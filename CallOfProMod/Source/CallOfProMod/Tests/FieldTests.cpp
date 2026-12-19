@@ -12,6 +12,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldCombat.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldTuning.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
 #include "FileHelpers.h"
@@ -104,6 +106,11 @@ namespace FieldPracticeTests
 				for (TActorIterator<AActor> It(World); It; ++It)
 				{
 					if (!It->ActorHasTag(TEXT("FieldTarget"))) continue;
+					auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+					auto* Receiver = It->FindComponentByClass<UFieldHealthComponent>();
+					if (!Test.TestTrue(TEXT("Live range target"), Body && Receiver && Receiver->GetHealth() == 100)) return true;
+					if (Body->GetSkeletalMeshAsset()->GetFName() == TEXT("SKM_FieldHeritage_Body")) Heritage = *It;
+					else if (!Modern.IsValid() && (!bWawa || It->GetActorLocation().Y < 0)) Modern = *It;
 					const FVector Chest = It->GetActorLocation() + FVector(0, 0, 130);
 					++TargetCount;
 					if (bWawa)
@@ -175,6 +182,8 @@ namespace FieldPracticeTests
 				Spent = C.ShotCount - Shots;
 				Test.TestTrue(TEXT("Held Kestrel fires multiple rounds"), Spent >= 2);
 				Test.TestEqual(TEXT("One round per shot"), C.Ammo, 30 - Spent);
+				Test.TestEqual(TEXT("Two close hits eliminate even if the trigger remains down"), C.HitCount, Hits + 2);
+				Test.TestFalse(TEXT("Eliminated operator has no standing hit zone"), Target->GetActorEnableCollision());
 				Delay = .5f;
 				break;
 			case 8:
@@ -186,7 +195,7 @@ namespace FieldPracticeTests
 				CheckReload(*Kit, TEXT("AS_Kestrel_ReloadKestrel"));
 				Test.TestEqual(TEXT("No premature refill"), C.Ammo, 30 - Spent);
 				Capture(TEXT("FieldReload.png"));
-				Delay = 1.f;
+				Delay = 2.25f;
 				break;
 			case 10:
 				Test.TestEqual(TEXT("Kestrel reloaded"), C.Ammo, 30);
@@ -211,6 +220,7 @@ namespace FieldPracticeTests
 			case 13:
 				Test.TestEqual(TEXT("Single press shoots once"), C.ShotCount, Shots + 1);
 				Test.TestEqual(TEXT("No hits through cover"), C.HitCount, Hits);
+				Test.TestEqual(TEXT("Returned target undamaged behind cover"), Target->FindComponentByClass<UFieldHealthComponent>()->GetHealth(), 100.f);
 				if (Cover.IsValid()) Cover->Destroy();
 				Tap(EKeys::V);
 				Delay = .75f;
@@ -245,6 +255,7 @@ namespace FieldPracticeTests
 				CheckReload(*Kit, TEXT("AS_Alder_ReloadAlder"));
 				Test.TestTrue(TEXT("Alder cycles bolt"), C.bCycling);
 				Test.TestEqual(TEXT("Alder hit"), C.HitCount, Hits + 1);
+				Test.TestFalse(TEXT("Alder torso shot eliminates"), Target->FindComponentByClass<UFieldHealthComponent>()->IsAlive());
 				Capture(TEXT("FieldBolt.png"));
 				Delay = 1.f;
 				break;
@@ -307,12 +318,93 @@ namespace FieldPracticeTests
 			case 30:
 				Test.TestTrue(TEXT("Dry trigger cannot fire"), C.ShotCount - Shots == 29 && C.Ammo == 0);
 				Tap(EKeys::R);
-				Delay = 1.5f;
+				Delay = 2.8f;
 				break;
-			default:
+			case 31:
+				Test.TestTrue(TEXT("Empty reload takes longer than partial reload"), C.Ammo == 0 && C.Reload > 0);
+				Delay = .7f;
+				break;
+			case 32:
 				Test.TestTrue(TEXT("Full reload debits reserve exactly once"), C.Ammo == 30 && C.Reserve == 90 - Spent);
 				Test.AddInfo(FString::Printf(TEXT("Kestrel burst %d, blocked single, dry fire, both reloads, Alder bolt and both outfits checked"), Spent));
-				return true;
+				Target = Modern;
+				break;
+			case 33:
+				if (!Test.TestNotNull(TEXT("Outfit target"), Target.Get())) return true;
+				AimPoint = Target->GetActorLocation() + FVector(0,0,130);
+				if (bWawa)
+				{
+					const FVector Lane = Target->GetActorLocation() + FVector(0, 445, 99);
+					Test.TestTrue(TEXT("Approach operator"), Pawn->SetActorLocation(Lane, false, nullptr, ETeleportType::TeleportPhysics));
+					PC->SetControlRotation((AimPoint - Lane - FVector(0,0,66)).Rotation());
+				}
+				else PC->SetControlRotation((AimPoint - Eye).Rotation());
+				Delay = .65f;
+				break;
+			case 34:
+				CheckLane(false);
+				CheckZones(*World);
+				Standing = BonePosition(TEXT("head"));
+				CaptureOutfit(TEXT("Ready"));
+				break;
+			case 35:
+				Tap(EKeys::LeftMouseButton);
+				Delay = .115f;
+				break;
+			case 36:
+				Test.TestEqual(TEXT("One close Kestrel hit leaves 44 HP"), TargetHP(), 44.f);
+				Test.TestEqual(TEXT("One confirmed hit"), C.HitCount, Hits + 1);
+				Test.TestTrue(TEXT("Head recoils on impact"), FVector::Dist(BonePosition(TEXT("head")), Standing) > 6.);
+				CaptureOutfit(TEXT("Hit"));
+				Delay = .48f;
+				break;
+			case 37:
+				Test.TestTrue(TEXT("Surviving operator regains stance"), FVector::Dist(BonePosition(TEXT("head")), Standing) < 5.);
+				Tap(EKeys::LeftMouseButton);
+				Delay = .39f;
+				break;
+			case 38:
+			{
+				Test.TestEqual(TEXT("Second close hit eliminates"), TargetHP(), 0.f);
+				Test.TestEqual(TEXT("Exactly two confirmed hits"), C.HitCount, Hits + 2);
+				FHitResult Hit;
+				World->LineTraceSingleByChannel(Hit, Eye, AimPoint, ECC_Visibility, FCollisionQueryParams(NAME_None, false, Pawn));
+				Test.TestTrue(TEXT("Standing trace clears falling operator"), Hit.GetActor() != Target.Get());
+				Test.TestTrue(TEXT("Hips in motion"), FMath::IsWithin(BonePosition(TEXT("pelvis")).Z, 20., 85.));
+				CaptureOutfit(TEXT("Fall"));
+				break;
+			}
+			case 39:
+				Tap(EKeys::LeftMouseButton);
+				Delay = .55f;
+				break;
+			case 40:
+				Test.TestTrue(TEXT("Round past dead operator gives no feedback"), C.ShotCount == Shots + 3 &&
+					C.HitCount == Hits + 2 && C.HitFeedback == 0 && TargetHP() == 0);
+				Test.TestTrue(TEXT("Pelvis rests on floor"), FMath::IsWithin(BonePosition(TEXT("pelvis")).Z, 12., 25.));
+				Test.TestTrue(TEXT("Helmet rests near floor"), FMath::IsWithin(BonePosition(TEXT("head")).Z, 8., 33.));
+				Test.TestTrue(TEXT("Rifle lands on floor"), FMath::IsWithin(BonePosition(TEXT("weapon_r")).Z, 2., 10.));
+				if (bWawa)
+				{
+					// View the grounded rifle and helmet from the side of the same lane.
+					const FVector Side = Target->GetActorLocation() + FVector(Target == Modern ? 190. : -190., 92., 99.);
+					Test.TestTrue(TEXT("Approach fallen operator"), Pawn->SetActorLocation(Side, false, nullptr, ETeleportType::TeleportPhysics));
+					PC->SetControlRotation((Target->GetActorLocation() - Side - FVector(0,55,64)).Rotation());
+				}
+				else PC->SetControlRotation((Target->GetActorLocation() - Eye - FVector(0,0,30)).Rotation());
+				Delay = .25f;
+				break;
+			case 41:
+				CaptureOutfit(TEXT("Down"));
+				Delay = 1.95f;
+				break;
+			default:
+				Test.TestTrue(TEXT("Solo range restores full target"), TargetHP() == 100 && Target->GetActorEnableCollision() &&
+					BonePosition(TEXT("head")).Z > 140. && !Target->IsHidden());
+				if (Target == Heritage) return true;
+				Target = Heritage;
+				Step = 32;
+				break;
 			}
 			Next = World->GetTimeSeconds() + Delay;
 			++Step;
@@ -320,6 +412,42 @@ namespace FieldPracticeTests
 		}
 
 	private:
+		void CheckZones(UWorld& World)
+		{
+			using FieldTuning::EZone;
+			const FTransform Frame = Target->GetActorTransform();
+			auto Check = [&](double Side, double Height, EZone Zone, int32 AlderDamage)
+			{
+				FHitResult Hit;
+				World.LineTraceSingleByChannel(Hit, Frame.TransformPosition(FVector(90,Side,Height)),
+					Frame.TransformPosition(FVector(-40,Side,Height)), ECC_Visibility, FCollisionQueryParams(NAME_None, false));
+				const auto Actual = FieldTuning::HitZone(Hit);
+				Test.TestTrue(FString::Printf(TEXT("Capsule hit at %.0f, %.0f"), Side, Height),
+					Hit.GetActor() == Target.Get() && Actual == Zone && FieldTuning::BulletDamage(1, Hit.Distance, Actual) == AlderDamage);
+			};
+			Check(0, 164, EZone::Head, 441);
+			Check(0, 150, EZone::Neck, 441);
+			Check(0, 125, EZone::Torso, 441);
+			Check(26, 125, EZone::Limb, 98);
+			Check(0, 56, EZone::Limb, 98);
+		}
+
+		float TargetHP() const { return Target->FindComponentByClass<UFieldHealthComponent>()->GetHealth(); }
+
+		FVector BonePosition(FName Name) const
+		{
+			const auto* Body = Target->FindComponentByClass<UFieldPoseDriver>();
+			return Target->GetActorTransform().InverseTransformPosition(Body->GetSocketLocation(Name));
+		}
+
+		void CaptureOutfit(const TCHAR* Phase)
+		{
+			const FString Name = FString::Printf(TEXT("Field%s%s.png"), Target == Heritage ? TEXT("Heritage") : TEXT("Modern"), Phase);
+			Test.AddInfo(FString::Printf(TEXT("%s HP %.0f head %s pelvis %s"), *Name, TargetHP(),
+				*BonePosition(TEXT("head")).ToCompactString(), *BonePosition(TEXT("pelvis")).ToCompactString()));
+			Capture(*Name);
+		}
+
 		AActor* SpawnCover(UWorld& World, const FVector& Eye) const
 		{
 			auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -337,8 +465,7 @@ namespace FieldPracticeTests
 			Wall->SetCollisionResponseToAllChannels(ECR_Ignore);
 			Wall->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 			const FRotator Facing(0, (AimPoint - Eye).Rotation().Yaw, 0);
-			FVector Midpoint = (Eye + AimPoint) * .5;
-			Midpoint.Z = AimPoint.Z - 20.;
+			const FVector Midpoint = (Eye + AimPoint) * .5;
 			Wall->SetWorldTransform(FTransform(Facing, Midpoint, FVector(.25, 1.4, 2.2)));
 			Wall->RegisterComponent();
 			return Actor;
@@ -397,6 +524,8 @@ namespace FieldPracticeTests
 		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
 		bool bFirstKit = false;
 		TWeakObjectPtr<AActor> Target;
+		TWeakObjectPtr<AActor> Modern, Heritage;
+		FVector Standing = FVector::ZeroVector;
 		TWeakObjectPtr<AActor> Cover;
 		FVector AimPoint = FVector::ZeroVector;
 		FPlayViewportCapture Shot;
@@ -412,6 +541,32 @@ namespace FieldPracticeTests
 			return true;
 		}
 	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldTuningTest, "CallOfProMod.Equipment.FieldTuning",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFieldTuningTest::RunTest(const FString& Parameters)
+{
+	using namespace FieldTuning;
+	TestEqual(TEXT("Kestrel near torso"), BulletDamage(0, 100, EZone::Torso), 56);
+	TestEqual(TEXT("Kestrel near limb at 38.10 m"), BulletDamage(0, 3810, EZone::Limb), 56);
+	TestEqual(TEXT("Kestrel halfway"), BulletDamage(0, 4445, EZone::Neck), 49);
+	TestEqual(TEXT("Kestrel far torso at 50.80 m"), BulletDamage(0, 5080, EZone::Torso), 42);
+	TestEqual(TEXT("Kestrel far limb"), BulletDamage(0, 9900, EZone::Limb), 42);
+	TestEqual(TEXT("Kestrel head close, truncate once"), BulletDamage(0, 50, EZone::Head), 78);
+	TestEqual(TEXT("Kestrel head far"), BulletDamage(0, 6000, EZone::Head), 58);
+	for (const EZone Zone : {EZone::Head, EZone::Neck, EZone::Torso})
+	{
+		TestEqual(TEXT("Alder vital hit near"), BulletDamage(1, 200, Zone), 441);
+		TestEqual(TEXT("Alder vital hit far"), BulletDamage(1, 9999, Zone), 441);
+	}
+	TestEqual(TEXT("Alder limb leaves 2 HP"), BulletDamage(1, 6000, EZone::Limb), 98);
+	TestEqual(TEXT("Unarmed"), BulletDamage(3, 10, EZone::Head), 0);
+	TestTrue(TEXT("Kestrel timing"), Kestrel.Interval == .085f && Kestrel.AimIn == .25f &&
+		Kestrel.Reload == 2.5f && Kestrel.EmptyReload == 3.25f);
+	TestTrue(TEXT("Alder timing"), Alder.AimIn == .25f && Alder.AimOut == .4f && Alder.Interval == 31.f / 30.f);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldPracticeTest, "CallOfProMod.Equipment.FieldPractice",

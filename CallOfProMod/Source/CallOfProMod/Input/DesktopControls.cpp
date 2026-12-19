@@ -36,7 +36,9 @@ const FDesktopAction DesktopActions[] = {
 	{ TEXT("Unarmed"),    TEXT("UNARMED"),       EKeys::Three },
 	{ TEXT("Outfit"),     TEXT("SWITCH OUTFIT"), EKeys::V },
 	{ TEXT("Scoreboard"), TEXT("SCOREBOARD"),    EKeys::Tab },
-	{ TEXT("Menu"),       TEXT("MENU"),          EKeys::M }
+	{ TEXT("Menu"),       TEXT("MENU"),          EKeys::M },
+	{ TEXT("UseCase"),    TEXT("USE CASE"),      EKeys::F },
+	{ TEXT("DropCase"),   TEXT("DROP CASE"),     EKeys::G }
 };
 }
 
@@ -58,6 +60,15 @@ FString FDesktopControls::Label(int32 Index) const
 FKey FDesktopControls::Key(int32 Index) const
 {
 	return Bindings.IsValidIndex(Index) ? Bindings[Index] : FKey();
+}
+
+FKey FDesktopControls::KeyForAction(FKey Original) const
+{
+	for (int32 I = 0; I < Count(); ++I)
+	{
+		if (DesktopActions[I].Original == Original) return Key(I);
+	}
+	return Original;
 }
 
 FString FDesktopControls::KeyLabel(FKey Button)
@@ -143,6 +154,19 @@ void FDesktopControls::Load(const FString& Ini)
 		if (GConfig->GetString(DesktopSection, DesktopActions[I].Id, Value, Ini))
 		{
 			Bindings[I] = Value.Len() < NAME_SIZE ? FKey(FName(*Value, FNAME_Find)) : FKey();
+		}
+		else if ((Bindings[I] == EKeys::F || Bindings[I] == EKeys::G) && Used.Contains(Bindings[I]))
+		{
+			// A pre-objective profile may already use F or G. Keep every legacy
+			// action and assign the new action an unoccupied canonical key.
+			for (const auto& Action : DesktopActions)
+			{
+				if (!Bindings.Contains(Action.Original))
+				{
+					Bindings[I] = Action.Original;
+					break;
+				}
+			}
 		}
 		if (!CanBind(Bindings[I]) || Used.Contains(Bindings[I]))
 		{
