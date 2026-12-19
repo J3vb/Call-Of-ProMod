@@ -869,7 +869,7 @@ void AProModHUD::DrawLoadouts()
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
 	FString Status;
 	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
-		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Class changes apply at your next spawn.");
+		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Your class is locked for this match.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (!bFieldRange && !LoadoutOwner.IsValid()) Status = TEXT("Field kits apply in Training and Wawa.");
 	else Status = bEnteredPlay ? TEXT("Saved for your next spawn. Current kit unchanged.") :

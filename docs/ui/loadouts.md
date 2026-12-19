@@ -21,7 +21,7 @@ The first **Play** equips the active choice. During play it applies on a new spa
 
 ## ProMod
 
-ProMod is a server rule for a match. With it enabled, **Choose Class** replaces the preset editor. Joining opens this screen automatically. Select a class and wait for confirmation. A rejection or timeout allows another request. Class selection never writes personal presets.
+ProMod is a server rule for a match. With it enabled, **Choose Class** replaces the preset editor. Joining opens this screen automatically. Select a class and wait for confirmation. A rejection or timeout allows another request. A confirmed class is locked for the match. Class selection never writes personal presets.
 
 | Class | Team limit | Current equipment |
 | --- | --- | --- |
