@@ -82,6 +82,15 @@ void ACallOfProModPlayerController::PreInitializeComponents()
 	}
 }
 
+void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
+{
+	Super::PlayerTick(DeltaSeconds);
+	if (IsLocalPlayerController() && FApp::CanEverRender())
+	{
+		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);
+	}
+}
+
 void ACallOfProModPlayerController::PawnLeavingGame()
 {
 	// Logout can run after the pawn is gone. Preserve the authoritative drop point.

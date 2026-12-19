@@ -344,7 +344,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		Body = NewObject<UFieldView>(this);
 		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
 	}
-	Feet->SetRelativeLocation(FVector(0, 0, -Capsule->GetScaledCapsuleHalfHeight()));
+	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const double Now = Game->GetServerWorldTimeSeconds();
 	const float Age = float(Now - Pose.WoundAt);
 	const float Weight = FMath::SmoothStep(0.f, .085f, Age) - FMath::SmoothStep(.1f, .4f, Age);
@@ -360,11 +360,28 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 			if (Arms) Arms->Clear();
 			Arms = nullptr;
 			if (Driver) Driver->SetBoundsScale(2.f);
+			// The disabled capsule must never block a live player. Settle just
+			// the visual body on the ground if the final hit came mid-jump.
+			const FVector Start = Character.GetActorLocation() - FVector(0, 0, HalfHeight);
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyFall), false, &Character);
+			for (const APlayerState* Other : Game->PlayerArray)
+			{
+				if (IsValid(Other) && Other->GetPawn()) Query.AddIgnoredActor(Other->GetPawn());
+			}
+			FHitResult Floor;
+			if (GetWorld()->LineTraceSingleByChannel(Floor, Start + FVector(0,0,10),
+				Start - FVector(0,0,1800), ECC_Pawn, Query))
+			{
+				FallDistance = FMath::Max(0., Start.Z - Floor.ImpactPoint.Z);
+			}
 		}
 		const float Down = FMath::Max(.001f, float(Now - EliminatedAt));
+		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
+		Feet->SetRelativeLocation(FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
 		return;
 	}
+	Feet->SetRelativeLocation(FVector(0, 0, -HalfHeight));
 	if (Driver) Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 	auto* PC = Cast<APlayerController>(Character.GetController());
 	auto* Camera = Character.GetFirstPersonCameraComponent();
@@ -378,6 +395,11 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		}
 	}
 	const auto* Move = Character.GetClassicMovement();
+	if (Arms && Arms->GetDriver())
+	{
+		const bool bVisible = !State->bHolding;
+		if (Arms->GetDriver()->IsVisible() != bVisible) Arms->GetDriver()->SetVisibility(bVisible, true);
+	}
 	const bool bAim = bAimHeld && !State->bHolding && Pose.ActionEnd == 0 && !Move->IsSprinting();
 	const auto& Spec = Pose.Spec();
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, Dt, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));

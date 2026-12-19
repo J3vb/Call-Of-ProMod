@@ -34,6 +34,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.SearchDestroy.CasePIE",
     "CallOfProMod.SearchDestroy.CrashFFAPIE",
     "CallOfProMod.SearchDestroy.CrashTDMPIE",
     "CallOfProMod.SearchDestroy.Damage",

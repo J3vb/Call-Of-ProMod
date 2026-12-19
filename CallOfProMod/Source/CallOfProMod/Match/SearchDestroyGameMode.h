@@ -49,6 +49,8 @@ private:
 	ProMod::FMatchSnapshot Current() const;
 	ASearchDestroyGameState* State() const;
 	void Publish();
+	double NextSightCheck = 0.;
+	void UpdateCaseSight(const ProMod::FMatchSnapshot& View);
 	void RefreshSeats();
 	void RefreshSpectators();
 	void StartIfReady();

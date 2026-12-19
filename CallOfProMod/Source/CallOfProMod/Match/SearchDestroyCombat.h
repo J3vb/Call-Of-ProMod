@@ -119,6 +119,7 @@ private:
 	float Kick = 0.f;
 	float Stagger = 0.f;
 	bool bShowingFall = false;
+	double FallDistance = 0.;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldView> Body;

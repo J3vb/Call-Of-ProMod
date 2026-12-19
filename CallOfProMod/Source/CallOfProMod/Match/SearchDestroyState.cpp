@@ -1,29 +1,13 @@
 #include "Match/SearchDestroyState.h"
 
-#include "Components/StaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Match/MatchRules.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/RespawnRules.h"
 #include "Net/UnrealNetwork.h"
-#include "UObject/ConstructorHelpers.h"
 
 using namespace ProMod;
-
-ASearchDestroyGameState::ASearchDestroyGameState()
-{
-	SetHidden(false);
-	Placeholder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CaseMarker"));
-	SetRootComponent(Placeholder);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	Placeholder->SetStaticMesh(Cube.Object);
-	Placeholder->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Placeholder->SetCanEverAffectNavigation(false);
-	Placeholder->SetVisibility(false);
-	Placeholder->SetWorldScale3D(FVector(.52, .32, .16));
-}
 
 void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -80,8 +64,11 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 		if (Player.bAlive) Status.Alive |= 1u << (Player.Id - 1);
 	}
 	bDropped = Mode == EFieldMode::SearchDestroy && View.Phase == EMatchPhase::Live && View.CarrierId == 0;
-	CaseLocation = bDropped || View.Phase == EMatchPhase::Planted ? CaseFloor : FVector::ZeroVector;
-	UpdateCasePresentation();
+	if (bDropped || View.Phase == EMatchPhase::Planted || View.Result == ERoundResult::Defused)
+	{
+		CaseLocation = CaseFloor;
+	}
+	else CaseLocation = FVector::ZeroVector;
 	ForceNetUpdate();
 }
 
@@ -119,6 +106,20 @@ FMatchSnapshot ASearchDestroyGameState::Snapshot() const
 	return View;
 }
 
+bool ASearchDestroyGameState::CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const
+{
+	if (!IsValid(Observer) || !IsValid(Carrier) || Carrier->IsHidden()) return false;
+	if (Observer == Carrier) return true;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyCaseSight), true, Observer);
+	Query.AddIgnoredActor(Carrier);
+	const FVector Eye = Observer->GetPawnViewLocation();
+	if (GetWorld()->LineTraceTestByChannel(Eye, Carrier->GetActorLocation(), ECC_Visibility, Query) ||
+		GetWorld()->LineTraceTestByChannel(Eye, Carrier->GetPawnViewLocation(), ECC_Visibility, Query)) return false;
+	if (!Site) return true;
+	const FVector Floor = Site == uint8(ESite::A) ? SiteA : SiteB;
+	return !GetWorld()->LineTraceTestByChannel(Eye, Floor + FVector(0,0,15), ECC_Visibility, Query);
+}
+
 bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float Radius) const
 {
 	if (!IsValid(Pawn)) return false;
@@ -126,14 +127,6 @@ bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float R
 	if (Delta.SizeSquared2D() > FMath::Square(Radius) || FMath::Abs(Delta.Z) > 160.) return false;
 	return !GetWorld()->LineTraceTestByChannel(Pawn->GetPawnViewLocation(), Floor + FVector(0,0,35),
 		ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(SearchDestroyReach), true, Pawn));
-}
-
-void ASearchDestroyGameState::UpdateCasePresentation()
-{
-	// Integration point for the optional objective actor. The server never uses the mesh for validation.
-	const bool bArmed = EMatchPhase(Status.Phase) == EMatchPhase::Planted;
-	Placeholder->SetVisibility(bDropped || bArmed);
-	Placeholder->SetWorldLocation(CaseLocation + FVector(0,0,8));
 }
 
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -145,6 +138,8 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bClassRejected, COND_OwnerOnly);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Kills);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Deaths);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleCarrier, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, PlacementSite, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bHolding, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, HoldStart, COND_OwnerOnly);

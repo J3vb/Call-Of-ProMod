@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Objective/ObjectiveCase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
@@ -139,6 +140,11 @@ public:
 			const auto* PS = Victim->GetPlayerState<ASearchDestroyPlayerState>();
 			if (PS->NextWeapon != NextWeapon || PS->NextOutfit != 1) return false;
 			Test.TestTrue(TEXT("Preset changes cannot switch an active weapon"), Gun->GetWeaponIndex() != NextWeapon);
+			Test.TestFalse(TEXT("No objective in duel"), bool(TActorIterator<AObjectiveCase>(Server)));
+			for (auto* Client : Clients)
+			{
+				Test.TestFalse(TEXT("No objective on clients"), bool(TActorIterator<AObjectiveCase>(Client)));
+			}
 			Test.TestTrue(TEXT("Wawa spawns at opposing starts"), AtStart(Killer, TEXT("Yard1")) && AtStart(Victim, TEXT("Yard2")));
 			Test.TestTrue(TEXT("Opponents can fight"), Mode->CanDamage(Killer, Victim));
 			FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyWawaSpawns), false, Killer);

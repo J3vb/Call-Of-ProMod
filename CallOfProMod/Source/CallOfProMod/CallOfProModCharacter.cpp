@@ -353,4 +353,8 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	float AllowedLean;
 	OutResult.Location = ResolveView(CurrentEyeHeight, CurrentLean, AllowedLean);
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
+	if (IsLocallyControlled())
+	{
+		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);
+	}
 }

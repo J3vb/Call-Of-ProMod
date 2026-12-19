@@ -4,7 +4,8 @@
 
 #include "Editor.h"
 #include "Components/BoxComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Objective/ObjectiveCase.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
@@ -96,6 +97,7 @@ public:
 		if (!HUD || !PC->GetPawn() || !PC->GetPawn()->HasActorBegunPlay()) return false;
 		if (Step == 0)
 		{
+			Test.TestFalse(TEXT("Training has no case"), bool(TActorIterator<AObjectiveCase>(World)));
 			Tap(PC, EKeys::Right);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
@@ -148,9 +150,18 @@ public:
 			Tap(PC, EKeys::G);
 			Test.TestTrue(TEXT("Drop to ground"), GS->bDropped && !PS->bCarrier);
 			Test.TestTrue(TEXT("Drop stays at feet"), FVector::Dist2D(Pawn->GetActorLocation(), GS->CaseLocation) < 10.);
-			Test.TestTrue(TEXT("Visible case"), !GS->IsHidden() && GS->FindComponentByClass<UStaticMeshComponent>()->IsVisible());
+			if (FApp::CanEverRender())
+			{
+				Next = Now + .4;
+				Shot(TEXT("Drop"));
+			}
 			break;
 		case 5:
+			if (FApp::CanEverRender())
+			{
+				TActorIterator<AObjectiveCase> Case(World);
+				Test.TestTrue(TEXT("Visible drop"), Case && !Case->IsHidden());
+			}
 			Tap(PC, EKeys::F);
 			Test.TestTrue(TEXT("Recover dropped case"), PS->bCarrier && !GS->bDropped);
 			Move(Site, Offset);

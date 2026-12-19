@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Objective/ObjectiveCase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
@@ -164,6 +165,11 @@ public:
 				return false;
 			}
 			return true;
+		}
+		Test.TestFalse(TEXT("No objective in a respawn mode"), bool(TActorIterator<AObjectiveCase>(Server)));
+		for (const auto& Client : Clients)
+		{
+			Test.TestFalse(TEXT("No objective on clients"), bool(TActorIterator<AObjectiveCase>(Client.Value)));
 		}
 		for (const auto& Player : Pawns)
 		{

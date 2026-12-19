@@ -6,7 +6,8 @@
 #include "Match/MatchSnapshot.h"
 #include "SearchDestroyState.generated.h"
 
-class UStaticMeshComponent;
+class AObjectiveCase;
+struct FMinimalViewInfo;
 
 UENUM()
 enum class EFieldMode : uint8 { SearchDestroy, TeamDeathmatch, Duel, FreeForAll };
@@ -37,12 +38,15 @@ class ASearchDestroyGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
-	ASearchDestroyGameState();
+	void UpdateCasePresentation(APlayerController& Viewer);
+	void ApplyCaseCamera(FMinimalViewInfo& View) const;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	ProMod::FMatchSnapshot Snapshot() const;
 	static constexpr double IntermissionSeconds = 5.;
 	bool IsBetweenRounds() const;
 	bool IsCaseViewActive() const { return bCaseView; }
+	bool CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const;
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
 	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
 
@@ -54,14 +58,13 @@ public:
 	// Freeze individual standings when players can still leave the final board.
 	UPROPERTY(Replicated) TArray<FString> FinalNames;
 	UPROPERTY(Replicated) TArray<int32> FinalDeaths;
-	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) bool bDropped = false;
-	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) FVector CaseLocation = FVector::ZeroVector;
+	UPROPERTY(Replicated) bool bDropped = false;
+	UPROPERTY(Replicated) FVector CaseLocation = FVector::ZeroVector;
 
 private:
-	UPROPERTY(ReplicatedUsing=UpdateCasePresentation) FSearchDestroyRound Status;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Placeholder;
+	UPROPERTY(Replicated) FSearchDestroyRound Status;
+	UPROPERTY(Transient) TObjectPtr<AObjectiveCase> CaseVisual;
 	bool bCaseView = false;
-	UFUNCTION() void UpdateCasePresentation();
 };
 
 UCLASS()
@@ -100,6 +103,9 @@ public:
 	UPROPERTY(Replicated) uint32 Slot = 0;
 	UPROPERTY(Replicated) int32 Kills = 0;
 	UPROPERTY(Replicated) int32 Deaths = 0;
+	// Before arming, only a viewer with a clear server sight line gets a prop.
+	UPROPERTY(Replicated) uint8 VisibleCarrier = 0;
+	UPROPERTY(Replicated) uint8 PlacementSite = 0;
 	UPROPERTY(Replicated) bool bCarrier = false;
 	UPROPERTY(Replicated) bool bHolding = false;
 

@@ -32,6 +32,7 @@ public:
 	virtual void FlushPressedKeys() override;
 	virtual void PreInitializeComponents() override;
 	virtual void PawnLeavingGame() override;
+	virtual void PlayerTick(float DeltaSeconds) override;
 
 private:
 	UFUNCTION(Server, Reliable)
