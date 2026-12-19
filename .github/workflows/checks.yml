@@ -74,10 +74,27 @@ jobs:
           lfs: false
       - run: python3 tools/check.py --group tools
 
+  launcher:
+    name: Windows launcher and WPF
+    runs-on: windows-2025
+    timeout-minutes: 8
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Fetch only launcher artwork
+        run: git lfs pull --include="CallOfProMod/Resources/FrontEnd/Lockyard.png,CallOfProMod/Resources/FrontEnd/Wordmark.png"
+      - name: Build and run the offline .NET 8 suite
+        run: python tools/ci/launcher.py
+
   repository:
     name: Repository checks
     if: always()
-    needs: [rules, assets, match, ui, automation, tools]
+    needs: [rules, assets, match, ui, automation, tools, launcher]
     permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -93,7 +110,7 @@ jobs:
         shell: python
         run: |
           import json, os, sys
-          required = {"rules", "assets", "match", "ui", "automation", "tools"}
+          required = {"rules", "assets", "match", "ui", "automation", "tools", "launcher"}
           results = {job: data["result"] for job, data in json.loads(os.environ["RESULTS"]).items()}
           print(results)
           if results != dict.fromkeys(required, "success"):
