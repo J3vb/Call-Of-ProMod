@@ -8,6 +8,13 @@ class UDecalComponent;
 class UMaterialInterface;
 struct FHitResult;
 
+namespace FieldImpacts
+{
+	// First tile of each family in T_FieldImpacts (4 x 4).
+	enum class EFinish : uint8 { Stone = 0, Wood = 4, Metal = 7, Earth = 10, Other = 13 };
+	EFinish Finish(const FString& Name, const FString& Mesh, double NormalZ);
+}
+
 /** One local budget shared by every shooter in this play world. */
 UCLASS()
 class UFieldImpactSubsystem final : public UWorldSubsystem

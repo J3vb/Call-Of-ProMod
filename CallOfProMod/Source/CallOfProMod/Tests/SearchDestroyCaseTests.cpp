@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Components/StaticMeshComponent.h"
+#include "Audio/GameAudio.h"
 #include "Editor.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -76,6 +77,9 @@ class FSession final : public IAutomationLatentCommand
 	double FuseEnd = 0.;
 	TWeakObjectPtr<APawn> Fallen;
 	int32 Step = 0;
+	bool bAudioShot = false;
+	bool bLateObserverHasPawn = false;
+	int32 PlantKeys = 0;
 
 	void Check(UWorld* World, const TCHAR* Expected, float Progress = 0.f, bool bCarried = false)
 	{
@@ -151,6 +155,14 @@ public:
 		if (Now < Next) return false;
 		auto State = [&](int32 Id) { return Local[Id]->GetWorld()->GetGameState<ASearchDestroyGameState>(); };
 		auto Player = [&](int32 Id) { return Local[Id]->GetPlayerState<ASearchDestroyPlayerState>(); };
+		auto Cues = [&](int32 Id, const TCHAR* Prefix)
+		{
+			int32 Count = 0;
+			for (auto& Pair : Local[Id]->GetWorld()->GetSubsystem<UGameAudio>()->Started)
+				if (Pair.Key.StartsWith(Prefix)) Count += Pair.Value;
+			return Count;
+		};
+		const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 		auto Key = [&](int32 Id, bool bDown, FKey Button = EKeys::F)
 		{
 			if (const auto* HUD = Cast<AProModHUD>(Local[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
@@ -204,6 +216,28 @@ public:
 			Next = Now + .8;
 			break;
 		case 1:
+			if (bAudio && !bAudioShot)
+			{
+				bLateObserverHasPawn = Local[2]->GetPawn() != nullptr;
+				Key(6, true, EKeys::LeftMouseButton);
+				Key(6, false, EKeys::LeftMouseButton);
+				bAudioShot = true;
+				Next = Now + .55;
+				return false;
+			}
+			if (bAudio)
+			{
+				for (int32 Id : {1,2,6})
+				{
+					const int32 WorldShots = Cues(Id,TEXT("Weapons.Kestrel.ShotWorld"));
+					const int32 Close = Cues(Id,TEXT("Weapons.Kestrel.ShotLocal"));
+					const int32 Hits = Cues(Id,TEXT("Match.Combat.Hit"));
+					const int32 Damage = Cues(Id,TEXT("Match.Combat.Damage"));
+					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d local %d hits %d damage %d"),Id,WorldShots,Close,Hits,Damage));
+					Test.TestTrue(TEXT("One confirmed report and private feedback"), WorldShots == (Id != 2 || bLateObserverHasPawn) &&
+						Close == (Id == 6) && Hits == (Id == 6) && Damage == (Id == 1));
+				}
+			}
 			Key(1, true, EKeys::G);
 			Key(1, false, EKeys::G);
 			Move(1, FVector(-215,0,0), Approach);
@@ -255,6 +289,11 @@ public:
 			break;
 		case 8:
 			if (Player(1)->HoldProgress() < .5f) return false;
+			if (bAudio)
+			{
+				Test.TestTrue(TEXT("Only planter hears keys"), Cues(1,TEXT("Match.Case.Key")) >= 5 &&
+					!Cues(6,TEXT("Match.Case.")) && !Cues(2,TEXT("Match.Case.")));
+			}
 			Check(Host, TEXT("PLANT"), Player(1)->HoldProgress());
 			Check(Local[6]->GetWorld(), nullptr);
 			Test.TestTrue(TEXT("Cover revokes carrier and site on the observing client"),
@@ -273,6 +312,13 @@ public:
 			break;
 		case 10:
 			All(TEXT("ARMED"));
+			if (bAudio)
+			{
+				PlantKeys = Cues(1, TEXT("Match.Case.Key"));
+				Test.AddInfo(FString::Printf(TEXT("Private plant contacts %d"), PlantKeys));
+				Test.TestTrue(TEXT("Plant keys remain with the planter"), PlantKeys >= 8 &&
+					!Cues(6, TEXT("Match.Case.Key")) && !Cues(2, TEXT("Match.Case.Key")));
+			}
 			for (int32 Id : {2, 6})
 			{
 				Test.TestTrue(TEXT("Client fuse agrees with host"),
@@ -309,6 +355,20 @@ public:
 			Next = Now + .6;
 			break;
 		case 16:
+			if (bAudio)
+			{
+				for (int32 Id : {1,2,6})
+				{
+					const int32 Armed = Cues(Id,TEXT("Match.Case.Armed"));
+					const int32 Defused = Cues(Id,TEXT("Match.Case.Defused"));
+					const int32 Keys = Cues(Id,TEXT("Match.Case.Key"));
+					const int32 Ticks = Cues(Id,TEXT("Match.Case.Tick"));
+					Test.AddInfo(FString::Printf(TEXT("Slot %d armed %d defused %d keys %d ticks %d"), Id, Armed, Defused, Keys, Ticks));
+					Test.TestEqual(TEXT("No expiry on defuse"), Cues(Id, TEXT("Match.Case.Expired")), 0);
+					Test.TestTrue(TEXT("One public result and only private defuse keys"), Armed == 1 && Defused == 1 &&
+						(Id == 6 ? Keys >= 8 : Keys == (Id == 1 ? PlantKeys : 0)) && (Id == 2 || Ticks > 0));
+				}
+			}
 			All(TEXT("SAFE"));
 			Capture.Request(Local[6]->GetWorld(), TEXT("06_Safe.png"));
 			break;
@@ -337,6 +397,8 @@ public:
 			Next = Now + .9;
 			break;
 		case 20:
+			if (bAudio) for (int32 Id : {1, 2, 6})
+				Local[Id]->GetWorld()->GetSubsystem<UGameAudio>()->bMuteAmbienceForTest = true;
 			if (FApp::CanEverRender())
 			{
 				const auto* Body = Fallen.IsValid() ? Fallen->FindComponentByClass<UFieldPoseDriver>() : nullptr;
@@ -345,13 +407,25 @@ public:
 			}
 			UGameplayStatics::SetGlobalTimeDilation(Host, 3.f);
 			break;
-		default:
+		case 21:
 			if (View.Phase == EMatchPhase::Planted) return false;
 			UGameplayStatics::SetGlobalTimeDilation(Host, 1.f);
 			Test.TestTrue(TEXT("Detonation at deadline for 1-1"), Now + .01 >= FuseEnd && Now - FuseEnd < 2.5 &&
 				View.Result == ERoundResult::Detonation && View.BlueScore == 1 && View.OrangeScore == 1);
 			All(nullptr);
 			Test.AddInfo(TEXT("Listen host and both Crash clients agree on drop, recovery, defuse, restart and explosion"));
+			if (!bAudio) return true;
+			// Drain expiry and the delayed round ending before offline mixer teardown.
+			Next = Now + 1.85;
+			break;
+		default:
+			for (int32 Id : {1, 2, 6})
+			{
+				const int32 Expired = Cues(Id, TEXT("Match.Case.Expired"));
+				Test.AddInfo(FString::Printf(TEXT("Slot %d expired %d"), Id, Expired));
+				Test.TestTrue(TEXT("Fresh fuse emits one expiry"), Expired == 1 &&
+					Cues(Id, TEXT("Match.Case.Armed")) == 2 && Cues(Id, TEXT("Match.Case.Defused")) == 1);
+			}
 			return true;
 		}
 		++Step;
@@ -372,6 +446,11 @@ bool FSearchDestroyCaseTest::RunTest(const FString& Parameters)
 	P.bAllowOnlineSubsystem = false;
 	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
 	P.EditorPlaySettings->SetPlayNetMode(PIE_ListenServer);
+	if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+	{
+		P.EditorPlaySettings->EnableGameSound = true;
+		P.EditorPlaySettings->SoloAudioInFirstPIEClient = false;
+	}
 	P.EditorPlaySettings->SetPlayNumberOfClients(3);
 	P.EditorPlaySettings->SetRunUnderOneProcess(true);
 	P.EditorPlaySettings->SetServerPort(17956);

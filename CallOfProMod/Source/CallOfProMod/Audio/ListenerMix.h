@@ -31,16 +31,19 @@ public:
 	void SetLevel(EBus Bus, float Level);
 	bool Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, FClip Clip, FVector Origin);
 	void StopLoop(FAudioEvent Event);
+	void StopStream(std::uint64_t Stream);
 
 private:
 	struct FVoice
 	{
 		TWeakObjectPtr<UAudioComponent> Player;
 		EBus Bus;
-		std::uint64_t LoopStream;
+		std::uint64_t Stream;
+		bool bLoop;
+		float Transmission;
 	};
 	void StopAll();
-	void StopStream(std::uint64_t Stream);
+	float VoiceGain(EBus Bus, int32 Count) const;
 
 	TWeakObjectPtr<APlayerController> Listener;
 	TArray<FVoice> Voices;

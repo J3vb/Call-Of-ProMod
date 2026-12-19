@@ -89,6 +89,16 @@ class BankTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_bank(self.folder)
 
+    def test_extra_chunks_fail_before_staging(self):
+        wav = self.path.read_bytes()
+        # Valid RIFF metadata and an extended fmt are legal WAV but not game-bank PCM.
+        extra = b"LIST" + (4).to_bytes(4, "little") + b"INFO"
+        for body in (wav[8:36] + extra + wav[36:],
+                     wav[8:16] + (18).to_bytes(4, "little") + wav[20:36] + bytes(2) + wav[36:]):
+            self.path.write_bytes(b"RIFF" + len(body).to_bytes(4, "little") + body)
+            with self.assertRaises(ValueError):
+                load_bank(self.folder)
+
     def test_corrupt_payload(self):
         wav = self.path.read_bytes()
         for data in (b"version https://git-lfs.github.com/spec/v1\n", wav[:-2],

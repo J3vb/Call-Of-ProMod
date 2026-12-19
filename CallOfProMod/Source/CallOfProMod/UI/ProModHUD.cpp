@@ -1,4 +1,6 @@
 #include "UI/ProModHUD.h"
+#include "Audio/GameAudio.h"
+#include "Misc/ScopeExit.h"
 #include "TimerManager.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
@@ -727,6 +729,37 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 
 	// Consume every menu event before Enhanced Input sees it, including movement axes.
 	if (Page == EFrontPage::Home && Support.Handle(Input, *GetOwningPlayerController())) return true;
+	// Observe one completed input, including nested redirects and early returns.
+	// Deliberately ignore hover, text composition, held keys and slider motion.
+	const bool bReleaseSlider = bDragging && Input.Event == IE_Released && Key == EKeys::LeftMouseButton;
+	const bool bCheck = (bPress && !bDragging) || bReleaseSlider;
+	const auto Before = Page;
+	const int32 Row = Selection;
+	const bool bEdit = bEditing, bCapture = bBinding;
+	const bool bClickBack = bPress && Key == EKeys::LeftMouseButton && BackItem() != INDEX_NONE && PointerItem() == BackItem();
+	const int32 Preset = Preferences.Loadouts.Active;
+	const auto Choice = GetActiveLoadout();
+	const int32 Volume = Preferences.Volume;
+	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
+	const bool bBusy = Browser && Browser->IsBusy();
+	const bool bRule = bProModHost;
+	ON_SCOPE_EXIT
+	{
+		if (!bCheck || bDragging) return;
+		auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
+		if (!Audio) return;
+		using ProMod::FieldAudio::EMenu;
+		const bool bBack = bClickBack || bMenuKey || Key == EKeys::RightMouseButton || Key == EKeys::BackSpace ||
+			Key == EKeys::Gamepad_FaceButton_Right;
+		if (Browser && Before == Page && !bBusy && Browser->IsBusy() && (bEdit || Selection > BackItem())) Audio->Menu(EMenu::Connect);
+		else if (bEdit && !EditError.IsEmpty()) Audio->Menu(EMenu::Error);
+		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
+		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
+		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
+		else if (bRule != bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit) Audio->Menu(EMenu::Select);
+		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
+	};
 	if (ProMod::FSettingsLayout::IsSettings(Page) && HandleSettingInput(Input)) return true;
 	if (!bPress) return true;
 	bGamepad = Key.IsGamepadKey();

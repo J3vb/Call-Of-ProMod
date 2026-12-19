@@ -1,9 +1,9 @@
 #include "Equipment/FieldCombat.h"
 
+#include "Audio/GameAudio.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CallOfProModCharacter.h"
-#include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
@@ -17,7 +17,8 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Movement/ClassicMovementComponent.h"
-#include "Sound/SoundWaveProcedural.h"
+
+using ProMod::FieldAudio::EWeapon;
 
 namespace FieldPractice
 {
@@ -25,52 +26,6 @@ namespace FieldPractice
 	constexpr float RaiseSeconds = 9.f / 30.f;
 	constexpr float SwitchSeconds = 14.f / 30.f;
 	constexpr float PulseSeconds = .052f;
-
-	// Generate each short sound once. The mono source is copied into a fresh FIFO for overlap.
-	constexpr int32 Rate = 24000;
-	TArray<int16> MakeSound(float Frequency, float Decay)
-	{
-		TArray<int16> Samples;
-		Samples.SetNumUninitialized(FMath::CeilToInt(Rate * 7.f / Decay));
-		FRandomStream Random(731);
-		float Phase = 0.f;
-		float Low = 0.f;
-		for (int32 I = 0; I < Samples.Num(); ++I)
-		{
-			const float Time = float(I) / Rate;
-			const float Noise = Random.FRand() * 2.f - 1.f;
-			Low += .2f * (Noise - Low);
-			const float Body = FMath::Exp(-Time * Decay);
-			Phase += 2.f * UE_PI * Frequency * (1.f + 1.8f * Body * Body * Body) / Rate;
-			const float Sample = (.42f * FMath::Sin(Phase) + Low * .87f + Noise * .45f * Body) * Body;
-			Samples[I] = int16(22000.f * FMath::Clamp(Sample, -1.f, 1.f) * FMath::Min(1.f, Time * 2500.f));
-		}
-		return Samples;
-	}
-
-	enum class ECue { Burst, Snap, Dry, Release, Seat };
-
-	void PlayCue(APlayerController& PC, ECue Cue)
-	{
-		if (!GEngine || !GEngine->UseSound()) return;
-		static const TArray<int16> Bank[] = {
-			MakeSound(96.f, 28.f), MakeSound(68.f, 17.f), MakeSound(680.f, 116.f),
-			MakeSound(505.f, 79.f), MakeSound(285.f, 62.f)
-		};
-		const auto& Samples = Bank[int32(Cue)];
-		const float Volume = Cue == ECue::Burst || Cue == ECue::Snap ? .52f : .19f;
-		auto* Wave = NewObject<USoundWaveProcedural>();
-		Wave->SetSampleRate(Rate);
-		Wave->NumChannels = 1;
-		Wave->Duration = float(Samples.Num()) / Rate;
-		Wave->bLooping = false;
-		Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16));
-		if (auto* Player = UGameplayStatics::SpawnSound2D(&PC, Wave, Volume))
-		{
-			// A procedural stream does not terminate itself on an empty buffer.
-			Player->StopDelayed(Wave->Duration + .02f);
-		}
-	}
 
 	UStaticMeshComponent* Pulse(AActor* Owner, const FLinearColor& Color, USkeletalMeshComponent* Gun)
 	{
@@ -146,6 +101,10 @@ void FFieldCombat::Input(FKey Key, EInputEvent Event)
 
 void FFieldCombat::CancelInput()
 {
+	if (Reload > 0.f && ViewWeapon.IsValid())
+	{
+		if (auto* Audio = ViewWeapon->GetWorld()->GetSubsystem<UGameAudio>()) Audio->CancelHandling();
+	}
 	bTriggerDown = bPressed = bAimDown = bReloadRequested = false;
 	// Never credit a partial reload. A pending bolt still has to cycle before the next shot.
 	Reload = 0.f;
@@ -217,7 +176,12 @@ void FFieldCombat::Fire(APlayerController& PC)
 	Kick = 1.f;
 	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
 	ShowEffects(PC, Shot.Contact);
-	FieldPractice::PlayCue(PC, Spec.bAutomatic ? FieldPractice::ECue::Burst : FieldPractice::ECue::Snap);
+	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
+	if (Audio)
+	{
+		Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Shot);
+		if (bCycling) Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Bolt);
+	}
 
 	AActor* Target = Shot.Hit.GetActor();
 	if (IsValid(Target) && Target->ActorHasTag(TEXT("FieldTarget")))
@@ -231,6 +195,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 		{
 			++HitCount;
 			HitFeedback = 1.f;
+			if (Audio) Audio->ConfirmedHit(*PC.GetPawn());
 		}
 	}
 }
@@ -242,6 +207,8 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	auto* Lens = IsValid(Pawn) ? Pawn->GetFirstPersonCameraComponent() : nullptr;
 	if (Slot != Current)
 	{
+		bSwitchSound = Current == 0 || Current == 1;
+		bRaiseSound = true;
 		CancelInput();
 		ClearView(PC);
 		RaiseTime = (Current == 0 || Current == 1) ? SwitchSeconds : RaiseSeconds;
@@ -269,6 +236,12 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	}
 	const auto& Spec = Current == 0 ? FieldTuning::Kestrel : FieldTuning::Alder;
 	FMagazine& Mag = Magazines[Current];
+	auto* Audio = PC->GetWorld()->GetSubsystem<UGameAudio>();
+	if (bRaiseSound)
+	{
+		if (Audio) Audio->Weapon(*Pawn, Current, bSwitchSound ? EWeapon::Switch : EWeapon::Equip);
+		bRaiseSound = false;
+	}
 	const float DT = FMath::Max(0.f, DeltaSeconds);
 	Kick = FMath::Max(0.f, Kick - DT / .12f);
 	HitFeedback = FMath::Max(0.f, HitFeedback - DT / .19f);
@@ -291,18 +264,14 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		if (bCycling || (bReloadRequested && Mag.Loaded < Spec.Capacity && Mag.Spare > 0))
 		{
 			Reload = UE_SMALL_NUMBER;
+			if (Audio) Audio->Weapon(*Pawn, Current, bCycling ? EWeapon::Bolt : EWeapon::Reload,
+				Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
 		}
 		if (!bCycling) bReloadRequested = false;
 	}
 	if (Reload > 0.f)
 	{
-		const float Previous = Reload;
 		Reload += DT / (Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
-		// Match the lift and return of the bolt or release and seating of the magazine.
-		const float Release = Spec.bAutomatic ? .25f : .24f;
-		const float Seat = Spec.bAutomatic ? .72f : .70f;
-		if (Previous < Release && Reload >= Release) PlayCue(*PC, ECue::Release);
-		if (Previous < Seat && Reload >= Seat) PlayCue(*PC, ECue::Seat);
 		if (!bCycling) bReloadRequested = false;
 		if (Reload >= 1.f - UE_KINDA_SMALL_NUMBER)
 		{
@@ -328,7 +297,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || (bTriggerDown && Spec.bAutomatic)))
 	{
 		if (Mag.Loaded > 0) Fire(*PC);
-		else if (bPressed) PlayCue(*PC, ECue::Dry);
+		else if (bPressed && Audio) Audio->Weapon(*Pawn, Current, EWeapon::Dry);
 	}
 	bPressed = false;
 	Ammo = Mag.Loaded;

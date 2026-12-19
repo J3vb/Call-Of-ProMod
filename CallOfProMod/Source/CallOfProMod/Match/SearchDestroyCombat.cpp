@@ -1,5 +1,6 @@
 #include "Match/SearchDestroyCombat.h"
 
+#include "Audio/GameAudio.h"
 #include "CallOfProModCharacter.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -235,7 +236,7 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		Scenery.Time = 1.f;
 		Scenery.Distance = float(FVector::Dist(Scenery.TraceStart, Scenery.TraceEnd));
 	}
-	MulticastShot(Scenery);
+	MulticastShot(Scenery, uint8(Pose.Slot));
 	const auto& Hit = Shot.Hit;
 	auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
 	if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) return;
@@ -292,11 +293,21 @@ void USearchDestroyCombat::OnRep_EliminatedAt()
 void USearchDestroyCombat::ClientHit_Implementation()
 {
 	HitFeedback = 1.f;
+	// The server suppresses this RPC for ProMod penetration. Never infer a hit from a decal.
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		if (auto* Shooter = Cast<APawn>(GetOwner())) Audio->ConfirmedHit(*Shooter);
+	}
 }
 
-void USearchDestroyCombat::MulticastShot_Implementation(const FHitResult& Scenery)
+void USearchDestroyCombat::MulticastShot_Implementation(const FHitResult& Scenery, uint8 ShotSlot)
 {
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		if (auto* Shooter = Cast<APawn>(GetOwner()))
+			Audio->Weapon(*Shooter, ShotSlot, ProMod::FieldAudio::EWeapon::Shot);
+	}
 	UFieldImpactSubsystem::Show(Scenery);
 	if (!FApp::CanEverRender()) return;
 	Kick = 1.f;

@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Audio/GameAudio.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -9,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/PracticeEquipment.h"
@@ -45,6 +47,39 @@ namespace FieldImpactTests
 	int32 Count(AActor* Owner)
 	{
 		return TInlineComponentArray<UDecalComponent*>(Owner).Num();
+	}
+
+	int32 ImpactCount(const UGameAudio& Audio)
+	{
+		int32 Total = 0;
+		for (const auto& Pair : Audio.Started)
+			if (Pair.Key.StartsWith(TEXT("Environment.")) && Pair.Key.EndsWith(TEXT(".Impact"))) Total += Pair.Value;
+		return Total;
+	}
+
+	// As on the network, supply only the simple blocker. The visible triangle
+	// has to resolve the actual material even if many faces share one box.
+	void CheckFacade(FAutomationTestBase& Test, UWorld& World, FVector Start, const TCHAR* MeshName,
+		const TCHAR* ExpectedCue)
+	{
+		FHitResult Hit;
+		if (!Test.TestTrue(TEXT("Facade simple blocker"), World.LineTraceSingleByChannel(Hit, Start,
+			Start + FVector(0,100,0), ECC_Visibility, FCollisionQueryParams(NAME_None, false)))) return;
+		auto* Mesh = Cast<UStaticMeshComponent>(Hit.GetComponent());
+		if (!Test.TestTrue(MeshName, Mesh && Mesh->GetStaticMesh() &&
+			Mesh->GetStaticMesh()->GetFName() == FName(MeshName))) return;
+		const auto& Audio = *World.GetSubsystem<UGameAudio>();
+		const int32 Before = ImpactCount(Audio);
+		const int32 Previous = ExpectedCue ? Audio.Started.FindRef(ExpectedCue) : 0;
+		const int32 Marks = Count(Mesh->GetOwner());
+		UFieldImpactSubsystem::Show(Hit);
+		const int32 Delta = ExpectedCue ? 1 : 0;
+		Test.TestEqual(TEXT("Only visible faces take marks"), Count(Mesh->GetOwner()) - Marks, Delta);
+		if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+		{
+			Test.TestEqual(TEXT("Only visible faces make sound"), ImpactCount(Audio) - Before, Delta);
+			if (ExpectedCue) Test.TestEqual(ExpectedCue, Audio.Started.FindRef(ExpectedCue) - Previous, 1);
+		}
 	}
 
 	void CheckBudget(FAutomationTestBase& Test, FHitResult Hit)
@@ -157,6 +192,7 @@ namespace FieldImpactTests
 				Test.TestEqual(TEXT("Clean receiver"), Count(Hit.GetActor()), 0);
 				Shots = Combat.ShotCount;
 				Hits = Combat.HitCount;
+				if (bAudio) Impacts = ImpactCount(*World->GetSubsystem<UGameAudio>());
 				if (!bCrash) Test.TestEqual(TEXT("Active Field weapon"), Kit->GetEquippedIndex(), Index ? 1 : 0);
 				Capture(TEXT("Before"));
 				break;
@@ -188,6 +224,27 @@ namespace FieldImpactTests
 				const FVector Center = Mark->GetComponentLocation();
 				Test.AddInfo(FString::Printf(TEXT("%s tile %d at %s"), Lane.Name, Tile, *Center.ToString()));
 				Test.TestTrue(TEXT("Material family"), Tile >= Lane.FirstTile && Tile < Lane.FirstTile + (Lane.FirstTile ? 3 : 4));
+				if (bAudio)
+				{
+					const auto& Audio = *World->GetSubsystem<UGameAudio>();
+					const TCHAR* Cue = Lane.FirstTile == 10 ? TEXT("Environment.Sand.Impact") :
+						Lane.FirstTile == 7 ? TEXT("Environment.Metal.Impact") :
+						Lane.FirstTile == 4 ? TEXT("Environment.Wood.Impact") : TEXT("Environment.Stone.Impact");
+					Test.TestEqual(TEXT("One impact for one shot"), ImpactCount(Audio) - Impacts, 1);
+					Test.TestEqual(Cue, Audio.Started.FindRef(Cue), 1);
+				}
+				if (bCrash)
+				{
+					// The same SM_Stores box fronts plaster, a wooden frame and a painted metal door.
+					CheckFacade(Test, *World, {1050,2350,145}, TEXT("SM_Stores"), TEXT("Environment.Stone.Impact"));
+					CheckFacade(Test, *World, {1011,2350,145}, TEXT("SM_Stores"), TEXT("Environment.Wood.Impact"));
+					CheckFacade(Test, *World, {956,2350,145}, TEXT("SM_Stores"), TEXT("Environment.Metal.Impact"));
+				}
+				else if (Lanes.GetData() == Wawa && Lane.FirstTile == 10)
+				{
+					// The court floor is audible. Its vertical collision box extends above the wall.
+					CheckFacade(Test, *World, {55,1275,465}, TEXT("SM_Court"), nullptr);
+				}
 				Test.TestTrue(TEXT("Visible face and inward projection"), Center.Equals(Lane.Point, 2.) &&
 					FVector::DotProduct(Mark->GetForwardVector(), Hit.ImpactNormal) < -.95 && Mark->DecalSize.X < .4);
 				Test.TestTrue(TEXT("Finite fade after flash"), Mark->FadeStartDelay > 1 && Mark->FadeDuration > 0);
@@ -237,8 +294,9 @@ namespace FieldImpactTests
 		FAutomationTestBase& Test;
 		TConstArrayView<FLane> Lanes;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens"));
+		const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 		const double Deadline = FPlatformTime::Seconds() + 150.;
-		int32 Step = 0, Index = 0, Shots = 0, Hits = 0;
+		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Impacts = 0;
 		double Next = 0.;
 		FHitResult Hit;
 		FFieldCombat Probe;
@@ -271,6 +329,7 @@ namespace FieldImpactTests
 		P.bAllowOnlineSubsystem = false;
 		P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
 		P.EditorPlaySettings->SetPlayNetMode(PIE_Standalone);
+		if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"))) P.EditorPlaySettings->EnableGameSound = true;
 		P.EditorPlaySettings->SetPlayNumberOfClients(1);
 		P.EditorPlaySettings->SetRunUnderOneProcess(true);
 		P.EditorPlaySettings->bLaunchSeparateServer = false;

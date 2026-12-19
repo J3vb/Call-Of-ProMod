@@ -1,6 +1,6 @@
 # Combat playtest
 
-Use the same compiled version on every machine. This change uses `0.1.0.2` because the pawn, player state and match state now replicate new fields. No downloadable package is produced by these tests.
+Use the same compiled version on every machine. Version `0.1.0.2` added replicated combat state. The [audio integration](../audio/Runtime.md) requires `0.1.0.3` because the shot message now includes the weapon slot. No downloadable package is produced by these tests.
 
 ## Two-player route
 

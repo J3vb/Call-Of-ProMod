@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
+#include "Sound/SoundWaveProcedural.h"
 
 namespace ProMod::FieldAudio
 {
@@ -36,15 +37,23 @@ bool FListenerMix::Reset(std::uint64_t NextEpoch)
 	return true;
 }
 
+float FListenerMix::VoiceGain(EBus Bus, int32 Count) const
+{
+	const auto Budget = Buses[int(Bus)];
+	return Budget.Gain * Levels[int(Bus)] * Budget.Voices / FMath::Max(Count, Budget.Voices);
+}
+
 void FListenerMix::SetLevel(EBus Bus, float Level)
 {
 	if (unsigned(Bus) >= Buses.size() || !FMath::IsFinite(Level)) return;
 	Levels[int(Bus)] = FMath::Clamp(Level, 0.f, 1.f);
+	int32 Used = 0;
+	for (const FVoice& Voice : Voices) if (Voice.Bus == Bus) ++Used;
 	for (const FVoice& Voice : Voices)
 	{
 		if (Voice.Bus == Bus && Voice.Player.IsValid())
 		{
-			Voice.Player->SetVolumeMultiplier(Buses[int(Bus)].Gain * Levels[int(Bus)]);
+			Voice.Player->SetVolumeMultiplier(VoiceGain(Bus, Used) * Voice.Transmission);
 		}
 	}
 }
@@ -53,7 +62,7 @@ void FListenerMix::StopStream(std::uint64_t Stream)
 {
 	Voices.RemoveAll([Stream](const FVoice& Voice)
 	{
-		if (Voice.LoopStream != Stream) return false;
+		if (Voice.Stream != Stream) return false;
 		if (auto* Player = Voice.Player.Get()) Player->Stop();
 		return true;
 	});
@@ -88,13 +97,20 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	if (!Gate.Consume(Event, Clip.bLoop)) return false;
 	if (Clip.bLoop) StopStream(Event.Stream);
 	const auto Settings = Buses[int(Bus)];
-	const float Gain = Settings.Gain * Levels[int(Bus)];
-	if (Gain <= 0.f || !GEngine || !GEngine->UseSound() || !PC->GetWorld()->bAllowAudioPlayback) return false;
+	if (Levels[int(Bus)] <= 0.f || !GEngine || !GEngine->UseSound() || !PC->GetWorld()->bAllowAudioPlayback) return false;
+	float Transmission = 1.f;
 	if (bWorld && !Clip.bLoop)
 	{
 		FVector Ear, Front, Right;
 		if (!PC->GetAudioListenerAttenuationOverridePosition(Ear)) PC->GetAudioListenerPosition(Ear, Front, Right);
 		if (FVector::DistSquared(Ear, Origin) >= FMath::Square(Profile.OuterCm)) return false;
+		// In competitive play player capsules block visibility for hitscan.
+		// For this short contact, only cover between source and listener counts.
+		FCollisionResponseParams Responses;
+		Responses.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(AudioCover), false, PC->GetPawn());
+		if (PC->GetWorld()->LineTraceTestByChannel(Origin, Ear, ECC_Visibility, Query, Responses))
+			Transmission = OccludedGain;
 	}
 
 	// Keep loops until an explicit stop or reset. Retire the oldest one-shot on a full bus.
@@ -105,13 +121,25 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	{
 		if (Voices[I].Bus != Bus) continue;
 		++Used;
-		if (Oldest == INDEX_NONE && !Voices[I].LoopStream) Oldest = I;
+		if (Oldest == INDEX_NONE && !Voices[I].bLoop) Oldest = I;
 	}
-	if (Used >= Settings.Voices)
+	// Allow simultaneous contacts from all ten players. Share the original
+	// four-voice gain budget above four, preserving normal step levels.
+	const int32 Limit = Bus == EBus::Movement ? 10 : Settings.Voices;
+	if (Used >= Limit)
 	{
 		if (Oldest == INDEX_NONE) return false;
 		Voices[Oldest].Player->Stop();
 		Voices.RemoveAt(Oldest);
+		--Used;
+	}
+	const float Gain = VoiceGain(Bus, Used + 1);
+	if (Bus == EBus::Movement)
+	{
+		for (const FVoice& Voice : Voices)
+		{
+			if (Voice.Bus == Bus) Voice.Player->SetVolumeMultiplier(Gain * Voice.Transmission);
+		}
 	}
 
 	auto* Player = NewObject<UAudioComponent>(PC, NAME_None, RF_Transient);
@@ -122,7 +150,7 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	Player->bOverridePriority = true;
 	Player->Priority = Settings.Priority;
 	Player->SetUISound(Bus == EBus::Interface);
-	Player->SetVolumeMultiplier(Gain);
+	Player->SetVolumeMultiplier(Gain * Transmission);
 	Player->SetSound(Clip.Wave);
 	if (bWorld)
 	{
@@ -133,11 +161,12 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Attenuation.FalloffDistance = Profile.OuterCm - Profile.InnerCm;
 		Attenuation.NonSpatializedRadiusStart = DirectionalCm;
 		Attenuation.NonSpatializedRadiusEnd = OmniCm;
-		Attenuation.bEnableOcclusion = true;
-		Attenuation.OcclusionTraceChannel = ECC_Visibility;
-		Attenuation.OcclusionLowPassFilterFrequency = OccludedHz;
-		Attenuation.OcclusionVolumeAttenuation = OccludedGain;
-		Attenuation.OcclusionInterpolationTime = .06f;
+		if (Transmission < 1.f)
+		{
+			// The setters update already playing voices only.
+			Player->bEnableLowPassFilter = true;
+			Player->LowPassFilterFrequency = OccludedHz;
+		}
 		Player->AdjustAttenuation(Attenuation);
 		Player->SetWorldLocation(Origin);
 	}
@@ -148,7 +177,9 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Player->DestroyComponent();
 		return false;
 	}
-	Voices.Add(FVoice{Player, Bus, Clip.bLoop ? Event.Stream : 0});
+	// The procedural renderer supplies silence after the last sample.
+	if (!Clip.bLoop && Clip.Wave->IsA<USoundWaveProcedural>()) Player->StopDelayed(Clip.Wave->Duration + .04f);
+	Voices.Add(FVoice{Player, Bus, Event.Stream, Clip.bLoop, Transmission});
 	return true;
 }
 }

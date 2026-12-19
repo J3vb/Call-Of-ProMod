@@ -1,5 +1,6 @@
 #include "Effects/Impacts/FieldImpactSubsystem.h"
 
+#include "Audio/GameAudio.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -10,10 +11,7 @@
 
 namespace FieldImpacts
 {
-	// First tile of each family in T_FieldImpacts (4 x 4).
-	enum class EFinish { Stone = 0, Wood = 4, Metal = 7, Earth = 10, Other = 13 };
-
-	EFinish Finish(const FString& Name, const FString& Mesh)
+	EFinish Finish(const FString& Name, const FString& Mesh, double NormalZ)
 	{
 		if (Name.Contains(TEXT("wood")) || Name.Contains(TEXT("pine")) || Name.Contains(TEXT("bark")) ||
 			Name == TEXT("M_silt"))
@@ -28,7 +26,7 @@ namespace FieldImpacts
 		if (Name == TEXT("M_sand") && Mesh != TEXT("SM_Court")) return EFinish::Stone;
 		if (Name.Contains(TEXT("sand")) || Name.Contains(TEXT("ground")) ||
 			Name.Contains(TEXT("dirt")) || Name.Contains(TEXT("soil")) || Name.Contains(TEXT("earth")))
-			return EFinish::Earth;
+			return NormalZ > .5 ? EFinish::Earth : EFinish::Stone;
 		if (Name.Contains(TEXT("stone")) || Name.Contains(TEXT("concrete")) || Name.Contains(TEXT("cement")) ||
 			Name.Contains(TEXT("brick")) || Name.Contains(TEXT("plaster")) || Name.Contains(TEXT("stucco")) ||
 			Name.Contains(TEXT("PrototypeGrid")) || Name == TEXT("M_chalk") ||
@@ -84,10 +82,10 @@ void UFieldImpactSubsystem::Show(const FHitResult& Hit)
 	UWorld* World = Mesh->GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer || World->bIsTearingDown) return;
 	auto* Layer = World->GetSubsystem<UFieldImpactSubsystem>();
-	if (!Layer || !Layer->Material) return;
+	if (!Layer) return;
 
-	// Simple boxes stop bullets. Only decorate a nearby triangle of that same object.
-	// Start at the original eye so we cannot select the back of a hollow prop.
+	// Refine the public contact once for both the decal and the positional cue.
+	// Never query any other object or infer a target beyond the first surface.
 	constexpr double Tolerance = 24.;
 	const FVector Direction = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
 	if (Direction.IsNearlyZero() || Direction.ContainsNaN()) return;
@@ -96,7 +94,8 @@ void UFieldImpactSubsystem::Show(const FHitResult& Hit)
 	FHitResult Surface;
 	// Chaos component traces use an overlap filter. Only the original world hit
 	// must be blocking, the second result supplies geometry alone.
-	if (!Mesh->LineTraceComponent(Surface, Hit.TraceStart, Hit.ImpactPoint + Direction * Tolerance, Query) ||
+	const FVector Start = Hit.ImpactPoint - Direction * FMath::Min(32., FVector::Dist(Hit.ImpactPoint, Hit.TraceStart));
+	if (!Mesh->LineTraceComponent(Surface, Start, Hit.ImpactPoint + Direction * Tolerance, Query) ||
 		Surface.bStartPenetrating || Surface.GetComponent() != Mesh || Surface.FaceIndex == INDEX_NONE ||
 		(Hit.Item != INDEX_NONE && Surface.Item != Hit.Item) ||
 		FVector::DistSquared(Surface.ImpactPoint, Hit.ImpactPoint) > FMath::Square(Tolerance) ||
@@ -112,8 +111,13 @@ void UFieldImpactSubsystem::Place(const FHitResult& Surface)
 	const auto* Face = Mesh->GetMaterialFromCollisionFaceIndex(Surface.FaceIndex, Section);
 	if (!Face && Mesh->GetNumMaterials() == 1) Face = Mesh->GetMaterial(0);
 	if (Face && Face->GetMaterial() && Face->GetMaterial()->bIsSky) return;
-	const EFinish Kind = Finish(GetNameSafe(Face), Mesh->GetStaticMesh()->GetName());
+	const EFinish Kind = Finish(GetNameSafe(Face), Mesh->GetStaticMesh()->GetName(), Surface.ImpactNormal.Z);
 	const FVector Point = Surface.ImpactPoint;
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		Audio->SceneryImpact(Kind, Point + Surface.ImpactNormal * 2.);
+	}
+	if (!Material) return;
 	const FVector Axis = -Surface.ImpactNormal;
 
 	// Ordered weak entries tolerate lifespan expiry and destruction of the entire prop.

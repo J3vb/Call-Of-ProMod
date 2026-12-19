@@ -4,6 +4,7 @@
 
 #include "Animation/AnimationAsset.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Audio/GameAudio.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
@@ -334,6 +335,28 @@ namespace FieldPracticeTests
 				Delay = .7f;
 				break;
 			case 32:
+				if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+				{
+					const auto& Started = World->GetSubsystem<UGameAudio>()->Started;
+					auto Count = [&](const TCHAR* Family, int32 Expected)
+					{
+						Test.TestEqual(Family, Started.FindRef(Family), Expected);
+					};
+					Count(TEXT("Weapons.Kestrel.ShotWorld"), C.ShotCount - 1);
+					Count(TEXT("Weapons.Kestrel.ShotLocal"), C.ShotCount - 1);
+					Count(TEXT("Weapons.Kestrel.Dry"), 1);
+					Count(TEXT("Weapons.Kestrel.Reload"), 2);
+					Count(TEXT("Weapons.Alder.ShotWorld"), 1);
+					Count(TEXT("Weapons.Alder.ShotLocal"), 1);
+					Count(TEXT("Weapons.Alder.Bolt"), 1);
+					Count(TEXT("Weapons.Alder.Reload"), 2);
+					Count(TEXT("Match.Combat.Hit"), C.HitCount);
+					Count(bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
+					Test.TestTrue(TEXT("Menu feedback"), Started.FindRef(TEXT("Interface.Menu.Select")) > 0 ||
+						Started.FindRef(TEXT("Interface.Menu.Cancel")) > 0);
+					Test.AddInfo(FString::Printf(TEXT("Offline mixer checked both layers for %d shots and %d hits"),
+						C.ShotCount, C.HitCount));
+				}
 				Test.TestTrue(TEXT("Full reload debits reserve exactly once"), C.Ammo == 30 && C.Reserve == 90 - Spent);
 				Test.AddInfo(FString::Printf(TEXT("Kestrel burst %d, blocked single, dry fire, both reloads, Alder bolt and both outfits checked"), Spent));
 				Target = Modern;
@@ -405,6 +428,9 @@ namespace FieldPracticeTests
 				break;
 			case 41:
 				CaptureOutfit(TEXT("Down"));
+				// Drain the offline device before the editor tears down this PIE world.
+				if (Target == Heritage && FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+					World->GetSubsystem<UGameAudio>()->bMuteAmbienceForTest = true;
 				Delay = 1.95f;
 				break;
 			default:
@@ -601,6 +627,7 @@ static bool RunFieldPracticeSession(FAutomationTestBase& Test, bool bWawa)
 	P.bAllowOnlineSubsystem = false;
 	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
 	P.EditorPlaySettings->SetPlayNetMode(PIE_Standalone);
+	if (FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"))) P.EditorPlaySettings->EnableGameSound = true;
 	P.EditorPlaySettings->SetPlayNumberOfClients(1);
 	P.EditorPlaySettings->SetRunUnderOneProcess(true);
 	P.EditorPlaySettings->bLaunchSeparateServer = false;
