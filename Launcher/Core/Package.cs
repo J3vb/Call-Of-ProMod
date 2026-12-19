@@ -63,14 +63,16 @@ public static class Package
     public static Manifest Verify(byte[] data, byte[] signature, byte[] publicKey)
     {
         if (publicKey.Length == 0)
-            throw new InvalidDataException("This launcher has no publisher key. Obtain a trusted launcher build.");
+            throw new InvalidDataException("This launcher has no publisher key. Obtain a trusted launcher build.")
+                { Data = { [typeof(SupportEvent)] = SupportEvent.Signature } };
         using var key = ECDsa.Create();
         key.ImportSubjectPublicKeyInfo(publicKey, out int used);
         if (used != publicKey.Length ||
             key.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
             data.Length > ManifestLimit || signature.Length > SignatureLimit ||
             !key.VerifyData(data, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
-            throw new InvalidDataException("The publisher signature could not be verified.");
+            throw new InvalidDataException("The publisher signature could not be verified.")
+                { Data = { [typeof(SupportEvent)] = SupportEvent.Signature } };
 
         var manifest = JsonSerializer.Deserialize<Manifest>(data, Json)
             ?? throw new InvalidDataException("Empty release manifest.");
