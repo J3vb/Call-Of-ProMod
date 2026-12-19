@@ -36,6 +36,10 @@ The project team authored the [Crash](ArtSource/Environments/Crash/README.md) an
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.
 
+## Project audio
+
+[Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. External samples, recordings and Epic template sounds are excluded. This reference grants no additional rights.
+
 ## Field collection
 
 The Call Of ProMod Character & Weapon Art Team authored the Field operator,

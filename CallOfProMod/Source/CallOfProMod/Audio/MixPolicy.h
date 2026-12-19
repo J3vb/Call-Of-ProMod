@@ -1,0 +1,119 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace ProMod::Audio
+{
+enum class EBus { Weapons, Movement, Match, Environment, Interface, Count };
+enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Menu, Count };
+
+struct FBusSettings
+{
+	float Gain;
+	int Voices;
+	float Priority;
+};
+
+// Reserve independent voice budgets so a burst cannot evict a step or objective.
+inline constexpr std::array<FBusSettings, int(EBus::Count)> Buses{{
+	{.115f, 4, 3.f}, {.060f, 4, 4.f}, {.070f, 2, 5.f}, {.026f, 2, 1.f}, {.036f, 2, 2.f}
+}};
+
+struct FProfile
+{
+	EBus Bus;
+	float InnerCm;
+	float OuterCm;
+};
+
+inline constexpr std::array<FProfile, int(EProfile::Count)> Profiles{{
+	{EBus::Weapons, 300, 12000}, {EBus::Weapons, 100, 1200},
+	{EBus::Movement, 100, 2200}, {EBus::Movement, 100, 3200}, {EBus::Movement, 100, 600},
+	{EBus::Match, 100, 2500}, {EBus::Environment, 200, 4000}, {EBus::Interface, 0, 0}
+}};
+
+inline constexpr float OmniCm = 20.f;
+inline constexpr float DirectionalCm = 80.f;
+inline constexpr float OccludedGain = .38f;
+inline constexpr float OccludedHz = 1600.f;
+
+// Supplied only after the authority has selected eligible recipients.
+enum class ERecipient { Denied, Owner, Other };
+enum class ERoute { Owner2D, Others3D, Public3D, Public2D };
+
+constexpr bool CanRender(bool bLocal, bool bDedicated, int LocalPlayers)
+{
+	return bLocal && !bDedicated && LocalPlayers == 1;
+}
+
+constexpr bool IsSpatial(ERoute Route)
+{
+	return Route == ERoute::Others3D || Route == ERoute::Public3D;
+}
+
+constexpr bool CanHear(ERecipient Recipient, ERoute Route)
+{
+	switch (Route)
+	{
+	case ERoute::Owner2D: return Recipient == ERecipient::Owner;
+	case ERoute::Others3D: return Recipient == ERecipient::Other;
+	case ERoute::Public3D:
+	case ERoute::Public2D: return Recipient == ERecipient::Owner || Recipient == ERecipient::Other;
+	}
+	return false;
+}
+
+struct FAudioEvent
+{
+	std::uint64_t Epoch;
+	std::uint64_t Stream; // Stable source and layer, shared by prediction and confirmation.
+	std::uint64_t Sequence;
+};
+
+// One instance per listener. Never evict history mid-round to make space for a new ID.
+class FPlaybackGate
+{
+public:
+	bool Reset(std::uint64_t NextEpoch)
+	{
+		if (NextEpoch <= Epoch) return false;
+		Epoch = NextEpoch;
+		Used = 0;
+		return true;
+	}
+
+	bool Consume(FAudioEvent Event, bool bLoopChange)
+	{
+		if (!Epoch || Event.Epoch != Epoch || !Event.Stream || !Event.Sequence) return false;
+		for (unsigned Index = 0; Index < Used; ++Index)
+		{
+			FHistory& Entry = History[Index];
+			if (Entry.Stream != Event.Stream) continue;
+			if (Event.Sequence > Entry.Latest)
+			{
+				const auto Gap = Event.Sequence - Entry.Latest;
+				Entry.Seen = (Gap >= 64 ? 0 : Entry.Seen << Gap) | 1;
+				Entry.Latest = Event.Sequence;
+				return true;
+			}
+			// A late start must never revive a stopped loop. Allow reordered one-shots once.
+			const auto Age = Entry.Latest - Event.Sequence;
+			if (bLoopChange || Age >= 64) return false;
+			const auto Bit = std::uint64_t{1} << Age;
+			if (Entry.Seen & Bit) return false;
+			Entry.Seen |= Bit;
+			return true;
+		}
+		if (Used == History.size()) return false;
+		History[Used++] = {Event.Stream, Event.Sequence, 1};
+		return true;
+	}
+
+private:
+	struct FHistory { std::uint64_t Stream, Latest, Seen; };
+	std::array<FHistory, 128> History{};
+	std::uint64_t Epoch = 0;
+	unsigned Used = 0;
+};
+}
