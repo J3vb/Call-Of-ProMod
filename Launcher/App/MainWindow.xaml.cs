@@ -17,6 +17,9 @@ public partial class MainWindow : Window
     readonly GameLibrary library;
     readonly GitHub feed;
     readonly Action<ProcessStartInfo> launch;
+    readonly Action<string> openDirectory;
+    SupportLog Support => library.Support;
+    SupportEvent stage;
     CancellationTokenSource? operation;
     Installed? local;
     Release? latest;
@@ -30,12 +33,15 @@ public partial class MainWindow : Window
     object? value;
     string? label;
 
-    public MainWindow(GameLibrary library, GitHub feed, Action<ProcessStartInfo> launch)
+    public MainWindow(GameLibrary library, GitHub feed, Action<ProcessStartInfo> launch, Action<string>? openDirectory = null)
     {
         InitializeComponent();
         this.library = library;
         this.feed = feed;
         this.launch = launch;
+        this.openDirectory = openDirectory ?? OpenDirectory;
+        Support.Record(SupportEvent.Started);
+        Closed += (_, _) => Support.Record(SupportEvent.Closed);
         var area = SystemParameters.WorkArea;
         var scale = Math.Min(1, Math.Min(area.Width / 1280, area.Height / 720));
         Width = 1280 * scale;
@@ -44,16 +50,16 @@ public partial class MainWindow : Window
         RefreshText();
         PreviewKeyDown += (_, args) =>
         {
-            if (args.Key != Key.Escape) return;
+            if (args.Key != Key.Escape || exporting) return;
             if (SettingsPanel.Visibility == Visibility.Visible) ShowSettings(false);
             else operation?.Cancel();
         };
         Closing += (_, args) =>
         {
-            if (operation == null) return;
+            if (operation == null && !exporting) return;
             args.Cancel = true;
             closing = true;
-            operation.Cancel();
+            operation?.Cancel();
         };
     }
 
@@ -68,6 +74,7 @@ public partial class MainWindow : Window
         English.IsChecked = language == "en";
         SettingsTitle.Text = T("Settings");
         LanguageText.Text = T("Language");
+        RefreshSupportText();
         NotesButton.Content = T("Patch notes");
         AutoUpdate.Content = T("Automatic updates");
         AutoUpdate.ToolTip = T("Update automatically on startup");
@@ -153,6 +160,7 @@ public partial class MainWindow : Window
 
     public Task Check(bool startup) => Run(async token =>
     {
+        Begin(SupportEvent.Checking);
         failure = "Update check failed";
         latest = null;
         RefreshLocal();
@@ -160,27 +168,34 @@ public partial class MainWindow : Window
         latest = await feed.Latest(token);
         if (latest == null)
         {
+            Support.Record(SupportEvent.NoRelease);
             Offline("No release available", "A Windows build hasn’t been published yet. Check again later.");
             return;
         }
         local?.CheckRelease(latest.Manifest);
+        Support.Record(SupportEvent.ReleaseVerified);
         if (local?.Active.Matches(latest.Manifest) == true)
         {
+            Support.Record(SupportEvent.Current);
             if (needsRepair)
                 Display("Repair required", "Download a clean copy of this build to play again.", Choice.Install, "Repair game");
             else Ready();
         }
-        else if (startup && local?.AutomaticUpdates == true)
-            await Download(token);
         else
-            Display(local == null ? "Ready to install" : "Update available",
-                "{0} download. Install this build for multiplayer.",
-                Choice.Install, local == null ? "Install" : "Update", Size(latest.Manifest.ArchiveSize));
+        {
+            Support.Record(SupportEvent.UpdateOffered);
+            if (startup && local?.AutomaticUpdates == true) await Download(token);
+            else Display(local == null ? "Ready to install" : "Update available",
+                    "{0} download. Install this build for multiplayer.",
+                    Choice.Install, local == null ? "Install" : "Update", Size(latest.Manifest.ArchiveSize));
+        }
     });
 
     async Task Download(CancellationToken token)
     {
         var release = latest!;
+        Begin(local == null ? SupportEvent.Installing : local.Active.Matches(release.Manifest)
+            ? SupportEvent.Repairing : SupportEvent.Updating);
         failure = local == null ? "Installation failed" : "Update failed";
         var automatic = AutoUpdate.IsChecked == true;
         Display(local == null ? "Installing game" : "Updating game", "Downloading and verifying the signed release.");
@@ -202,11 +217,13 @@ public partial class MainWindow : Window
 
     Task Play(bool offline) => Run(async token =>
     {
+        Begin(offline ? SupportEvent.StartingOffline : SupportEvent.StartingOnline);
         failure = "Unable to start";
         var slot = local!.Active;
         var online = offline ? null : latest ?? throw new InvalidDataException("Check for updates first.");
         Display("Verifying game files", offline ? "Preparing offline play." : "Checking the selected multiplayer build.");
         await Task.Run(() => library.Play(slot, online, launch, token), token);
+        Support.Record(SupportEvent.GameStarted);
         if (offline) Offline("Game started offline", "Check for updates before playing online.");
         else Ready();
     });
@@ -216,11 +233,13 @@ public partial class MainWindow : Window
         if (operation != null) return;
         if (SettingsPanel.Visibility == Visibility.Visible) ShowSettings(false);
         failure = "Action failed";
+        stage = SupportEvent.Unexpected;
         using var source = new CancellationTokenSource();
         operation = source;
         try { await work(source.Token); }
         catch (Exception ex)
         {
+            Support.Record(Failure(ex, source.IsCancellationRequested));
             if (ex is DamagedGameException) needsRepair = true;
             try { RefreshLocal(); }
             catch { local = null; }
@@ -275,9 +294,11 @@ public partial class MainWindow : Window
 
     async void RollbackClick(object sender, RoutedEventArgs e) => await Run(async token =>
     {
+        Begin(SupportEvent.Restoring);
         failure = "Restore failed";
         Display("Restoring game", "Checking build {0} before switching.", value: local!.Previous!.Version);
         await Task.Run(() => library.Restore(token), token);
+        Support.Record(SupportEvent.Restored);
         RefreshLocal();
         needsRepair = false;
         Offline("Build restored", "Automatic updates are off. Check for updates to play online.");
@@ -293,6 +314,7 @@ public partial class MainWindow : Window
 
     void ShowSettings(bool visible)
     {
+        if (visible) LoadLogs();
         SettingsPanel.Visibility = ShowIf(visible);
         if (visible) (language == "nl" ? Dutch : English).Focus();
         else SettingsButton.Focus();
@@ -308,6 +330,7 @@ public partial class MainWindow : Window
         try { library.SaveLanguage(language); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
+            Support.Record(SupportEvent.SettingsFailed);
             ShowSettings(false);
             Display("Action failed", "Could not save your language. Check folder permissions.", choice, label);
         }
@@ -315,10 +338,12 @@ public partial class MainWindow : Window
 
     async void VerifyClick(object sender, RoutedEventArgs e) => await Run(async token =>
     {
+        Begin(SupportEvent.CheckingFiles);
         var (action, caption, slot) = (choice, label, local!.Active);
         failure = "Checking game files failed";
         Display("Verifying game files", "");
         await Task.Run(() => library.CheckFiles(slot, token), token);
+        Support.Record(SupportEvent.FilesVerified);
         needsRepair = false;
         Display("Files verified", "Game files match the signed release.", action, caption);
     });
@@ -332,25 +357,32 @@ public partial class MainWindow : Window
         }
         catch (System.ComponentModel.Win32Exception)
         {
+            Support.Record(SupportEvent.OpenFailed);
             if (operation == null) Display("Action failed", "Could not open the patch notes.", choice, label);
         }
+    }
+
+    static void OpenDirectory(string path)
+    {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (!Path.IsPathFullyQualified(windows)) throw new IOException();
+        Process.Start(new ProcessStartInfo(Path.Combine(windows, "explorer.exe"))
+        {
+            UseShellExecute = false,
+            ArgumentList = { path }
+        })?.Dispose();
     }
 
     void FolderClick(object sender, RoutedEventArgs e)
     {
         try
         {
-            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            if (!Path.IsPathFullyQualified(windows)) throw new IOException();
-            Process.Start(new ProcessStartInfo(Path.Combine(windows, "explorer.exe"))
-            {
-                UseShellExecute = false,
-                ArgumentList = { library.GameFolder(local!.Active) }
-            })?.Dispose();
+            openDirectory(library.GameFolder(local!.Active));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                   or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
+            Support.Record(SupportEvent.OpenFailed);
             Display("Action failed", "Could not open the game folder.", choice, label);
         }
     }
