@@ -2,13 +2,14 @@ name: Checks
 on:
   push:
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
 
 jobs:
-  repository:
-    name: Repository checks
+  rules:
+    name: Repository rules
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -16,4 +17,84 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
-      - run: python3 tools/check.py
+      - run: python3 tools/check.py --group rules
+
+  assets:
+    name: Asset integrity and routes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 tools/check.py --group assets
+
+  match:
+    name: Portable C++ match rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 tools/check.py --group match
+
+  ui:
+    name: Portable C++ HUD and UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 tools/check.py --group ui
+
+  automation:
+    name: Unreal test registration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 tools/check.py --group automation
+
+  tools:
+    name: Python tools and CI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: false
+      - run: python3 tools/check.py --group tools
+
+  repository:
+    name: Repository checks
+    if: always()
+    needs: [rules, assets, match, ui, automation, tools]
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - if: cancelled()
+        run: exit 1
+      # No checkout or PR-supplied executable in this job. Check membership too:
+      # all([]) or a dependency accidentally removed from needs must never pass.
+      - name: Require every result
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
+        run: |
+          import json, os, sys
+          required = {"rules", "assets", "match", "ui", "automation", "tools"}
+          results = {job: data["result"] for job, data in json.loads(os.environ["RESULTS"]).items()}
+          print(results)
+          if results != dict.fromkeys(required, "success"):
+              sys.exit("Every required job must succeed")
