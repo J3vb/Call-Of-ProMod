@@ -26,9 +26,11 @@ public sealed record Installed(Slot Active, Slot? Previous, Slot Highest, bool A
     }
 }
 
-public sealed class GameLibrary(string location, byte[] publisherKey, string? saved = null)
+public sealed class GameLibrary(string location, byte[] publisherKey, string? saved = null,
+    SupportLog? support = null, Func<long>? freeBytes = null)
 {
     readonly string root = Path.GetFullPath(location);
+    public SupportLog Support { get; } = support ?? new SupportLog(saved ?? location, typeof(GameLibrary).Assembly.GetName().Version!);
     string Pointer => Path.Combine(root, "current.json");
     string Backup => Path.Combine(root, "recovery.json");
     string LanguageFile => Path.Combine(root, "language.json");
@@ -137,9 +139,9 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
         var state = Current();
         state?.CheckRelease(manifest);
         long required = manifest.ArchiveSize + manifest.Files.Sum(f => f.Size) + (64 << 20);
-        if (new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace < required)
+        if ((freeBytes?.Invoke() ?? new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace) < required)
             throw new InvalidDataException("Free at least {0} GB on the game drive and retry.")
-                { Data = { ["value"] = (required / 1e9).ToString("F2") } };
+                { Data = { ["value"] = (required / 1e9).ToString("F2"), [typeof(SupportEvent)] = SupportEvent.DiskFull } };
 
         var slot = new Slot(Guid.NewGuid(), manifest.Version, manifest.ArchiveSha256);
         var stage = Folder(slot) + ".staging";
@@ -150,7 +152,9 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
             using (var zip = new FileStream(Path.Combine(stage, "download.tmp"), FileMode.CreateNew,
                 FileAccess.ReadWrite, FileShare.None, 128 * 1024, FileOptions.DeleteOnClose | FileOptions.Asynchronous))
             {
+                Support.Record(SupportEvent.Downloading);
                 await feed.Download(release with { Manifest = manifest }, zip, progress, token);
+                Support.Record(SupportEvent.DownloadVerified);
                 zip.Position = 0;
                 GameFiles.Extract(zip, Path.Combine(stage, "Game"), manifest, token);
             }
@@ -161,6 +165,7 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
             token.ThrowIfCancellationRequested();
             Directory.Move(stage, Folder(slot));
             Commit(new(slot, previous, slot, automatic));
+            Support.Record(SupportEvent.Installed);
         }
         catch
         {

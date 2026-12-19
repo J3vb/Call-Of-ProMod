@@ -30,6 +30,20 @@ public:
 	ACallOfProModPlayerController();
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	virtual void FlushPressedKeys() override;
+	virtual void PreInitializeComponents() override;
+	virtual void PawnLeavingGame() override;
+	virtual void PlayerTick(float DeltaSeconds) override;
+
+private:
+	UFUNCTION(Server, Reliable)
+	void ServerObjective(uint32 Round, uint32 Sequence, bool bPressed, bool bDrop);
+
+	uint32 ObjectiveSequence = 0;
+	uint32 LastRequest = 0;
+	double NextPress = 0.;
+	bool bUsingCase = false;
+	TWeakObjectPtr<UAudioComponent> InjuryVoice;
+	double NextBreath = 0.;
 
 protected:
 

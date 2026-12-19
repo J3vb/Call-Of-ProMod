@@ -1,0 +1,100 @@
+{
+  "cues": [
+    {
+      "id": "Interface.Menu.Navigate01",
+      "file": "Navigate01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Navigate02",
+      "file": "Navigate02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Navigate03",
+      "file": "Navigate03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Navigate04",
+      "file": "Navigate04.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Select01",
+      "file": "Select01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Select02",
+      "file": "Select02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Select03",
+      "file": "Select03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Confirm01",
+      "file": "Confirm01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Confirm02",
+      "file": "Confirm02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Cancel01",
+      "file": "Cancel01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Cancel02",
+      "file": "Cancel02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Error01",
+      "file": "Error01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Error02",
+      "file": "Error02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Connect01",
+      "file": "Connect01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Connect02",
+      "file": "Connect02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Music.Lockyard",
+      "file": "Lockyard.wav",
+      "spatial": false,
+      "loop": false
+    }
+  ]
+}

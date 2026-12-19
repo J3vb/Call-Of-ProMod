@@ -6,9 +6,12 @@
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldShot.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
@@ -19,24 +22,9 @@
 namespace FieldPractice
 {
 	// Durations follow the authored 30 Hz clips. Only the local game clock advances them.
-	constexpr float AimSeconds = 7.f / 30.f;
 	constexpr float RaiseSeconds = 9.f / 30.f;
 	constexpr float SwitchSeconds = 14.f / 30.f;
 	constexpr float PulseSeconds = .052f;
-
-	struct FSpec
-	{
-		int32 Capacity;
-		float ActionTime;
-		float Interval;
-		float Zoom;
-		float Rise;
-		float Damage;
-		bool bAutomatic;
-	};
-
-	constexpr FSpec Kestrel{30, 36.f / 30.f, .10f, .69f, .80f, 27.f, true};
-	constexpr FSpec Alder{5, 31.f / 30.f, 31.f / 30.f, .53f, 2.2f, 100.f, false};
 
 	// Generate each short sound once. The mono source is copied into a fresh FIFO for overlap.
 	constexpr int32 Rate = 24000;
@@ -202,6 +190,7 @@ void FFieldCombat::ShowEffects(APlayerController& PC, const FHitResult& Hit)
 	PulseTime = FieldPractice::PulseSeconds;
 	if (Flash.IsValid()) Flash->SetVisibility(true);
 	if (!Hit.bBlockingHit) return;
+	UFieldImpactSubsystem::Show(Hit);
 	if (!Impact.IsValid()) Impact = FieldPractice::Pulse(PC.GetPawn(), FLinearColor(5.f, 2.1f, .45f), nullptr);
 	if (Impact.IsValid())
 	{
@@ -212,7 +201,7 @@ void FFieldCombat::ShowEffects(APlayerController& PC, const FHitResult& Hit)
 
 void FFieldCombat::Fire(APlayerController& PC)
 {
-	const auto& Spec = Current == 0 ? FieldPractice::Kestrel : FieldPractice::Alder;
+	const auto& Spec = Current == 0 ? FieldTuning::Kestrel : FieldTuning::Alder;
 	--Magazines[Current].Loaded;
 	++ShotCount;
 	Cooldown += Spec.Interval;
@@ -222,26 +211,27 @@ void FFieldCombat::Fire(APlayerController& PC)
 		Reload = UE_SMALL_NUMBER;
 	}
 
-	FVector Eye;
-	FRotator Look;
-	PC.GetPlayerViewPoint(Eye, Look);
-	const FVector Direction = Look.Vector();
-	FHitResult Hit;
-	// Trace simple collision so solid cover stops the shot.
-	const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldPracticeShot), false, PC.GetPawn());
-	PC.GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, Query);
+	const FVector Direction = PC.GetControlRotation().Vector();
+	const auto Shot = FieldShot::Resolve(*PC.GetPawn(), Direction);
 
 	Kick = 1.f;
 	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
-	ShowEffects(PC, Hit);
+	ShowEffects(PC, Shot.Contact);
 	FieldPractice::PlayCue(PC, Spec.bAutomatic ? FieldPractice::ECue::Burst : FieldPractice::ECue::Snap);
 
-	AActor* Target = Hit.GetActor();
+	AActor* Target = Shot.Hit.GetActor();
 	if (IsValid(Target) && Target->ActorHasTag(TEXT("FieldTarget")))
 	{
-		++HitCount;
-		HitFeedback = 1.f;
-		UGameplayStatics::ApplyPointDamage(Target, Spec.Damage, Direction, Hit, &PC, PC.GetPawn(), nullptr);
+		auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
+		if (!Health || !Health->IsAlive()) return;
+		const float Before = Health->GetHealth();
+		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Direction, Shot.Hit, &PC, PC.GetPawn(), nullptr);
+		// TakeDamage's return value alone cannot tell whether a receiver rejected the hit.
+		if (Health->GetHealth() < Before)
+		{
+			++HitCount;
+			HitFeedback = 1.f;
+		}
 	}
 }
 
@@ -259,8 +249,10 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		Current = Slot;
 	}
 	const bool bField = Current == 0 || Current == 1;
+	const auto* Health = IsValid(Pawn) ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
 	if (!bEnabled || !bField || !IsValid(Lens) || !PC->IsLocalPlayerController() ||
-		PC->GetNetMode() != NM_Standalone || !Pawn->HasAuthority() || PC->IsMoveInputIgnored() || PC->IsLookInputIgnored())
+		PC->GetNetMode() != NM_Standalone || !Pawn->HasAuthority() || !Health || !Health->IsAlive() ||
+		PC->IsMoveInputIgnored() || PC->IsLookInputIgnored())
 	{
 		CancelInput();
 		ClearView(PC);
@@ -275,7 +267,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		Camera = Lens;
 		BaseFOV = Lens->FieldOfView;
 	}
-	const auto& Spec = Current == 0 ? Kestrel : Alder;
+	const auto& Spec = Current == 0 ? FieldTuning::Kestrel : FieldTuning::Alder;
 	FMagazine& Mag = Magazines[Current];
 	const float DT = FMath::Max(0.f, DeltaSeconds);
 	Kick = FMath::Max(0.f, Kick - DT / .12f);
@@ -305,7 +297,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	if (Reload > 0.f)
 	{
 		const float Previous = Reload;
-		Reload += DT / Spec.ActionTime;
+		Reload += DT / (Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
 		// Match the lift and return of the bolt or release and seating of the magazine.
 		const float Release = Spec.bAutomatic ? .25f : .24f;
 		const float Seat = Spec.bAutomatic ? .72f : .70f;
@@ -330,7 +322,8 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	}
 
 	const bool bReady = RaiseTime == 0.f && Reload == 0.f;
-	Aim = FMath::FInterpConstantTo(Aim, bReady && bAimDown ? 1.f : 0.f, DT, 1.f / AimSeconds);
+	const bool bAim = bReady && bAimDown;
+	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, DT, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
 	Lens->SetFieldOfView(BaseFOV * FMath::Lerp(1.f, Spec.Zoom, Aim * Aim * (3.f - 2.f * Aim)));
 	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || (bTriggerDown && Spec.bAutomatic)))
 	{

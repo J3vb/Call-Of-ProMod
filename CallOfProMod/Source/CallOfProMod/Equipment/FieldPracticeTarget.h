@@ -1,0 +1,35 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "FieldPracticeTarget.generated.h"
+
+class UFieldHealthComponent;
+class UFieldView;
+
+/** A stationary solo target. Round-based actors never inherit its return timer. */
+UCLASS(Transient, NotPlaceable)
+class AFieldPracticeTarget : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AFieldPracticeTarget();
+	bool Setup(bool bHeritage, int32 WeaponSlot);
+	void Update(float DeltaSeconds);
+
+private:
+	void Wound(FVector Point);
+	void Fall(AActor* Victim, AController* InstigatorController, AActor* Causer);
+
+	UPROPERTY()
+	TObjectPtr<UFieldHealthComponent> Health;
+	UPROPERTY()
+	TObjectPtr<UFieldView> Model;
+
+	int32 Slot = 0;
+	float Stagger = 0.f;
+	float WoundStart = -1.f;
+	float WoundSide = 1.f;
+	float FallStart = 0.f;
+};

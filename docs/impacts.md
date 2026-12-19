@@ -1,0 +1,39 @@
+# Field impact marks
+
+In matches and on the solo range, the Kestrel and Alder leave temporary marks on solid scenery. The normal flash and the feedback for damaging a target still run separately.
+
+## Placement and budget
+
+1. `FFieldCombat::ShowEffects` passes the existing blocking hit to `UFieldImpactSubsystem::Show`. The subsystem has no firing, ammo, targeting or damage decisions.
+2. A cosmetic complex trace follows the original view ray on the same static mesh component. Only its first front-facing triangle within 24 cm of the simple blocker can receive a mark. A missing triangle, an invisible collision volume, a character, the sky and a receiver with decals disabled are skipped. A decorative wall with no collision cannot receive a shot stopped by a different invisible mesh.
+3. The face material selects chipped stone, split wood, a metal burr, loose soil or a neutral chip. The map authoring names include painted steel and timber. A hash of the point selects a tile, radius and roll without consuming gameplay randomness. The decal projects inward, extends 2.4 mm to either side of the triangle and masks steeply angled and rear surfaces using the scene normal.
+4. Each game or PIE world keeps up to 96 transient marks across all shooters. Coincident hits replace the old mark. Overflow evicts the oldest. Each mark holds for 14 seconds and fades for three seconds using Unreal's decal lifetime opacity. The lifespan destroys only the component. World teardown clears remaining entries.
+
+The hit filter excludes direct operator hits. Field view parts also disable decal reception before registration to exclude even a resting glove or gun intersecting the projection.
+
+## Multiplayer
+
+`USearchDestroyCombat::MulticastShot` carries only the first static mesh contact and the final 32 cm of the incoming path. It sends an empty hit for misses and characters. Clients show the cosmetic mark once, including on the listen host. This message never contains a secondary hit or victim. ProMod suppresses the shooter's hit marker through wood. The existing health and pose replication still updates relevant clients. Cosmetic events can be lost without affecting damage. The dedicated server creates no decals. `CallOfProMod.Match.CombatView` checks the owner and observing client in Wawa.
+
+## Reproduce
+
+Run `python tools/unreal.py` from the repository root with the editor closed. For rendered evidence, use PowerShell with `UE_ROOT` pointing to UE 5.9.
+
+```powershell
+$project = (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path
+$report = Join-Path (Split-Path $project) ("Saved/Automation/Impacts-" + (Get-Date -Format yyyyMMdd-HHmmss))
+& "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -unattended -NoSound -NoSplash -RenderOffscreen -NoP4 -NoLiveCoding -NoCrashDialog -ImpactScreens "-ReportExportPath=$report" '-ExecCmds=t.MaxFPS 45,Automation RunTests CallOfProMod.Impacts;Quit'
+```
+
+Check `Saved/Impacts` under the project for before, after and detail captures. Training also exercises the receiver filter, a missing triangle, replacement, eviction and timed cleanup. Wawa covers a crate, a steel skip with mismatched collision and the ground. Crash uses a test-only Field combat instance and the real firing code against the café. Crash has no solo Field range on this revision.
+
+## Artwork and regeneration
+
+The project team authored all 16 tiles mathematically in [field_impacts.py](../tools/art/field_impacts.py) with Codex. The original generator is covered by the existing [MIT license](../LICENSE) for independent scripts. Retain its copyright and permission notice. No outside textures or game assets were sampled. The packages convert that output for Unreal Engine 5.9. The [project notices](../NOTICE.md) continue to apply to Unreal technology. This note grants no additional distribution rights.
+
+The shared deferred decal material and its 512 × 512 BC7 color and opacity atlas live under `/Game/ProMod/Weapons/Field/Impacts` in the existing Field cook directory. The material uses the red and green decal color channels as UV offsets into a four-by-four grid. The generator creates its intermediate TGA in `Saved/Impacts`. Only the two Unreal packages belong in Git LFS. Generate in an empty destination in a disposable checkout with a built editor target.
+
+```powershell
+$script = (Resolve-Path tools/art/field_impacts.py).Path.Replace('\','/')
+& "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -run=pythonscript "-script=$script" -EnablePlugins=PythonScriptPlugin -AllowCommandletRendering -RenderOffscreen -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -NoCrashDialog
+```

@@ -14,9 +14,14 @@ class UFieldPoseDriver : public USkeletalMeshComponent
 
 public:
 	void Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment);
+	void SetReaction(float Stagger, float Side, float Down);
 	virtual void FinalizeBoneTransform() override;
 
 private:
+	void ApplyReaction();
+	float HitWeight = 0.f;
+	float HitSide = 1.f;
+	float FallTime = 0.f;
 	TArray<FTransform> PreviousPose;
 	FTransform Compensation = FTransform::Identity;
 	float Blend = 1.f;
@@ -32,6 +37,7 @@ public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
 	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion);
+	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
