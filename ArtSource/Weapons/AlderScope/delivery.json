@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Weapons/AlderScope/SM_AlderScope.fbx",
+      "type": "static_mesh",
+      "target": "/Game/ProMod/Weapons/Field/SM_AlderScope",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Call Of ProMod Character & Weapon Art Team with Codex",
+        "origin": "Original optional Field optic authored in Blender from tools/art/alderscope/model.py",
+        "license": "MIT",
+        "redistribution": "permitted",
+        "attribution": "Retain the copyright and permission notice in LICENSE as described in NOTICE.md under Field collection",
+        "modifications": "Triangulated static FBX in Field grip space with one slot for the existing Field hardware material"
+      }
+    }
+  ]
+}
