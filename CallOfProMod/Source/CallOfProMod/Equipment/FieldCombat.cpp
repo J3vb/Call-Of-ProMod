@@ -6,10 +6,12 @@
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldShot.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
@@ -188,6 +190,7 @@ void FFieldCombat::ShowEffects(APlayerController& PC, const FHitResult& Hit)
 	PulseTime = FieldPractice::PulseSeconds;
 	if (Flash.IsValid()) Flash->SetVisibility(true);
 	if (!Hit.bBlockingHit) return;
+	UFieldImpactSubsystem::Show(Hit);
 	if (!Impact.IsValid()) Impact = FieldPractice::Pulse(PC.GetPawn(), FLinearColor(5.f, 2.1f, .45f), nullptr);
 	if (Impact.IsValid())
 	{
@@ -208,28 +211,21 @@ void FFieldCombat::Fire(APlayerController& PC)
 		Reload = UE_SMALL_NUMBER;
 	}
 
-	FVector Eye;
-	FRotator Look;
-	PC.GetPlayerViewPoint(Eye, Look);
-	const FVector Direction = Look.Vector();
-	FHitResult Hit;
-	// Trace simple collision so solid cover stops the shot.
-	const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldPracticeShot), false, PC.GetPawn());
-	PC.GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, Query);
+	const FVector Direction = PC.GetControlRotation().Vector();
+	const auto Shot = FieldShot::Resolve(*PC.GetPawn(), Direction);
 
 	Kick = 1.f;
 	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
-	ShowEffects(PC, Hit);
+	ShowEffects(PC, Shot.Contact);
 	FieldPractice::PlayCue(PC, Spec.bAutomatic ? FieldPractice::ECue::Burst : FieldPractice::ECue::Snap);
 
-	AActor* Target = Hit.GetActor();
+	AActor* Target = Shot.Hit.GetActor();
 	if (IsValid(Target) && Target->ActorHasTag(TEXT("FieldTarget")))
 	{
 		auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
 		if (!Health || !Health->IsAlive()) return;
 		const float Before = Health->GetHealth();
-		const int32 Damage = FieldTuning::BulletDamage(Current, Hit.Distance, FieldTuning::HitZone(Hit));
-		UGameplayStatics::ApplyPointDamage(Target, Damage, Direction, Hit, &PC, PC.GetPawn(), nullptr);
+		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Direction, Shot.Hit, &PC, PC.GetPawn(), nullptr);
 		// TakeDamage's return value alone cannot tell whether a receiver rejected the hit.
 		if (Health->GetHealth() < Before)
 		{

@@ -5,6 +5,9 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Equipment/FieldFeedback.h"
+#include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldHealthComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
@@ -37,6 +40,61 @@ struct FHudPainter
 {
 	AHUD& Hud;
 	UCanvas& Canvas;
+
+	void Injury(const UFieldHealthComponent& Health, float ViewYaw, float S) const
+	{
+		const float Age = Health.GetDamageAge();
+		const float Edge = FieldFeedback::EdgeOpacity(Health.GetHealth(), Age);
+		if (Edge <= 0.f) return;
+		const FVector2D Mid(Canvas.ClipX * .5, Canvas.ClipY * .5);
+		// One batched mesh, feathered towards a clear central window. The
+		// irregular inner radius is fixed in screen space, even during a pulse.
+		const auto Ring = [&](int32 I, int32 Layer)
+		{
+			const float Angle = I * (2.f * UE_PI / 96.f);
+			const FVector2D Ray(FMath::Cos(Angle), FMath::Sin(Angle));
+			const double Square = Ray.GetAbsMax();
+			const double Scale = Layer == 0 ? Square : Layer == 1 ? .63*Square + .37 : 1.;
+			const float Ripple = .034f * FMath::Sin(Angle*13) + .025f * FMath::Sin(Angle*5);
+			const float Radius = Layer == 0 ? 1.f : Layer == 1 ? .86f + Ripple*.4f : .56f + Ripple;
+			return Mid + Mid * Ray * (Radius / Scale);
+		};
+		FCanvasUVTri Tri{};
+		FCanvasTriangleItem Border(Tri, GWhiteTexture);
+		Border.TriangleList.Reset(384);
+		const FLinearColor Red[] = { {.31f,.001f,.002f,Edge}, {.42f,.004f,.003f,.32f*Edge}, {.36f,0,0,0} };
+		for (int32 I = 0; I < 96; ++I)
+		{
+			for (int32 L = 0; L < 2; ++L)
+			{
+				Tri.V0_Pos = Ring(I,L); Tri.V1_Pos = Ring(I+1,L); Tri.V2_Pos = Ring(I,L+1);
+				Tri.V0_Color = Tri.V1_Color = Red[L];
+				Tri.V2_Color = Red[L+1];
+				Border.TriangleList.Add(Tri);
+				Tri.V0_Pos = Ring(I+1,L+1);
+				Tri.V0_Color = Red[L+1];
+				Border.TriangleList.Add(Tri);
+			}
+		}
+		Border.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Border);
+
+		const float Alpha = FieldFeedback::DirectionOpacity(Age);
+		if (Alpha <= 0.f) return;
+		const float Bearing = FMath::DegreesToRadians(Health.GetDamageYaw() - ViewYaw);
+		const auto Arc = [&](float Offset)
+		{
+			const float Angle = Bearing + Offset * .046f;
+			return Mid + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * (112.f * S);
+		};
+		for (int32 I = -10; I < 10; ++I)
+		{
+			const FVector2D A = Arc(I), B = Arc(I + 1);
+			const float Weight = 1.f - FMath::Abs(I + .5f) * .1f;
+			const int32 Opacity = FMath::RoundToInt(255.f * Alpha * FMath::Sqrt(Weight));
+			if (Opacity) Line(A.X, A.Y, B.X, B.Y, (1.f+Weight*5.f)*S, (uint32(Opacity)<<24) | 0xFF4637);
+		}
+	}
 
 	void Rect(float X, float Y, float W, float H, unsigned Color) const
 	{
@@ -323,6 +381,54 @@ void AProModHUD::DrawHUD()
 		{
 			if (Match) RefreshMatch(*Match);
 			else if (IsBoardVisible() && !bMatch) RefreshPractice();
+		}
+		if (Match || Range)
+		{
+			const APawn* Body = PC->GetPawn();
+			const auto* Health = Body ? Body->FindComponentByClass<UFieldHealthComponent>() : nullptr;
+			const auto* Grenades = Body ? Body->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
+			const bool bActive = Health && Health->IsAlive() && (!Match || !Match->IsBetweenRounds());
+			if (bActive)
+			{
+				P.Injury(*Health, PC->GetControlRotation().Yaw, S);
+				if (Grenades)
+				{
+					const float Flash = Grenades->GetFlashAlpha();
+					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
+				}
+			}
+			if (!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
+			{
+				if (bActive && Grenades)
+				{
+					const auto& Keys = Preferences.Desktop;
+					const float Scale = Match ? S*Controls.Scale() : S;
+					const float Y = H - (Match ? 124.f : 110.f)*Scale;
+					const float Right = W - (Match ? 22.f : 28.f)*Scale;
+					const auto Slot = [&](float Left, FKey Key, const TCHAR* Name, int32 Count)
+					{
+						const FString Button = Keys.KeyLabel(Keys.KeyForAction(Key));
+						const FString Label = FString::Printf(TEXT("%s   %s   %d"), *Button, Name, Count);
+						P.Rect(Left,Y-13*Scale,106*Scale,26*Scale,0xDE101920);
+						P.Label(Left+53*Scale,Y,98*Scale,14*Scale,Count ? C::Ink : C::Muted,TCHAR_TO_UTF8(*Label),true,true);
+					};
+					Slot(Right-216*Scale,EKeys::Four,TEXT("FRAG"),Grenades->GetFragCount());
+					Slot(Right-106*Scale,EKeys::Five,TEXT("FLASH"),Grenades->GetFlashCount());
+				}
+				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())
+				{
+					float Alpha = 0.f;
+					const int32 Value = Player->ScorePopup(Alpha);
+					const uint32 Opacity = FMath::RoundToInt(255.f * FMath::Clamp(Alpha,0.f,1.f));
+					if (Value > 0 && Opacity)
+					{
+						const std::string Label = "+" + std::to_string(Value);
+						const float Y = H*.5f - (73.f-Alpha*15.f)*S;
+						P.Label(W*.5f+S,Y+2*S,148*S,32*S,(Opacity<<24)|0x231A09,Label,true,true);
+						P.Label(W*.5f,Y,148*S,32*S,(Opacity<<24)|0xFFDB6B,Label,true,true);
+					}
+				}
+			}
 		}
 		// Explicit menus and the held scoreboard take precedence. During the
 		// case close-up skip the score strip, world markers, gun and reticle.

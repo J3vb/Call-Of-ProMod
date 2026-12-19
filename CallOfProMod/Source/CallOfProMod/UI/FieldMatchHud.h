@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/DesktopControls.h"
@@ -114,6 +115,9 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		}
 	}
 
+	// World-space labels would otherwise track opponents through the flash.
+	const auto* Thrown = Pawn->FindComponentByClass<UFieldGrenadeComponent>();
+	if (Thrown && Thrown->GetFlashAlpha() > .02f) return false;
 	FVector Eye;
 	FRotator Look;
 	PC.GetPlayerViewPoint(Eye, Look);

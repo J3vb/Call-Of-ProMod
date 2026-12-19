@@ -115,6 +115,8 @@ void ASearchDestroyGameMode::HandleStartingNewPlayer_Implementation(APlayerContr
 		if (Seats[Index].IsValid()) continue;
 		Seats[Index] = NewPlayer;
 		PS->Slot = Index + 1;
+		Wounds.Leave(PS->Slot);
+		PS->ResetStandings();
 		PS->NextOutfit = PS->IsBlue() ? 0 : 1;
 		// Give the joining HUD time to submit its validated first-life preset.
 		if (!State()->bProMod) PS->LoadoutDeadline = GetWorld()->GetTimeSeconds() + 3.;
@@ -160,6 +162,7 @@ void ASearchDestroyGameMode::Logout(AController* Exiting)
 	if (PS && PS->Slot && Seats[PS->Slot - 1].Get(true) == Exiting)
 	{
 		RemoveLife(PS->Slot, Exiting->GetPawn(), 0);
+		Wounds.Leave(PS->Slot);
 		if (!bObjectiveMode) Respawn.SetConnected(PS->Slot, false, NowMs());
 		Spawned[PS->Slot - 1] = false;
 		Seats[PS->Slot - 1].Reset();
@@ -173,7 +176,7 @@ void ASearchDestroyGameMode::Logout(AController* Exiting)
 				if (!Seat.IsValid()) continue;
 				if (auto* Other = Seat->GetPlayerState<ASearchDestroyPlayerState>())
 				{
-					Other->Kills = Other->Deaths = 0;
+					Other->ResetStandings();
 					Spawned[Other->Slot - 1] = false;
 				}
 				if (APawn* Pawn = Seat->GetPawn()) Pawn->Destroy();
@@ -312,6 +315,8 @@ void ASearchDestroyGameMode::SpawnSlot(int32 Index)
 	RestartPlayerAtTransform(PC, State()->Mode == EFieldMode::FreeForAll ? FreeSpawn(Index) : Starts[Start]);
 	if (PC->GetPawn())
 	{
+		Wounds.Clear(PS->Slot);
+		PS->Popup = {};
 		Spawned[Index] = true;
 		auto* Combat = PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>();
 		Combat->EquipForLife(PS->NextWeapon, PS->NextOutfit);
@@ -404,28 +409,54 @@ void ASearchDestroyGameMode::Publish()
 	}
 }
 
-bool ASearchDestroyGameMode::CanFight(APawn* Pawn, uint32 Round)
+bool ASearchDestroyGameMode::CanFight(const APawn* Pawn, uint32 Round)
+{
+	return HasLivePawn(Pawn, Round) && Current().HolderId != Pawn->GetPlayerState<ASearchDestroyPlayerState>()->Slot;
+}
+
+bool ASearchDestroyGameMode::HasLivePawn(const APawn* Pawn, uint32 Round)
 {
 	if (!IsValid(Pawn)) return false;
 	const auto* PS = Pawn->GetPlayerState<ASearchDestroyPlayerState>();
-	if (!PS || !PS->Slot || Seats[PS->Slot - 1] != Pawn->GetController()) return false;
+	if (!PS || !PS->Slot || !Pawn->GetController() || Seats[PS->Slot - 1] != Pawn->GetController() ||
+		Pawn->GetController()->GetPawn() != Pawn) return false;
 	const auto Before = Current();
 	if (bObjectiveMode) Rules.AdvanceTo(NowMs());
 	else Respawn.AdvanceTo(NowMs());
 	const auto View = Current();
 	if (Before.Phase != View.Phase) Publish();
-	return Round == View.Round && View.Players[PS->Slot - 1].bAlive && View.HolderId != PS->Slot &&
+	return Round == View.Round && View.Players[PS->Slot - 1].bAlive &&
 		(View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted);
 }
 
-bool ASearchDestroyGameMode::CanDamage(APawn* Shooter, APawn* Victim)
+bool ASearchDestroyGameMode::CanDamage(const APawn* Shooter, const APawn* Victim)
 {
 	if (!IsValid(Shooter) || !IsValid(Victim) || Shooter == Victim) return false;
 	const auto* From = Shooter->GetPlayerState<ASearchDestroyPlayerState>();
 	const auto* To = Victim->GetPlayerState<ASearchDestroyPlayerState>();
 	const auto View = Current();
-	return From && To && From->Slot && To->Slot && View.Players[To->Slot - 1].bAlive &&
-		(State()->Mode == EFieldMode::FreeForAll || From->IsBlue() != To->IsBlue()) && CanFight(Shooter, View.Round);
+	return From && To && From->Slot && To->Slot && Victim->GetController() &&
+		Seats[To->Slot - 1] == Victim->GetController() && Victim->GetController()->GetPawn() == Victim &&
+		View.Players[To->Slot - 1].bAlive &&
+		(State()->Mode == EFieldMode::FreeForAll || From->IsBlue() != To->IsBlue()) && HasLivePawn(Shooter, View.Round);
+}
+
+void ASearchDestroyGameMode::RecordWound(AActor* Victim, const APawn* Shooter)
+{
+	const auto* Target = Cast<APawn>(Victim);
+	if ((!bObjectiveMode && State()->Mode != EFieldMode::TeamDeathmatch) || !CanDamage(Shooter, Target)) return;
+	Wounds.Record(Target->GetPlayerState<ASearchDestroyPlayerState>()->Slot,
+		Shooter->GetPlayerState<ASearchDestroyPlayerState>()->Slot);
+}
+
+void ASearchDestroyGameMode::ClearWounds(AActor* Victim)
+{
+	const auto* Pawn = Cast<APawn>(Victim);
+	const auto* PS = Pawn ? Pawn->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (PS && PS->Slot && Seats[PS->Slot - 1].IsValid() && Seats[PS->Slot - 1]->GetPawn() == Pawn)
+	{
+		Wounds.Clear(PS->Slot);
+	}
 }
 
 void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer)
@@ -445,7 +476,20 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 	{
 		Spawned[Slot - 1] = false;
 		if (Before.CarrierId == Slot) DropAt(Victim);
-		if (Killer) ++Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>()->Kills;
+		// Eliminate is the only commit point for a kill, including lethal headshots.
+		const uint16 Helpers = Wounds.TakeAssists(Slot, Killer);
+		if (Killer)
+		{
+			Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>()->Award(EFieldAward::Kill);
+			for (int32 I = 0; I < Capacity; ++I)
+			{
+				if (!(Helpers & (1u << I)) || !Seats[I].IsValid()) continue;
+				if (auto* Helper = Seats[I]->GetPlayerState<ASearchDestroyPlayerState>())
+				{
+					Helper->Award(EFieldAward::Assist);
+				}
+			}
+		}
 		if (auto* PC = Seats[Slot - 1].Get())
 		{
 			if (auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
@@ -532,17 +576,23 @@ void ASearchDestroyGameMode::UpdateHold(uint64 Now)
 		Rules.Cancel(View.Round, View.HolderId, Now);
 		return;
 	}
-	Rules.Hold(View.Round, View.HolderId, View.HoldSite, Now);
-	if (bPlant && Rules.Snapshot().Phase == EMatchPhase::Planted)
+	if (!Rules.Hold(View.Round, View.HolderId, View.HoldSite, Now)) return;
+	const auto After = Rules.Snapshot();
+	auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>();
+	if (bPlant && After.Phase == EMatchPhase::Planted)
 	{
+		PS->Award(EFieldAward::Plant);
 		CaseFloor = Floor;
 		if (bSolo)
 		{
 			// Hand the same local operator to the opposing test slot. Require a fresh press.
-			auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>();
 			Seats[PS->Slot - 1].Reset();
 			PS->Slot = PS->IsBlue() ? PlayersPerTeam + 1 : 1;
 			Seats[PS->Slot - 1] = PC;
 		}
+	}
+	else if (!bPlant && After.Result == ERoundResult::Defused)
+	{
+		PS->Award(EFieldAward::Defuse);
 	}
 }

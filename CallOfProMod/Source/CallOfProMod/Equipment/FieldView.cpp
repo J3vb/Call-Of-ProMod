@@ -32,6 +32,7 @@ namespace FieldPose
 		Part->SetCollisionProfileName(TEXT("NoCollision"));
 		Part->SetGenerateOverlapEvents(false);
 		Part->SetCanEverAffectNavigation(false);
+		Part->SetReceivesDecals(false);
 		Part->SetSkeletalMesh(Mesh);
 		Part->SetOnlyOwnerSee(bView);
 		Part->SetOwnerNoSee(!bView && bPlayer);

@@ -87,7 +87,7 @@ private:
 	void ServerInput(uint32 Round, ESearchDestroyGunInput Input);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastShot();
+	void MulticastShot(const FHitResult& Scenery);
 
 	UFUNCTION(Client, Unreliable)
 	void ClientHit();

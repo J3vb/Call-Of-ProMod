@@ -38,7 +38,9 @@ const FDesktopAction DesktopActions[] = {
 	{ TEXT("Scoreboard"), TEXT("SCOREBOARD"),    EKeys::Tab },
 	{ TEXT("Menu"),       TEXT("MENU"),          EKeys::M },
 	{ TEXT("UseCase"),    TEXT("USE CASE"),      EKeys::F },
-	{ TEXT("DropCase"),   TEXT("DROP CASE"),     EKeys::G }
+	{ TEXT("DropCase"),   TEXT("DROP CASE"),     EKeys::G },
+	{ TEXT("Frag"),       TEXT("THROW FRAG"),    EKeys::Four },
+	{ TEXT("Flash"),      TEXT("THROW FLASH"),   EKeys::Five }
 };
 }
 
@@ -155,9 +157,10 @@ void FDesktopControls::Load(const FString& Ini)
 		{
 			Bindings[I] = Value.Len() < NAME_SIZE ? FKey(FName(*Value, FNAME_Find)) : FKey();
 		}
-		else if ((Bindings[I] == EKeys::F || Bindings[I] == EKeys::G) && Used.Contains(Bindings[I]))
+		else if ((Bindings[I] == EKeys::F || Bindings[I] == EKeys::G ||
+			Bindings[I] == EKeys::Four || Bindings[I] == EKeys::Five) && Used.Contains(Bindings[I]))
 		{
-			// A pre-objective profile may already use F or G. Keep every legacy
+			// An older profile may already use F, G, 4 or 5. Keep every legacy
 			// action and assign the new action an unoccupied canonical key.
 			for (const auto& Action : DesktopActions)
 			{

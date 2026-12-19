@@ -42,6 +42,8 @@ private:
 	uint32 LastRequest = 0;
 	double NextPress = 0.;
 	bool bUsingCase = false;
+	TWeakObjectPtr<UAudioComponent> InjuryVoice;
+	double NextBreath = 0.;
 
 protected:
 

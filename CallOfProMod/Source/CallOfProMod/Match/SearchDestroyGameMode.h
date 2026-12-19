@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "CallOfProModGameMode.h"
+#include "Match/FieldScore.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
 #include "SearchDestroyGameMode.generated.h"
@@ -29,13 +30,17 @@ public:
 
 	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
-	bool CanFight(APawn* Pawn, uint32 Round);
-	bool CanDamage(APawn* Shooter, APawn* Victim);
+	bool CanFight(const APawn* Pawn, uint32 Round);
+	bool HasLivePawn(const APawn* Pawn, uint32 Round);
+	bool CanDamage(const APawn* Shooter, const APawn* Victim);
+	void RecordWound(AActor* Victim, const APawn* Shooter);
+	void ClearWounds(AActor* Victim);
 	void Eliminate(APawn* Victim, APawn* Killer);
 
 private:
 	ProMod::FMatchRules Rules;
 	ProMod::FRespawnRules Respawn;
+	ProMod::FFieldWounds Wounds;
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
 	TWeakObjectPtr<APlayerController> Seats[Capacity];
 	bool Spawned[Capacity] = {};

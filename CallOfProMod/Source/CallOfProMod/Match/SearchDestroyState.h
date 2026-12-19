@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Match/FieldScore.h"
 #include "Match/MatchSnapshot.h"
 #include "SearchDestroyState.generated.h"
 
@@ -58,6 +59,8 @@ public:
 	// Freeze individual standings when players can still leave the final board.
 	UPROPERTY(Replicated) TArray<FString> FinalNames;
 	UPROPERTY(Replicated) TArray<int32> FinalDeaths;
+	UPROPERTY(Replicated) TArray<int32> FinalScores;
+	UPROPERTY(Replicated) TArray<int32> FinalAssists;
 	UPROPERTY(Replicated) bool bDropped = false;
 	UPROPERTY(Replicated) FVector CaseLocation = FVector::ZeroVector;
 
@@ -65,6 +68,20 @@ private:
 	UPROPERTY(Replicated) FSearchDestroyRound Status;
 	UPROPERTY(Transient) TObjectPtr<AObjectiveCase> CaseVisual;
 	bool bCaseView = false;
+};
+
+// Replicate a running total and its original deadline, never a stream of deltas.
+USTRUCT()
+struct FFieldScorePopup
+{
+	GENERATED_BODY()
+
+	void Add(int32 Points, double Now);
+	int32 Read(double Now, float& OutAlpha) const;
+
+private:
+	UPROPERTY() int32 Total = 0;
+	UPROPERTY() double ExpiresAt = 0.;
 };
 
 UCLASS()
@@ -75,6 +92,7 @@ class ASearchDestroyPlayerState : public APlayerState
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	bool IsBlue() const { return Slot >= 1 && Slot <= ProMod::PlayersPerTeam; }
+	int32 ScorePopup(float& OutAlpha) const;
 	float HoldProgress() const;
 	void PublishPrivate(const ProMod::FMatchSnapshot& View);
 	int32 ClassCount(uint8 Id) const;
@@ -102,6 +120,7 @@ public:
 
 	UPROPERTY(Replicated) uint32 Slot = 0;
 	UPROPERTY(Replicated) int32 Kills = 0;
+	UPROPERTY(Replicated) int32 Assists = 0;
 	UPROPERTY(Replicated) int32 Deaths = 0;
 	// Before arming, only a viewer with a clear server sight line gets a prop.
 	UPROPERTY(Replicated) uint8 VisibleCarrier = 0;
@@ -110,5 +129,9 @@ public:
 	UPROPERTY(Replicated) bool bHolding = false;
 
 private:
+	friend class ASearchDestroyGameMode;
+	void Award(ProMod::EFieldAward Event);
+	void ResetStandings();
+	UPROPERTY(Replicated) FFieldScorePopup Popup;
 	UPROPERTY(Replicated) double HoldStart = 0.;
 };
