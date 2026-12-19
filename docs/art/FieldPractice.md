@@ -92,7 +92,9 @@ restarts the delay. Death and round resets cancel pending recovery.
 Run `python tools/unreal.py` with the editor closed. Check the report for
 `CallOfProMod.Equipment.FieldTuning` and `CallOfProMod.Equipment.FieldDamage`.
 The latter runs a dedicated PIE server and two clients with server-side
-point damage. It covers authority, stale hits through cover, recovery,
+point damage. Where Unreal supports network simulation, it adds 35 ms
+of outbound delay and 2% packet loss to the server after both joins.
+It covers authority, stale hits through cover, recovery,
 one elimination, replicated HP and explicit round reset. For visual checks run
 `Automation RunTests CallOfProMod.Equipment.FieldPractice` in a rendering editor
 launched with `-FieldScreens`. The test writes gameplay captures under

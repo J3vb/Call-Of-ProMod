@@ -95,8 +95,11 @@ namespace FieldDamageTests
 #if DO_ENABLE_NET_TEST
 				FPacketSimulationSettings Lag;
 				Lag.PktLag = 35;
+				Lag.PktLoss = 2;
 				Server->GetNetDriver()->SetPacketSimulationSettings(Lag);
 				Test.TestEqual(TEXT("Server outgoing delay (ms)"), Server->GetNetDriver()->PacketSimulationSettings.PktLag, 35);
+				Test.TestEqual(TEXT("Server outgoing loss (%)"), Server->GetNetDriver()->PacketSimulationSettings.PktLoss, 2);
+				Test.AddInfo(TEXT("Server configured for 35 ms outgoing delay and 2% packet loss"));
 #endif
 				ShooterId = Players[0]->GetPlayerState()->GetPlayerId();
 				VictimId = Players[1]->GetPlayerState()->GetPlayerId();
