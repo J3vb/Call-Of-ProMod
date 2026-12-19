@@ -50,10 +50,12 @@ public:
 protected:
 	virtual FVector GetFallingLateralAcceleration(float DeltaTime) override;
 	virtual void SetPostLandedPhysics(const FHitResult& Hit) override;
+	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 
 private:
 	friend class FClassicSavedMove;
 	FVector MoveFacing() const;
+	void TryMountLadder();
 	uint8 RequestFlags = 0;
 
 	// ACharacter replicates bIsCrouched. These fields describe the resolved pose for observers.

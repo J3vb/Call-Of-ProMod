@@ -130,6 +130,11 @@ void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSe
 	{
 		Crouch(false);
 	}
+	if (bUseClassicMovement && IsMovingOnGround() && !IsCrouching() && !bWantsToCrouch
+		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !HasCustomGravity() && !bHasRequestedVelocity)
+	{
+		TryMountLadder();
+	}
 }
 
 void UClassicMovementComponent::Crouch(bool bClientSimulation)

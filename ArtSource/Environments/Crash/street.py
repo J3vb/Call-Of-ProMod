@@ -140,29 +140,50 @@ def sedan(g, name, paint, wreck=False, burnt=False):
 def kiosk(g, leaning):
     g.asset("LeaningKiosk" if leaning else "PhoneKiosk")
     mat = "oxblood"
+
+    def panel(material, side, lower, upper, depth):
+        # Extrude a trapezoid so the back and the cheeks share the same rake.
+        profile = [(lower[0],1.22),(lower[1],1.22),(upper[1],1.90),(upper[0],1.90)]
+        if side < 0:
+            profile.reverse()
+        front = [(side*x,-depth,z) for x,z in profile]
+        back = [(side*x,depth,z) for x,z in profile]
+        g.face(material,front)
+        g.face(material,back[::-1])
+        for i in range(4):
+            g.face(material,[front[i-1],back[i-1],back[i],front[i]])
+
     g.box("wire",(0,0,.024),(.46,.421,.048))
     g.box(mat,(0,0,.583),(.227,.276,1.092))
-    g.box(mat,(0,0,1.181),(.682,.541,.134))
+    g.box(mat,(0,0,1.181),(.742,.577,.134))
     g.box(mat,(0,0,1.97),(1.15,.577,.166))
     g.box(mat,(0,0,1.558),(.122,.577,.74))
     for s in (-1,1):
-        x = s*.311
         for k in (-1,1):
-            g.box("paper",(x,k*.294,1.983),(.384,.009,.071))
+            x = s*.311
+            g.box("paper",(x,k*.293,1.983),(.384,.011,.071))
             for j in range(-3,4):
                 g.box("wire",(x+j*.041,k*.301,1.981),(.027,.008,.028+.007*(j%3)))
-            g.box("blue",(x,k*.053,1.554),(.419,.083,.695))
-            g.box("black",(x,k*.151,1.452),(.238,.12,.348))
-            g.box("metal",(x,k*.213,1.474),(.143,.018,.218))
+        panel("blue",s,(.052,.336),(.052,.554),.062)
+        panel(mat,s,(.321,.355),(.539,.573),.28)
+        for k in (-1,1):
+            # Keep each handset inboard of the dial and its cord above the sill.
+            x = s*.249
+            g.box("black",(s*.21,k*.116,1.49),(.258,.116,.34))
+            g.box("metal",(x,k*.181,1.49),(.148,.018,.304))
+            g.box("black",(x,k*.192,1.598),(.111,.008,.019))
+            g.box("wire",(x,k*.192,1.374),(.068,.008,.018))
             for j in range(3):
                 for i in range(4):
-                    g.box("black",(x+(j-1)*.03,k*.229,1.52-i*.032),(.019,.017,.021))
-            g.tube("black",[(x+.112,k*.229,1.53),(x+.134,k*.227,1.159),
-                            (x-.129,k*.239,1.185),(x-.123,k*.212,1.401)],.011,6)
-        g.face(mat,[(s*.324,-.271,1.149),(s*.575,-.271,1.894),
-                    (s*.575,.271,1.894),(s*.324,.271,1.149)])
-        for y in (-.266,.266):
-            g.cyl(mat,(s*.324,y,1.149),(s*.575,y,1.894),.018)
+                    g.box("black",(x+(j-1)*.034,k*.197,1.539-i*.036),(.024,.017,.024))
+            grip = s*.128
+            g.box("wire",(grip,k*.181,1.49),(.069,.018,.311))
+            g.box("black",(grip,k*.231,1.49),(.038,.038,.216))
+            for z in (1.383,1.597):
+                g.cyl("black",(grip,k*.188,z),(grip,k*.246,z),.036,10,.03)
+            g.tube("black",[(grip,k*.225,1.36),(grip,k*.225,1.301),
+                            (s*.162,k*.216,1.27),(s*.219,k*.188,1.27),
+                            (x,k*.152,1.296),(x,k*.143,1.332)],.007,6)
     if leaning:
         g.current["verts"] = [(x-.317*z,y,z) for x,y,z in g.current["verts"]]
     g.collider((-.18 if leaning else 0,0,.569),(.386,.302,1.138))

@@ -97,15 +97,27 @@ def verify(kit):
 
     # Inspect the middle of each flight as well as its landing. The leading
     # edge of the capsule can rest on a higher tread than its centre.
-    for name, u, v, levels in (("Cafe", 4.8, 3.8, 3), ("Pharmacy", 4.85, 3.5, 1),
-                               ("Arches", -7, 3, 1)):
-        for level in range(levels):
-            z = round(3.50+3.42*level, 2)
-            check(f"{name} stairs {level+1}", local(name, u, 0), z-1.6, z-1.0)
-            check(f"{name} landing {level+1}", local(name, u, v), z, z)
-    check("Cafe roof", local("Cafe", 0, 0), 10.34, 10.34)
+    for name, u, v in (("Pharmacy", 4.85, 3.5), ("TerraceKitchen", -3.39, 3.1)):
+        check(f"{name} stairs", local(name, u, 0), 1.90, 2.50)
+        check(f"{name} landing", local(name, u, v), 3.5, 3.5)
     check("Pharmacy balcony", local("Pharmacy", 1.8, -5.7), 3.5, 3.5)
-    check("Arches balcony", local("Arches", 2, -5), 3.5, 3.5)
+    # These are sealed buildings. Their stairs must not be reachable from the road.
+    for name,u in (("Cafe",4.8),("Arches",-7)):
+        for spot in ((u,0),(0,0)):
+            i,j = grid(*local(name,*spot))
+            if any((i,j,round(hi,2)) in seen for _,hi,_ in cells[i,j]):
+                errors.append(f"{name} interior accessible at {spot}")
+    check("Pharmacy north entry", local("Pharmacy",6.17,-3.21))
+    check("Kitchen side street", local("TerraceKitchen",0,0))
+    check("Kitchen", local("TerraceKitchen",0,1.58), 3.5, 3.5)
+    check("Terrace door", local("TerraceKitchen",1.3,1.58), 3.5, 3.5)
+    check("Ladder landing", (32.2,-8.78), 3.5, 3.5)
+    check("Ladder foot", (32.2,-6.91))
+    for i in range(-9,10):
+        check("Garden gap", (23.2,17.33+.2*i))
+        check("Broken wall", (43.11+.2*i,1.11))
+    for y in (10.14,12.22,14.30):
+        check("Former gate", (-16.667,y))
     check("Tail hold", local("Tail", 4.66, 0), .20, .21)
     check("Outside stair", local("OutsideStair", 0, 3.8), 3.5, 3.5)
     for i in range(13):
@@ -132,7 +144,7 @@ def verify(kit):
     if errors:
         raise ValueError("\n".join(errors))
     print(f"{len(seen)} reachable samples, 10 starts, plaza, tail, gates, shops, "
-          "stairs, roof and balconies connected, perimeter contained")
+          "stairs, kitchen terrace and balconies connected, two interiors sealed, perimeter contained")
 
 
 if __name__ == "__main__":

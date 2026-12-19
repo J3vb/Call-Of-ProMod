@@ -19,6 +19,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/DiagnosticsTests.h"
 #include "UI/ProModHUD.h"
+#include "UI/FieldRadar.h"
 #include "Tests/PlayViewportCapture.h"
 
 // Exercise the real LAN reply parser without opening sockets in PIE.
@@ -404,6 +405,26 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontEndTest, "CallOfProMod.UI.FrontEnd",
 
 bool FFrontEndTest::RunTest(const FString& Parameters)
 {
+	for (const int32 Level : {0, 1, 2})
+	{
+		const auto* Radar = ProMod::RadarFor(Level);
+		if (!TestNotNull(TEXT("Local level has a minimap"), Radar)) return false;
+		const FString Path = FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / Radar->File;
+		TestTrue(TEXT("Radar plate is staged"), IFileManager::Get().FileSize(*Path) > 1024);
+		const FVector Center(Radar->Center, 100);
+		TestTrue(TEXT("Radar centre"), Radar->UV(Center).Equals(FVector2D(.5,.5)));
+		for (double Yaw : {0., 90., -90., 180., -74.83})
+		{
+			const FVector2D Delta = Radar->UV(Center + FRotator(0,Yaw,0).Vector()*100) - Radar->UV(Center);
+			TestTrue(TEXT("Camera points along projected movement"),
+				(Delta * Radar->Span).GetSafeNormal().Equals(ProMod::FFieldRadar::Heading(Yaw), 1.e-5));
+		}
+	}
+	const auto* Streets = ProMod::RadarFor(1);
+	TestTrue(TEXT("Southwest start is left and below wreck"),
+		Streets->UV({3980,-2240,105}).X < .2 && Streets->UV({3980,-2240,105}).Y > .7);
+	TestTrue(TEXT("North site lies above street and altitude does not shift the marker"),
+		Streets->UV({185,2500,8}).Y < .16 && Streets->UV({185,2500,8}) == Streets->UV({185,2500,350}));
 	for (const TCHAR* Address : { TEXT("127.0.0.1"), TEXT("192.168.10.12:65535") })
 	{
 		TestTrue(Address, UProModLanServers::IsValidAddress(Address));

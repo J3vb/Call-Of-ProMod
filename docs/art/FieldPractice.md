@@ -8,7 +8,7 @@ from the repository root, set `UE_ROOT` to your UE 5.9 installation directory.
 & "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor.exe" (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path /Game/FirstPerson/Lvl_FirstPerson -game
 ```
 
-Choose **Play** or press **Enter**. Try both outfits with each weapon. Change the defaults below in **Settings > Key Bindings**.
+Choose **Play** or press **Enter**. Try both outfits on Training and Wawa. Change the defaults below in **Settings > Key Bindings**.
 
 | Control | Action |
 | --- | --- |
@@ -20,18 +20,19 @@ Choose **Play** or press **Enter**. Try both outfits with each weapon. Change th
 | 7 | Shrike automatic SMG, 32 rounds |
 | 8 | Osprey pump shotgun, 6 shells |
 | 9 | Alder with a scope, 5 rounds |
-| V | Switch between Modern and Heritage |
+| V | Switch between Modern and Heritage on Training or Wawa |
 | Left mouse | Fire after raising the weapon and leaving sprint |
 | Hold right mouse | Aim down sights or look through the scope |
 | R | Reload from reserve |
 | M | Open the menu or resume |
 
-In Training and Crash, look around your spawn for three stationary operators.
-On Crash, targets are placed on open ground in sight of the chosen start.
+Training has three stationary targets. In Crash solo, three Modern squad figures
+face down the street with you. They are static and let you move and shoot past
+them. The three Heritage figures farther along the lane are practice targets.
 For this range choose **Select Map**. The solo S&D drill uses match rules.
 In Wawa, find two along the south wall and the third opposite them.
 Aim at a torso and compare the hit marker and counter with a shot into cover.
-Each stationary operator has 100 HP. Only confirmed damage earns a marker.
+Each practice target has 100 HP. Only confirmed damage earns a marker.
 Try a single Kestrel shot, then a short burst. Watch the shoulders recoil and
 the knees give way. A fallen operator immediately stops blocking shots,
 stays down briefly and returns after three seconds on the solo range.

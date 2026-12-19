@@ -126,6 +126,8 @@ private:
 	float Stagger = 0.f;
 	int32 LastAudioSlot = INDEX_NONE;
 	double LastActionEnd = 0.;
+	// Local to this viewer and life, retained when the dying pawn loses its player state.
+	bool bViewHeritage = false;
 	bool bShowingFall = false;
 	double FallDistance = 0.;
 

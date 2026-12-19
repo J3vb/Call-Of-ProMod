@@ -91,6 +91,9 @@ private:
 	TObjectPtr<UTexture2D> Wordmark;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> RadarPlate;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> LevelPreviews;
 
 	int32 CurrentLevel = INDEX_NONE;

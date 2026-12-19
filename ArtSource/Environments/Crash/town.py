@@ -27,14 +27,68 @@ EDGE = [(42,339),(65,335),(94,346),(131,346),(131,270),(195,270),(195,172),
 SCREENS = [
     ([(190,291),(190,272)],2.3), ([(234,291),(261,291),(261,295)],1.49),
     ([(248,291),(248,265)],1.35), ([(249,231),(249,199)],2.7),
-    ([(280,216),(326,216),(326,231)],2.19), ([(384,230),(409,230)],2.04),
+    ([(280,216),(326,216),(326,231)],2.19), ([(384,230),(400,230)],2.04),
     ([(471,218),(486,218)],2.13), ([(440,259),(440,289)],1.15),
-    ([(490,289),(494,289),(494,377)],1.99), ([(453,327),(473,327)],1.14),
+    ([(490,289),(494,289),(494,294)],1.99), ([(494,377),(494,312)],1.99),
+    ([(453,327),(473,327)],1.14),
     ([(345,400),(411,400),(411,385)],1.52), ([(249,376),(263,346)],1.7),
     ([(218,368),(218,346)],1.68), ([(134,326),(189,326)],1.06),
     ([(133,384),(156,384)],1.3), ([(252,437),(278,437)],2.45),
     ([(155,396),(155,404)],1.39)
 ]
+
+
+def planter(g, x, lo, hi, rng):
+    """Split stone bed. A protruding plinth makes the low curb useful as a step."""
+    mid, length = (lo+hi)/2, hi-lo
+    blocks.solid(g,"cement",(x+.91,mid,.147),(.86,length,.294))
+    blocks.solid(g,"brick",(x+.58,mid,.432),(.824,length,.864))
+    g.box("bark",(x+.569,mid,.876),(.73,length-.139,.044))
+    for sign in (-1,1):
+        g.box("cement",(x+.58,mid+sign*(length/2-.048),.889),(.91,.093,.132))
+    count = round(length/.7)
+    for i in range(count):
+        y = lo+(i+.5)*length/count
+        g.box("cement",(x+.952,y,.889),(.161,length/count-.006,.132))
+    # Keep one strip by the rim clear of tall plants.
+    for i in range(round(length*7)):
+        u,y = x+rng.uniform(.31,.59),rng.uniform(lo+.13,hi-.13)
+        h = rng.uniform(.14,.37)
+        for k in range(13):
+            phase = i+k*2.39
+            dx,dy = .191*cos(phase),.195*sin(phase)
+            green = rng.choice(("frond","date_leaf","leaf","dry_leaf"))
+            g.face(green,[(u,y,.876),(u+dx*.44-dy*.27,y+dy*.44+dx*.27,.9+h*.7),
+                          (u+dx,y+dy,.88+h),(u+dx*.44+dy*.27,y+dy*.44-dx*.27,.9+h*.7)])
+        if i%4==0:
+            g.cyl("frond",(u,y,.87),(u,y,.909+h),.009,5)
+            for j in range(5):
+                angle = tau*j/5
+                g.ball("cream" if i%8 else "red",(u+.04*cos(angle),y+.04*sin(angle),.914+h),
+                       (.034,.031,.023),5)
+            g.ball("ochre",(u,y,.921+h),(.026,.026,.026),6)
+
+
+def breach(g):
+    """Break through to the courtyard between the laundry and the depot."""
+    rng = Random(378)
+    x,y = xy(494,303)
+    for sign in (-1,1):
+        # Toothed edges taper up from a 2.1 m clear path at ground level.
+        for row, depth in enumerate((.92,.87,.68,.73,.61,.41,.42,.29,.12,.17)):
+            depth *= rng.uniform(.94,1.02)
+            z = .099+row*.199
+            g.box(rng.choice(("brick","brick","cement")),(x,y+sign*(2-depth/2),z),
+                  (rng.uniform(.312,.333),depth+.003,.191))
+        for i in range(39):
+            height = rng.uniform(.017,.077)
+            g.box(rng.choice(("brick","cement","chalk")),
+                  (x+rng.uniform(-.68,.22),y+sign*rng.uniform(.65,1.47),height*.33),
+                  (rng.uniform(.051,.177),rng.uniform(.023,.11),height),rng.randrange(180))
+        g.collider((x,y+sign*1.605,.496),(.321,.79,.992))
+        g.collider((x,y+sign*1.826,1.29),(.321,.348,.596))
+    planter(g,x,-9.207,y-1.42,rng)
+    planter(g,x,y+1.42,xy(494,289)[1],rng)
 
 
 def fences(g):
@@ -65,6 +119,7 @@ def fences(g):
     for chain,h in SCREENS:
         for x,y in zip(chain,chain[1:]):
             run(x,y,h)
+    breach(g)
     g.asset("Lattice")
     for x in (-2.15,2.15):
         g.box("brick",(x,0,.72),(.33,.31,1.44))
@@ -113,20 +168,22 @@ def terrain(g):
     fences(g)
 
 
-def shop(g,name,w,d,hue,grill=False,garage=False):
-    """Walk-through single-storey house. The shallow back shop has no side entrances."""
+def shop(g,name,w,d,hue,grill=False,garage=False,terrace=False):
+    """Ground shell with two through doors, optional roof and parapet."""
     g.asset(name)
     def solid(mat,pos,size):
         g.box(mat,pos,size)
         g.collider(pos,size)
     solid("cement",(0,0,.02),(w,d,.12))
-    solid("cement",(0,0,3.39),(w+.27,d+.31,.22))
+    if not terrace:
+        solid("cement",(0,0,3.39),(w+.27,d+.31,.22))
     for s in (-1,1):
         x,y = s*(w/2-.16),s*(d/2-.16)
         solid(hue,(x,0,1.68),(.32,d,3.2))
-        solid("brick",(x,0,3.82),(.32,d,.64))
-        solid("brick",(0,y,3.82),(w-.6,.32,.64))
-        g.box("chalk",(0,y,4.15),(w,.38,.1))
+        if not terrace:
+            solid("brick",(x,0,3.82),(.32,d,.64))
+            solid("brick",(0,y,3.82),(w-.6,.32,.64))
+            g.box("chalk",(0,y,4.15),(w,.38,.1))
         wall = a.Wall(g,(0,y+.16*s),(-s,0))
         side = a.Wall(g,(s*w/2,0),(0,s))
         side.window(0,.8,min(d/2,2.4),1.51,"shut")
@@ -144,6 +201,8 @@ def shop(g,name,w,d,hue,grill=False,garage=False):
             wall.awning(0,2.98,2.93,"olive",1)
             wall.ac(-w*.32,2.86)
             wall.erosion(w*.22,1.47,.65,1.44,27,True)
+    if terrace:
+        return
     a.dish(g,1.4,d*.24,3.5,160)
     a.aerial(g,-2,.6,3.48)
     if grill:
@@ -155,10 +214,86 @@ def shop(g,name,w,d,hue,grill=False,garage=False):
             g.box("wire",(-w/2,0,4.2+i*.15),(.015,d,.017))
 
 
+def terrace_kitchen(g):
+    """Dedicated corner house. Keep the second workshop at its original height."""
+    import plaza
+    w, d = 9.91,8.35
+    shop(g,"TerraceKitchen",w,d,"lime",garage=True,terrace=True)
+    # Stairs stay clear of both existing street entrances.
+    plaza.flight(g,w,d,-3.39,4.62,3.5)
+    for sign in (-1,1):
+        g.box("cement",(0,sign*4.235,3.397),(10.16,.124,.206))
+        g.box("cement",(sign*5.02,0,3.397),(.139,8.354,.206))
+    front,back,left,right = plaza.walls(g,6.32,d,3.5,"lime",(
+        [(-1.83,1.34,.94),(.58,1.43,1.17)],
+        [(-1.62,1.59,1.04),(1.72,1.53,.91)],
+        [(-1.53,1.52,1.02)], [(-1.96,1.48,1.04),(1.58,1.82,0)]),
+        center=(-1.795,0))
+    front.ac(2.093,5.75)
+    back.awning(1.72,6.31,1.86,"olive",.76)
+    back.scar(-.08,4.49,.89,1.487,301)
+    left.drain(2.74,6.98)
+    right.awning(1.58,6.28,2.38,"olive",.88)
+    blocks.solid(g,"cement",(-1.795,0,6.81),(6.56,d+.24,.22))
+    a.dish(g,-3.58,2.51,6.92,160)
+    a.aerial(g,-2,.6,6.92)
+
+    # An L-shaped countertop, deep apron sink, curved tap, hob and wall units.
+    for x,y,width,depth in ((-.597,-3.66,3.27,.739),(.734,-2.61,.709,1.37)):
+        blocks.solid(g,"wood_dark",(x,y,3.922),(width,depth,.844))
+        g.box("chalk",(x,y,4.384),(width+.079,depth+.065,.08))
+    for i in range(5):
+        x = -1.902+i*.65
+        g.box("teal",(x,-3.276,3.963),(.623,.055,.684))
+        g.box("metal",(x,-3.225,4.173),(.229,.053,.036))
+    for i in range(2):
+        y = -2.95+i*.676
+        g.box("teal",(.359,y,3.963),(.052,.641,.684))
+        g.box("metal",(.312,y,4.173),(.054,.225,.036))
+    for width,depth,mat,z in ((.89,.5,"metal",4.437),(.774,.394,"black",4.455)):
+        g.box(mat,(-1.184,-3.598,z),(width,depth,.022))
+    g.tube("metal",[(-1.179,-3.852,4.411),(-1.179,-3.852,4.716),(-1.179,-3.769,4.813),
+                    (-1.179,-3.596,4.813),(-1.179,-3.596,4.731)],.027,8)
+    g.box("metal",(.161,-3.605,4.446),(.79,.54,.057))
+    for x in (-.033,.339):
+        for y in (-3.72,-3.488):
+            g.cyl("black",(x,y,4.471),(x,y,4.506),.096,12)
+    for j in range(3):
+        y = -.59+j*.547
+        g.box("wood_dark",(.889,y,5.494),(.366,.539,.897))
+        g.box("teal",(.689,y,5.494),(.037,.513,.864))
+        g.box("metal",(.649,y+.17,5.321),(.043,.027,.194))
+    g.box("cream",(-.831,-1.7,6.697),(1.26,.312,.106))
+
+    # Open terrace faces the street and wraps around to the rear ladder.
+    for sign in (-1,1):
+        y = sign*4.036
+        blocks.solid(g,"brick",(3.152,y,3.912),(3.616,.281,.824))
+        g.box("chalk",(3.152,y,4.33),(3.657,.358,.078))
+    lane = -2.86666667
+    for start,end in ((-3.89,lane-.75),(lane+.75,3.89)):
+        y = (start+end)/2
+        blocks.solid(g,"brick",(4.814,y,3.912),(.282,end-start,.824))
+        g.box("chalk",(4.814,y,4.33),(.35,end-start,.078))
+    # Rails form two handholds. Capsule traversal is driven by the climb component.
+    for sign in (-1,1):
+        y = lane+sign*.644
+        g.tube("metal",[(5.225,y,.117),(5.225,y,4.35),(5.142,y,4.43),
+                       (4.856,y,4.43),(4.789,y,4.353),(4.789,y,3.5)],.033,8)
+        for z in (.36,1.697,3.143):
+            g.box("rust",(5.061,y,z),(.298,.071,.068))
+            g.box("metal",(4.977,y,z),(.078,.154,.218))
+        g.cyl("ochre",(5.225,y,3.567),(5.225,y,3.904),.036,8)
+    for i in range(12):
+        z = .2+i*3.2/11
+        g.cyl("metal",(5.225,lane-.641,z),(5.225,lane+.641,z),.031,8)
+
+
 def quarters(g):
     g.group = "Buildings"
     shop(g,"Laundry",8.65,6.45,"chalk",True)
     shop(g,"Workshop",9.91,8.35,"lime",False,True)
+    terrace_kitchen(g)
     shop(g,"Depot",6.91,9.78,"plaster",True)
     shop(g,"BackShop",9.66,6,"plaster",False,True)
     blocks.lantern_house(g)

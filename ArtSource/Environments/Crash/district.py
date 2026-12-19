@@ -34,7 +34,7 @@ HOUSES = (
     ("Cafe",355,273,0), ("Arches",308,382,166), ("Pharmacy",211,318,90),
     ("BlueHouse",288,193,0), ("Balconies",441,200,0), ("Flats",544,206,0),
     ("Depot",548,269,-90), ("Laundry",470,274,180), ("BackShop",430,314,90),
-    ("Workshop",432,365,90), ("Depot",478,365,90),
+    ("TerraceKitchen",432,365,90), ("Depot",478,365,90),
     ("Residence",184,373,180), ("Workshop",114,367,-90),
     ("Flats",148,460,180), ("Laundry",241,452,180),
     ("Annex",254,395,0), ("Stores",257,186,0), ("Garage",275,450,180),
@@ -200,7 +200,7 @@ def build():
         place(name,*spots)
     for i,j in sorted(set(p for line in WIRES for p in line)):
         place("UtilityPole",(i,j,0))
-    place("Gate",(496,218,0),(225,253,90),(301,435,0))
+    place("Gate",(496,218,0),(301,435,0))
     place("OutsideStair",(316,191,0))
     place("Lattice",(166,400,0),(219,400,0),(489,400,0))
     place("PhoneKiosk",(479,222,10),(527,302,90))

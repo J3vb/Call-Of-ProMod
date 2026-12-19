@@ -102,6 +102,13 @@ def part(name,spec):
     ensure(set(slots)==set(spec["slots"]),name+" materials "+str(slots))
     for index,key in enumerate(slots):
         mesh.set_material(index,mats[key])
+    if name == "Gardens":
+        # A map-wide bounding box would otherwise simplify away small leaves
+        # and masonry at the breach when the fallback mesh is used.
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("fallback_target",u.NaniteFallbackTarget.RELATIVE_ERROR)
+        settings.set_editor_property("fallback_relative_error",0.0)
+        mesh.set_editor_property("nanite_settings",settings)
     # Blender FBX (-Y,Z), legacy importer, no scene conversion: negate X only.
     bounds = mesh.get_bounding_box()
     for expected, value in ((spec["hi"],(-bounds.min.x,bounds.max.y,bounds.max.z)),
@@ -147,6 +154,12 @@ def populate():
         bulb.set_intensity(2.4)
         bulb.set_attenuation_radius(390)
         bulb.set_light_color(u.LinearColor(.79,.93,1,1))
+    light = spawn(u.PointLight,"Kitchen ceiling","Light",(31.03,-13.50,6.26))
+    bulb = light.get_component_by_class(u.PointLightComponent)
+    bulb.set_mobility(u.ComponentMobility.MOVABLE)
+    bulb.set_intensity(6.)
+    bulb.set_attenuation_radius(525)
+    bulb.set_light_color(u.LinearColor(1.,.84,.64,1.))
     sun = spawn(u.DirectionalLight,"Afternoon","Light",(2,2,16),48,-54)
     direct = sun.get_component_by_class(u.DirectionalLightComponent)
     direct.set_mobility(u.ComponentMobility.MOVABLE)

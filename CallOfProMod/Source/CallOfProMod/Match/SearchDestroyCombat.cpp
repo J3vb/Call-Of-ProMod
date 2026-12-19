@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
@@ -432,11 +433,27 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const auto* Capsule = Character.GetCapsuleComponent();
 	if (!Body)
 	{
+		bViewHeritage = Pose.bHeritage;
+		if ((Game->Mode == EFieldMode::SearchDestroy || Game->Mode == EFieldMode::TeamDeathmatch) &&
+			UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("Lvl_Crash"))
+		{
+			// Team uniforms are relative to the local player, including a waiting spectator.
+			// The two server-assigned slots can arrive in either order on a client.
+			auto* Instance = GetWorld()->GetGameInstance();
+			const auto* Local = Instance ? Instance->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+			const auto* Viewer = Local ? Local->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (!Viewer || !Viewer->Slot || !State || !State->Slot)
+			{
+				if (EliminatedAt >= 0.) Character.GetMesh()->SetVisibility(false);
+				return;
+			}
+			bViewHeritage = Viewer->IsBlue() != State->IsBlue();
+		}
 		Feet = NewObject<USceneComponent>(&Character, NAME_None, RF_Transient);
 		Feet->SetupAttachment(Character.GetCapsuleComponent());
 		Feet->RegisterComponent();
 		Body = NewObject<UFieldView>(this);
-		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
+		if (Body->Setup(&Character, Feet, false, bViewHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const double Now = Game->GetServerWorldTimeSeconds();
@@ -483,7 +500,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		BaseFov = Camera->FieldOfView;
 		Arms = NewObject<UFieldView>(this);
-		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.bHeritage, Pose.Slot))
+		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, bViewHeritage, Pose.Slot))
 		{
 			Character.GetFirstPersonMesh()->SetVisibility(false);
 		}

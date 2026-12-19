@@ -15,6 +15,7 @@
 #include "Equipment/FieldCombat.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldTuning.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
@@ -108,16 +109,27 @@ namespace FieldPracticeTests
 					HUD->GetPage() == ProMod::EFrontPage::Play && !PC->IsMoveInputIgnored());
 				Test.TestEqual(TEXT("Play equips Kestrel by default"), Kit->GetEquippedIndex(), 0);
 				TSet<FName> Bodies;
-				int32 TargetCount = 0, VisibleTargets = 0;
+				int32 TargetCount = 0, VisibleTargets = 0, Allies = 0;
 				double BestAlignment = -2.;
-				for (TActorIterator<AActor> It(World); It; ++It)
+				for (TActorIterator<AFieldPracticeTarget> It(World); It; ++It)
 				{
-					if (!It->ActorHasTag(TEXT("FieldTarget"))) continue;
 					auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
 					auto* Receiver = It->FindComponentByClass<UFieldHealthComponent>();
-					if (!Test.TestTrue(TEXT("Live range target"), Body && Receiver && Receiver->GetHealth() == 100)) return true;
-					if (Body->GetSkeletalMeshAsset()->GetFName() == TEXT("SKM_FieldHeritage_Body")) Heritage = *It;
-					else if (!Modern.IsValid() && (!bWawa || It->GetActorLocation().Y < 0)) Modern = *It;
+					if (!Test.TestTrue(TEXT("Live range operator"), Body && Body->GetSkeletalMeshAsset() &&
+						Body->IsVisible() && Receiver && Receiver->GetHealth() == 100)) return true;
+					const FName Outfit = Body->GetSkeletalMeshAsset()->GetFName();
+					Bodies.Add(Outfit);
+					if (It->ActorHasTag(TEXT("FieldAlly")))
+					{
+						++Allies;
+						Test.TestTrue(TEXT("Modern squadmate"), Outfit == TEXT("SKM_FieldModern_Body"));
+						continue;
+					}
+					Test.TestTrue(TEXT("Shootable opponent"), It->ActorHasTag(TEXT("FieldTarget")) && It->CanBeDamaged());
+					Test.TestTrue(TEXT("Opponent uniform"), Outfit == (bCrash || It->GetWeaponSlot() == 1
+						? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body")));
+					if (It->GetWeaponSlot() == 1) SecondOpponent = *It;
+					else if (!FirstOpponent.IsValid() && (!bWawa || It->GetActorLocation().Y < 0)) FirstOpponent = *It;
 					const FVector Chest = It->GetActorLocation() + FVector(0, 0, 130);
 					++TargetCount;
 					if (bWawa)
@@ -142,13 +154,9 @@ namespace FieldPracticeTests
 							BestAlignment = Alignment;
 						}
 					}
-					TInlineComponentArray<USkeletalMeshComponent*> Parts(*It);
-					for (auto* Part : Parts)
-					{
-						if (Part->IsVisible() && Part->GetSkeletalMeshAsset()) Bodies.Add(Part->GetSkeletalMeshAsset()->GetFName());
-					}
 				}
-				Test.TestEqual(TEXT("Three practice operators"), TargetCount, 3);
+				Test.TestEqual(TEXT("Three practice opponents"), TargetCount, 3);
+				Test.TestEqual(TEXT("Crash-only squadmates"), Allies, bCrash ? 3 : 0);
 				if (!bWawa) Test.TestEqual(TEXT("Three targets visible from player start"), VisibleTargets, 3);
 				Test.TestTrue(TEXT("Both world outfits present"), Bodies.Contains(TEXT("SKM_FieldModern_Body")) &&
 					Bodies.Contains(TEXT("SKM_FieldHeritage_Body")));
@@ -241,7 +249,8 @@ namespace FieldPracticeTests
 				Delay = .75f;
 				break;
 			case 14:
-				Test.TestTrue(TEXT("Outfit changed"), Kit->IsHeritage() != bFirstKit);
+				if (bCrash) Test.TestTrue(TEXT("Crash keeps the player in Modern"), !Kit->IsHeritage() && !bFirstKit);
+				else Test.TestTrue(TEXT("Outfit changed"), Kit->IsHeritage() != bFirstKit);
 				CheckModel(*Kit, 0, TEXT("SKM_Kestrel"));
 				Test.TestEqual(TEXT("No free ammo on wardrobe swap"), C.Ammo, 29);
 				FaceTarget(false);
@@ -365,7 +374,7 @@ namespace FieldPracticeTests
 				}
 				Test.TestTrue(TEXT("Full reload debits reserve exactly once"), C.Ammo == 30 && C.Reserve == 90 - Spent);
 				Test.AddInfo(FString::Printf(TEXT("Kestrel burst %d, blocked single, dry fire, both reloads, Alder bolt and both outfits checked"), Spent));
-				Target = Modern;
+				Target = FirstOpponent;
 				break;
 			case 33:
 				if (!Test.TestNotNull(TEXT("Outfit target"), Target.Get())) return true;
@@ -428,7 +437,7 @@ namespace FieldPracticeTests
 				if (bWawa)
 				{
 					// View the grounded rifle and helmet from the side of the same lane.
-					const FVector Side = Target->GetActorLocation() + FVector(Target == Modern ? 190. : -190., 92., 99.);
+					const FVector Side = Target->GetActorLocation() + FVector(Target == FirstOpponent ? 190. : -190., 92., 99.);
 					Test.TestTrue(TEXT("Approach fallen operator"), Pawn->SetActorLocation(Side, false, nullptr, ETeleportType::TeleportPhysics));
 					PC->SetControlRotation((Target->GetActorLocation() - Side - FVector(0,55,64)).Rotation());
 				}
@@ -438,15 +447,15 @@ namespace FieldPracticeTests
 			case 41:
 				CaptureOutfit(TEXT("Down"));
 				// Drain the offline device before the editor tears down this PIE world.
-				if (Target == Heritage && FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
+				if (Target == SecondOpponent && FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")))
 					World->GetSubsystem<UGameAudio>()->bMuteAmbienceForTest = true;
 				Delay = 1.95f;
 				break;
 			default:
 				Test.TestTrue(TEXT("Solo range restores full target"), TargetHP() == 100 && Target->GetActorEnableCollision() &&
 					BonePosition(TEXT("head")).Z > 140. && !Target->IsHidden());
-				if (Target == Heritage) return true;
-				Target = Heritage;
+				if (Target == SecondOpponent) return true;
+				Target = SecondOpponent;
 				Step = 32;
 				break;
 			}
@@ -486,7 +495,8 @@ namespace FieldPracticeTests
 
 		void CaptureOutfit(const TCHAR* Phase)
 		{
-			const FString Name = FString::Printf(TEXT("Field%s%s.png"), Target == Heritage ? TEXT("Heritage") : TEXT("Modern"), Phase);
+			const TCHAR* Label = Target == SecondOpponent ? TEXT("Heritage") : bCrash ? TEXT("HeritageKestrel") : TEXT("Modern");
+			const FString Name = FString::Printf(TEXT("Field%s%s.png"), Label, Phase);
 			Test.AddInfo(FString::Printf(TEXT("%s HP %.0f head %s pelvis %s"), *Name, TargetHP(),
 				*BonePosition(TEXT("head")).ToCompactString(), *BonePosition(TEXT("pelvis")).ToCompactString()));
 			Capture(*Name);
@@ -569,7 +579,7 @@ namespace FieldPracticeTests
 		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
 		bool bFirstKit = false;
 		TWeakObjectPtr<AActor> Target;
-		TWeakObjectPtr<AActor> Modern, Heritage;
+		TWeakObjectPtr<AActor> FirstOpponent, SecondOpponent;
 		FVector Standing = FVector::ZeroVector;
 		TWeakObjectPtr<AActor> Cover;
 		FVector AimPoint = FVector::ZeroVector;
@@ -626,6 +636,7 @@ namespace FieldPracticeTests
 				for (TActorIterator<APlayerStart> It(World); It; ++It)
 					if (It->PlayerStartTag == FName(*Tag)) Spawn = *It;
 				if (!Test.TestNotNull(Tag, Spawn)) return true;
+				SpawnForward = Spawn->GetActorForwardVector().GetSafeNormal2D();
 				APawn* Previous = PC->GetPawn();
 				PC->UnPossess();
 				Previous->Destroy();
@@ -640,18 +651,41 @@ namespace FieldPracticeTests
 				bool bAimed = false;
 				FollowUp.Reset();
 				const FVector Eye = PC->GetPawn()->GetPawnViewLocation();
-				for (TActorIterator<AActor> It(World); It; ++It)
+				TArray<FVector> Allies, Opponents;
+				bool bLeft = false, bRight = false;
+				for (TActorIterator<AFieldPracticeTarget> It(World); It; ++It)
 				{
-					if (!It->ActorHasTag(TEXT("FieldTarget"))) continue;
+					const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+					if (!Test.TestTrue(Tag + TEXT(" visible operator"), Body && Body->GetSkeletalMeshAsset() &&
+						Body->IsVisible() && !It->IsHidden())) return true;
+					const FName Outfit = Body->GetSkeletalMeshAsset()->GetFName();
+					const FVector Offset = (It->GetActorLocation() - Eye) * FVector(1.,1.,0.);
+					if (It->ActorHasTag(TEXT("FieldAlly")))
+					{
+						Test.TestTrue(Tag + TEXT(" safe Modern ally"), Outfit == TEXT("SKM_FieldModern_Body") &&
+							!It->ActorHasTag(TEXT("FieldTarget")) && !It->CanBeDamaged() && !It->GetActorEnableCollision());
+						Test.TestTrue(Tag + TEXT(" faces street"), FVector::DotProduct(SpawnForward, It->GetActorForwardVector()) > .999);
+						Test.TestTrue(Tag + TEXT(" clear of player"), Offset.Size() > 95. && Offset.Size() < 350.);
+						const double Side = FVector::CrossProduct(SpawnForward, Offset).Z;
+						bLeft |= Side < -50.;
+						bRight |= Side > 50.;
+						for (const FVector& Other : Allies)
+							Test.TestTrue(Tag + TEXT(" squad spacing"), FVector::Dist(Offset, Other) > 105.);
+						Allies.Add(Offset);
+						continue;
+					}
+					Opponents.Add(Offset);
+					Test.TestTrue(Tag + TEXT(" opposing Heritage target"), It->ActorHasTag(TEXT("FieldTarget")) &&
+						Outfit == TEXT("SKM_FieldHeritage_Body") && It->CanBeDamaged() &&
+						FVector::DotProduct(Offset.GetSafeNormal(), It->GetActorForwardVector()) < -.99);
 					const FVector Chest = It->GetActorLocation() + FVector(0,0,130);
 					FHitResult Hit;
 					World->LineTraceSingleByChannel(Hit, Eye, Chest, ECC_Visibility,
 						FCollisionQueryParams(NAME_None, false, PC->GetPawn()));
 					if (Hit.GetActor() != *It) continue;
 					++Visible;
-					// Keep Heritage untouched for two exact centre-line shots after the weapon test.
-					const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
-					if (Body && Body->GetSkeletalMeshAsset() && Body->GetSkeletalMeshAsset()->GetFName() == TEXT("SKM_FieldHeritage_Body"))
+					// Keep the same second lane untouched for the two centre-line shots.
+					if (It->GetWeaponSlot() == 1)
 					{
 						FollowUp = It->FindComponentByClass<UFieldHealthComponent>();
 					}
@@ -661,8 +695,15 @@ namespace FieldPracticeTests
 						bAimed = true;
 					}
 				}
+				Test.TestEqual(Tag + TEXT(" three fresh allies"), Allies.Num(), 3);
+				Test.TestTrue(Tag + TEXT(" both flanks occupied"), bLeft && bRight);
+				Test.TestEqual(Tag + TEXT(" three fresh opponents"), Opponents.Num(), 3);
+				for (const FVector& Ally : Allies)
+					for (const FVector& Opponent : Opponents)
+						Test.TestTrue(Tag + TEXT(" unobstructed shot lane"),
+							FMath::PointDistToSegment(Ally, FVector::ZeroVector, Opponent) > 50.);
 				Test.TestEqual(Tag + TEXT(" visible targets"), Visible, 3);
-				if (!Test.TestTrue(Tag + TEXT(" separate lanes for each outfit"), bAimed && FollowUp.IsValid())) return true;
+				if (!Test.TestTrue(Tag + TEXT(" separate shot lanes"), bAimed && FollowUp.IsValid())) return true;
 				Tap(Keys[Slot]);
 				Delay = .95f;
 				break;
@@ -751,6 +792,7 @@ namespace FieldPracticeTests
 	private:
 		FAutomationTestBase& Test;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
+		FVector SpawnForward = FVector::ZeroVector;
 		int32 Start = 0, Step = 0, Sounds = 0;
 		int32 ShotsBefore = 0, HitsBefore = 0;
 		FVector ChestPoint = FVector::ZeroVector;

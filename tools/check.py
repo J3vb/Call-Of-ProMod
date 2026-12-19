@@ -138,7 +138,12 @@ def check_paths(paths):
 
 def check_playable_assets(paths):
     required = {f"CallOfProMod/Resources/FrontEnd/{name}.png"
-                for name in ("Crash", "Wawa", "Training", "Lockyard", "Wordmark")}
+                for name in ("Crash", "Wawa", "Training", "Lockyard", "Wordmark",
+                             "RadarCrash", "RadarWawa", "RadarTraining")}
+    crash = "CallOfProMod/Content/ProMod/Maps/Crash"
+    required.add(f"{crash}/Meshes/SM_TerraceKitchen.uasset")
+    required.update(f"{crash}/Textures/T_Detail_{kind}_{layer}.uasset"
+                    for kind in ("ground", "brick", "plaster", "wood") for layer in ("M", "N"))
     required.update(f"CallOfProMod/Content/ProMod/Maps/{name}/Lvl_{name}.umap"
                     for name in ("Crash", "Wawa"))
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/SKM_{name}.uasset"

@@ -26,7 +26,7 @@ public:
 	void Equip(int32 WeaponIndex);
 	int32 GetEquippedIndex() const { return EquippedIndex; }
 	bool IsFieldRange() const;
-	bool IsHeritage() const { return bHeritage; }
+	bool IsHeritage() const { return bHeritage && !bCrashRange; }
 	void ToggleOutfit();
 	UFieldView* GetFieldView() const { return View; }
 	const FFieldCombat& GetCombat() const { return Combat; }
@@ -50,6 +50,7 @@ private:
 
 	FFieldCombat Combat;
 	bool bHeritage = false;
+	bool bCrashRange = false;
 	bool bInAir = false;
 	float LandTime = 0.f;
 	TWeakObjectPtr<USkeletalMeshComponent> HiddenBody;
