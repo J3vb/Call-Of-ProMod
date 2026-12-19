@@ -1,0 +1,268 @@
+{
+  "cues": [
+    {
+      "id": "Environment.Courtyard.Air",
+      "file": "Courtyard/Air.wav",
+      "spatial": false,
+      "loop": true
+    },
+    {
+      "id": "Environment.Courtyard.Bird01",
+      "file": "Courtyard/Bird01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Courtyard.Bird02",
+      "file": "Courtyard/Bird02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Courtyard.Bird03",
+      "file": "Courtyard/Bird03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Rooftops.Traffic",
+      "file": "Rooftops/Traffic.wav",
+      "spatial": false,
+      "loop": true
+    },
+    {
+      "id": "Environment.Rooftops.Canvas01",
+      "file": "Rooftops/Canvas01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Rooftops.Canvas02",
+      "file": "Rooftops/Canvas02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Rooftops.Canvas03",
+      "file": "Rooftops/Canvas03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Training.Room",
+      "file": "Training/Room.wav",
+      "spatial": false,
+      "loop": true
+    },
+    {
+      "id": "Environment.Training.Vent01",
+      "file": "Training/Vent01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Training.Vent02",
+      "file": "Training/Vent02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Training.Vent03",
+      "file": "Training/Vent03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Contact01",
+      "file": "Metal/Contact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Contact02",
+      "file": "Metal/Contact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Contact03",
+      "file": "Metal/Contact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Contact04",
+      "file": "Metal/Contact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Impact01",
+      "file": "Metal/Impact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Impact02",
+      "file": "Metal/Impact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Impact03",
+      "file": "Metal/Impact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Metal.Impact04",
+      "file": "Metal/Impact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Contact01",
+      "file": "Stone/Contact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Contact02",
+      "file": "Stone/Contact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Contact03",
+      "file": "Stone/Contact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Contact04",
+      "file": "Stone/Contact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Impact01",
+      "file": "Stone/Impact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Impact02",
+      "file": "Stone/Impact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Impact03",
+      "file": "Stone/Impact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Stone.Impact04",
+      "file": "Stone/Impact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Contact01",
+      "file": "Sand/Contact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Contact02",
+      "file": "Sand/Contact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Contact03",
+      "file": "Sand/Contact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Contact04",
+      "file": "Sand/Contact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Impact01",
+      "file": "Sand/Impact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Impact02",
+      "file": "Sand/Impact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Impact03",
+      "file": "Sand/Impact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Sand.Impact04",
+      "file": "Sand/Impact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Contact01",
+      "file": "Wood/Contact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Contact02",
+      "file": "Wood/Contact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Contact03",
+      "file": "Wood/Contact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Contact04",
+      "file": "Wood/Contact04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Impact01",
+      "file": "Wood/Impact01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Impact02",
+      "file": "Wood/Impact02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Impact03",
+      "file": "Wood/Impact03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Environment.Wood.Impact04",
+      "file": "Wood/Impact04.wav",
+      "spatial": true,
+      "loop": false
+    }
+  ]
+}
