@@ -50,7 +50,17 @@ def mesh_for(part, materials):
             edges = dict.fromkeys(e for v in verts for e in v.link_edges)
             bmesh.ops.bevel(bm, geom=[*verts, *edges], offset=bevel/100,
                             segments=1, affect="EDGES", material=slots.index(key))
-    bmesh.ops.triangulate(bm, faces=list(bm.faces))
+    # BMesh can start a circular cap on any vertex. Anchor its fan at the
+    # lexicographically first point so independent exports use the same diagonals.
+    for cap in [f for f in bm.faces if len(f.verts) > 4]:
+        ring = list(cap.verts)
+        first = min(range(len(ring)), key=lambda i: tuple(ring[i].co))
+        ring = ring[first:] + ring[:first]
+        index = cap.material_index
+        bm.faces.remove(cap)
+        for a, b in zip(ring[1:], ring[2:]):
+            bm.faces.new((ring[0], a, b)).material_index = index
+    bmesh.ops.triangulate(bm, faces=list(bm.faces), quad_method="FIXED")
     bm.normal_update()
     uv = bm.loops.layers.uv.new("UVMap")
     for face in bm.faces:

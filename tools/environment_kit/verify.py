@@ -5,6 +5,11 @@ import sys
 import bpy
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build
+import modules
+import surfaces
+
 SHARED = Path(__file__).resolve().parents[2] / "ArtSource/Environments/Shared"
 EXPORT = SHARED / "Export"
 LIBRARY = SHARED / "Library/Foundry.blend"
@@ -110,6 +115,13 @@ def check_library(data, exported):
                             filename + " stale or external")
                     require(image.colorspace_settings.name == ("sRGB" if k == "base_color_file" else "Non-Color"),
                             filename + " wrong color space")
+    # A library saved in the same process as its FBX can mask non-deterministic
+    # cap triangulation. Exercise the recipes again in this independent process.
+    materials = {key: bpy.data.materials["M_EK_" + key] for key in surfaces.FINISHES}
+    for part in modules.parts():
+        mesh = build.mesh_for(part, materials)
+        require(signature(mesh) == exported["SM_EK_" + part.key], part.key + " differs on rebuild")
+        bpy.data.meshes.remove(mesh)
     bpy.ops.wm.open_mainfile(filepath=str(SHARED / "Examples.blend"), load_ui=False, use_scripts=False)
     for name in PROOFS:
         scene = bpy.data.scenes[name]
