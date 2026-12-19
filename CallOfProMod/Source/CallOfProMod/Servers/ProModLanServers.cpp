@@ -1,27 +1,81 @@
 #include "Servers/ProModLanServers.h"
 
+#include "CallOfProMod.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetDriver.h"
+#include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
+#include "EngineGlobals.h"
 #include "GameFramework/GameModeBase.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "GameMapsSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/NetworkVersion.h"
 #include "Misc/PackageName.h"
 #include "Online/LANBeacon.h"
 #include "Online/NboSerializer.h"
+#include "Servers/ProModGameSession.h"
+#include "Servers/ProModLobby.h"
 #include "SocketSubsystem.h"
 #include "TimerManager.h"
-#include "UI/HudModel.h"
 
 namespace
 {
-	constexpr int32 DiscoveryId = 0x43504D01; // CPM, wire revision 1
+	constexpr int32 DiscoveryId = 0x43504D02; // CPM, wire revision 2
 	constexpr int32 MaxServers = 5;
 	constexpr float PollInterval = 0.1f;
+	constexpr char Build[] = PROMOD_GAME_VERSION;
+	constexpr int32 BuildBytes = sizeof(Build) - 1;
+	constexpr int32 EndpointBytes = 4 * sizeof(uint32);
+	constexpr int32 HeaderBytes = EndpointBytes + sizeof(uint32);
+	constexpr uint32 ProModFlag = 0x80;
+	constexpr const TCHAR* CompetitiveMode = TEXT("/Script/CallOfProMod.SearchDestroyGameMode");
+
+	struct FHostPreset
+	{
+		const TCHAR* Map;
+		const TCHAR* Mode;
+		const TCHAR* Package;
+		uint32 Capacity;
+	};
+
+	// One-based IDs are shared by discovery and the replicated lobby. Zero means no active lobby.
+	constexpr const TCHAR* Crash = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
+	constexpr FHostPreset Presets[] = {
+		{ TEXT("Wawa"), TEXT("DM"), TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), 2 },
+		{ TEXT("Crash"), TEXT("SD"), Crash, 10 },
+		{ TEXT("Crash"), TEXT("TDM"), Crash, 10 },
+		{ TEXT("Crash"), TEXT("DM"), Crash, 10 },
+	};
+
+	const FHostPreset* PresetById(uint32 Id)
+	{
+		Id &= ~ProModFlag;
+		return Id && Id <= UE_ARRAY_COUNT(Presets) ? &Presets[Id - 1] : nullptr;
+	}
+
+	FString Summary(const FHostPreset& Match, uint32 Players, uint32 Id)
+	{
+		return FString::Printf(TEXT("%s %s %u/%u  ProMod %s"), Match.Map, Match.Mode, Players,
+			Match.Capacity, (Id & ProModFlag) ? TEXT("ON") : TEXT("OFF"));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs HostCommand(TEXT("ProMod.Host"),
+		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 3) return;
+		if (Args.Num() == 3 && Args[2] != TEXT("ON") && Args[2] != TEXT("OFF")) return;
+		if (auto* Browser = World->GetGameInstance()->GetSubsystem<UProModLanServers>())
+		{
+			Browser->Host(Args[0], Args[1], Args.Num() == 3 && Args[2] == TEXT("ON"));
+		}
+	}));
 
 	FName DefaultLevel()
 	{
@@ -44,19 +98,57 @@ namespace
 void UProModLanServers::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UProModLanServers::OnMapLoaded);
-	GEngine->OnTravelFailure().AddWeakLambda(this, [this](UWorld* World, ETravelFailure::Type, const FString&)
+	TArray<FString> Tokens, Switches;
+	FCommandLine::Parse(FCommandLine::Get(), Tokens, Switches);
+	const bool bWrongBuild = Switches.ContainsByPredicate([](const FString& Arg)
 	{
-		if (World && World->GetGameInstance() == GetGameInstance()) OnFailure();
+		return (Arg == TEXT("ProModExpectedBuild") || Arg.StartsWith(TEXT("ProModExpectedBuild=")))
+			&& Arg != TEXT("ProModExpectedBuild=") TEXT(PROMOD_GAME_VERSION);
+	});
+	if (bWrongBuild || FParse::Param(FCommandLine::Get(), TEXT("ProModOffline")))
+	{
+		// UE checks this before Browse(?listen) and PendingNetGame::InitNetDriver, including console travel.
+		GDisallowNetworkTravel = true;
+		Status = bWrongBuild ? TEXT("Version mismatch. Update game. Local ") TEXT(PROMOD_GAME_VERSION)
+			: TEXT("Offline. Restart online to play multiplayer.");
+		LastError = Status;
+	}
+	// Retain UE's native network compatibility check, including connections to older builds.
+	FNetworkVersion::SetProjectVersion(TEXT(PROMOD_GAME_VERSION));
+	FNetDelegates::OnPendingNetGameConnectionCreated.AddWeakLambda(this, [this](UPendingNetGame* Pending)
+	{
+		if (!Pending || GEngine->GetWorldContextFromPendingNetGame(Pending) != GetGameInstance()->GetWorldContext()) return;
+		// All connection paths (including "open") use the compiled identity. Replace any user URL option.
+		Pending->URL.AddOption(TEXT("ProModBuild=") TEXT(PROMOD_GAME_VERSION));
+		Pending->NetDriver->InitialConnectTimeout = 15.f;
+		Pending->NetDriver->ConnectionTimeout = 20.f;
+		LastError.Reset();
+		Travel = ETravel::Joining;
+		Status = TEXT("Connecting...");
+	});
+	FGameModeEvents::OnGameModePreLoginEvent().AddWeakLambda(this,
+		[this](AGameModeBase* Mode, const FUniqueNetIdRepl&, FString& Error)
+	{
+		// A future map with a custom session must never silently omit approval.
+		if (Mode && Mode->GetGameInstance() == GetGameInstance() && !Cast<AProModGameSession>(Mode->GameSession))
+		{
+			Error = TEXT("Game build verification unavailable. Update the server.");
+		}
+	});
+	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UProModLanServers::OnMapLoaded);
+	GEngine->OnTravelFailure().AddWeakLambda(this, [this](UWorld* World, ETravelFailure::Type, const FString& Reason)
+	{
+		if (World && World->GetGameInstance() == GetGameInstance()) OnFailure(Reason);
 	});
 	GEngine->OnNetworkFailure().AddWeakLambda(this,
-		[this](UWorld* World, UNetDriver* Driver, ENetworkFailure::Type, const FString&)
+		[this](UWorld* World, UNetDriver* Driver, ENetworkFailure::Type Type, const FString& Reason)
 	{
 		// During a failed handshake the driver can still belong to PendingNetGame, with no world.
 		if ((World && World->GetGameInstance() == GetGameInstance())
 			|| (Driver && GEngine->GetWorldContextFromPendingNetGameNetDriver(Driver) == GetGameInstance()->GetWorldContext()))
 		{
-			OnFailure();
+			OnFailure(Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer
+				? TEXT("incompatible version") : Reason);
 		}
 	});
 }
@@ -64,6 +156,8 @@ void UProModLanServers::Initialize(FSubsystemCollectionBase& Collection)
 void UProModLanServers::Deinitialize()
 {
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
+	FNetDelegates::OnPendingNetGameConnectionCreated.RemoveAll(this);
+	FGameModeEvents::OnGameModePreLoginEvent().RemoveAll(this);
 	if (GEngine)
 	{
 		GEngine->OnTravelFailure().RemoveAll(this);
@@ -87,6 +181,11 @@ int32 UProModLanServers::NumServers() const
 bool UProModLanServers::CanStart()
 {
 	if (IsBusy()) return false;
+	if (GDisallowNetworkTravel)
+	{
+		Status = LastError.IsEmpty() ? TEXT("Offline. Restart online to play multiplayer.") : LastError;
+		return false;
+	}
 	const UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || !GetGameInstance()->GetFirstLocalPlayerController()) return false;
 	if (World->GetNetMode() != NM_Standalone)
@@ -94,6 +193,7 @@ bool UProModLanServers::CanStart()
 		Status = TEXT("Leave the current server first.");
 		return false;
 	}
+	LastError.Reset();
 	return true;
 }
 
@@ -137,24 +237,74 @@ void UProModLanServers::Connect(const FString& Address)
 
 void UProModLanServers::Join(int32 Index)
 {
-	if (Servers.IsValidIndex(Index)) Connect(Servers[Index].Address);
+	if (IsBusy() || !Servers.IsValidIndex(Index)) return;
+	const FServer& Server = Servers[Index];
+	const FHostPreset* Match = PresetById(Server.Preset);
+	if (!Match || Server.Players >= Match->Capacity)
+	{
+		Status = TEXT("Server full. Refresh to check for space.");
+		return;
+	}
+	Connect(Server.Address);
 }
 
 FString UProModLanServers::ServerLabel(int32 Index) const
 {
 	if (!Servers.IsValidIndex(Index)) return FString();
 	const FServer& Server = Servers[Index];
+	if (const FHostPreset* Match = PresetById(Server.Preset))
+	{
+		return Summary(*Match, Server.Players, Server.Preset) + TEXT("   ") + Server.Address;
+	}
 	return FString::Printf(TEXT("%s   /   %u %s"), *Server.Address, Server.Players,
 		Server.Players == 1 ? TEXT("player") : TEXT("players"));
 }
 
+FString UProModLanServers::GetStatus() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Standalone || Travel != ETravel::Idle) return Status;
+	const AGameStateBase* State = World->GetGameState();
+	const auto* Lobby = State ? State->FindComponentByClass<UProModLobby>() : nullptr;
+	const FHostPreset* Match = Lobby ? PresetById(Lobby->Preset) : nullptr;
+	if (!Match) return Status;
+	uint32 Players = 0;
+	for (const APlayerState* Player : State->PlayerArray)
+	{
+		if (IsValid(Player) && !Player->IsOnlyASpectator()) ++Players;
+	}
+	return Summary(*Match, Players, Lobby->Preset) + TEXT("   ") + Status;
+}
+
 void UProModLanServers::Host()
 {
+	const bool bWawa = UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("Lvl_Wawa");
+	Host(bWawa ? TEXT("Wawa") : TEXT("Crash"), bWawa ? TEXT("DM") : TEXT("SD"));
+}
+
+void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProMod)
+{
 	if (!CanStart()) return;
-	Travel = ETravel::Hosting;
-	Status = TEXT("Starting LAN server...");
-	const FString Options = FString::Printf(TEXT("listen?LAN?MaxPlayers=%d"), 2 * ProMod::HudSlotsPerSide);
-	UGameplayStatics::OpenLevel(GetGameInstance(), DefaultLevel(), true, Options);
+	for (uint32 Id = 1; Id <= UE_ARRAY_COUNT(Presets); ++Id)
+	{
+		const FHostPreset& Match = Presets[Id - 1];
+		if (Map != Match.Map || Mode != Match.Mode) continue;
+		if (!FPackageName::DoesPackageExist(Match.Package))
+		{
+			Status = TEXT("Map missing. Update your game.");
+			return;
+		}
+		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d"),
+			Match.Mode, Match.Capacity, bProMod ? 1 : 0);
+		// The competitive mode is integrated separately. Its native class is registered at module load.
+		if (FindObject<UClass>(nullptr, CompetitiveMode)) Options += FString(TEXT("?game=")) + CompetitiveMode;
+		Travel = ETravel::Hosting;
+		HostPreset = Id | (bProMod ? ProModFlag : 0u);
+		Status = TEXT("Starting LAN server...");
+		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, Options);
+		return;
+	}
+	Status = TEXT("Choose Wawa DM or Crash SD, TDM or DM.");
 }
 
 void UProModLanServers::Leave()
@@ -168,15 +318,29 @@ void UProModLanServers::Leave()
 	UGameplayStatics::OpenLevel(GetGameInstance(), DefaultLevel(), true);
 }
 
-void UProModLanServers::OnFailure()
+void UProModLanServers::OnFailure(const FString& Reason)
 {
-	if (Travel == ETravel::Idle)
+	// FailureReceived can be followed by ConnectionLost in the same frame. Keep the specific reason.
+	if (Travel == ETravel::Idle && (!LastError.IsEmpty() || !GetWorld() || GetWorld()->GetNetMode() != NM_Client)) return;
+	// Never display arbitrary text supplied by an unauthenticated host.
+	if (Reason.Contains(TEXT("Game build")) || Reason.Contains(TEXT("incompatible version")))
 	{
-		const UWorld* World = GetGameInstance()->GetWorld();
-		if (World && World->GetNetMode() == NM_Client) Status = TEXT("Connection lost.");
-		return;
+		Status = TEXT("Version mismatch. Update both games. Local ") TEXT(PROMOD_GAME_VERSION);
 	}
-	Status = TEXT("Connection failed. Check the address and try again.");
+	else if (Reason.Contains(TEXT("Server full")))
+	{
+		Status = TEXT("Server full. Refresh to check for space.");
+	}
+	else if (Travel == ETravel::Idle)
+	{
+		Status = TEXT("Host disconnected. Refresh or reconnect.");
+	}
+	else
+	{
+		Status = TEXT("Connection failed. Check host and port.");
+	}
+	LastError = Status;
+	UE_LOG(LogCallOfProMod, Display, TEXT("Server browser: %s"), *Status);
 	Travel = ETravel::Idle;
 }
 
@@ -190,11 +354,31 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 	if (Completed == ETravel::Hosting)
 	{
 		UNetDriver* Driver = World->GetNetDriver();
-		if (World->GetNetMode() != NM_ListenServer || !Driver)
+		AGameModeBase* Mode = World->GetAuthGameMode();
+		AGameStateBase* State = World->GetGameState();
+		const FHostPreset* Match = PresetById(HostPreset);
+		const UClass* ExpectedMode = FindObject<UClass>(nullptr, CompetitiveMode);
+		if (World->GetNetMode() != NM_ListenServer || !Driver || !Mode || !State || !Match
+			|| (ExpectedMode && !Mode->IsA(ExpectedMode))
+			|| !Cast<AProModGameSession>(Mode->GameSession) || Mode->GameSession->MaxPlayers != int32(Match->Capacity)
+			|| UGameplayStatics::GetCurrentLevelName(World, true) != FPackageName::GetShortName(Match->Package)
+			|| UGameplayStatics::ParseOption(Mode->OptionsString, TEXT("ProModMode")) != Match->Mode
+			|| UGameplayStatics::GetIntOption(Mode->OptionsString, TEXT("ProModRules"), -1) != ((HostPreset & ProModFlag) ? 1 : 0))
 		{
-			Status = TEXT("Could not start the LAN server.");
+			HostPreset = 0;
+			LastError = Status = TEXT("Could not start the selected LAN match.");
+			if (World->GetNetMode() == NM_ListenServer)
+			{
+				// Don't leave a mismatched server accepting direct connections.
+				GEngine->ShutdownWorldNetDriver(World);
+				UGameplayStatics::OpenLevel(GetGameInstance(), DefaultLevel(), true);
+			}
 			return;
 		}
+		auto* Lobby = NewObject<UProModLobby>(State);
+		Lobby->Preset = uint8(HostPreset);
+		Lobby->SetIsReplicated(true);
+		Lobby->RegisterComponent();
 
 		// Use the actual bound port. It can differ from the requested port.
 		const TSharedPtr<const FInternetAddr> Bound = Driver->GetLocalAddr();
@@ -210,11 +394,11 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 			}
 		}
 
-		Status = TEXT("Hosting. Use direct connect.");
+		Status = FString::Printf(TEXT("Direct only, port %u"), HostPort);
 		if (!IsLocalAddress(HostIp) || !HostPort || (HostIp >> 24) == 127) return;
 		StartBeacon();
 		auto Query = FOnValidQueryPacketDelegate::CreateUObject(this, &UProModLanServers::OnQuery);
-		if (Beacon->Host(Query)) Status = TEXT("Hosting at ") + Endpoint(HostIp, HostPort);
+		if (Beacon->Host(Query)) Status = Endpoint(HostIp, HostPort);
 		else StopBeacon();
 	}
 	else if (Completed == ETravel::Joining)
@@ -225,6 +409,7 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 	{
 		Status = TEXT("Disconnected.");
 	}
+	if (Completed != ETravel::Hosting) HostPreset = 0;
 }
 
 void UProModLanServers::StartBeacon()
@@ -254,12 +439,13 @@ void UProModLanServers::Refresh()
 {
 	if (!CanStart()) return;
 	Servers.Reset();
+	bIncompatible = false;
 	Status = TEXT("Searching the LAN...");
 	StartBeacon();
 	GenerateNonce(reinterpret_cast<uint8*>(&Beacon->LanNonce), sizeof(Beacon->LanNonce));
 	FNboSerializeToBuffer Packet(64);
 	Beacon->CreateClientQueryPacket(Packet, Beacon->LanNonce);
-	auto Response = FOnValidResponsePacketDelegate::CreateUObject(this, &UProModLanServers::OnResponse);
+	auto Response = FOnValidResponsePacketDelegate::CreateUObject(this, &UProModLanServers::OnAdvertisement);
 	auto Timeout = FOnSearchingTimeoutDelegate::CreateUObject(this, &UProModLanServers::OnTimeout);
 	if (!Beacon->Search(Packet, Response, Timeout))
 	{
@@ -274,26 +460,52 @@ void UProModLanServers::OnQuery(uint8*, int32, uint64 Nonce)
 	if (!World || World->GetNetMode() != NM_ListenServer || !World->GetAuthGameMode()) return;
 
 	// Fixed-size reply in network byte order. No user identities or machine names.
-	FNboSerializeToBuffer Packet(64);
+	FNboSerializeToBuffer Packet(LAN_BEACON_PACKET_HEADER_SIZE + HeaderBytes + BuildBytes);
 	Beacon->CreateHostResponsePacket(Packet, Nonce);
 	Packet << FNetworkVersion::GetLocalNetworkVersion() << HostIp << HostPort
-		<< uint32(World->GetAuthGameMode()->GetNumPlayers());
+		<< uint32(World->GetAuthGameMode()->GetNumPlayers()) << HostPreset;
+	Packet.WriteBinary(reinterpret_cast<const uint8*>(Build), BuildBytes);
 	Beacon->BroadcastPacket(Packet, Packet.GetByteCount());
 }
 
-void UProModLanServers::OnResponse(uint8* Data, int32 Length)
+void UProModLanServers::OnAdvertisement(uint8* Data, int32 Length)
 {
-	if (Length != 4 * sizeof(uint32) || Servers.Num() >= MaxServers) return;
+	// No deserialization of network-supplied strings or lengths. Reject older packets outright.
+	if (!Data || Length < HeaderBytes) return;
+	if (Length != HeaderBytes + BuildBytes || FMemory::Memcmp(Data + HeaderBytes, Build, BuildBytes))
+	{
+		bIncompatible = true;
+		return;
+	}
+	uint32 Id = 0;
+	FNboSerializeFromBuffer Packet(Data + EndpointBytes, sizeof(Id));
+	Packet >> Id;
+	if (PresetById(Id)) OnResponse(Data, EndpointBytes, Id);
+}
+
+void UProModLanServers::OnResponse(uint8* Data, int32 Length, uint32 Preset)
+{
+	if (!Data || Length != EndpointBytes) return;
 	uint32 Version = 0, Ip = 0, Port = 0, Players = 0;
 	FNboSerializeFromBuffer Packet(Data, Length);
 	Packet >> Version >> Ip >> Port >> Players;
-	if (Version != FNetworkVersion::GetLocalNetworkVersion() || !IsLocalAddress(Ip)
-		|| !Port || Port > 65535 || Players > 999) return;
+	const FHostPreset* Match = PresetById(Preset);
+	if (!IsLocalAddress(Ip) || !Port || Port > 65535 || !Players || Players > (Match ? Match->Capacity : 10u)) return;
+	if (Version != FNetworkVersion::GetLocalNetworkVersion())
+	{
+		bIncompatible = true;
+		return;
+	}
 
 	const FString Address = Endpoint(Ip, Port);
-	if (!Servers.ContainsByPredicate([&Address](const FServer& Entry) { return Entry.Address == Address; }))
+	FServer* Existing = Servers.FindByPredicate([&Address](const FServer& Entry) { return Entry.Address == Address; });
+	if (Existing)
 	{
-		Servers.Add(FServer{ Address, Players });
+		*Existing = FServer{ Address, Players, Preset };
+	}
+	else if (Servers.Num() < MaxServers)
+	{
+		Servers.Add(FServer{ Address, Players, Preset });
 	}
 }
 
@@ -301,4 +513,5 @@ void UProModLanServers::OnTimeout()
 {
 	StopBeacon();
 	Status = Servers.IsEmpty() ? TEXT("No servers found. Try direct connect.") : TEXT("Select a server to join.");
+	if (bIncompatible && Servers.IsEmpty()) Status = TEXT("Version mismatch. Update both games. Local ") TEXT(PROMOD_GAME_VERSION);
 }
