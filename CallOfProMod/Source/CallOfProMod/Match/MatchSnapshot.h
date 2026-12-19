@@ -29,7 +29,13 @@ struct FMatchSnapshot
 	std::uint32_t OrangeScore = 0;
 	ETeam Attackers = ETeam::Blue;
 	ESite ActiveSite = ESite::Inactive;
+	std::uint32_t CarrierId = 0;
+	std::uint32_t HolderId = 0;
+	ESite HoldSite = ESite::Inactive;
+	std::uint64_t HoldStartMs = 0;
 	ETeam Winner = ETeam::Unassigned; // Settled round or match.
+	std::uint32_t WinnerId = 0; // Free-for-all winner, independent of team scores.
+	std::array<std::uint32_t, 2 * PlayersPerTeam> Kills{}; // Indexed by slot minus one.
 	ERoundResult Result = ERoundResult::Pending;
 	std::array<FPlayerSnapshot, 2 * PlayersPerTeam> Players{};
 };
