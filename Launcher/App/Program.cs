@@ -22,9 +22,13 @@ static class Program
         }
 
         var application = new Application();
-        var library = new GameLibrary(Path.Combine(local, "CallOfProModLauncher"), key,
-            Path.Combine(local, "CallOfProMod", "Saved"));
-        var window = new MainWindow(library, feed, info => Process.Start(info)?.Dispose());
+        var saved = Path.Combine(local, "CallOfProMod", "Saved");
+        var support = new SupportLog(saved, typeof(Program).Assembly.GetName().Version!);
+        var library = new GameLibrary(Path.Combine(local, "CallOfProModLauncher"), key, saved, support);
+        var window = new MainWindow(library, feed, info =>
+        {
+            using var process = Process.Start(info) ?? throw new System.ComponentModel.Win32Exception();
+        });
         window.Loaded += async (_, _) => await window.Check(startup: true);
         application.Run(window);
     }
