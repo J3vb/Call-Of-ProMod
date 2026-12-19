@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -106,16 +107,35 @@ def verify_report(path, started_ns):
     return sorted(passed)
 
 
+def verify_revision(expected):
+    """Run on a disposable checkout, before and after building the approved revision."""
+    if not re.fullmatch(r"[a-f0-9]{40}", expected):
+        raise ValueError("A full lowercase commit SHA is required")
+    head = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT, timeout=30)
+    if head.strip() != expected.encode():
+        raise ValueError("HEAD differs from the approved revision")
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, timeout=120):
+        raise ValueError("Expected a clean checkout of the approved revision")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, default=os.getenv("UE_ROOT"), help="UE_5.9 directory")
     parser.add_argument("--timeout", type=int, default=1200, help="Seconds per command (default 1200)")
+    parser.add_argument("--revision", help="Require a clean checkout of this SHA and full clean builds")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--clean", action="store_true", help="Clean project targets before building")
     mode.add_argument("--tests-only", action="store_true", help="Use existing editor binaries")
     args = parser.parse_args()
     if os.name != "nt" or args.timeout <= 0:
         parser.error("Use Windows and a positive timeout in seconds.")
+    if args.revision is not None:
+        if not args.clean:
+            parser.error("--revision requires --clean and cannot reuse editor binaries")
+        verify_revision(args.revision)
+        run(["git", "lfs", "fsck"], args.timeout)
+        run([sys.executable, "-B", "tools/check.py", "--hydrated"], args.timeout)
+        verify_revision(args.revision)
     engine = engine_dir(args.engine)
     if args.clean and not (engine / "Build/InstalledBuild.txt").is_file():
         parser.error("Cleaning is supported only with an installed engine.")
@@ -143,6 +163,12 @@ def main():
     ], args.timeout)
     for name in verify_report(session / "index.json", started_ns):
         print(f"PASS {name}")
+    if args.revision is not None:
+        verify_revision(args.revision)
+        print(f"Verified Win64 Editor, Game and automation at {args.revision}")
+        if os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print(f"verified_sha={args.revision}", file=output)
 
 
 if __name__ == "__main__":
