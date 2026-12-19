@@ -6,6 +6,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldView.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -22,7 +24,7 @@ namespace
 	{
 		const UWorld* World = Player.GetWorld();
 		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldTargetPlacement), false, &Player);
-		for (const float Distance : {1000.f, 750.f, 500.f, 350.f})
+		for (const float Distance : {1000.f, 750.f, 500.f, 390.f, 195.f})
 		{
 			const FVector Start = Player.GetActorLocation() + Direction * Distance;
 			FHitResult Hit;
@@ -35,6 +37,14 @@ namespace
 				ECC_Pawn, FCollisionShape::MakeCapsule(45.f, 90.f), Query)) continue;
 			if (World->SweepTestByChannel(Eye, Hit.ImpactPoint + FVector(0, 0, 130), FQuat::Identity,
 				ECC_Visibility, FCollisionShape::MakeSphere(12.f), Query)) continue;
+			// Reserve the full landing area behind the boots, including the dropped rifle.
+			const FVector Landing = Hit.ImpactPoint + Direction * 55.;
+			if (World->OverlapBlockingTestByChannel(Landing + FVector(0,0,50), Direction.ToOrientationQuat(),
+				ECC_Pawn, FCollisionShape::MakeBox(FVector(94,66,47)), Query)) continue;
+			FHitResult Support;
+			const FVector Head = Hit.ImpactPoint + Direction * 110.;
+			if (!World->LineTraceSingleByChannel(Support, Head + FVector(0,0,10), Head - FVector(0,0,10),
+				ECC_Pawn, Query) || FMath::Abs(Support.ImpactPoint.Z - Hit.ImpactPoint.Z) > 2.) continue;
 			Floor = Hit.ImpactPoint;
 			return true;
 		}
@@ -212,6 +222,10 @@ bool UPracticeEquipment::IsFieldRange() const
 
 void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacter* Character)
 {
+	if (!Character->FindComponentByClass<UFieldHealthComponent>())
+	{
+		NewObject<UFieldHealthComponent>(Character, NAME_None, RF_Transient)->RegisterComponent();
+	}
 	Feet = NewObject<USceneComponent>(Character, NAME_None, RF_Transient);
 	Feet->SetupAttachment(Character->GetCapsuleComponent());
 	Feet->SetRelativeLocation(FVector(0,0,-Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
@@ -233,32 +247,14 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		const int32 I = Targets.Num();
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
-		AActor* Target = GetWorld()->SpawnActor<AActor>(Params);
+		auto* Target = GetWorld()->SpawnActor<AFieldPracticeTarget>(Floor, Facing, Params);
 		if (!Target) return;
-		auto* Base = NewObject<USceneComponent>(Target, NAME_None, RF_Transient);
-		Target->SetRootComponent(Base);
-		Base->RegisterComponent();
-		Target->SetActorLocationAndRotation(Floor, Facing);
-		auto* Model = NewObject<UFieldView>(this);
-		if (!Model->Setup(Target, Base, false, I == 1, I % 2))
+		if (!Target->Setup(I == 1, I % 2))
 		{
-			Model->Clear();
 			Target->Destroy();
 			return;
 		}
-		Target->Tags.Add(TEXT("FieldTarget"));
-		auto* HitZone = NewObject<UCapsuleComponent>(Target, NAME_None, RF_Transient);
-		HitZone->SetupAttachment(Base);
-		HitZone->InitCapsuleSize(32.f, 89.f);
-		HitZone->SetRelativeLocation(FVector(0,0,89));
-		HitZone->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		HitZone->SetCollisionResponseToAllChannels(ECR_Ignore);
-		HitZone->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
-		HitZone->SetGenerateOverlapEvents(false);
-		HitZone->SetCanEverAffectNavigation(false);
-		HitZone->RegisterComponent();
 		Targets.Add(Target);
-		TargetViews.Add(Model);
 	};
 
 	if (UGameplayStatics::GetCurrentLevelName(PC, true) == TEXT("Lvl_Wawa"))
@@ -297,9 +293,7 @@ void UPracticeEquipment::ClearRange()
 	SetComponentTickEnabled(false);
 	Combat.Reset(Cast<APlayerController>(GetOwner()));
 	ClearOperator();
-	for (UFieldView* Part : TargetViews) if (Part) Part->Clear();
 	for (AActor* Target : Targets) if (IsValid(Target)) Target->Destroy();
-	TargetViews.Reset();
 	Targets.Reset();
 	if (IsValid(Feet)) Feet->DestroyComponent();
 	Feet = nullptr;
@@ -383,8 +377,8 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion);
 	}
-	for (int32 I = 0; I < Targets.Num(); ++I)
+	for (AFieldPracticeTarget* Target : Targets)
 	{
-		TargetViews[I]->Update(Dt, I % 2, 0.f, 0.f, 0.f, TEXT("Idle"));
+		if (IsValid(Target)) Target->Update(Dt);
 	}
 }

@@ -43,6 +43,7 @@ void AProModHUD::FinishVideo(bool bKeep)
 
 void AProModHUD::CancelSettingInput()
 {
+	Support.Close();
 	if (bDragging) SavePreferences();
 	bBinding = bDragging = false;
 }
@@ -96,7 +97,7 @@ void AProModHUD::ActivateSetting(int32 Direction)
 	}
 	else if (Page == EFrontPage::Controls)
 	{
-		if (Selection == Keys.Count())
+		if (Selection == ItemCount() - 2)
 		{
 			Page = EFrontPage::ResetBindings;
 			Selection = 0;
@@ -188,10 +189,11 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 			return true;
 		}
 		const int32 Other = Keys.Find(Key);
-		Keys.Rebind(Selection, Key);
+		const int32 Action = BindingIndex(Selection);
+		Keys.Rebind(Action, Key);
 		bBinding = false;
 		SavePreferences();
-		SetNotice(Other != INDEX_NONE && Other != Selection
+		SetNotice(Other != INDEX_NONE && Other != Action
 			? FString::Printf(TEXT("Swapped with %s"), *Keys.Label(Other)) : TEXT("Binding saved"));
 		return true;
 	}
@@ -205,10 +207,10 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		else if (FSettingsLayout::Adjustable(Page, Selection, ItemCount())) ActivateSetting(bLeft ? -1 : 1);
 		else if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
-			const int32 Split = (ItemCount() - 1) / 2;
+			const int32 Split = FSettingsLayout::ColumnSplit(Page, ItemCount());
 			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 1 : 2);
 			else if (bRight && Selection < Split) Selection = FMath::Min(Selection + Split, ItemCount() - 3);
-			else if (bLeft && Selection >= Split) Selection -= Split;
+			else if (bLeft && Selection >= Split) Selection = FMath::Min(Selection - Split, Split - 1);
 		}
 		return true;
 	}

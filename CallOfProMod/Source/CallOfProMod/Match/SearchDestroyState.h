@@ -1,0 +1,137 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "Match/FieldScore.h"
+#include "Match/MatchSnapshot.h"
+#include "SearchDestroyState.generated.h"
+
+class AObjectiveCase;
+struct FMinimalViewInfo;
+
+UENUM()
+enum class EFieldMode : uint8 { SearchDestroy, TeamDeathmatch, Duel, FreeForAll };
+
+// Fixed stable slots allow one public alive mask. No player positions or interaction owners.
+USTRUCT()
+struct FSearchDestroyRound
+{
+	GENERATED_BODY()
+
+	UPROPERTY() uint8 Round = 0;
+	UPROPERTY() uint8 Phase = 0;
+	UPROPERTY() uint8 Site = 0;
+	UPROPERTY() uint8 Winner = 0;
+	UPROPERTY() uint8 WinnerId = 0;
+	UPROPERTY() TArray<uint8> Kills;
+	UPROPERTY() uint8 Result = 0;
+	UPROPERTY() uint8 Attackers = 0;
+	UPROPERTY() uint8 BlueScore = 0;
+	UPROPERTY() uint8 OrangeScore = 0;
+	UPROPERTY() uint16 Alive = 0;
+	UPROPERTY() double Deadline = 0.;
+};
+
+UCLASS()
+class ASearchDestroyGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	void UpdateCasePresentation(APlayerController& Viewer);
+	void ApplyCaseCamera(FMinimalViewInfo& View) const;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	ProMod::FMatchSnapshot Snapshot() const;
+	static constexpr double IntermissionSeconds = 5.;
+	bool IsBetweenRounds() const;
+	bool IsCaseViewActive() const { return bCaseView; }
+	bool CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const;
+	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
+	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
+
+	UPROPERTY(Replicated) bool bPractice = false;
+	UPROPERTY(Replicated) bool bProMod = false;
+	UPROPERTY(Replicated) EFieldMode Mode = EFieldMode::SearchDestroy;
+	UPROPERTY(Replicated) FVector SiteA = FVector::ZeroVector;
+	UPROPERTY(Replicated) FVector SiteB = FVector::ZeroVector;
+	// Freeze individual standings when players can still leave the final board.
+	UPROPERTY(Replicated) TArray<FString> FinalNames;
+	UPROPERTY(Replicated) TArray<int32> FinalDeaths;
+	UPROPERTY(Replicated) TArray<int32> FinalScores;
+	UPROPERTY(Replicated) TArray<int32> FinalAssists;
+	UPROPERTY(Replicated) bool bDropped = false;
+	UPROPERTY(Replicated) FVector CaseLocation = FVector::ZeroVector;
+
+private:
+	UPROPERTY(Replicated) FSearchDestroyRound Status;
+	UPROPERTY(Transient) TObjectPtr<AObjectiveCase> CaseVisual;
+	bool bCaseView = false;
+};
+
+// Replicate a running total and its original deadline, never a stream of deltas.
+USTRUCT()
+struct FFieldScorePopup
+{
+	GENERATED_BODY()
+
+	void Add(int32 Points, double Now);
+	int32 Read(double Now, float& OutAlpha) const;
+
+private:
+	UPROPERTY() int32 Total = 0;
+	UPROPERTY() double ExpiresAt = 0.;
+};
+
+UCLASS()
+class ASearchDestroyPlayerState : public APlayerState
+{
+	GENERATED_BODY()
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	bool IsBlue() const { return Slot >= 1 && Slot <= ProMod::PlayersPerTeam; }
+	int32 ScorePopup(float& OutAlpha) const;
+	float HoldProgress() const;
+	void PublishPrivate(const ProMod::FMatchSnapshot& View);
+	int32 ClassCount(uint8 Id) const;
+	static bool ClassAvailable(uint8 Id) { return Id == 0; }
+	static int32 TeamLimit(uint8 Id)
+	{
+		switch (Id)
+		{
+		case 0: return ProMod::PlayersPerTeam;
+		case 1: return 2;
+		case 2: case 3: return 1;
+		default: return 0;
+		}
+	}
+	bool CanSelectClass(uint8 Id) const;
+	UFUNCTION(Server, Reliable) void RequestClass(uint8 Id);
+	UFUNCTION(Server, Reliable) void RequestLoadout(uint8 Weapon, uint8 Outfit);
+
+	UPROPERTY(Replicated) uint8 SelectedClass = 255;
+	UPROPERTY(Replicated) bool bReadyForSpawn = false;
+	UPROPERTY(Replicated) bool bClassRejected = false;
+	uint8 NextWeapon = 0;
+	uint8 NextOutfit = 0;
+	double LoadoutDeadline = 0.;
+
+	UPROPERTY(Replicated) uint32 Slot = 0;
+	UPROPERTY(Replicated) int32 Kills = 0;
+	UPROPERTY(Replicated) int32 Assists = 0;
+	UPROPERTY(Replicated) int32 Deaths = 0;
+	// Before arming, only a viewer with a clear server sight line gets a prop.
+	UPROPERTY(Replicated) uint8 VisibleCarrier = 0;
+	UPROPERTY(Replicated) uint8 PlacementSite = 0;
+	UPROPERTY(Replicated) bool bCarrier = false;
+	UPROPERTY(Replicated) bool bHolding = false;
+
+private:
+	friend class ASearchDestroyGameMode;
+	void Award(ProMod::EFieldAward Event);
+	void ResetStandings();
+	UPROPERTY(Replicated) FFieldScorePopup Popup;
+	UPROPERTY(Replicated) double HoldStart = 0.;
+};

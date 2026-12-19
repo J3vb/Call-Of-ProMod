@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "ArtSource/Weapons/Sidearm/SKM_Harrier.fbx",
+      "type": "skeletal_mesh",
+      "target": "/Game/ProMod/Weapons/Field/SKM_Harrier",
+      "scale": 1,
+      "references": [],
+      "provenance": {
+        "author": "Call Of ProMod Character & Weapon Art Team",
+        "origin": "Original Field game art authored procedurally with Codex in Blender. See docs/art/Sidearm/References.md.",
+        "license": "Publication within Call Of ProMod only. No additional reuse license granted for new Harrier artwork. See docs/art/Sidearm/README.md.",
+        "redistribution": "permitted",
+        "attribution": "Credit Call Of ProMod project authorship. Retain LICENSE for the pre-existing Field assets and independent scripts covered by NOTICE.md.",
+        "modifications": "Triangulated, skinned and exported in game units with one Field atlas slot."
+      }
+    }
+  ]
+}
