@@ -45,12 +45,12 @@ namespace
 	};
 
 	// One-based IDs are shared by discovery and the replicated lobby. Zero means no active lobby.
-	constexpr const TCHAR* Crash = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
+	constexpr const TCHAR* CrashPackage = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
 	constexpr FHostPreset Presets[] = {
 		{ TEXT("Wawa"), TEXT("DM"), TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), 2 },
-		{ TEXT("Crash"), TEXT("SD"), Crash, 10 },
-		{ TEXT("Crash"), TEXT("TDM"), Crash, 10 },
-		{ TEXT("Crash"), TEXT("DM"), Crash, 10 },
+		{ TEXT("Crash"), TEXT("SD"), CrashPackage, 10 },
+		{ TEXT("Crash"), TEXT("TDM"), CrashPackage, 10 },
+		{ TEXT("Crash"), TEXT("DM"), CrashPackage, 10 },
 	};
 
 	const FHostPreset* PresetById(uint32 Id)
@@ -87,6 +87,25 @@ namespace
 	{
 		return (Ip >> 24) == 10 || (Ip >> 24) == 127 || (Ip >> 20) == 0xAC1
 			|| (Ip >> 16) == 0xC0A8 || (Ip >> 16) == 0xA9FE;
+	}
+
+	// Home routers mostly use 192.168. The 172.16 block is typical for virtual adapters.
+	int32 LanRank(uint32 Ip)
+	{
+		if ((Ip >> 8) == 0xC0A838) return 1; // 192.168.56, the VirtualBox host-only default
+		if ((Ip >> 16) == 0xC0A8) return 4;
+		if ((Ip >> 24) == 10) return 3;
+		if ((Ip >> 20) == 0xAC1) return 2;
+		return (Ip >> 16) == 0xA9FE ? 1 : 0;
+	}
+
+	FString HostOptions(const FHostPreset& Match, bool bProMod)
+	{
+		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d"),
+			Match.Mode, Match.Capacity, bProMod ? 1 : 0);
+		// The competitive mode is integrated separately. Its native class is registered at module load.
+		if (FindObject<UClass>(nullptr, CompetitiveMode)) Options += FString(TEXT("?game=")) + CompetitiveMode;
+		return Options;
 	}
 
 	FString Endpoint(uint32 Ip, uint32 Port)
@@ -294,17 +313,77 @@ void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProM
 			Status = TEXT("Map missing. Update your game.");
 			return;
 		}
-		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d"),
-			Match.Mode, Match.Capacity, bProMod ? 1 : 0);
-		// The competitive mode is integrated separately. Its native class is registered at module load.
-		if (FindObject<UClass>(nullptr, CompetitiveMode)) Options += FString(TEXT("?game=")) + CompetitiveMode;
 		Travel = ETravel::Hosting;
 		HostPreset = Id | (bProMod ? ProModFlag : 0u);
 		Status = TEXT("Starting LAN server...");
-		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, Options);
+		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, HostOptions(Match, bProMod));
 		return;
 	}
 	Status = TEXT("Choose Wawa DM or Crash SD, TDM or DM.");
+}
+
+bool UProModLanServers::OpenNextMap()
+{
+	UWorld* World = GetGameInstance()->GetWorld();
+	if (World && !World->NextURL.IsEmpty()) return true; // Already on the way.
+	const FHostPreset* Match = PresetById(HostPreset);
+	if (!Match || Travel != ETravel::Idle || !World || World->GetNetMode() != NM_ListenServer) return false;
+	TArray<uint32, TInlineAllocator<UE_ARRAY_COUNT(Presets)>> Others;
+	for (uint32 Id = 1; Id <= UE_ARRAY_COUNT(Presets); ++Id)
+	{
+		const FHostPreset& Other = Presets[Id - 1];
+		if (FCString::Strcmp(Other.Map, Match->Map) && !FCString::Strcmp(Other.Mode, Match->Mode) &&
+			Other.Capacity == Match->Capacity && FPackageName::DoesPackageExist(Other.Package)) Others.Add(Id);
+	}
+	if (Others.IsEmpty()) return false;
+	const uint32 Rules = HostPreset & ProModFlag;
+	const uint32 Id = Others[FMath::RandHelper(Others.Num())];
+	const FHostPreset& Next = Presets[Id - 1];
+	// Connected players follow to the same address.
+	if (!World->ServerTravel(FString(Next.Package) + TEXT("?") + HostOptions(Next, Rules != 0), true)) return false;
+	Travel = ETravel::Hosting;
+	HostPreset = Id | Rules;
+	Status = TEXT("Loading the next map...");
+	return true;
+}
+
+void UProModLanServers::NoteRemoval()
+{
+	LastError = Status = TEXT("Removed by the host.");
+	Travel = ETravel::Idle;
+}
+
+uint32 UProModLanServers::PickLanAddress(TConstArrayView<uint32> Addresses)
+{
+	uint32 Best = 0;
+	for (const uint32 Ip : Addresses)
+	{
+		if (LanRank(Ip) > LanRank(Best)) Best = Ip;
+	}
+	return Best;
+}
+
+uint32 UProModLanServers::FindLanAddress()
+{
+	ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+	if (!Sockets) return 0;
+	bool bBindAll = false;
+	uint32 Default = 0;
+	Sockets->GetLocalHostAddr(*GLog, bBindAll)->GetIp(Default);
+	TArray<uint32> Addresses = { Default };
+	TArray<TSharedPtr<FInternetAddr>> Adapters;
+	if (Sockets->GetLocalAdapterAddresses(Adapters))
+	{
+		for (const auto& Adapter : Adapters)
+		{
+			uint32 Ip = 0;
+			if (Adapter) Adapter->GetIp(Ip);
+			Addresses.Add(Ip);
+		}
+	}
+	// A VPN or virtual machine adapter can be the system default. Advertise the home network.
+	const uint32 Lan = PickLanAddress(Addresses);
+	return Lan ? Lan : Default;
 }
 
 void UProModLanServers::Leave()
@@ -380,19 +459,15 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 		Lobby->SetIsReplicated(true);
 		Lobby->RegisterComponent();
 
+		// A crashed or unplugged player frees the seat after 20 seconds. Loading keeps the longer initial timeout.
+		Driver->ConnectionTimeout = 20.f;
+
 		// Use the actual bound port. It can differ from the requested port.
 		const TSharedPtr<const FInternetAddr> Bound = Driver->GetLocalAddr();
 		HostIp = 0;
 		HostPort = Bound ? Bound->GetPort() : 0;
 		if (Bound) Bound->GetIp(HostIp);
-		if (!HostIp)
-		{
-			if (ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
-			{
-				bool bBindAll = false;
-				Sockets->GetLocalHostAddr(*GLog, bBindAll)->GetIp(HostIp);
-			}
-		}
+		if (!HostIp) HostIp = FindLanAddress();
 
 		Status = FString::Printf(TEXT("Direct only, port %u"), HostPort);
 		if (!IsLocalAddress(HostIp) || !HostPort || (HostIp >> 24) == 127) return;
