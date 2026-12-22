@@ -2,7 +2,7 @@
 
 An original competitive first-person shooter built on Unreal Engine 5.9 for Windows. The design aims for responsive old-school movement, clear competitive sightlines and high visual quality. Players should be able to combine historical and modern equipment in environments from either era.
 
-**Sprint 1** — Play [classic movement](docs/movement.md) on the default first-person character in `Lvl_FirstPerson`. The included Shooter and Horror variants remain examples. The [start menu](docs/ui/front-end.md) includes LAN practice and local equipment selection. In [Training, Crash and Wawa solo practice](docs/art/FieldPractice.md), test all six weapons against three stationary targets. Competitive rules and production matchmaking remain future work.
+**Sprint 1** — Play [classic movement](docs/movement.md) on the default first-person character in `Lvl_FirstPerson`. The included Shooter and Horror variants remain examples. The [start menu](docs/ui/front-end.md) hosts [Search and Destroy, Team Deathmatch and Deathmatch](docs/match/README.md) on a [private LAN](docs/multiplayer/README.md) and selects local equipment. In [Training, Crash and Wawa solo practice](docs/art/FieldPractice.md), test all six weapons against three stationary targets. Internet matchmaking and dedicated servers remain future work.
 
 ## Start on Windows
 

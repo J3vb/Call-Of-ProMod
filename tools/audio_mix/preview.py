@@ -39,7 +39,7 @@ class Scene:
         self.constants, self.profiles = settings
 
     def add(self, time, samples, channels, profile, cm=None, pan=0., blocked=False):
-        omni, directional, muffle, hz = self.constants
+        omni, directional, muffle, hz, _ = self.constants
         _, inner, outer, gain, _ = self.profiles[profile]
         if cm is not None:
             if channels != 1 or outer <= inner:

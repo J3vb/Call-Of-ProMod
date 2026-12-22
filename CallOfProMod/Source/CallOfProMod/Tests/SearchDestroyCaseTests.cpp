@@ -431,6 +431,9 @@ public:
 					const int32 Ticks = Cues(Id,TEXT("Match.Case.Tick"));
 					Test.AddInfo(FString::Printf(TEXT("Slot %d armed %d defused %d keys %d ticks %d"), Id, Armed, Defused, Keys, Ticks));
 					Test.TestEqual(TEXT("No expiry on defuse"), Cues(Id, TEXT("Match.Case.Expired")), 0);
+					Test.TestTrue(TEXT("Drop, pickup and cancel stay with the player who acted"),
+						Cues(Id, TEXT("Match.Case.Drop")) == int32(Id == 1) && Cues(Id, TEXT("Match.Case.Pickup")) == int32(Id == 1) &&
+						Cues(Id, TEXT("Match.Case.Cancel")) == int32(Id != 2));
 					Test.TestTrue(TEXT("One public result and only private defuse keys"), Armed == 1 && Defused == 1 &&
 						(Id == 6 ? Keys >= 8 : Keys == (Id == 1 ? PlantKeys : 0)) && (Id == 2 || Ticks > 0));
 				}
@@ -498,6 +501,7 @@ public:
 				Test.AddInfo(FString::Printf(TEXT("Slot %d expired %d"), Id, Expired));
 				Test.TestTrue(TEXT("Fresh fuse emits one expiry"), Expired == 1 &&
 					Cues(Id, TEXT("Match.Case.Armed")) == 2 && Cues(Id, TEXT("Match.Case.Defused")) == 1);
+				Test.TestEqual(TEXT("Only the shooter hears an elimination"), Cues(Id, TEXT("Match.Combat.Elimination")), int32(Id == 6));
 			}
 			return true;
 		}

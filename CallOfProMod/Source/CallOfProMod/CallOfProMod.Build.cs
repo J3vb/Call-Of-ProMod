@@ -50,7 +50,7 @@ public class CallOfProMod : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {
-			"SlateCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore", "Json", "AudioExtensions"
+			"SlateCore", "ApplicationCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore", "Json", "AudioExtensions"
 		});
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/*.png", StagedFileType.UFS);
 

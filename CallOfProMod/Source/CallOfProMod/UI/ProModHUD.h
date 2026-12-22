@@ -38,7 +38,7 @@ public:
 	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }
 	bool IsFieldRange() const { return bFieldRange; }
 	ProMod::FLoadoutChoice GetActiveLoadout() const { return Preferences.Loadouts.Current().Choice; }
-	bool IsProModHostSelected() const { return bProModHost; }
+	bool IsProModHostSelected() const { return Preferences.bProModHost; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -89,6 +89,7 @@ private:
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
 	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
+	void PasteDraft(int32 Limit);
 	class UProModLanServers* Servers() const;
 
 	UPROPERTY(Transient)
@@ -115,6 +116,8 @@ private:
 	double NoticeUntil = 0;
 	FString Notice;
 	ProMod::EFrontPage Page = ProMod::EFrontPage::Play;
+	// Page under the previous click. A quick second click only counts on the same page.
+	ProMod::EFrontPage ClickPage = ProMod::EFrontPage::Play;
 	int32 Selection = 0;
 	int32 HomeSelection = 0;
 	bool bEnteredPlay = false;
@@ -124,7 +127,6 @@ private:
 	bool bView = false;
 	bool bEditing = false;
 	bool bHostFromBrowser = false;
-	bool bProModHost = false;
 	bool bFieldRange = false;
 	bool bClassRules = false;
 	ProMod::FClassMenu ClassMenu;
@@ -136,7 +138,6 @@ private:
 	friend struct FLoadoutTestAccess;
 	FString Draft;
 	FString EditError;
-	FString LastAddress;
 	double NextRosterUpdate = 0;
 	FVector2D PreviousPointer = FVector2D(-1, -1);
 };

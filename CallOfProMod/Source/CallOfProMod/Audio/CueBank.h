@@ -8,6 +8,7 @@ namespace ProMod::FieldAudio
 class FCueBank
 {
 public:
+	// False when a clip or bank was skipped. Every valid clip still plays.
 	bool Load();
 	int32 Num() const { return Catalog ? Catalog->Num() : 0; }
 

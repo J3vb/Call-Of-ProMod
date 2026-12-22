@@ -35,7 +35,7 @@ In Search & Destroy and Team Deathmatch each player joins a team first. **Blue**
 | Tab | Hold the scoreboard |
 | M | Open the menu and cancel held inputs |
 
-Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
+Visible teammates carry a green name with a plus and **ALLY**. An opponent shows a red name with a cross and **FOE** only while your crosshair is on them. Both labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
 ## Crash starts
 

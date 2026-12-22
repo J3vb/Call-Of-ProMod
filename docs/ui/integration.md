@@ -1,6 +1,6 @@
 # Optional match to HUD integration
 
-The HUD builds independently with `ProMod::FHudInput`. Use the [standalone tests and preview](README.md) on the UI branch alone. The following integration target requires both features in the compiler's include path. It links the real rules with the same presentation model used by Unreal. Either feature can land first.
+The HUD builds independently with `ProMod::FHudInput`. Use the [standalone tests and preview](README.md) on the UI branch alone. The following integration target requires both features in the compiler's include path. It links the real rules with the same presentation model used by Unreal. Either feature can land first. In matches `AProModHUD::RefreshMatch` already feeds the replicated snapshot through this adapter.
 
 `UI/MatchHudAdapter.h` defines `ProMod::MakeHudInput` when `Match/MatchSnapshot.h` is available. It maps the snapshot into two stable score columns, preserves roster order within each team, translates enum values explicitly and checks the five-player capacity at compile time. Include the adapter only at the boundary that receives match state.
 
