@@ -716,7 +716,13 @@ void AProModHUD::DrawHUD()
 		}
 		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
-			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
+			// The dark edge keeps it visible against a bright sky.
+			constexpr unsigned Edge = 0xA005080A;
+			if (Preferences.Crosshair == 1)
+			{
+				P.Rect(W / 2 - S * 1.75f, H / 2 - S * 1.75f, S * 3.5f, S * 3.5f, Edge);
+				P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
+			}
 			else
 			{
 				float Gap = 3 * S;
@@ -726,12 +732,15 @@ void AProModHUD::DrawHUD()
 					FVector Eye;
 					FRotator View;
 					PC->GetPlayerViewPoint(Eye, View);
-					const FVector Edge = Eye + 1000. * (View.Vector() +
+					const FVector Rim = Eye + 1000. * (View.Vector() +
 						FRotationMatrix(View).GetUnitAxis(EAxis::Y) * FMath::Tan(FMath::DegreesToRadians(Weapon->GetSpread())));
-					Gap = FMath::Max(Gap, float(Canvas->Project(Edge).X) - W / 2);
+					Gap = FMath::Max(Gap, float(Canvas->Project(Rim).X) - W / 2);
 				}
 				for (float Sign : {-1.f, 1.f})
 				{
+					const float Near = Sign * (Gap - .75f * S), Far = Sign * (Gap + 5.75f * S);
+					P.Line(W / 2 + Near, H / 2, W / 2 + Far, H / 2, S * 3, Edge);
+					P.Line(W / 2, H / 2 + Near, W / 2, H / 2 + Far, S * 3, Edge);
 					P.Line(W / 2 + Sign * Gap, H / 2, W / 2 + Sign * (Gap + 5 * S), H / 2, S * 1.5f, C::Ink);
 					P.Line(W / 2, H / 2 + Sign * Gap, W / 2, H / 2 + Sign * (Gap + 5 * S), S * 1.5f, C::Ink);
 				}

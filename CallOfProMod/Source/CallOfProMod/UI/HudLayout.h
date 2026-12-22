@@ -190,6 +190,17 @@ struct THudInk
 	{
 		return Draw(X, Y, MaxWidth, Size, Color, Text, true);
 	}
+	// Centered text over the open world, with a dark edge all around for a bright sky.
+	float Outline(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		constexpr float Edge[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-.7f, -.7f}, {.7f, -.7f}, {-.7f, .7f}, {.7f, .7f}};
+		for (const auto& Way : Edge)
+		{
+			Painter.Label((X + Way[0] * 1.75f) * Scale, (Y + Way[1] * 1.75f) * Scale, MaxWidth * Scale, Size * Scale,
+				Shadow(Color), Text, true, true);
+		}
+		return Painter.Label(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text, true, true) / Scale;
+	}
 	float Right(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
 	{
 		const float Drop = 1.5f * Scale;
