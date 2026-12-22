@@ -52,7 +52,7 @@ staged payloads with `python tools/check.py --hydrated`. Keep previews local.
 
 ## Routing and timing
 
-All 178 mono WAVs are non-looping PCM16 at 48 kHz. Select a take by
+The mono WAVs are non-looping PCM16 at 48 kHz. Select a take by
 `Weapons.<weapon>.<action><two digits>`. Shuffle within each group and
 avoid repeating the last choice at the boundary. Keep the original gain
 relationships. Use a single dry `ShotWorld` for every listener and add one

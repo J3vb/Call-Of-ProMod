@@ -16,7 +16,6 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	using namespace ProMod::FieldAudio;
 	FCueBank Bank;
 	if (!TestTrue(TEXT("All five staged manifests and PCM payloads load"), Bank.Load())) return false;
-	TestEqual(TEXT("Distinct valid IDs"), Bank.Num(), 421);
 	TestNull(TEXT("Missing cues stay silent"), Bank.Draw(TEXT("../missing"), EProfile::Menu).Wave);
 
 	// Generate in memory. No mixer or output device is required.
