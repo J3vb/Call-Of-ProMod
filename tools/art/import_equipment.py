@@ -1,9 +1,11 @@
-"""UE 5.9 Python commandlet. Import the grenade props and add distance levels to the weapons.
+"""UE 5.9 Python commandlet. Import the grenade props and the service weapons with distance levels.
 
 Run it with the editor closed, see docs/art/Equipment/README.md. New props are created once.
-A weapon that already has more than one LOD is left alone, so a second run changes nothing.
+Existing weapons are replaced in place and keep their skeleton. A digest of the source files is
+stored on each weapon, so a second run changes nothing.
 """
 
+import hashlib
 from pathlib import Path
 import sys
 
@@ -15,6 +17,8 @@ import import_arsenal as arsenal
 ROOT = Path(__file__).resolve().parents[2]
 PROPS = ("SM_FieldFrag", "SM_FieldFlash")
 WEAPONS = ("SKM_Alder", "SKM_Kestrel", "SKM_Harrier", "SKM_Shrike", "SKM_Osprey")
+NEW_WEAPONS = ("SKM_Merlin", "SKM_Sparrow")
+TAG = "FieldServiceSHA256"
 LEVELS = (1, 2)
 # Height of the bounds on screen at which each level takes over.
 PROP_SCREENS = (1.0, .06, .02)
@@ -47,16 +51,35 @@ def add_prop(name, material):
     return [mesh]
 
 
-def add_levels(name):
-    mesh = arsenal.EDITOR.load_asset(f"{arsenal.TARGET}/{name}")
-    arsenal.require(isinstance(mesh, ue.SkeletalMesh), f"Missing weapon {name}")
+def add_weapon(name, material, expected):
+    source = ROOT / "ArtSource/Weapons"
+    files = [source / f"Service/{name}.fbx"] + [source / f"LOD/{name}_LOD{level}.fbx" for level in LEVELS]
+    digest = hashlib.sha256(b"".join(Path(fbx(path)).read_bytes() for path in files)).hexdigest()
+    path = f"{arsenal.TARGET}/{name}"
+    old = arsenal.EDITOR.load_asset(path) if arsenal.EDITOR.does_asset_exist(path) else None
+    arsenal.require(old is not None or not expected, f"Missing weapon {name}")
+    skeleton = None
+    if old is not None:
+        arsenal.require(isinstance(old, ue.SkeletalMesh), f"Unexpected asset {name}")
+        if arsenal.EDITOR.get_metadata_tag(old, TAG) == digest:
+            ue.log(f"Field {name} already current")
+            return []
+        skeleton = old.get_editor_property("skeleton")
+        arsenal.require(skeleton is not None, f"No skeleton on {name}")
+    rig = skeleton.get_path_name() if skeleton else arsenal.asset_path(name + "_Skeleton")
+    mesh = arsenal.import_mesh(files[0], True, skeleton=skeleton)
+    skeleton = mesh.get_editor_property("skeleton")
+    arsenal.require(skeleton and skeleton.get_path_name() == rig
+                    and mesh.get_path_name() == arsenal.asset_path(name), f"Wrong rig or path for {name}")
+    slots = mesh.get_editor_property("materials")
+    arsenal.require(len(slots) == 1, f"Expected one hardware slot for {name}")
+    slot = slots[0].copy()
+    slot.set_editor_property("material_interface", material)
+    slots[0] = slot
+    mesh.set_editor_property("materials", slots)
     tools = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-    if tools.get_lod_count(mesh) > 1:
-        ue.log(f"Field {name} already has distance levels")
-        return []
     for level in LEVELS:
-        path = fbx(ROOT / f"ArtSource/Weapons/LOD/{name}_LOD{level}.fbx")
-        result = tools.import_lod(mesh, level, path)
+        result = tools.import_lod(mesh, level, str(files[level]))
         arsenal.require(result == level, f"LOD{level} import failed for {name}")
     count = tools.get_lod_count(mesh)
     arsenal.require(count == 3, f"Expected three levels for {name}")
@@ -69,7 +92,8 @@ def add_levels(name):
         info[level] = entry
     mesh.set_editor_property("lod_info", info)
     ue.log(f"Field {name} vertices {[tools.get_num_verts(mesh, i) for i in range(count)]}")
-    return [mesh]
+    arsenal.EDITOR.set_metadata_tag(mesh, TAG, digest)
+    return [skeleton, mesh]
 
 
 def main():
@@ -84,7 +108,9 @@ def main():
         for name in PROPS:
             pending.extend(add_prop(name, material))
         for name in WEAPONS:
-            pending.extend(add_levels(name))
+            pending.extend(add_weapon(name, material, True))
+        for name in NEW_WEAPONS:
+            pending.extend(add_weapon(name, material, False))
         for asset in pending:
             arsenal.require(arsenal.EDITOR.save_loaded_asset(asset, False), f"Save failed for {asset.get_name()}")
     finally:

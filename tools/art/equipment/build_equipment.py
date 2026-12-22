@@ -19,12 +19,10 @@ import grenades
 
 PROPS = build.ART / "Equipment"
 LODS = build.ART / "Weapons" / "LOD"
-WEAPONS = {
-    "Alder": "Alder", "Kestrel": "Kestrel", "Harrier": "Sidearm/Harrier",
-    "Shrike": "SpecOps/Shrike", "Osprey": "Demolitions/Osprey",
-}
+SERVICE = build.ART / "Weapons" / "Service"
+WEAPONS = ("Alder", "Kestrel", "Harrier", "Shrike", "Osprey", "Merlin", "Sparrow")
 # Share of the full triangle count and the smallest shell that survives, in cm.
-LEVELS = {1: (.40, .9), 2: (.12, 2.2)}
+LEVELS = {1: (.50, .9), 2: (.20, 2.2)}
 
 
 def plain_paths():
@@ -66,17 +64,19 @@ def props():
 
 
 def weapons():
-    for name, source in WEAPONS.items():
+    for name in WEAPONS:
         for level, (share, smallest) in LEVELS.items():
             # Append into an empty scene. An opened master writes its own path into the FBX.
             build.clear()
-            path = str(build.ART / "Weapons" / (source + ".blend"))
+            path = str(SERVICE / "Service.blend")
             with bpy.data.libraries.load(path) as (_, target):
                 target.objects = ["SKM_" + name]
             obj, = target.objects
             bpy.context.collection.objects.link(obj)
-            bpy.context.collection.objects.link(obj.find_armature())
             rig = obj.find_armature()
+            bpy.context.collection.objects.link(rig)
+            rig.name = "Armature"
+            rig.location = 0, 0, 0
             if rig.animation_data:
                 rig.animation_data_clear()
             for bone in rig.pose.bones:
@@ -125,8 +125,7 @@ def load(path):
 
 def verify():
     pairs = [(PROPS / f"{n}.fbx", PROPS / "LOD" / f"{n}_LOD") for n in grenades.BUILDERS]
-    pairs += [(build.ART / "Weapons" / Path(s).parent / f"SKM_{n}.fbx", LODS / f"SKM_{n}_LOD")
-              for n, s in WEAPONS.items()]
+    pairs += [(SERVICE / f"SKM_{n}.fbx", LODS / f"SKM_{n}_LOD") for n in WEAPONS]
     for base, stem in pairs:
         full, box, bones, used, colors = load(base)
         row = [full]
@@ -145,8 +144,9 @@ def verify():
                 raise ValueError(f"{path.name}: count {count}, outline drift {drift:.2f} cm, bones {skin ^ used}")
             row.append(count)
         print("PASS", base.stem, " / ".join(map(str, row)), flush=True)
-    if b"/home/" in (PROPS / "Grenades.blend").read_bytes().lower():
-        raise ValueError("Local path in Grenades.blend")
+    for master in (PROPS / "Grenades.blend", SERVICE / "Service.blend"):
+        if b"/home/" in master.read_bytes().lower():
+            raise ValueError(f"Local path in {master.name}")
 
 
 if __name__ == "__main__":
