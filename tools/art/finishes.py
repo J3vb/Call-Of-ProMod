@@ -68,7 +68,7 @@ def paint(*rgb, kind='skin'):
 def _round(mesh, kinds):
     """Shade skin without creases and let cloth turn further than hard parts do."""
     from math import radians
-    soft = {"skin": radians(180), "hair": radians(80), "fur": radians(100), "blanket": radians(80),
+    soft = {"skin": radians(180), "face": radians(180), "hand": radians(180), "nail": radians(75), "eye": radians(180), "hair": radians(80), "fur": radians(100), "blanket": radians(80),
             "cotton": radians(66), "quilt": radians(66), "felt": radians(66),
             "shirt": radians(66), "camo": radians(66), "check": radians(66)}
     faces = {}
