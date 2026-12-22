@@ -48,6 +48,8 @@ A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOf
 
 Speed, gravity, the class penalty and the sprint length are ProMod settings or were equal in two setting dumps. The acceleration, the landing slowdown, the recovery of the sprint and the speed behind sights, crouched and prone are estimates. Compare them side by side before tuning anything else on top.
 
+During strat time clients send no movement or jump input. The server goes live a moment before its players see it, and a key held until then would otherwise start the walk there first and cause a correction.
+
 The sprint state travels with the saved moves, so a server correction replays the same sprint. [Falls](match/Combat.md#promod-values) from 3.6 m hurt in these matches.
 
 Run `python tools/unreal.py` with the editor closed. The [movement tests](ci.md#unreal-results) include a Play in Editor key sequence and measure real pawn displacement at 30–240 Hz. Keep rendered input and two-client checks in the playtest above.

@@ -38,8 +38,10 @@ bool UFieldGrenadeComponent::HandleInput(FKey Key, EInputEvent Event)
 	const bool bFrag = Key == EKeys::Four;
 	if (Event == IE_Pressed && (bFrag ? bHasFrag : bHasFlash))
 	{
-		CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement()->EndSprint();
-		ServerThrow(State ? State->Snapshot().Round : 0, bFrag);
+		auto& Move = *CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement();
+		Move.EndSprint();
+		Move.FlushServerMoves();
+		ServerThrow(State ? State->Snapshot().Round : 0, bFrag, FSearchDestroyView::Pack(Pawn->GetControlRotation()));
 	}
 	return true;
 }
@@ -59,7 +61,7 @@ bool UFieldGrenadeComponent::CanFight(uint32 Round) const
 	return Round == 0 && GetNetMode() == NM_Standalone && Kit && Kit->IsFieldRange();
 }
 
-void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag)
+void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag, FSearchDestroyView View)
 {
 	using namespace FieldGrenadeTuning;
 	auto* World = GetWorld();
@@ -75,10 +77,10 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 		if (!Range || (Range->GetCombat().Reload > 0.f && !Range->GetCombat().bCycling)) return;
 	}
 
-	// Use only the server's control rotation and collision-limited eye. The swept
+	// The view is a request, like the view of a shot. The server owns the collision-limited eye. The swept
 	// release prevents aiming or leaning through a thin wall to spawn beyond it.
 	const FVector Eye = Pawn->GetPawnViewLocation();
-	const FVector Look = Pawn->GetControlRotation().Vector();
+	const FVector Look = View.Unpack().Vector();
 	const FVector Release = Eye + Look * 28. - FVector(0, 0, 6);
 	if (Eye.ContainsNaN() || Look.ContainsNaN()) return;
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldGrenadeThrow), false, Pawn);
