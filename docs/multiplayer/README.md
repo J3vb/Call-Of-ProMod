@@ -15,8 +15,9 @@
 5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
    for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
    ends the match for everyone. There is no host migration.
-6. The same page switches your [team](../match/README.md#teams-start-and-next-match)
-   and lets the host remove a player with two presses on their row.
+6. In Search & Destroy and Team Deathmatch, choose a [team](../match/README.md#teams-start-and-next-match)
+   after joining. **Change Team** on the server page reopens that screen. The host
+   can remove a player there with two presses on their row.
 
 | Development console command | Game |
 | --- | --- |

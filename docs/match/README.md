@@ -17,7 +17,7 @@ ProMod defaults to off. Choose one of the six personal presets in **Loadout**. I
 
 ## Teams, start and next match
 
-In Search & Destroy and Team Deathmatch each player joins a team first. **Blue** always plays in the light Marines kit and **Orange** in the dark OpFor kit, for every viewer and after the side switch. Until the team screen lands, the game puts a new player on the smaller team. Change teams from **M** and **Server Browser** with **Switch to Blue Team** or **Switch to Orange Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
+In Search & Destroy and Team Deathmatch each player joins a team first. **Blue** always plays in the light Marines kit and **Orange** in the dark OpFor kit, for every viewer and after the side switch. The [Choose Team](../ui/loadouts.md#choose-team) screen opens on joining. To change later, press **M** and select **Server Browser**, then **Change Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
 
 - A match starts 20 seconds after both teams have a ready player. A new arrival keeps at least ten seconds on the clock. Ten ready players start at once. Free-for-all needs any two players.
 - In ProMod a player is ready after choosing a class. When only missing choices hold up the start for 30 seconds, the server gives those players an open class.

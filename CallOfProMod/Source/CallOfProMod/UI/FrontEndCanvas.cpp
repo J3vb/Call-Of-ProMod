@@ -486,6 +486,15 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		}
 		return INDEX_NONE;
 	}
+	if (Page == EFrontPage::Team)
+	{
+		const FVector2D Local = ProMod::FLoadoutLayout(W, H).Local(Point);
+		for (int32 I = 0; I < ItemCount(); ++I)
+		{
+			if (ProMod::FTeamMenu::Row(I).IsInside(Local)) return I;
+		}
+		return INDEX_NONE;
+	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		const ProMod::FSettingsLayout Options(W, H);
@@ -703,6 +712,11 @@ void AProModHUD::DrawHUD()
 	if (Page == EFrontPage::Loadout || Page == EFrontPage::Classes)
 	{
 		DrawLoadouts();
+		return;
+	}
+	if (Page == EFrontPage::Team)
+	{
+		DrawTeams();
 		return;
 	}
 	if (ProMod::FSettingsLayout::IsSettings(Page))
@@ -1270,4 +1284,85 @@ void AProModHUD::DrawLoadouts()
 	else if (!bClasses) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
 		TEXT("ARROWS   Navigate       ENTER   Select       RIGHT   Edit preset       BACKSPACE   Back");
 	Text(106, 641, 950, 16, C::Muted, Help);
+}
+
+void AProModHUD::DrawTeams()
+{
+	using T = ProMod::FTeamMenu;
+	FHudPainter P{*this, *Canvas};
+	const ProMod::FLoadoutLayout Layout(Canvas->ClipX, Canvas->ClipY);
+	const float S = Layout.Scale;
+	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
+	{
+		P.Rect((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, H*S, Color);
+	};
+	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
+		bool bBold = true, float Spacing = .6f, bool bCenter = false)
+	{
+		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
+			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
+	};
+	const TCHAR* Factions[] = { TEXT("MARINES"), TEXT("OPFOR") };
+	const TCHAR* Sides[] = { TEXT("BLUE TEAM"), TEXT("ORANGE TEAM") };
+	const unsigned Colors[] = { C::Blue, C::Orange };
+
+	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
+	Box(82, 54, 1114, 612, 0xEA0C141C);
+	Box(82, 54, 1114, 2, C::Line);
+	Box(82, 54, 90, 3, C::Accent);
+	Text(106, 94, 530, 34, C::Ink, TEXT("CHOOSE TEAM"), true, 1.8f);
+	Box(106, 121, 1066, 1, C::Line);
+	Text(106, 144, 1000, 15, C::Muted,
+		TeamMenu.Current ? TEXT("A CHANGE DURING PLAY COSTS YOUR CURRENT LIFE") : TEXT("EACH TEAM KEEPS ITS UNIFORM FOR THE WHOLE MATCH"), true, 1.5f);
+
+	for (int32 I = 0; I < T::Count; ++I)
+	{
+		const auto R = T::Row(I);
+		const float X = R.Min.X, Y = R.Min.Y;
+		const float W = R.GetSize().X, H = R.GetSize().Y;
+		const bool bFocus = Selection == I;
+		const unsigned Tint = bFocus ? C::Accent : C::Ink;
+		Box(X, Y, W, H, bFocus ? 0xFF3B3530 : 0xDD192731);
+		if (I == T::Back)
+		{
+			Text(X + 17, Y + H/2, 148, 18, Tint, TEXT("<   BACK"));
+			continue;
+		}
+		if (I == T::Automatic)
+		{
+			Text(X + W/2, Y + H/2, W - 30, 18, TeamMenu.CanRequest(I) ? Tint : C::Muted,
+				I == PendingTeam ? TEXT("WAITING FOR SERVER") : TEXT("AUTOMATIC   /   SMALLEST TEAM"), true, 1, true);
+			continue;
+		}
+		const auto& Names = TeamMenu.Names[I];
+		const bool bMine = T::Request(I) == TeamMenu.Current;
+		Box(X, Y, W, 4, Colors[I]);
+		if (bFocus) Box(X, Y + H - 3, W, 3, C::Accent);
+		Text(X + 24, Y + 45, 300, 34, Colors[I], Factions[I], true, 1.8f);
+		Text(X + 24, Y + 78, 300, 15, C::Muted, Sides[I], true, 1.2f);
+		Text(X + W - 75, Y + 45, 110, 24, C::Ink,
+			FString::Printf(TEXT("%d / %d"), Names.Num(), ProMod::PlayersPerTeam), true, .6f, true);
+		const TCHAR* Status = I == PendingTeam ? TEXT("PENDING") : bMine ? TEXT("YOUR TEAM") :
+			TeamMenu.IsFull(I) ? TEXT("FULL") : TEXT("JOIN");
+		Text(X + W - 75, Y + 78, 120, 15, TeamMenu.IsFull(I) && !bMine ? C::Warning : Tint, Status, true, 1, true);
+		Box(X + 24, Y + 104, W - 48, 1, C::Line);
+		for (int32 Seat = 0; Seat < ProMod::PlayersPerTeam; ++Seat)
+		{
+			const bool bTaken = Names.IsValidIndex(Seat);
+			const float Line = Y + 134 + 48 * Seat;
+			Text(X + 24, Line, 36, 16, C::Muted, FString::Printf(TEXT("%02d"), Seat + 1));
+			if (bTaken)
+			{
+				const std::string Name = ProMod::HudName(TCHAR_TO_UTF8(*Names[Seat]), uint32(Seat + 1));
+				Text(X + 72, Line, W - 100, 19, C::Ink, UTF8_TO_TCHAR(Name.c_str()));
+			}
+			else Text(X + 72, Line, W - 100, 17, C::Muted, TEXT("OPEN"), false);
+		}
+	}
+
+	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+	Box(106, 619, 1066, 1, C::Line);
+	Text(106, 641, 1050, 16, bNotice ? C::Warning : C::Muted, bNotice ? Notice :
+		bGamepad ? TEXT("D-PAD   Navigate       A   Select       B   Back") :
+		TEXT("ARROWS   Navigate       ENTER   Select       BACKSPACE   Back"));
 }
