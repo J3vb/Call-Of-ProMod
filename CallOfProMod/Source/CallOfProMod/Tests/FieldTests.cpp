@@ -855,6 +855,35 @@ bool FFieldTuningTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClassHeadgearTest, "CallOfProMod.Equipment.ClassHeadgear",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FClassHeadgearTest::RunTest(const FString& Parameters)
+{
+	for (const bool bHeritage : {false, true})
+	{
+		const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
+		auto Load = [&](const FString& Module)
+		{
+			const FString Name = Outfit + Module;
+			return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/ProMod/Characters/Field/%s.%s"), *Name, *Name));
+		};
+		const auto* Body = Load(TEXT("Body"));
+		if (!TestNotNull(TEXT("Body"), Body)) return false;
+		for (int32 Class = INDEX_NONE; Class <= 4; ++Class)
+		{
+			const TCHAR* Module = UFieldView::Headgear(bHeritage, Class);
+			const auto* Mesh = Load(Module);
+			if (!TestNotNull(*(Outfit + Module), Mesh)) return false;
+			TestTrue(TEXT("Shared skeleton"), Mesh->GetSkeleton() == Body->GetSkeleton());
+			TestEqual(TEXT("Detail levels"), Mesh->GetLODNum(), 4);
+			TestEqual(TEXT("One material"), Mesh->GetMaterials().Num(), 1);
+		}
+		TestEqual(TEXT("Unknown class"), FString(UFieldView::Headgear(bHeritage, INDEX_NONE)), FString(TEXT("Helmet")));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldPracticeTest, "CallOfProMod.Equipment.FieldPractice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

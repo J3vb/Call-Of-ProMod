@@ -70,6 +70,7 @@ license is granted for the Harrier artwork. Epic terms still apply to the engine
 
 The [grenades and weapon distance levels](docs/art/Equipment/README.md) are
 original procedural works with their own baked maps, under the same MIT terms.
+The same applies to the [modern weapon set](docs/art/Service4/README.md).
 
 The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or
