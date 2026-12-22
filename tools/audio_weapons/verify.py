@@ -1,10 +1,10 @@
-"""Measure the hydrated WAVs and stress the owner mix at the demonstration rates."""
+"""Measure the hydrated WAVs."""
 
 import csv
 from itertools import combinations
 from math import log10, sqrt
 
-from .bank import CADENCE, CONTACTS, LEAD
+from .bank import CONTACTS, LEAD
 from .synthesis import RATE, frames
 
 
@@ -14,22 +14,6 @@ def db(value):
 
 def energy(samples):
     return sum(x * x for x in samples)
-
-
-def overlap(bank, name, interval):
-    """Bound the sample peak for *any* ordering of world and local takes.
-
-    At each offset, take both extremes across the variants of each voice.
-    Add those extremes for every overlapping tail at the same sample phase.
-    """
-    bounds = [[0.] * frames(interval) for _ in range(2)]
-    for action in ("ShotWorld", "ShotLocal"):
-        variants = [x for (gun, cue, _), x in bank.items() if (gun, cue) == (name, action)]
-        for i, values in enumerate(zip(*variants, strict=True)):
-            phase = i % len(bounds[0])
-            bounds[0][phase] += min(0., *values)
-            bounds[1][phase] += max(0., *values)
-    return max(-min(bounds[0]), max(bounds[1]))
 
 
 def verify(bank, directory, preview):
@@ -75,8 +59,3 @@ def verify(bank, directory, preview):
     for label, column in zip(("s", "peak dBFS", "RMS dBFS", "lead ms", "gap ms", "tail ms"),
                              list(zip(*rows))[1:]):
         print(f"{label}: {min(column):.3f} to {max(column):.3f}")
-    for name, interval in CADENCE.items():
-        ceiling = overlap(bank, name, interval)
-        print(f"{name} owner peak bound at {interval:.4f} s: {db(ceiling):.2f} dBFS")
-        if ceiling >= 1:
-            raise ValueError(f"{name} potential overload")

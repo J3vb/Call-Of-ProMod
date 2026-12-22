@@ -10,7 +10,6 @@ from .__main__ import BANK, entries
 from .bank import CONTACTS, LEAD, VOICED, make
 from .moments import HANDLING, TABLE, table
 from .synthesis import frames
-from .verify import overlap
 
 
 class WeaponBankTests(unittest.TestCase):
@@ -24,11 +23,11 @@ class WeaponBankTests(unittest.TestCase):
             self.assertEqual(namespace, "Weapons")
             self.assertEqual(cue["file"], f"{name}/{take}.wav")
             self.assertTrue((BANK / cue["file"]).is_file())
-            self.assertEqual(cue["spatial"], not take.startswith(("ShotLocal", "Dry")))
+            self.assertIs(cue["spatial"], True)
             self.assertIs(cue["loop"], False)
 
     def test_lengths_and_edges(self):
-        for name, action, length in (("Kestrel", "Equip", 14400), ("Alder", "Switch", 22400), ("Kestrel", "Dry", 6720)):
+        for name, action, length in (("Kestrel", "Equip", 14400), ("Alder", "Switch", 22400)):
             samples = make(name, action, 1)
             self.assertEqual(len(samples), length)
             self.assertEqual((samples[0], samples[-1]), (0, 0))
@@ -86,12 +85,3 @@ def clips():
             (guns / "kestrel.py").write_text(gun.replace("round in 1", "lid open"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "lid open"):
                 table(Path(folder))
-
-    def test_burst_peak_includes_previous_tails_and_local_feedback(self):
-        interval = .1
-        data = [0.] * (2 * frames(interval) + 1)
-        data[::frames(interval)] = [-.52, -.24, -.09]
-        bank = {("Kestrel", "ShotWorld", 1): data,
-                ("Kestrel", "ShotWorld", 2): [-x for x in data],
-                ("Kestrel", "ShotLocal", 1): [-.24]}
-        self.assertAlmostEqual(overlap(bank, "Kestrel", interval), 1.09)

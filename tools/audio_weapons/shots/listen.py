@@ -6,7 +6,7 @@ from .engine import RATE, frames, unit
 
 # The same numbers as in MixPolicy.h: the gain of a shot and that of a tail.
 SHOT_GAIN = .115
-TAIL_GAIN = .055
+TAIL_GAIN = .05
 
 
 def scene(shots, seconds, world, local, tail):
@@ -44,3 +44,22 @@ def rhythm(cadence, action, start=.05):
     if action == "semi":
         return [start, start + 1.6, start + 1.6 + 2.2 * max(cadence, .1), start + 1.6 + 4.6 * max(cadence, .1)]
     return [start, start + max(2.2, cadence + 1.2)]
+
+
+def preview(clips, folder, write, names):
+    """One WAV per gun: outside, inside and from 60 m."""
+    from . import guns
+    for name in names or guns():
+        gun = guns()[name]
+        takes = {}
+        for (owner, action, _), clip in clips.items():
+            if owner in (name, f"Tail{gun.TAIL}"):
+                takes.setdefault(action, []).append(clip.T if clip.shape[1] == 2 else clip[:, 0])
+        shots = rhythm(gun.CADENCE, "auto" if gun.CADENCE < .12 else "bolt" if gun.CADENCE > .6 else "semi")
+        seconds = shots[-1] + 2.2
+        parts = [scene(shots, seconds, takes["World"], takes["Local"], takes[f"{place}Own"])
+                 for place in ("Outdoor", "Indoor")]
+        parts.append(scene(shots, seconds, takes["Far"], None, takes["Outdoor"]) * .5)
+        mix = np.concatenate(parts)
+        write(folder / f"Shots_{name}.wav", list((.6 * unit(mix)).T))
+        print(name)

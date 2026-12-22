@@ -318,8 +318,8 @@ public:
 			{
 				for (int32 Id : {1,2,6})
 				{
-					const int32 WorldShots = Cues(Id,TEXT("Weapons.Kestrel.ShotWorld"));
-					const int32 Close = Cues(Id,TEXT("Weapons.Kestrel.ShotLocal"));
+					const int32 WorldShots = Cues(Id,TEXT("Shots.Kestrel.World"));
+					const int32 Close = Cues(Id,TEXT("Shots.Kestrel.Local"));
 					const int32 Hits = Cues(Id,TEXT("Match.Combat.Hit"));
 					const int32 Damage = Cues(Id,TEXT("Match.Combat.Damage"));
 					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d local %d hits %d damage %d"),Id,WorldShots,Close,Hits,Damage));

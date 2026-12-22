@@ -1,4 +1,6 @@
 #include "Audio/GameAudio.h"
+#include "Audio/ShotSounds.h"
+#include "Audio/Surroundings.h"
 #include "Equipment/FieldTuning.h"
 
 #include "CallOfProModCharacter.h"
@@ -98,12 +100,14 @@ APlayerController* UGameAudio::ResolveListener()
 }
 
 bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ERoute Route, FVector Origin,
-	bool bOwn, float Skip)
+	bool bOwn, float Skip, float Gain, const void* Tail)
 {
 	if (!Mix || !Bank) return false;
 	const ERecipient Recipient = bOwn ? ERecipient::Owner : ERecipient::Other;
-	const bool bStarted = Mix->Play({Epoch, uint64(Layer), ++Serial}, Recipient, Route,
-		Bank->Draw(Family, Profile, Skip), Origin);
+	FClip Clip = Bank->Draw(Family, Profile, Skip);
+	Clip.Gain = Gain;
+	Clip.Tail = Tail;
+	const bool bStarted = Mix->Play({Epoch, uint64(Layer), ++Serial}, Recipient, Route, Clip, Origin);
 #if WITH_DEV_AUTOMATION_TESTS
 	if (bStarted && GIsAutomationTesting) ++Started.FindOrAdd(Family);
 #endif
@@ -192,20 +196,42 @@ void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 	auto* PC = ResolveListener();
 	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
 	const bool bOwn = PC->GetPawn() == &Source;
-	// The first six weapons have recorded families. Every other weapon borrows one of them.
-	const auto& Row = FieldTuning::Weapon(Slot);
-	const FString Prefix = FString::Printf(TEXT("Weapons.%s."), FieldTuning::Weapon(Row.StandIn).Model);
 	if (Action == EWeapon::Shot)
 	{
-		Play(EStream::WorldShot, Prefix + TEXT("ShotWorld"), EProfile::Fire, ERoute::Public3D,
-			Source.GetPawnViewLocation(), bOwn);
-		if (bOwn) Play(EStream::LocalShot, Prefix + TEXT("ShotLocal"), EProfile::Fire, ERoute::Owner2D);
+		Shot(*PC, Source, Slot, bOwn);
 		return;
 	}
-	if (!bOwn) return;
+	if (!bOwn || !Bank) return;
 	CancelHandling();
-	const TCHAR* Cue = Action == EWeapon::Dry ? TEXT("Dry") : Action == EWeapon::Equip ? TEXT("Equip") : TEXT("Switch");
-	Play(EStream::Handling, Prefix + Cue, EProfile::Handling, ERoute::Owner2D);
+	// Drawing a weapon still borrows the cloth and grip of one of the first weapons.
+	const FString Family = Action == EWeapon::Dry ? ShotSounds(*Bank, Slot).Dry :
+		FString::Printf(TEXT("Weapons.%s.%s"), FieldTuning::Weapon(FieldTuning::Weapon(Slot).StandIn).Model,
+			Action == EWeapon::Equip ? TEXT("Equip") : TEXT("Switch"));
+	Play(EStream::Handling, Family, EProfile::Handling, ERoute::Owner2D);
+}
+
+void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn)
+{
+	if (!Bank) return;
+	const FShotSounds Sounds = ShotSounds(*Bank, Slot);
+	const FVector Muzzle = Source.GetPawnViewLocation();
+	const FString Tail = Sounds.Tail + (IsIndoor(*GetWorld(), Muzzle, &Source) ? TEXT("Indoor") : TEXT("Outdoor"));
+	if (bOwn)
+	{
+		Play(EStream::WorldShot, Sounds.World, EProfile::Fire, ERoute::Public3D, Muzzle);
+		Play(EStream::LocalShot, Sounds.Local, EProfile::Fire, ERoute::Owner2D);
+		Play(EStream::Tail, Tail + TEXT("Own"), EProfile::Tail, ERoute::Owner2D, FVector::ZeroVector, true, 0.f, 1.f, &Source);
+		return;
+	}
+	FVector Ear, Front, Right;
+	if (!PC.GetAudioListenerAttenuationOverridePosition(Ear)) PC.GetAudioListenerPosition(Ear, Front, Right);
+	// The crack of the close report gives way to the dull far one.
+	const float Turn = Bank->Has(Sounds.Far) ? FarTurn(FVector::Dist(Ear, Muzzle)) : 0.f;
+	const float Near = FMath::Cos(Turn);
+	const float Away = FMath::Sin(Turn);
+	if (Near > .02f) Play(EStream::WorldShot, Sounds.World, EProfile::Fire, ERoute::Others3D, Muzzle, false, 0.f, Near);
+	if (Away > .02f) Play(EStream::WorldShot, Sounds.Far, EProfile::Fire, ERoute::Others3D, Muzzle, false, 0.f, Away);
+	Play(EStream::Tail, Tail, EProfile::Tail, ERoute::Others3D, Muzzle, false, 0.f, 1.f, &Source);
 }
 
 void UGameAudio::Handle(APawn& Source, const FHandling& Action, bool bNewLength)

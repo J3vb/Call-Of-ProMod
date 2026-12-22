@@ -4,6 +4,7 @@
 
 #include "Audio/CueBank.h"
 #include "Audio/HandlingPlan.h"
+#include "Audio/ShotSounds.h"
 #include "Equipment/FieldTuning.h"
 #include "Misc/Crc.h"
 #include "Sound/SoundWave.h"
@@ -15,7 +16,7 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 {
 	using namespace ProMod::FieldAudio;
 	FCueBank Bank;
-	if (!TestTrue(TEXT("All five staged manifests and PCM payloads load"), Bank.Load())) return false;
+	if (!TestTrue(TEXT("All six staged manifests and PCM payloads load"), Bank.Load())) return false;
 	TestNull(TEXT("Missing cues stay silent"), Bank.Draw(TEXT("../missing"), EProfile::Menu).Wave);
 
 	// Generate in memory. No mixer or output device is required.
@@ -64,7 +65,23 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(TEXT("All takes before refill"), Heard.Num(), 6);
 	}
-	TestNotNull(TEXT("Weapon group"), Bank.Draw(TEXT("Weapons.Kestrel.ShotWorld"), EProfile::Fire).Wave);
+	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
+	{
+		const FShotSounds Shot = ShotSounds(Bank, Slot);
+		const FString Tag = ANSI_TO_TCHAR(FieldTuning::Label(Slot));
+		for (const FString& Family : { Shot.World, Shot.Far, Shot.Tail + TEXT("Outdoor"), Shot.Tail + TEXT("Indoor") })
+		{
+			const FClip Clip = Bank.Draw(Family, EProfile::Fire);
+			TestTrue(Tag + TEXT(" ") + Family, Clip.Wave && Clip.bSpatial && Clip.Wave->NumChannels == 1);
+		}
+		for (const FString& Family : { Shot.Local, Shot.Dry, Shot.Tail + TEXT("OutdoorOwn"), Shot.Tail + TEXT("IndoorOwn") })
+		{
+			const FClip Clip = Bank.Draw(Family, EProfile::Fire);
+			TestTrue(Tag + TEXT(" ") + Family, Clip.Wave && !Clip.bSpatial);
+		}
+	}
+	TestEqual(TEXT("Close by there is no far report"), FarTurn(2400.f), 0.f);
+	TestEqual(TEXT("A street away there is only the far report"), FarTurn(6100.f), UE_HALF_PI);
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
 		for (int32 Kind = 0; Kind < 6; ++Kind)

@@ -1,17 +1,9 @@
-"""Weapon-specific voicing and cues. Each recipe produces one independent take."""
+"""Handling of the weapons: reloads, bolts and switching. The shots are in the shots folder. Each recipe is one take."""
 
 from .synthesis import Voice
 
-# Duration, pressure fundamental, gas band, crack band, gas decay, mechanism pitch.
-PROFILES = {
-    "Kestrel": (.31, 123, 540, 2950, .032, 1.05),
-    "Alder": (.52, 79, 295, 1820, .056, .78),
-    "Harrier": (.31, 108, 665, 3780, .031, 1.20),
-    "Shrike": (.185, 218, 1120, 2480, .016, 1.36),
-    "Osprey": (.70, 64, 179, 1250, .077, .67),
-}
-
-CADENCE = {"Kestrel": .1, "Alder": 31 / 30, "Harrier": .31, "Shrike": .075, "Osprey": .96}
+# Pitch of the mechanism.
+PITCH = {"Kestrel": 1.05, "Alder": .78, "Harrier": 1.20, "Shrike": 1.36, "Osprey": .67}
 
 # Every contact sounds this far into its clip, so the game can start it early. The slide before it stays audible.
 LEAD = .2
@@ -29,79 +21,6 @@ VOICED = {"Kestrel": MAGAZINE, "Alder": MAGAZINE, "Harrier": MAGAZINE, "Shrike":
           "Common": ("ClipIn", "ClipOut", "RoundIn", "RoundsIn", "BoxOut", "BoxIn", "CoverOpen", "CoverShut",
                      "BarrelOpen", "CasesOut", "BarrelShut")}
 COMMON_PITCH = .92
-
-
-def shoulder(v, name, low):
-    """Additive stock conduction, breech movement and return, no second report."""
-    v.knock(.0004, .58, 682, .012)
-    v.mode(.002, low * 1.45, .72, .019)
-    v.noise(.001, low * .88, .97, .44, .029, .003)
-    v.knock(v.jitter(.019), .89, 366)
-    if name in ("Kestrel", "Shrike", "Harrier"):
-        travel, pin = {"Kestrel": (.064, 710), "Shrike": (.043, 528), "Harrier": (.09, 419)}[name]
-        v.slide(.023, travel - .023, .11, 1980, 7)
-        v.knock(v.jitter(travel, .065), 1.05, pin, .012)
-        if name == "Harrier":
-            v.knock(.108, .86, 862, .019)
-    else:
-        v.noise(.011, 385, 1.25, .24, .034)
-        v.knock(v.jitter(.048), .49, 245, .027)
-        if name == "Osprey":
-            v.noise(.026, 134, 1.85, .55, .045)
-            v.knock(.068, .79, 382)
-    return v.finish(.29, .83)
-
-
-def shot(name, seed, local):
-    duration, low, bark, crack, decay, pitch = PROFILES[name]
-    v = Voice(.17 if local else duration, seed, pitch)
-    if local:
-        return shoulder(v, name, low)
-
-    # Pressure front, two vent transients, turbulent exhaust, low barrel modes.
-    low = v.jitter(low, .055)
-    v.mode(0, low * 1.92, 1.13, .006)
-    v.mode(.001, low, .76, decay * .63)
-    front = .56 if name == "Osprey" else 1.
-    v.noise(0, crack, .93, .97 * front, .010)
-    v.noise(.0002, 6350, .93, .56 * front, .006)
-    for delay, gain in ((.0024, .67), (.009, .41)):
-        v.noise(v.jitter(delay, .48), bark * 2.8, .91, gain, decay * .33)
-    v.noise(.001, bark, 1.33, .61, decay * .81)
-    v.noise(.003, low * 1.38, 1.24, .62, decay, .004)
-    v.noise(.006, 870, .76, .29, decay * 1.55, .005)
-    v.noise(.014, low * .88, 1.23, .29, decay * 1.42, .009)
-    v.noise(.008, 3180, 1.35, .145, decay * 1.08, .003)
-    for i in range(6):
-        delay = v.jitter((.53 + .29 * i) * decay)
-        v.noise(delay, v.jitter(bark * 2.8, .51), 1.6, .25 / (i + 1), decay * .58)
-    if name == "Alder":
-        v.noise(.004, 3930, 1.52, .45, .023)
-        v.noise(v.jitter(.023), 440, 2.1, .34, .042)
-        v.mode(.012, 183, .28, .032)
-    elif name == "Kestrel":
-        v.noise(v.jitter(.012), 2320, 1.55, .44, .016)
-        v.mode(.009, 739, .19, .019)
-    elif name == "Harrier":
-        # A sharp second vent and a blunt, short upper-mid report.
-        v.noise(v.jitter(.006), 5600, 1.27, .73, .010)
-        v.noise(.009, 330, 2.45, .79, .023)
-        v.mode(.003, 853, .39, .016)
-        v.knock(v.jitter(.087, .055), .34, 785, .017)
-    elif name == "Shrike":
-        # Tight chest and a narrow, airy rasp above the rapid return.
-        v.noise(.003, 1590, 2.4, .82, .016)
-        v.noise(.011, 5300, 1.5, .28, .012)
-        v.mode(.006, 482, .52, .015)
-        v.mode(.013, 3092, .22, .010)
-    else:
-        # A longer rolling low end and a ragged front for the pump.
-        v.noise(.014, 103, 1.8, .77, .078, .004)
-        for i in range(5):
-            v.noise(v.jitter(.004 + i * .009), 2070, .88, .48, .023)
-        v.noise(.033, 614, 1.3, .52, .083)
-        v.noise(.044, 235, 1.9, .51, .064)
-    return v.finish(v.jitter(.49 if name == "Shrike" else .55, .045), .94)
 
 
 def bolt(v, name, opens):
@@ -235,19 +154,12 @@ def contact(v, name, action):
 
 def make(name, action, take):
     seed = f"field/{name}/{action}/{take}"
-    if action in ("ShotWorld", "ShotLocal"):
-        return shot(name, seed, action == "ShotLocal")
     if action in CONTACTS:
         tail, level, _ = CONTACTS[action]
-        v = Voice(LEAD + tail, seed, PROFILES[name][-1] if name in PROFILES else COMMON_PITCH)
+        v = Voice(LEAD + tail, seed, PITCH[name] if name in PITCH else COMMON_PITCH)
         contact(v, name, action)
         return v.finish(level, 1.06)
-    v = Voice({"Dry": .14, "Switch": 14 / 30, "Equip": .3}[action], seed, PROFILES[name][-1])
-    if action == "Dry":
-        v.knock(0, .39, 832, .01)
-        v.knock(v.jitter(.014), 1.06, 529, .016)
-        v.knock(v.jitter(.033), .24, 1082, .012)
-        return v.finish(.18, .96)
+    v = Voice({"Switch": 14 / 30, "Equip": .3}[action], seed, PITCH[name])
     switching = action == "Switch"
     if switching:
         v.slide(.001, .21, .134, 458, 12)
@@ -260,11 +172,9 @@ def make(name, action, take):
 
 
 def catalog():
-    for name in PROFILES:
-        counts = {"ShotWorld": 8 if name in ("Kestrel", "Shrike") else 5, "ShotLocal": 4,
-                  "Dry": 3, "Switch": 2, "Equip": 2}
-        for action, count in counts.items():
-            for take in range(1, count + 1):
+    for name in PITCH:
+        for action in ("Switch", "Equip"):
+            for take in (1, 2):
                 yield name, action, take
     for name, actions in VOICED.items():
         for action in actions:

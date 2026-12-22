@@ -45,19 +45,20 @@ int main()
 	for (const auto& Bus : Buses)
 	{
 		assert(Bus.Voices > 0 && Bus.Limit >= Bus.Voices && Bus.Priority > 0 && Bus.Gain > 0);
-		Peak += Bus.Voices * Bus.Gain;
+		assert(Bus.Peak > 0 && Bus.Peak < 1);
+		Peak += Bus.Voices * Bus.Gain * Bus.Peak;
 	}
-	assert(Peak * LoudestSample < 1.f);
+	assert(Peak < 1.f);
 	assert(DirectionalCm > OmniCm && OmniCm > 0);
 	assert(OccludedGain > 0 && OccludedGain < 1 && OccludedHz > 0 && OccludedHz < 20000);
 
 	// Export the same parameters for the offline reference render.
-	std::cout << OmniCm << ' ' << DirectionalCm << ' ' << OccludedGain << ' ' << OccludedHz << ' ' << LoudestSample << '\n';
+	std::cout << OmniCm << ' ' << DirectionalCm << ' ' << OccludedGain << ' ' << OccludedHz << '\n';
 	for (const auto& Profile : Profiles)
 	{
 		assert(Profile.Bus == EBus::Interface || Profile.OuterCm > Profile.InnerCm);
 		const auto& Bus = Buses[int(Profile.Bus)];
 		std::cout << int(Profile.Bus) << ' ' << Profile.InnerCm << ' ' << Profile.OuterCm
-			<< ' ' << Bus.Gain << ' ' << Bus.Voices << '\n';
+			<< ' ' << Bus.Gain << ' ' << Bus.Voices << ' ' << Bus.Peak << '\n';
 	}
 }

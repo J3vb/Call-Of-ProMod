@@ -31,7 +31,7 @@ def entries():
         yield (name, action, take), {
             "id": f"Weapons.{name}.{stem}",
             "file": f"{name}/{stem}.wav",
-            "spatial": action not in ("ShotLocal", "Dry"),
+            "spatial": True,
             "loop": False,
         }
 

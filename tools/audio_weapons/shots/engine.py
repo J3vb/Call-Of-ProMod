@@ -222,17 +222,27 @@ def finish(x, level):
 VOICING = (100., 0.), (200., -2.), (450., 1.), (1200., 2.), (3500., 5.), (9000., 6.)
 
 
+def spread(take, rng, width):
+    """A pitch for this take, well away from that of the others."""
+    return width * ((take * 2 % 5) / 2 - 1) + rng.uniform(-.06, .06)
+
+
+def tint(x, rng, db):
+    """No two shots are equally bright: a small own colour per take."""
+    return tone(x, [(hz, rng.uniform(-db, db)) for hz in (90., 260., 700., 1800., 4500., 11000.)])
+
+
 def world(gun, take, rng):
     """The dry shot, close by. No echo: the tail of the place is a sound of its own."""
     s = gun.SHOT
-    pitch = s.pitch + rng.uniform(-.18, .18)
+    pitch = s.pitch + spread(take, rng, .3)
     near = choices(s.near)
     body = choices(s.body)
     front = press(cut(*near[take % len(near)], s.seconds, pitch), s.density)
     under = press(cut(*body[(take * 2 + 1) % len(body)], s.seconds, pitch), s.density)
     # The front of the long recording is softened, so that two fronts never flam.
     under = lowpass(under, 5200.)
-    mix = unit(front) + s.body_gain * unit(under)
+    mix = unit(front) + s.body_gain * rng.uniform(.85, 1.15) * unit(under)
     for delay, gain in s.fronts:
         n = frames(delay * rng.uniform(.94, 1.06))
         mix[n:] += gain * mix[:len(mix) - n].copy()
@@ -240,12 +250,12 @@ def world(gun, take, rng):
         t = np.arange(len(mix)) / RATE
         flutter = np.sin(2 * np.pi * s.rasp[0] * rng.uniform(.94, 1.06) * t + rng.uniform(0, 6.28))
         mix *= 1 - s.rasp[1] * .5 * (1 + flutter) * np.minimum(1., t / .004)
-    mix = tone(tone(mix, VOICING), s.tone)
+    mix = tint(tone(tone(mix, VOICING), s.tone), rng, 1.5)
     if s.crack:
         t = np.arange(len(mix)) / RATE
         mix = mix + (10 ** (s.crack / 20) - 1) * highpass(mix, 2000.) * np.exp(-(t / .004) ** 2)
     start, end, level, decay = s.thump
-    mix = unit(fade(mix, s.seconds)) + .62 * level * sweep(len(mix), start * rng.uniform(.97, 1.03), end, decay)
+    mix = unit(fade(mix, s.seconds)) + .62 * level * sweep(len(mix), start * rng.uniform(.9, 1.1), end * rng.uniform(.94, 1.06), decay)
     mix = thicken(unit(mix), s.loud - 20 * np.log10(s.level))
     for part in s.parts:
         hit = strike(part, .10, rng.uniform(-.3, .3))
@@ -260,10 +270,11 @@ def local(gun, take, rng):
     s = gun.SHOT
     length = min(.24, max([.13, *(p.seconds + .11 for p in s.parts)]))
     x = np.zeros(frames(length))
-    x += .55 * sweep(len(x), s.stock * 1.7, s.stock * .8 * rng.uniform(.95, 1.05), .022)
-    x += .12 * lowpass(rng.standard_normal(len(x)), 900.) * np.exp(-np.arange(len(x)) / frames(.018))
+    knock = s.stock * (1. + .14 * (take - 1))
+    x += .55 * sweep(len(x), knock * 1.7, knock * .8, .022 * (1. - .2 * (take - 1)))
+    x += .28 * lowpass(rng.standard_normal(len(x)), 900.) * np.exp(-np.arange(len(x)) / frames(.018))
     for part in s.parts:
-        hit = strike(part, .11, rng.uniform(-.4, .4))
+        hit = tint(strike(part, .11, spread(take, rng, .5)), rng, 3.)
         n = frames(max(.001, part.seconds * rng.uniform(.95, 1.05)))
         hit = hit[:max(0, len(x) - n)]
         x[n:n + len(hit)] += part.gain * rng.uniform(.88, 1.12) * hit
@@ -294,11 +305,11 @@ def dry(gun, take, rng):
     s = gun.SHOT
     name = s.dry[take % len(s.dry)]
     from .recipe import Part
-    x = strike(Part(0., name, 1., s.dry_pitch), .14, rng.uniform(-.35, .35))
+    x = tint(strike(Part(0., name, 1., s.dry_pitch), .14, spread(take, rng, .5)), rng, 3.)
     return finish(x, .18)
 
 
-SOUNDS = {"ShotWorld": world, "ShotLocal": local, "ShotFar": far, "Dry": dry}
+SOUNDS = {"World": world, "Local": local, "Far": far, "Dry": dry}
 
 
 def seed(*key):

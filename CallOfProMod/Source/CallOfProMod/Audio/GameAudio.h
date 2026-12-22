@@ -54,7 +54,7 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail };
 	struct FLoop
 	{
 		EStream Layer;
@@ -69,7 +69,9 @@ private:
 	/** Start, keep or stop one loop. A loop that could not start tries again after a second. */
 	void UpdateLoop(FLoop& Loop, bool bActive, ProMod::FieldAudio::EProfile Profile);
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,
-		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f);
+		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f,
+		float Gain = 1.f, const void* Tail = nullptr);
+	void Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn);
 	void UpdateHandling();
 
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;

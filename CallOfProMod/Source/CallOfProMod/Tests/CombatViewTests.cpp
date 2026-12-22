@@ -267,9 +267,9 @@ public:
 				for (int32 I = 0; I < 2; ++I)
 				{
 					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
-					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(TEXT("Weapons.Kestrel.ShotWorld")), 1);
+					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(TEXT("Shots.Kestrel.World")), 1);
 					Test.TestEqual(TEXT("One audible public wood impact"), Started.FindRef(TEXT("Environment.Wood.Impact")), 1);
-					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(TEXT("Weapons.Kestrel.ShotLocal")), int32(I == 0));
+					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(TEXT("Shots.Kestrel.Local")), int32(I == 0));
 					Test.TestEqual(TEXT("No audible ProMod hit through wood"), Started.FindRef(TEXT("Match.Combat.Hit")), 0);
 					Test.TestEqual(TEXT("Only victim receives injury cue"), Started.FindRef(TEXT("Match.Combat.Damage")), I);
 				}
