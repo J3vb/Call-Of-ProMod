@@ -1,9 +1,5 @@
 """Merlin, a bolt-action rifle that loads one round at a time through the port on the right."""
 
-import bmesh
-import bpy
-from math import cos, sin, tau
-
 from clip import Clip, chain
 from hands import Tip
 
@@ -25,40 +21,6 @@ ELBOW = (-.35, -1, -.25)
 ROUND = ("round", Tip(8.8, -.3, 4.6), (.85, .3, -.42), (.1, .72, -.68))
 CLEAR = ("gun", (.5, -10, 7), (.88, .3, -.3), (.05, .78, -.62))
 TILT = (6, 2.5, 2.5), (-24, -2, 3)
-
-
-def extra(gun):
-    """The cartridge, until the model carries it: 7.62 x 51 mm on a bone of its own."""
-    bpy.context.view_layer.objects.active = gun
-    bpy.ops.object.mode_set(mode='EDIT')
-    bone = gun.data.edit_bones.new("round")
-    bone.head, bone.tail, bone.parent = (8.8, 0, 4.6), (10.8, 0, 4.6), gun.data.edit_bones["root"]
-    bpy.ops.object.mode_set(mode='OBJECT')
-    profile = ((-3.55, .3), (-3.55, .59), (-3.42, .59), (-3.35, .5), (-3.2, .59), (.35, .565), (.75, .43), (1.6, .43),
-               (1.6, .39), (2.4, .36), (3.1, .2), (3.5, .04))
-    bm = bmesh.new()
-    rings = [[bm.verts.new((8.8 + x, r * cos(tau * i / 20), 4.6 + r * sin(tau * i / 20))) for i in range(20)] for x, r in profile]
-    for a, b in zip(rings, rings[1:]):
-        for i in range(20):
-            face = bm.faces.new((a[i], a[(i + 1) % 20], b[(i + 1) % 20], b[i]))
-            face.smooth = True
-            face.material_index = 0 if rings.index(a) < 7 else 1
-    bm.faces.new(rings[0])
-    mesh = bpy.data.meshes.new("Round")
-    bm.to_mesh(mesh)
-    for name, color, rough in (("Brass", (.72, .47, .16, 1), .28), ("Copper", (.62, .27, .13, 1), .3)):
-        material = bpy.data.materials.new(name)
-        material.use_nodes = True
-        shader = material.node_tree.nodes["Principled BSDF"]
-        shader.inputs["Base Color"].default_value = color
-        shader.inputs["Metallic"].default_value = 1
-        shader.inputs["Roughness"].default_value = rough
-        mesh.materials.append(material)
-    obj = bpy.data.objects.new("Round", mesh)
-    bpy.context.collection.objects.link(obj)
-    obj.vertex_groups.new(name="round").add(range(len(mesh.vertices)), 1, 'REPLACE')
-    obj.parent = gun
-    obj.modifiers.new("Armature", 'ARMATURE').object = gun
 
 
 def recoil(t0=0):

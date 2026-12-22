@@ -88,9 +88,6 @@ def assemble(spec, args):
         else:
             for o in found:
                 o.parent = gun
-    extra = getattr(spec, "extra", None)
-    if extra:
-        extra(gun)
     return s, rigging.Rig(body, gun, spec)
 
 
