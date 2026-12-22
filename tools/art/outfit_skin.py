@@ -14,7 +14,7 @@ MAPS = ("BC", "N", "ORM")
 SIZE = 2048
 KIND, TINT = "SkinKind", "SkinTint"
 KINDS = ("cotton", "felt", "canvas", "webbing", "leather", "paint", "steel", "brass", "wood",
-         "rubber", "skin", "hair", "eye", "fur", "blanket", "strap", "camo", "check", "quilt", "net", "shirt")
+         "rubber", "skin", "hair", "eye", "fur", "blanket", "strap", "camo", "check", "quilt", "net", "shirt", "face", "hand", "nail")
 
 
 def tag(obj, kinds, tints):
@@ -269,6 +269,34 @@ def finish(n, kind, tint):
         color = n.blend('MIX', n.mul(root, n.math('MINIMUM', n.mul(beard, 1.6), .92)), color, _rgb(44, 33, 26))
         height = n.plus(n.plus(n.mul(pores, .045), n.mul(lines, .035)), n.mul(n.mul(root, beard), .03))
         rough = n.fit(blotch, .3, .7, .5, .68)
+    elif kind == "hand":
+        # Fine diamond lines, blotches and ground-in dirt.
+        lines = n.fit(n.cells(3.6), 0, .09)
+        pores = n.noise(8, 2, .7)
+        blotch = n.noise(.5, 4, .6, .5)
+        color = n.gain(tint, n.mul(n.fit(blotch, .25, .75, .84, 1.12), n.fit(pores, .2, .8, .93, 1.05)))
+        color = n.gain(color, n.fit(lines, 0, 1, .88, 1.01))
+        color = n.blend('MULTIPLY', n.mul(n.fit(n.noise(1.1, 3, .6), .5, .72), .4), color, _rgb(236, 176, 160))
+        color = n.blend('MIX', n.mul(n.fit(n.noise(.42, 5, .74, 1.4), .47, .66), .55), color, _rgb(66, 50, 36))
+        height, rough = n.plus(n.mul(lines, .008), n.mul(pores, .008)), n.fit(blotch, .3, .7, .52, .68)
+    elif kind == "nail":
+        color, rough = n.gain(tint, n.fit(cloud, .25, .75, .85, 1.08)), .36
+    elif kind == "face":
+        # Painted by visage.py and wrapped around the neck axis.
+        axis = n.add("SeparateXYZ")
+        n.link(n.position(), axis.inputs[0])
+        x, y, z = axis.outputs
+        place = n.add("CombineXYZ")
+        n.link(n.plus(n.mul(n.math('ARCTAN2', y, x), .15915494), .5), place.inputs[0])
+        n.link(n.mul(n.plus(z, -145), 1 / 32), place.inputs[1])
+        plate = {}
+        for key in "CH":
+            node = n.add("TexImage", image=bpy.data.images["Plate_" + key], extension='EXTEND')
+            n.link(place.outputs[0], node.inputs[0])
+            plate[key] = node.outputs[0]
+        relief = n.add("SeparateColor")
+        n.link(plate["H"], relief.inputs[0])
+        color, height, rough = plate["C"], relief.outputs[0], relief.outputs[1]
     elif kind == "hair":
         strands = n.noise(5, 3, .7, .3, (1, 1, .14))
         color = n.gain(tint, n.fit(strands, .25, .75, .5, 1.45))
@@ -303,7 +331,7 @@ def _material(kind, images):
         facing = n.add("SeparateXYZ")
         n.link(n.add("NewGeometry").outputs["Normal"], facing.inputs[0])
         color = n.gain(color, n.fit(facing.outputs[2], -1, 1, .84, 1.08))
-        color = n.gain(color, n.fit(cavity, .05, .85, .42 if kind != "skin" else .62, 1.02))
+        color = n.gain(color, n.fit(cavity, .05, .85, .42 if kind not in ("skin", "face", "hand", "nail") else .62, 1.02))
     bump = n.add("Bump")
     bump.inputs["Strength"].default_value = 1
     n.link(height, bump.inputs["Height"])
@@ -397,7 +425,7 @@ def unwrap(obj, detail):
 def _detail(mesh, arms):
     kinds = np.empty(len(mesh.vertices), dtype=np.int32)
     mesh.attributes[KIND].data.foreach_get("value", kinds)
-    boost = np.array([{"skin": 1.7, "eye": 2.2, "hair": 1.1}.get(k, 1) for k in KINDS])
+    boost = np.array([{"skin": 1.7, "face": 2.6, "hand": 2, "nail": 2, "eye": 2.2, "hair": 1.1}.get(k, 1) for k in KINDS])
     # The arms double as the first person view.
     return np.array([max(boost[kinds[p.vertices[0]]], 1.5 if p.vertices[0] in arms else 1) for p in mesh.polygons])
 
