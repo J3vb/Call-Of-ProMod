@@ -4,7 +4,9 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Editor.h"
+#include "Engine/SpotLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
@@ -115,6 +117,29 @@ namespace Crash
 		Closed(TEXT("Garden wall retained south of the breach"), {-4140,-210,165}, {-4500,-210,165});
 	}
 
+	void CheckSiteLight(FAutomationTestBase& Test, UWorld* World)
+	{
+		// Bounced light alone has left this room dark for one player and lit for another.
+		// Lamps have to reach a player's chest at site A and on both sides of the divider.
+		const FCollisionQueryParams Simple(NAME_None, false);
+		for (const FVector& Chest : { FVector(185,2500,118), FVector(427,2490,118), FVector(-90,2200,118),
+			FVector(-90,2915,118), FVector(447,2915,118) })
+		{
+			bool bLit = false;
+			for (TActorIterator<ASpotLight> It(World); It && !bLit; ++It)
+			{
+				const auto* Lamp = Cast<USpotLightComponent>(It->GetLightComponent());
+				if (!Lamp || !Lamp->IsVisible() || Lamp->Intensity < 1.f) continue;
+				const FVector From = Lamp->GetComponentLocation();
+				const FVector Ray = Chest - From;
+				bLit = Ray.Size() < .8 * Lamp->AttenuationRadius &&
+					(Ray.GetSafeNormal() | Lamp->GetForwardVector()) > FMath::Cos(FMath::DegreesToRadians(Lamp->InnerConeAngle)) &&
+					!World->LineTraceTestByChannel(From, Chest, ECC_Visibility, Simple);
+			}
+			Test.TestTrue(FString::Printf(TEXT("Lamp light at site A, %s"), *Chest.ToString()), bLit);
+		}
+	}
+
 	// Trace against the active PIE physics scene. Screenshot capture is opt-in.
 	class FPlayStreets final : public IAutomationLatentCommand
 	{
@@ -179,13 +204,16 @@ namespace Crash
 				{{-2630,-1480,514}, {-8,159,0}, 94.f, TEXT("UE_19_Kitchen.png")},
 				{{-3110,-911,514}, {-6,-20,0}, 94.f, TEXT("UE_20_Roof.png")},
 				{{-4001.83,1679.89,163}, {0,84.11,0}, 94.f, TEXT("UE_21_Kiosk.png")},
-				{{-1156,-911,127}, {-60,41,0}, 83.f, TEXT("UE_22_Asphalt.png")}
+				{{-1156,-911,127}, {-60,41,0}, 83.f, TEXT("UE_22_Asphalt.png")},
+				{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("UE_23_SiteA.png")},
+				{{427,2915,164}, {-4,-90,0}, 90.f, TEXT("UE_24_SiteAEntry.png")}
 			};
 			Next = Now + .45;
 			switch (Step++)
 			{
 			case 0:
 				CheckStreets(Test,World);
+				CheckSiteLight(Test,World);
 				Key(EKeys::Enter,true);
 				Key(EKeys::Enter,false);
 				Next = Now + (bScreens ? 3. : .20);

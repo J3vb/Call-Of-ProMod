@@ -71,6 +71,18 @@ Copy-Item ArtSource/Environments/Crash/unreal_detail.py -Destination $detail
 
 Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run with identical sources should report `saved=0`. Use a fresh base import when changing the sources. The pass rejects unexpected base graphs and mismatched texture hashes.
 
+## Lamps at bomb site A
+
+The room at site A has windows and doors but had no light of its own. It depended on Lumen's bounced light, which every running copy of the game builds up by itself. In packaged matches the host saw a lit room while a joined player saw a dark one for a whole round. Why Lumen failed there is not known. `unreal_lamps.py` places three ceiling lamps, so the room stays readable without any bounced light. Run it on the included level with the editor closed, or after the two passes above when rebuilding. Set `$editor` and `$project` as above.
+
+```powershell
+$lamps = Join-Path $env:TEMP ("Lamps_" + [guid]::NewGuid().ToString("N") + ".py")
+Copy-Item ArtSource/Environments/Crash/unreal_lamps.py -Destination $lamps
+& $editor $project "-ExecutePythonScript=$lamps" -EnablePlugins=PythonScriptPlugin -unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+```
+
+Check for `CRASH LAMPS READY 3 lamps`. Only `Lvl_Crash.umap` changes. A second run adds nothing. `CallOfProMod.Crash.Traversal` checks that a lamp reaches five places in the room, and `-CrashScreens` takes two pictures of it.
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
