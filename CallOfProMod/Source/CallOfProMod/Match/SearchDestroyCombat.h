@@ -24,7 +24,7 @@ struct FSearchDestroyGunPose
 	GENERATED_BODY()
 
 	UPROPERTY() int32 Slot = 0;
-	UPROPERTY() bool bHeritage = false;
+	UPROPERTY() uint8 Faction = 0; // A row of FieldFaction.
 	UPROPERTY() uint8 Class = 0; // Headgear only.
 	UPROPERTY() double ReadyAt = 0.;
 	UPROPERTY() double ActionStart = 0;
@@ -155,7 +155,7 @@ class USearchDestroyCombat : public UActorComponent
 public:
 	USearchDestroyCombat();
 	/** The number keys return to these two weapons where the rules hand out a class. */
-	void EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm = FieldWeapon::Harrier);
+	void EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidearm = FieldWeapon::Harrier);
 	bool HandleInput(FKey Key, EInputEvent Event);
 	void CancelInput();
 	void PlayElimination();

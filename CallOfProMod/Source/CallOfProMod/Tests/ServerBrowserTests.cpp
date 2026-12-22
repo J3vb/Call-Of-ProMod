@@ -197,6 +197,9 @@ namespace ServerBrowserTests
 				Test.TestFalse(TEXT("Training stays offline"), Browser->IsBusy());
 				Browser->Host(TEXT("Crash"), TEXT("DM?MaxPlayers=99"));
 				Test.TestFalse(TEXT("No URL options in mode"), Browser->IsBusy());
+				Browser->Host(TEXT("Crash"), TEXT("SD"), false, 99);
+				Test.TestTrue(TEXT("Unknown teams cannot be hosted"),
+					!Browser->IsBusy() && Browser->GetStatus().Contains(TEXT("Soldiers missing")));
 				Check(EPage::Home, 0);
 				Tap(EKeys::Down);
 				Tap(EKeys::Down);
