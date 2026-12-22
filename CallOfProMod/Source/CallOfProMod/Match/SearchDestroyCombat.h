@@ -220,7 +220,7 @@ private:
 	/** Alive in a live round with free hands. */
 	bool CanAct(const ACallOfProModCharacter& Character) const;
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
-	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	/** A sprint or a climb over an obstacle lowers the weapon. In ProMod a ladder needs both hands. */
 	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
@@ -263,6 +263,7 @@ private:
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
 	float UprightLean = 0.f;
+	double Crossed = 0.; // Distance over the edge of an obstacle.
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
@@ -273,6 +274,7 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	bool bOwnFall = false;
 	FFieldGait LastGait;
 	double FallDistance = 0.;
 	int32 ShownClass = INDEX_NONE;

@@ -12,7 +12,8 @@ namespace FieldHitbox
 
 		// Evaluated from the clips in tools/art/motion.py and body_motion.py. Walking, sprinting and
 		// climbing are averages over the cycle. Crouch, prone and both leans are the held end of the
-		// clip. Strafing stays close to Walk and crawling to Prone.
+		// clip. Strafing stays close to Walk and crawling to Prone. Haul is the start of both climbs
+		// over an obstacle, Ledge and Vault are the moment around the edge.
 		constexpr double Table[StanceCount][JointCount][3] = {
 			// Stand
 			{ {17,4,159}, {12,3,144}, {8,1,126}, {2,-2,89},
@@ -53,7 +54,19 @@ namespace FieldHitbox
 			// Climb
 			{ {12,0,159}, {12,0,143}, {9,0,126}, {3,0,88},
 				{15,-19,136}, {30,-41,125}, {42,-19,147}, {15,18,136}, {33,39,127}, {42,19,147},
-				{29,-38,75}, {36,-15,41}, {29,38,75}, {36,15,41}, {3,0,93}, {8,0,124} }
+				{29,-38,75}, {36,-15,41}, {29,38,75}, {36,15,41}, {3,0,93}, {8,0,124} },
+			// Haul
+			{ {1,1,158}, {-1,1,142}, {-3,1,124}, {-8,1,87},
+				{5,-17,131}, {16,-42,132}, {39,-21,121}, {-3,20,133}, {-10,37,110}, {11,18,103},
+				{8,-12,47}, {-8,-11,9}, {18,17,55}, {5,14,15}, {-8,1,92}, {-3,1,122} },
+			// Ledge
+			{ {58,5,114}, {50,5,100}, {35,5,90}, {7,4,65},
+				{45,-14,92}, {35,-26,66}, {44,-8,49}, {45,24,93}, {33,45,74}, {30,18,63},
+				{21,-18,27}, {-19,-13,17}, {44,21,62}, {29,15,23}, {10,4,69}, {34,5,89} },
+			// Vault
+			{ {40,-27,87}, {30,-23,75}, {18,-12,68}, {1,14,48},
+				{13,-33,65}, {17,-37,34}, {34,-21,11}, {37,-4,72}, {34,26,65}, {20,8,46},
+				{25,20,67}, {6,32,32}, {37,37,73}, {27,53,36}, {1,10,51}, {16,-11,67} }
 		};
 
 		struct FShape
@@ -87,8 +100,11 @@ namespace FieldHitbox
 			const bool bWasLow = From == EStance::Crouch || From == EStance::CrouchWalk;
 			if (To == EStance::Prone) return bWasLow ? .34 : .5;
 			if (From == EStance::Prone) return .34;
+			if (To != EStance::Haul && (From == EStance::Ledge || From == EStance::Vault)) return .22;
 			switch (To)
 			{
+			case EStance::Ledge:
+			case EStance::Vault: return From == EStance::Haul ? .3 : .15;
 			case EStance::Crouch: return bWasLow ? .13 : .27;
 			case EStance::CrouchWalk: return bWasLow ? .13 : .2;
 			case EStance::LeanLeft:
@@ -137,6 +153,15 @@ namespace FieldHitbox
 		return Feet + FRotator(0., Yaw, 0.).RotateVector(Joints[Joint]);
 	}
 
+	EStance Obstacle(double Left, double Across, bool bOver)
+	{
+		// The fades start early, so the middle of each one meets the visible body.
+		constexpr double Low = 85.;
+		constexpr double Rising = 12.;
+		if (Left > Low) return EStance::Haul;
+		return Across > Rising ? EStance::Walk : bOver ? EStance::Vault : EStance::Ledge;
+	}
+
 	FPose Rest(EStance Stance)
 	{
 		FPose Pose;
@@ -146,7 +171,7 @@ namespace FieldHitbox
 			Pose.Joints[I] = FVector(Point[0], Point[1], Point[2]);
 		}
 		Pose.Stride = Stance == EStance::Walk || Stance == EStance::WalkBack || Stance == EStance::Sprint ||
-			Stance == EStance::CrouchWalk || Stance == EStance::Climb ? 3. : 0.;
+			Stance == EStance::CrouchWalk || Stance >= EStance::Climb ? 3. : 0.;
 		return Pose;
 	}
 

@@ -51,7 +51,7 @@ def tracks(rest):
 def check_motion(rest):
     for name, frames, poses in tracks(rest):
         key = next((k for k in SHAPES if name.startswith(k)), None)
-        if not name.startswith("Fall"):
+        if name in body.LOOPS:
             for bone in poses[0]:
                 gap = max(abs(a - b) for x, y in zip(poses[0][bone], poses[-1][bone]) for a, b in zip(x, y))
                 expect(gap < .01, f"{name} loop seam at {bone}: {gap:.3f}")
@@ -100,6 +100,31 @@ def soft_points(obj):
     return SOFT[key]
 
 
+def check_obstacle(name, clip, frames, poses, rig, rest, modules):
+    """Boots, knees and gear stay out of the wall, and the left hand stays in place on its edge."""
+    worst, held = (0, 0, ""), []
+    for i in range(frames + 1):
+        left, across = body.obstacle_at(clip, i / frames)
+        apply(rig, rest, poses[i])
+        graph = bpy.context.evaluated_depsgraph_get()
+        for obj in modules:
+            data = obj.evaluated_get(graph).data
+            points = np.empty(3 * len(data.vertices), dtype=np.float32)
+            data.vertices.foreach_get("co", points)
+            inside = np.minimum(points[0::3] - (body.WALL - across), left - points[2::3])
+            if inside.max() > worst[0]:
+                at = int(inside.argmax())
+                near = obj.data.vertices[at].groups if len(obj.data.vertices) == len(data.vertices) else ()
+                worst = float(inside.max()), i, "+".join(obj.vertex_groups[g.group].name for g in near)
+        hand = poses[i]["hand_l"] @ rest["hand_l"].translation
+        if body.EDGE - left + across <= body.OBSTACLES[clip]["hand"][0]:
+            held.append(hand + Vector((across, 0, -left)))
+    slide = max((a - held[0]).length for a in held)
+    print(f"{name} {clip:9s} {worst[0]:.2f} cm into the wall ({worst[2]}, frame {worst[1]}), hand moves {slide:.2f} cm", flush=True)
+    expect(worst[0] < 1.5, f"{name} {clip} {worst[2]} {worst[0]:.2f} cm into the wall at {worst[1]}")
+    expect(slide < .5, f"{name} {clip} hand moves {slide:.2f} cm on the edge")
+
+
 def check_surface(name):
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE / f"{name}.blend"), load_ui=False, use_scripts=False)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -111,6 +136,9 @@ def check_surface(name):
     modules = [o for o in bpy.data.objects if o.type == 'MESH']
     for clip, frames, poses in tracks(rest):
         if clip == "Climb":
+            continue
+        if clip in body.LEDGES:
+            check_obstacle(name, clip, frames, poses, rig, rest, modules)
             continue
         low = {}
         for i in range(0, frames + 1, 1 if clip.startswith("Crawl") else 2):

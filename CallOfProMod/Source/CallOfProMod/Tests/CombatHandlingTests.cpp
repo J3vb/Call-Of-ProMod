@@ -255,7 +255,8 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 		return Trace(Body, Eye, (Point - Eye).GetSafeNormal(), 30000., Out);
 	};
 	constexpr EStance Stances[] = { EStance::Stand, EStance::Walk, EStance::WalkBack, EStance::Sprint,
-		EStance::Crouch, EStance::CrouchWalk, EStance::Prone, EStance::LeanLeft, EStance::LeanRight, EStance::Climb };
+		EStance::Crouch, EStance::CrouchWalk, EStance::Prone, EStance::LeanLeft, EStance::LeanRight, EStance::Climb,
+		EStance::Haul, EStance::Ledge, EStance::Vault };
 	static_assert(UE_ARRAY_COUNT(Stances) == StanceCount);
 	for (const EStance Stance : Stances)
 	{
@@ -309,6 +310,29 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rising takes as long as the visible body"), Motion.Get().Joints[Head].Z < Upright.Joints[Head].Z - 20.);
 	Motion.Advance(EStance::Stand, .11);
 	TestTrue(TEXT("Risen"), Motion.Get().Joints[Head].Equals(Upright.Joints[Head], 1.e-6));
+
+	for (const bool bOver : { false, true })
+	{
+		// At the speed of a real climb, from 145 cm below the edge.
+		FMotion Climb;
+		Climb.Advance(EStance::Stand, 1.);
+		double Left = 145., Across = 0.;
+		auto Move = [&](double Seconds)
+		{
+			for (double Time = 0.; Time < Seconds; Time += 1. / 120.)
+			{
+				if (Left > 0.) Left -= 2.;
+				else Across += 340. / 120.;
+				Climb.Advance(Obstacle(Left, Across, bOver), 1. / 120.);
+			}
+			return Climb.Get().Joints[Head].Z;
+		};
+		TestTrue(TEXT("Hands reach up first"), Move(.2) > 145.);
+		const double Folded = Move(.4);
+		TestTrue(TEXT("The body folds over the edge"), bOver ? Folded < 95. : Folded > 105. && Folded < 125.);
+		TestTrue(TEXT("The body rises again behind it"), Move(bOver ? .28 : .22) > 135.);
+	}
+	TestTrue(TEXT("A low edge skips the pull"), Obstacle(70., 0., false) == EStance::Ledge && Obstacle(70., 0., true) == EStance::Vault);
 
 	// Eight centimetres per frame at 60 fps.
 	FHistory History;
