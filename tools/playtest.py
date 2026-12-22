@@ -38,9 +38,10 @@ THROW, PROMOD_THROW = (-55, 650), (-65, 850)
 STALL, LONG_STALL = 1, 2
 WRONG, CAREFUL = "fout", "let op"
 BASICS = ("Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag")
+DEFUSE = {site: f"Bom op {site.upper()} plaatsen en onschadelijk maken" for site in "ab"}
+SHOOTING = "Iemand neerschieten"
 STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Klaar melden", "Alle wapens",
-         *BASICS, "Bom plaatsen en onschadelijk maken",
-         "Bom laten ontploffen", "Iemand neerschieten", "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
+         *BASICS, DEFUSE["a"], "Bom laten ontploffen", DEFUSE["b"], SHOOTING, "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
          "Time-out", "Van kant wisselen", "Match uitspelen", "Volgende match laden", "Netjes afsluiten")
 PROMOD_ONLY = {"Class kiezen", "Klaar melden", "Time-out"}
 
@@ -87,7 +88,8 @@ class Player:
 
     @property
     def alive(self):
-        return self.me.get("alive", False)
+        # A body lies on the field for a moment after a death.
+        return self.me.get("alive", False) and self.me.get("health", 1) > 0
 
     @property
     def playing(self):
@@ -157,8 +159,12 @@ class PlayTest:
             state = player.game.poll()
             if state:
                 # Loading a map takes a while too, but then the player was not in a match yet.
-                if player.match and now - player.heard > LONG_STALL:
-                    self.stalls.append((now - player.heard, player.name, self.round))
+                gap = now - player.heard
+                if player.match and gap > LONG_STALL:
+                    loading = any(state.get(key) != player.state.get(key) for key in ("net", "map"))
+                    self.say(f"{player.name} stond {gap:.0f} seconden stil" + (" bij het wisselen van server of map." if loading else "."))
+                    if not loading:
+                        self.stalls.append((gap, player.name, self.round))
                 player.state, player.heard = state, now
             code = player.game.exit_code()
             if code is not None and not self.stopping:
@@ -379,7 +385,9 @@ class PlayTest:
         yield from self.pause(.5)
 
     def living(self, team):
-        return [player for player in self.players if player.team == team and player.playing]
+        """The host knows of a death first, so it has to agree."""
+        return [player for player in self.players if player.team == team and player.playing
+                and self.host.sees(player.slot).get("alive")]
 
     def pair(self, shooter_team):
         """One living player of each team, with a joined player as the first choice for the active part."""
@@ -627,7 +635,7 @@ class PlayTest:
 
     def defuse_round(self, site="a"):
         attackers = self.host.match["attackers"]
-        name = "Bom plaatsen en onschadelijk maken"
+        name = DEFUSE[site]
         planter = yield from self.plant(site)
         defenders = self.living(BLUE + ORANGE - attackers)
         if not planter or not defenders:
@@ -665,11 +673,17 @@ class PlayTest:
         yield from self.place(shooter, *RANGE, 180)
         yield from self.place(victim, RANGE[0] - 360, *RANGE[1:], 0)
         shooter.look(-7, 180)
-        kills, slot = shooter.me.get("kills", 0), victim.slot
+        slot = victim.slot
         shooter.key("RightMouseButton", 12)
         yield from self.pause(1)
         self.picture(f"{shooter.name} richt op {victim.name}.", shooter)
         dead = lambda: not self.host.sees(slot).get("alive")
+        if dead() or not shooter.playing:
+            shooter.key("RightMouseButton", 0)
+            self.say("Neerschieten overgeslagen: een van de twee was al dood voor het eerste schot.")
+            yield from self.clear(winner)
+            return
+        kills = self.host.sees(shooter.slot).get("kills", 0)
         for _ in range(16):
             if dead():
                 break
@@ -686,7 +700,7 @@ class PlayTest:
                     good = False
                     self.problem(f"ziet de kill van {shooter.name} niet op het scorebord.", who)
             self.say(f"{shooter.name} schiet {victim.name} neer.")
-        self.step("Iemand neerschieten", good)
+        self.step(SHOOTING, good)
         yield from self.clear(winner)
 
     def comes_back(self, player, name):
@@ -780,6 +794,10 @@ class PlayTest:
             if self.round > 6:
                 # A round can end early. Try again what was not reached.
                 quiet = [scene for scene, name in zip(basics, BASICS) if name not in self.steps]
+                if self.round > self.half and DEFUSE["b"] not in self.steps:
+                    ending = lambda: self.defuse_round("b")
+                elif SHOOTING not in self.steps:
+                    ending = self.shooting_round
             for scene in quiet:
                 if self.host.match["phase"] == LIVE:
                     yield from scene()
