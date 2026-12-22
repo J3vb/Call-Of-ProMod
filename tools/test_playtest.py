@@ -19,7 +19,7 @@ STRATEGY = 5
 MODELS = [0, 1, 2, 3, 5]
 NAMES = ["GUN A", "GUN B", "PISTOL C", "GUN D", "GUN E", "GUN F"]
 KINDS = [[0, 1], [3], [4], [5]]
-SITES = {"a": [185, 2500, 8], "b": [-4775, -1110, 0]}
+SITES = {"a": [185, 2500, 8], "b": [-4690, -1040, 0]}
 
 
 class Body:

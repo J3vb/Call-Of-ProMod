@@ -117,7 +117,7 @@ void ASearchDestroyGameMode::BuildLayout()
 			Starts[I] = FTransform(FRotator(0, I < PlayersPerTeam ? 180 : 0, 0), Positions[I]);
 		}
 		State()->SiteA = FVector(185,2500,8);     // Ground floor inside the north house.
-		State()->SiteB = FVector(-4775,-1110,0); // Eastern courtyard, clear of the palms.
+		State()->SiteB = FVector(-4690,-1040,0); // Eastern courtyard, clear of the palms and litter.
 		bLayoutReady = true;
 		return;
 	}
