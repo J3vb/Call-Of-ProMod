@@ -78,7 +78,8 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	auto* Pawn = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Combat = Pawn->FindComponentByClass<USearchDestroyCombat>();
 	Pawn->GetClassicMovement()->EndSprint();
-	if (Pawn->GetClassicMovement()->IsSprinting() || (Combat && (Combat->IsReloading() || Combat->IsStriking()))) return;
+	const auto& Move = *Pawn->GetClassicMovement();
+	if (Move.IsSprinting() || Move.IsMantling() || (Combat && (Combat->IsReloading() || Combat->IsStriking()))) return;
 	if (!World->GetGameState<ASearchDestroyGameState>())
 	{
 		const auto* Range = Pawn->GetController()->FindComponentByClass<UPracticeEquipment>();
