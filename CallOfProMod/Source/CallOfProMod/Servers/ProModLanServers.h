@@ -23,7 +23,14 @@ public:
 	void Join(int32 Index);
 	void Connect(const FString& Address);
 	void Leave();
+	// Server only. Travel to a random other map for the same mode, or return false without one.
+	bool OpenNextMap();
+	// Keep the real reason when the connection closes right after a removal.
+	void NoteRemoval();
 
+	// Host-order IPv4 addresses, the system's own choice first. Zero without a LAN address.
+	static uint32 PickLanAddress(TConstArrayView<uint32> Addresses);
+	static uint32 FindLanAddress();
 	static bool IsValidAddress(const FString& Address);
 	bool IsBusy() const;
 	FString GetStatus() const;

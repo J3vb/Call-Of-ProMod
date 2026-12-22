@@ -37,6 +37,7 @@ public:
 	virtual void PreInitializeComponents() override;
 	virtual void PawnLeavingGame() override;
 	virtual void PlayerTick(float DeltaSeconds) override;
+	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
 
 private:
 	UFUNCTION(Server, Reliable)
