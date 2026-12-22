@@ -147,7 +147,8 @@ a known-good state file or start a fresh library. A new library has no local rel
    Validate actual Shipping output against it before approving a release.
 5. From a clean checkout, build, clean and pack the game with the command below. It makes a
    Shipping build and leaves out debug files, installers and the crash reporter. It also replaces
-   local folders inside the executable and adds the version and notices. Add `--packaged <Windows
+   local folders inside the executable, adds the version and notices, and stops if a Windows user
+   folder is left in any file. Add `--packaged <Windows
    folder>` to reuse an existing Shipping package of the same commit. The folder after `--out` must be new.
 
 ```powershell
