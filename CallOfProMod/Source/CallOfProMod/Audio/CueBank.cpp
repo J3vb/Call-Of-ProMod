@@ -132,6 +132,12 @@ bool FCueBank::Load()
 		}
 		Catalog = Data;
 		Shared = Catalog;
+#if !WITH_EDITOR
+		// Keep the immutable PCM across map changes instead of reading every bank file again.
+		// The editor still releases it so rebuilt banks load in the next session.
+		static TSharedPtr<const FCatalog> Resident;
+		Resident = Catalog;
+#endif
 	}
 	for (const auto& Pair : *Catalog)
 	{

@@ -6,6 +6,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Audio/GameAudio.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Engine/SkeletalMesh.h"
@@ -20,6 +21,7 @@
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
 #include "FileHelpers.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerStart.h"
@@ -108,6 +110,9 @@ namespace FieldPracticeTests
 				Test.TestTrue(TEXT("Entered offline practice"), World->GetNetMode() == NM_Standalone && Kit->IsFieldRange() &&
 					HUD->GetPage() == ProMod::EFrontPage::Play && !PC->IsMoveInputIgnored());
 				Test.TestEqual(TEXT("Play equips Kestrel by default"), Kit->GetEquippedIndex(), 0);
+				const auto* Mannequin = Cast<ACharacter>(Pawn);
+				Test.TestTrue(TEXT("Hidden mannequin stops animating"), Mannequin && !Mannequin->GetMesh()->IsVisible() &&
+					!Mannequin->GetMesh()->IsComponentTickEnabled());
 				TSet<FName> Bodies;
 				int32 TargetCount = 0, VisibleTargets = 0, Allies = 0;
 				double BestAlignment = -2.;

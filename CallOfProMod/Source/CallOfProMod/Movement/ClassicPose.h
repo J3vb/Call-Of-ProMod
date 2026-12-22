@@ -13,6 +13,9 @@ class CALLOFPROMOD_API UClassicPoseMesh : public USkeletalMeshComponent
 public:
 	virtual void FinalizeBoneTransform() override;
 
+protected:
+	virtual void OnVisibilityChanged() override;
+
 private:
 	void ApplyClassicPose(const class UClassicMovementComponent& Movement, float DeltaTime);
 
