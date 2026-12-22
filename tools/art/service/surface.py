@@ -29,6 +29,7 @@ FINISH = {
     "birch": dict(base=(.30, .125, .040), rough=.42, metal=0, edge=(.44, .24, .11), wear=.5, bump="wood", depth=.22),
     "brass": dict(base=(.60, .38, .12), rough=.30, metal=1, edge=(.8, .6, .3), wear=.3, bump="brush", depth=.02),
     "copper": dict(base=(.52, .20, .09), rough=.32, metal=1, edge=(.75, .42, .26), wear=.25, bump="brush", depth=.02),
+    "shell": dict(base=(.30, .018, .014), rough=.42, metal=0, edge=(.42, .06, .04), wear=.2, bump=None, depth=0),
     "white": dict(base=(.75, .75, .70), rough=.5, metal=0, edge=(.8, .8, .75), wear=0, bump=None, depth=0),
     "glass": dict(base=(.030, .085, .105), rough=.07, metal=.6, edge=(.02, .03, .05), wear=0, bump=None, depth=0),
     "void": dict(base=(.004, .004, .004), rough=.85, metal=0, edge=(.004, .004, .004), wear=0, bump=None, depth=0),

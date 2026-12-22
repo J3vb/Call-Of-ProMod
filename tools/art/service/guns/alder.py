@@ -47,14 +47,8 @@ def lean(obj):
     return obj
 
 
-def cartridge(g, place, bone):
-    """7.92 mm rifle cartridge, base at the given place, bullet forward."""
-    case = g.lathe([(0, .5), (.03, .56), (.06, .597), (.13, .597), (.16, .52), (.24, .52), (.34, .592), (4.55, .545), (5.02, .456), (5.7, .45), (5.71, .41)], place, 24)
-    g.cut(case, g.lathe([(-.1, .255), (.02, .255)], place, 16))
-    g.add(case, "brass", bone, bevel=0)
-    g.add(g.lathe([(.0, .24), (.018, .24), (.03, .2)], place, 16), "satin", bone, bevel=0)
-    nose = [(5.6, .41), (5.75, .41), (6.1, .405), (6.6, .36), (7.1, .28), (7.6, .175), (7.95, .075), (8.05, .0)]
-    g.add(g.lathe(nose, place, 20), "copper", bone, bevel=0)
+CASE = [(0, .5), (.03, .56), (.06, .597), (.13, .597), (.16, .52), (.24, .52), (.34, .592), (4.55, .545), (5.02, .456), (5.7, .45), (5.71, .41)]
+NOSE = [(5.6, .41), (5.75, .41), (6.1, .405), (6.6, .36), (7.1, .28), (7.6, .175), (7.95, .075), (8.05, .0)]
 
 
 def reload_parts(g):
@@ -62,7 +56,7 @@ def reload_parts(g):
     pitch = 1.2
     for i in range(5):
         x, y, z = SEAT["rounds"]
-        cartridge(g, (x, y, z + i * pitch), "rounds")
+        g.cartridge(CASE, NOSE, (x, y, z + i * pitch), "rounds")
     x, y, z = SEAT["clip"]
     low, high = z - .56, z + 4 * pitch + .56
     # Folded steel: back plate and two lips that hook over the rims.
@@ -71,7 +65,7 @@ def reload_parts(g):
         fold = g.extrude([(x + p[0], y + s * p[1], *p[2:]) for p in half], low, high, "z")
         g.cut(fold, *[g.box((x - .1, y, z + (i + .5) * pitch), (.5, .5, .42)) for i in range(4)])
         g.add(fold, "gunmetal", "clip", bevel=.02)
-    cartridge(g, SEAT["round"], "round")
+    g.cartridge(CASE, NOSE, SEAT["round"], "round")
 
 
 def build(g):

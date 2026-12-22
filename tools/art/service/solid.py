@@ -360,6 +360,14 @@ class Gun:
         obj.data.transform(Matrix.Translation((x, side * y, z)) @ Matrix.Rotation(side * pi / 2, 4, 'Z'))
         return self.add(obj, finish, bone, bevel=0)
 
+    def cartridge(self, case, nose, place, bone):
+        """Brass case and copper bullet from two lathe outlines, base at the given place, bullet forward."""
+        shell = self.lathe(case, place, 24)
+        self.cut(shell, self.lathe([(-.1, .255), (.02, .255)], place, 16))
+        self.add(shell, "brass", bone, bevel=0)
+        self.add(self.lathe([(.0, .24), (.018, .24), (.03, .2)], place, 16), "satin", bone, bevel=0)
+        self.add(self.lathe(nose, place, 20), "copper", bone, bevel=0)
+
     def assemble(self):
         """Join the parts into one triangulated mesh. Returns the object and the finish list."""
         finishes = []

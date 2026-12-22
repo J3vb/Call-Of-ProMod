@@ -21,12 +21,14 @@ Kestrel, Shrike, Osprey, Harrier and Merlin follow a modern service look. Alder 
 | --- | ---: | ---: | ---: |
 | SKM_Kestrel | 47,830 | 21,524 | 7,174 |
 | SKM_Shrike | 32,114 | 14,450 | 4,816 |
-| SKM_Osprey | 28,052 | 12,622 | 4,208 |
+| SKM_Osprey | 30,044 | 13,520 | 4,506 |
 | SKM_Harrier | 21,372 | 9,616 | 3,206 |
-| SKM_Merlin | 18,490 | 8,320 | 2,774 |
+| SKM_Merlin | 20,852 | 9,382 | 3,128 |
 | SM_MerlinScope | 20,730 | 10,528 | 3,508 |
-| SKM_Alder | 23,594 | 10,616 | 3,538 |
+| SKM_Alder | 33,340 | 15,002 | 5,000 |
 | SKM_Sparrow | 32,625 | 14,681 | 4,893 |
+
+Alder, Merlin and Osprey have loose reload parts: a clip and cartridges, one cartridge, and one shell with a loading gate. They are parked inside the weapon until an animation moves their bones. The Unreal packages hold these meshes too.
 
 The scope FBX has 23,396 near triangles. Unreal drops 2,666 of them on import, because they have almost no area.
 
