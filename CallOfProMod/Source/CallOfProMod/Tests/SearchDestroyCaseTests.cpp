@@ -11,6 +11,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -31,6 +32,12 @@
 namespace SearchDestroyCase
 {
 using namespace ProMod;
+
+// Other teams than the default prove that the choice of the host reaches every client.
+int32 TestPairing()
+{
+	return FieldFaction::Next(0, -1);
+}
 
 // Multiplayer version of Tests/PlayViewportCapture.h. The default PIE viewport can
 // belong to a different player. Only arm the screenshot on the requested draw.
@@ -117,12 +124,19 @@ class FSession final : public IAutomationLatentCommand
 		return false;
 	}
 
+	static FName Uniform(bool bBlue, const TCHAR* Module)
+	{
+		return FName(*FString::Printf(TEXT("SKM_%s_%s"), FieldFaction::Spec(FieldFaction::Side(TestPairing(), bBlue)).Outfit, Module));
+	}
+
 	bool CheckUniforms(APlayerController* const* Local)
 	{
 		if (!FApp::CanEverRender()) return true;
 		// Every viewer sees the same faction on the same player. Slot 2 may still wait without a pawn.
 		for (const uint32 Viewer : {1u, 2u, 6u})
 		{
+			const auto* Rules = Local[Viewer]->GetWorld()->GetGameState<ASearchDestroyGameState>();
+			if (!Rules || Rules->Pairing != TestPairing()) return false;
 			int32 Checked = 0;
 			for (TActorIterator<APawn> It(Local[Viewer]->GetWorld()); It; ++It)
 			{
@@ -130,8 +144,8 @@ class FSession final : public IAutomationLatentCommand
 				if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
 				const bool bOwner = PS->Slot == Viewer;
 				const bool bOrange = PS->Slot == 6;
-				const FName ExpectedBody = bOrange ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
-				const FName ExpectedArms = bOrange ? TEXT("SKM_FieldHeritage_Arms") : TEXT("SKM_FieldModern_Arms");
+				const FName ExpectedBody = Uniform(!bOrange, TEXT("Body"));
+				const FName ExpectedArms = Uniform(!bOrange, TEXT("Arms"));
 				TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
 				// The undrawn take that only feeds the hands of the world body.
 				Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
@@ -497,8 +511,8 @@ public:
 			if (FApp::CanEverRender())
 			{
 				const auto* Body = Fallen.IsValid() ? Fallen->FindComponentByClass<UFieldPoseDriver>() : nullptr;
-				Test.TestTrue(TEXT("Local fall retains the Modern uniform after unpossession"),
-					Body && GetFNameSafe(Body->GetSkeletalMeshAsset()) == TEXT("SKM_FieldModern_Body"));
+				Test.TestTrue(TEXT("Local fall retains the team uniform after unpossession"),
+					Body && GetFNameSafe(Body->GetSkeletalMeshAsset()) == Uniform(true, TEXT("Body")));
 				Test.TestTrue(TEXT("Airborne body settles on the ground"), Body && Body->GetAttachParent() &&
 					FMath::Abs(Body->GetAttachParent()->GetComponentLocation().Z - GS->SiteA.Z) < 10.);
 			}
@@ -560,7 +574,8 @@ bool FSearchDestroyCaseTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->NewWindowWidth = FApp::CanEverRender() ? 1280 : 640;
 	P.EditorPlaySettings->NewWindowHeight = FApp::CanEverRender() ? 720 : 360;
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
-	P.AdditionalUrlOptions = TEXT("?Practice=1?ProModMode=SD?ProModRules=0");
+	P.AdditionalUrlOptions = FString::Printf(TEXT("?Practice=1?ProModMode=SD?ProModRules=0?ProModTeams=%d"),
+		SearchDestroyCase::TestPairing());
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(SearchDestroyCase::FSession(*this));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

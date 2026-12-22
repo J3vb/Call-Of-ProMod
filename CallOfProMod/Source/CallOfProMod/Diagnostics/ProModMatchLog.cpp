@@ -6,6 +6,7 @@
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFaction.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
@@ -294,9 +295,10 @@ void UProModMatchLog::Compare(const ASearchDestroyGameState& State, const FMatch
 		LastTimeoutTeam = 0;
 		bLastPaused = false;
 		Own = {};
-		Record(TEXT("match"), FString::Printf(TEXT("%s, %s, ProMod %s%s"),
+		Record(TEXT("match"), FString::Printf(TEXT("%s, %s, ProMod %s%s, %s"),
 			*UGameplayStatics::GetCurrentLevelName(&State, true), MatchText::ModeName(State.Mode),
-			State.bProMod ? TEXT("ON") : TEXT("OFF"), State.bPractice ? TEXT(", practice") : TEXT("")));
+			State.bProMod ? TEXT("ON") : TEXT("OFF"), State.bPractice ? TEXT(", practice") : TEXT(""),
+			*FieldFaction::Label(State.Pairing)));
 	}
 	const FMatchSnapshot Before = Last;
 	Last = View;

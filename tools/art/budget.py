@@ -6,10 +6,9 @@ import sys
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from factions import OUTFITS
+from factions import HEADS, OUTFITS, skinned
 
 ART = Path(__file__).resolve().parents[2] / "ArtSource"
-MAPS = {ART / "Materials" / f"T_Field_{key}.png" for key in ("BC", "N", "ORM")}
 MODULES = ("Body", "Helmet", "Vest", "Gear", "Arms")
 WEAPONS = {"Alder": 17_000, "Kestrel": 23_000}
 
@@ -19,8 +18,13 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def measure(name, textures):
+def maps(stem):
+    return {ART / "Materials" / f"{stem}_{key}.png" for key in ("BC", "N", "ORM")}
+
+
+def measure(name, textures, modules=MODULES):
     gun = name in WEAPONS
+    stem = f"T_{name}" if modules != MODULES or not gun and skinned(name) else "T_Field"
     folder = ART / ("Weapons" if gun else "Characters")
     bpy.ops.wm.open_mainfile(filepath=str(folder / f"{name}.blend"), load_ui=False, use_scripts=False)
     objects = bpy.context.scene.objects
@@ -37,18 +41,18 @@ def measure(name, textures):
         material = obj.material_slots[0].material
         images = [node.image for node in material.node_tree.nodes if node.type == 'TEX_IMAGE']
         paths = {Path(bpy.path.abspath(image.filepath)).resolve() for image in images}
-        require(len(images) == 3 and paths == MAPS, f"{obj.name} must share the Field atlas")
+        require(len(images) == 3 and paths == maps(stem), f"{obj.name} must use the {stem} maps")
         for image in images:
             width, height = image.size
-            require(width == height and width in (2048, 4096), f"Invalid atlas size for {image.name}")
-            textures[image.name] = width
+            require(width == height and width in ((2048, 4096) if modules == MODULES else (1024,)), f"Invalid atlas size for {image.name}")
+            textures.setdefault(stem, {})[Path(image.filepath).stem] = width
         mesh = obj.data
         mesh.calc_loop_triangles()
         parts[part] = len(mesh.loop_triangles)
         peak = max(len(vertex.groups) for vertex in mesh.vertices)
         require(0 < peak <= (1 if gun else 4), f"{obj.name} has {peak} influences per vertex")
         print(f"{obj.name}: {parts[part]:,} triangles, {joints} rig bones, {peak} max influences, 1 slot")
-    require(parts.keys() == ({name} if gun else set(MODULES)), f"{name} module list changed")
+    require(parts.keys() == ({name} if gun else set(modules)), f"{name} module list changed")
     if gun:
         require(parts[name] <= WEAPONS[name], f"{name} exceeds {WEAPONS[name]} triangles")
     return parts
@@ -59,9 +63,9 @@ def mip_bytes(size):
     return sum(16 * ((2**level + 3) // 4)**2 for level in range(size.bit_length()))
 
 
-def distance_meshes(name):
+def distance_meshes(name, modules):
     parts = {}
-    for part in MODULES:
+    for part in modules:
         stem = f"SKM_{name}_{part}_LOD1"
         path = ART / "Characters" / "LOD1" / f"{stem}.fbx"
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -73,6 +77,15 @@ def distance_meshes(name):
         parts[part] = len(obj.data.loop_triangles)
     print(f"{name} LOD1 triangles: {parts}")
     return parts
+
+
+def heads(name):
+    return [f"Helmet{head}" for head in HEADS.get(name, ())]
+
+
+def heaviest(name, parts):
+    """The game shows one headgear module at a time. Budget the largest."""
+    return {**{part: parts[part] for part in MODULES}, "Helmet": max(parts[part] for part in ("Helmet", *heads(name)))}
 
 
 def loadouts(sources, tier, arm_cap, body_cap, total_cap):
@@ -96,17 +109,27 @@ def loadouts(sources, tier, arm_cap, body_cap, total_cap):
 def main():
     textures = {}
     sources = {name: measure(name, textures) for name in (*OUTFITS, *WEAPONS)}
-    require(len(textures) == 3 and len(set(textures.values())) == 1, "Inconsistent atlas sharing")
-    mib = sum(map(mip_bytes, textures.values())) / 2**20
-    require(mib <= 65, f"Shared texture budget exceeded at {mib:.2f} MiB")
-    print(f"Shared mip estimate: {mib:.2f} MiB")
-
-    fp, tp = loadouts(sources, 0, 20_000, 50_000, 73_000)
-    reduced = {name: distance_meshes(name) for name in OUTFITS}
     for name in OUTFITS:
-        for part in MODULES:
+        for head in HEADS.get(name, ()):
+            sources[name] |= measure(f"{name}_{head}", textures, (f"Helmet{head}",))
+    # A match loads the shared atlas plus the own maps of at most two teams.
+    total = {}
+    for stem, sizes in textures.items():
+        require(len(sizes) == 3 and len(set(sizes.values())) == 1, f"Inconsistent map set {stem}")
+        total[stem] = sum(map(mip_bytes, sizes.values())) / 2**20
+        limit = 65 if stem == "T_Field" else 17 if stem[2:] in OUTFITS else 4.5
+        require(total[stem] <= limit, f"{stem} texture budget exceeded at {total[stem]:.2f} MiB")
+        print(f"{stem} mip estimate: {total[stem]:.2f} MiB")
+    own = sorted((sum(total.get(stem, 0) for stem in (f"T_{name}", *(f"T_{name}_{head}" for head in HEADS.get(name, ()))))
+                  for name in OUTFITS), reverse=True)
+    print(f"Peak texture estimate per match: {total['T_Field'] + sum(own[:2]):.2f} MiB")
+
+    fp, tp = loadouts(sources | {name: heaviest(name, sources[name]) for name in OUTFITS}, 0, 20_000, 53_000, 73_000)
+    reduced = {name: distance_meshes(name, (*MODULES, *heads(name))) for name in OUTFITS}
+    for name in OUTFITS:
+        for part in reduced[name]:
             require(reduced[name][part] <= sources[name][part], f"LOD1 growth on {name} {part}")
-    _, mid = loadouts({**sources, **reduced}, 1, 18_000, 40_000, 63_000)
+    _, mid = loadouts(sources | {name: heaviest(name, reduced[name]) for name in OUTFITS}, 1, 18_000, 40_000, 63_000)
     for remote in (7, 15, 31):
         print(f"FP + {remote} visible TP: {fp + tp * remote:,} triangles near, "
               f"{fp + mid * remote:,} with remote LOD1, "

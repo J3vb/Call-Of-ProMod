@@ -9,6 +9,9 @@ from math import cos, radians, sin, sqrt, tau
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+import digits
+import grips
+
 
 # Frame intervals. Include both endpoints so adjacent clips and loops can match.
 DURATIONS = {
@@ -55,6 +58,30 @@ def solve(deltas, rest, chain, target, pole):
         rot = old.rotation_difference(new).to_matrix().to_4x4()
         deltas[name] = translate(pos) @ rot @ translate(-origin)
     return base + axis * reach
+
+
+def stretch(deltas, rest, chain, goal):
+    """Swing the unseen shoulder forward when the arm alone falls short of the weapon."""
+    clavicle, upper, lower, hand = chain
+    base = deltas[clavicle]
+    pivot, joint = base @ rest[clavicle].translation, base @ rest[upper].translation
+    points = [rest[name].translation for name in chain[1:]]
+    length = .985 * ((points[1] - points[0]).length + (points[2] - points[1]).length)
+    axis = (joint - pivot).cross(goal - joint).normalized()
+
+    def swing(angle):
+        return translate(pivot) @ Matrix.Rotation(angle, 4, axis) @ translate(-pivot)
+
+    low, high = 0, radians(40)
+    if (goal - joint).length <= length:
+        return base
+    for _ in range(24):
+        middle = (low + high) / 2
+        if (goal - swing(middle) @ joint).length > length:
+            low = middle
+        else:
+            high = middle
+    return swing(high) @ base
 
 
 def reload_parts(name, t):
@@ -429,6 +456,7 @@ def field_pose(name, t, rest, first_person=False):
 
         deltas[arm] = deltas["clavicle" + suffix]
         wrist = rest[hand].translation
+        palm = palm @ grips.hand(grips.SHARED, suffix[1])
         goal = palm @ wrist
         pole = (-.3, .8 * side, -1)
         if not first_person:
@@ -442,26 +470,24 @@ def field_pose(name, t, rest, first_person=False):
             elif name.startswith("Reload"):
                 tuck += .33 * pulse(t, 0, .22, .73, 1)
             pole = (-.22, side * (tuck + .31 * prone), -1 + .23 * prone)
+        if first_person:
+            clavicle = "clavicle" + suffix
+            deltas[clavicle] = stretch(deltas, rest, (clavicle, arm, elbow, hand), goal)
+            deltas[arm] = deltas[clavicle]
         reach = solve(deltas, rest, (arm, elbow, hand), goal, pole)
         deltas[hand] = translate(reach - goal) @ palm
     # Break contact before travelling and close the fingers again on arrival.
-    for side in ("_l", "_r"):
-        for digit in ("thumb", "index", "middle", "ring", "pinky"):
-            deltas[digit + "_01" + side] = deltas["hand" + side]
-    if parts:
-        left = "magazine" in parts
-        release = (pulse(t, .04, .13, .15, .24) + pulse(t, .73, .81, .84, .96)
-                   if left else pulse(t, 0, .07, .09, .16) + pulse(t, .79, .86, .9, 1))
-        side = "_l" if left else "_r"
-        for index, digit in enumerate(("thumb", "index", "middle", "ring", "pinky")):
-            key = digit + "_01" + side
-            joint = rest[key].translation
-            if left:
-                angle = (-19 if not index else 17 + 2 * index, 0, 0)
-            else:
-                angle = (0, 0, 13 if not index else -18)
-            flex = at(joint, tuple(a * release for a in angle), joint)
-            deltas[key] = deltas["hand" + side] @ flex
+    left = "magazine" in parts
+    for side in digits.SIDES:
+        pose = grips.read(grips.SHARED, side)[1]
+        if parts and (side == "l") == left:
+            release = (pulse(t, .04, .13, .15, .24) + pulse(t, .73, .81, .84, .96)
+                       if left else pulse(t, 0, .07, .09, .16) + pulse(t, .79, .86, .9, 1))
+            busy = pulse(t, .13, .24, .73, .81) if left else pulse(t, .07, .16, .79, .86)
+            pose = digits.mix(pose, digits.POSES["magazine" if left else "bolt"], busy)
+            pose = digits.mix(pose, digits.POSES["open"], release)
+        for key, delta in grips.fingers(side, pose).items():
+            deltas[key] = deltas["hand_" + side] @ delta
     # The rifle stays supported while the right hand leaves to work the bolt.
     deltas["weapon_r"] = gun
     return deltas

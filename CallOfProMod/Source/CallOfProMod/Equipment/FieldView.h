@@ -93,7 +93,9 @@ class CALLOFPROMOD_API UFieldView : public UObject
 
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE);
+	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
+	static const TCHAR* Headgear(uint8 Faction, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);

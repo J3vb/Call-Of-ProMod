@@ -598,6 +598,7 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Preferences.Primary = 1;
 		Preferences.Volume = 71;
 		Preferences.bProModHost = true;
+		Preferences.HostTeams = 2;
 		Preferences.ServerAddress = TEXT("192.168.1.5:7777");
 		Preferences.Save();
 		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
@@ -633,7 +634,7 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	Restored.Load();
 	TestTrue(TEXT("Profile, template preview, controls and settings preserved"), Restored.Callsign == TEXT("SCOUT") &&
 		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
-		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
+		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.HostTeams == 2 && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
 	LoadoutTests::StartSession(false);
 	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
