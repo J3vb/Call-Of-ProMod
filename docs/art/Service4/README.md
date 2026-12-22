@@ -42,6 +42,7 @@ Each module in `tools/art/service4/guns` states the numbers the game needs, in c
 - `SIGHT` is the height of the sight line. It differs per weapon, so the game needs a value for each one. For Siskin, Buzzard, Linnet and Condor it is the axis of the scope, which is part of the weapon mesh.
 - `BONES` holds the moving parts, the muzzle and the support hand. Unlisted bones use the defaults in [pack.py](../../../tools/art/service/pack.py).
 - Linnet, Nightjar, Grouse, Ptarmigan and Cormorant have extra bones for the reload clips, such as a loose round or an opening top cover. They are in `BONES` too.
+- Swift, Egret, Petrel and Grouse have a `handle` bone for the charging handle, so it stays still while firing. The handle of Heron never moves.
 - `HOSTS` gives the place of a launcher on its rifle: Fulmar on Heron, Sanderling on Kestrel, Skua on Falcon. The rifles stay the same without a launcher. Hide the `foregrip` bone of Kestrel when Sanderling is mounted.
 - Wagtail, Dotterel and Nuthatch are static meshes without a skeleton.
 
