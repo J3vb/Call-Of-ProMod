@@ -92,14 +92,15 @@ Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) v
 
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
-| Weapons | Fire 3–120, handling 1–12 | 10 | 0.115 | 3 |
+| Weapons | Fire 3–120, handling 1–12 | 14 sharing 8 gains | 0.115 through eight | 3 |
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 4 sharing 2 gains | 0.070 through two | 5 |
 | Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
 | Interface | Local 2D | 2 | 0.036 | 2 |
 | Impacts | Bullet on scenery 2–40 | 6 sharing 3 gains | 0.026 through three | 1.5 |
+| Tails | Street or room after a shot 6–120 | 6 sharing 4 gains | 0.050 through four | 2.5 |
 
-No bank sample peaks above 0.57 of full scale. At that level the sum of all full-gain voices is 0.988, before engine effects or unrelated voices. The mix tests check both numbers. Full buses retire the oldest one-shot of the same stream, then the oldest one-shot of the bus, and retain loops. Verify masking and actual peaks with the real device and imported assets.
+Each bus declares the loudest sample its clips may have, at most 0.57 of full scale. At those levels the sum of all full-gain voices stays under full scale, before engine effects or unrelated voices. The mix tests check both. Full buses retire the oldest one-shot of the same stream, then the oldest one-shot of the bus, and retain loops. Verify masking and actual peaks with the real device and imported assets.
 
 ## Required live verification after gameplay integration
 

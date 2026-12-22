@@ -1,4 +1,7 @@
-# Weapon sound sources
+# Weapon handling sources
+
+These are the reloads, bolts and switches. The shots come from recordings and have
+[their own bank and source list](../Shots/README.md).
 
 The Call Of ProMod audio team created these original synthetic one-shots
 with Codex for this project. The [generator](../../../tools/audio_weapons/)
@@ -17,5 +20,5 @@ project owner before separate redistribution or reuse.
 
 Keep the lowercase `.wav` files in Git LFS under the existing root attributes.
 Paths in the manifest are relative to this directory. See the
-[listening guide](../../../docs/audio/Weapons/README.md) for regeneration,
-timing, layers and the provisional status of the three studies.
+[listening guide](../../../docs/audio/Weapons/README.md) for regeneration
+and timing.

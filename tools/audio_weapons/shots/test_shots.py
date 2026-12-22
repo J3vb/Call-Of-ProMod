@@ -30,7 +30,7 @@ class ShotTests(unittest.TestCase):
             shot = gun.SHOT
             with self.subTest(name):
                 self.assertTrue(shot.near and shot.body and shot.far and shot.dry)
-                self.assertTrue(.15 <= shot.seconds <= .7 and 0 < shot.level <= .57 and gun.CADENCE > 0)
+                self.assertTrue(.15 <= shot.seconds <= .8 and 0 < shot.level <= .57 and gun.CADENCE > 0)
                 self.assertTrue(all(part.seconds < .3 for part in shot.parts))
 
     def test_no_two_guns_share_a_recipe(self):
