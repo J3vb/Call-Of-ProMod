@@ -1,4 +1,4 @@
-"""Dunlin. Fulmar with a short barrel, for the carbine. Same housing and clamps, 28 cm long."""
+"""Sanderling. Fulmar with a short barrel, for the carbine. Same housing and clamps, 28 cm long."""
 
 from pathlib import Path
 import sys
