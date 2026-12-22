@@ -2,9 +2,25 @@
 
 `AProModHUD` draws the scoreboard for the owning player. Hold **Tab** or **Gamepad Special Left** during play to see the current roster. Release to hide it. All [menu screens](front-end.md) hide the board.
 
-The two teams share aligned columns for score, kills, assists, deaths and ping. Each team keeps its vertical position at halftime. Distinct insignia and text identify the teams and their roles. An outline marks the local player in the highlight color chosen in Player Profile. It defaults to amber. The clock rounds positive fractions up and highlights the last ten seconds. During competitive play a compact strip shows the scores and one lit bar per living player.
+The two teams share aligned columns for score, kills, assists, deaths and ping. Each team keeps its vertical position at halftime. Distinct insignia and text identify the teams and their roles. An outline marks the local player in the highlight color chosen in Player Profile. It defaults to amber. The clock rounds positive fractions up and highlights the last ten seconds.
 
-Practice hides the round strip, objectives, clock and attacking roles. Its two panels group players by replicated player ID. They do not assign teams. Open slots stay empty and unavailable stats display a dash. The example match is never used as a fallback for missing live data.
+## During play
+
+The HUD draws straight on the world. Text has a shadow and the corners get a soft dark gradient, so there are no panels and the centre stays free. The layout follows the corners that ProMod players know. All drawings, colors and code are our own.
+
+| Corner | Content |
+| --- | --- |
+| Top left | Radar around the player, north up, with a compass line above it. A site outside the window waits at its edge |
+| Bottom left | The last four kills, the score of both teams with a square per round needed to win, the clock, the round and the role or active site |
+| Bottom right | Players alive, one mark per round in the magazine, ammunition, reserve, weapon and the grenades still carried with their keys |
+
+The clock is white, turns amber in the last minute and orange with tenths in the last 30 seconds. A bar marks the own team. Health has no number. The red screen edge shows it. Practice shows the radar and the weapon corner only.
+
+A kill line shows the killer, the weapon and the victim for six seconds, and underlines the local player. Every weapon has [its own mark](artwork.md#weapons). The knife shows **KNIFE**, a grenade shows **GRENADE** and a fall or an own grenade shows **DIED**. Leaving or changing teams shows nothing. The server adds a line when it accepts a death and replicates the names with it. The weapon is the one in the hand of the killer at that moment.
+
+## Practice
+
+Practice hides the scores, objectives, clock and attacking roles. Its two panels group players by replicated player ID. They do not assign teams. Open slots stay empty and unavailable stats display a dash. The example match is never used as a fallback for missing live data.
 
 ## Try the layout without Unreal
 
@@ -23,9 +39,9 @@ for screen in play board menu; do
 done
 ```
 
-Open the three SVGs in a browser. The rendered automation test and the SVG preview use `ProMod::ExampleScoreboard()` for round eight with a 4–3 score, Orange attacking B, four Blue and three Orange players alive and Blue player 102 (Kestrel) viewing the HUD. The SVG uses a geometric backdrop and a system font. The `menu` example exercises the portable controls, while the [runtime menu](front-end.md) handles player input in Unreal.
+Open the three SVGs in a browser. The rendered automation test and the SVG preview use `ProMod::ExampleScoreboard()` for round eight with a 4–3 score, Orange attacking B, four Blue and three Orange players alive, three kill lines, a Kestrel with 24 rounds and Blue player 102 (Kestrel) viewing the HUD. The SVG uses a geometric backdrop and a system font. The `menu` example exercises the portable controls, while the [runtime menu](front-end.md) handles player input in Unreal.
 
-The tests cover timer boundaries, slots, spectator state, navigation, names, missing data, signal levels, palette contrast and bounds across four resolutions, three scale settings and three overlays. They also check column order and label spacing on the populated scoreboard. See the [optional integration test](integration.md) for a match played through the actual rules.
+The tests cover timer boundaries, clock colors, kill lines, large magazines, slots, spectator state, navigation, names, missing data, signal levels, palette contrast and bounds across four resolutions, three scale settings and three overlays. They also check column order and label spacing on the populated scoreboard. See the [optional integration test](integration.md) for a match played through the actual rules.
 
 On Linux and other hosts with a C++17 compiler named `c++`, `python tools/check.py` discovers `tools/test_competitive_hud.py`, builds the standalone tests and checks all three SVG modes. The adapter test is skipped when the optional match implementation is absent. When both features are present, the same command also exercises the adapter against the real rules.
 

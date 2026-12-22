@@ -1,6 +1,6 @@
 # Front-end artwork
 
-These two project assets were generated with the built-in OpenAI ImageGen tool from text. The supplied screenshots guided the interaction design. They are not shipped with the project. See the [notice](../../NOTICE.md#front-end).
+The first two project assets were generated with the built-in OpenAI ImageGen tool from text. The supplied screenshots guided the interaction design. They are not shipped with the project. See the [notice](../../NOTICE.md#front-end).
 
 ## [Lockyard](../../CallOfProMod/Resources/FrontEnd/Lockyard.png)
 
@@ -22,3 +22,23 @@ CALL OF
 PROMOD
 Make a custom premium, minimalist, heavily condensed military industrial typographic lockup for a dark and gritty historical / modern tactical shooter game. Precise frontal flat print, sharp outline. Very wide composition. Top line "CALL OF" in much smaller widely tracked uppercase, horizontally centered, in weathered antique ivory, flanked by long thin amber rules to either side. Below that, dominant huge "PROMOD" in a single, extremely heavy uppercase tall and condensed custom squared-off geometric block type, subtle angled 45 degree chamfer cuts in corners and a few thin stencil cuts echoing iron bridge engineering. The first three letters "PRO" are warm off-white bone (#F6F1E3), then "MOD" in copper amber (#FFB15C), no space. The O letters distinctive squarish with chamfered corners. Very fine slightly distressed screenprinted paint with scattered tiny specks of wear, retain bold solid shapes. Perfectly legible, flat two ink, matt. Only those two lines. Bespoke typography should carry everything. No other emblem, no additional text, no mockup, no black ink, no background. No shadows, no bevel, no border, no gradient, no glowing edges, no 3D perspective. Do not copy any game branding.
 ```
+
+## Weapons
+
+[weapon_drawings.py](../../tools/art/weapon_drawings.py) draws every weapon from the project's own model in `ArtSource/Weapons`, seen from the right. It reduces the model to flat steel and wood tones with dark contours. Nothing comes from photographs or other games.
+
+| File in `Resources/FrontEnd` | Use |
+| --- | --- |
+| `Weapons/<Name>.png` | Class page and loadouts. A weapon with a separate scope is named after the scope. |
+| `WeaponSmall.png` | The sidearm on the class page. |
+| `WeaponMarks.png` | White marks for the kill list. The game tints them. |
+
+Both sheets have one cell per weapon ID. The script also writes `UI/WeaponMarks.h` with the width of each mark. Run it again after changing a model or adding a row to `FieldWeapons.h`:
+
+```sh
+git lfs pull --include="ArtSource/Weapons/**/*.fbx,ArtSource/Weapons/**/*_BC.png"
+python -m pip install bpy numpy pillow scipy
+python tools/art/weapon_drawings.py
+```
+
+It takes about a minute. `tools/check.py` fails when a weapon has no drawing.

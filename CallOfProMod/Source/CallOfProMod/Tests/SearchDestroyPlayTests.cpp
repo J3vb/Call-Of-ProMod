@@ -7,6 +7,7 @@
 #include "Objective/ObjectiveCase.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -105,6 +106,11 @@ public:
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::Left);
 			Test.TestFalse(TEXT("Host can return to normal"), HUD->IsProModHostSelected());
+			Test.TestEqual(TEXT("Marines and OpFor by default"), HUD->GetHostTeams(), 0);
+			Tap(PC, EKeys::T);
+			Test.TestEqual(TEXT("Host can choose other teams"), HUD->GetHostTeams(), FieldFaction::Next(0, 1));
+			for (int32 I = 0; I < FieldFaction::PairingCount && HUD->GetHostTeams(); ++I) Tap(PC, EKeys::T);
+			Test.TestEqual(TEXT("The teams wrap around"), HUD->GetHostTeams(), 0);
 			for (int32 I = 0; I < (bCrash ? 5 : 4); ++I) Tap(PC, EKeys::Down);
 			Shot(TEXT("Routes"));
 			++Step;

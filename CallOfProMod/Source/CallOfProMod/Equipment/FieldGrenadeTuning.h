@@ -27,9 +27,52 @@ namespace FieldGrenadeTuning
 	inline constexpr FRules StandardRules{ Speed, Loft, FragFuse, FlashFuse, ThrowInterval, ThrowInterval, FragRange, FlashRange };
 	// ProMod 2.20 grenade values, converted from inches.
 	inline constexpr FRules MatchRules{ 2387.6f, 304.8f, 3.5f, 1.5f, .36f, .7f, 650.24f, 2032.f };
+	// Smoke exists in ProMod only and has no range of its own. See FieldSmoke for the cloud.
+	inline constexpr float SmokeSpeed = 2438.4f;
+	inline constexpr float SmokeLoft = 304.8f;
+	inline constexpr float SmokeFuse = 1.f;
+	inline constexpr float SmokeWait = .36f;
+	/** The cloud opens where the canister comes to rest, or here at the latest. */
+	inline constexpr float SmokeLimit = 4.f;
 	inline constexpr float MatchFlashCore = 508.f;
 	inline constexpr float MatchFlashSeconds = 6.f;
 	constexpr const FRules& Rules(bool bProMod) { return bProMod ? MatchRules : StandardRules; }
+
+	/** Draws an even flight on a client, which only gets a position 45 times a second. */
+	struct FGlide
+	{
+		// Longer than the wait for the next position, so the drawing never stops in the air.
+		static constexpr double Catch = .04;
+		static constexpr double Jump = 400.;
+
+		void Reset(FVector Location)
+		{
+			At = Goal = Location;
+			Left = 0.;
+		}
+
+		FVector Step(FVector Location, double DeltaSeconds)
+		{
+			if (Location != Goal)
+			{
+				Goal = Location;
+				Left = Catch;
+			}
+			if (Left <= DeltaSeconds || FVector::DistSquared(At, Goal) > FMath::Square(Jump))
+			{
+				Reset(Goal);
+				return At;
+			}
+			At += (Goal - At) * (DeltaSeconds / Left);
+			Left -= DeltaSeconds;
+			return At;
+		}
+
+	private:
+		FVector At = FVector::ZeroVector;
+		FVector Goal = FVector::ZeroVector;
+		double Left = 0.;
+	};
 
 	inline float Damage(float Distance, bool bProMod = false)
 	{

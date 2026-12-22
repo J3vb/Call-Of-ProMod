@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/HudModel.h"
+#include "UI/WeaponMarks.h"
 #include <algorithm>
 #include <string_view>
 
@@ -20,6 +21,18 @@ inline constexpr unsigned Accent = 0xFFB662;
 inline constexpr unsigned Warning = 0xFF9280;
 inline constexpr unsigned Friend = 0x7BE58E;
 inline constexpr unsigned Enemy = 0xFF6257;
+// Text and marks drawn straight on the world.
+inline constexpr unsigned Signal = 0xF4F07A;
+inline constexpr unsigned Soon = 0xFFC24A;
+inline constexpr unsigned Final = 0xFF9A4D;
+inline constexpr unsigned Shade = 0xB8060A0D;
+
+constexpr unsigned WithAlpha(unsigned Color, float Alpha)
+{
+	const float Clamped = Alpha < 0.f ? 0.f : Alpha > 1.f ? 1.f : Alpha;
+	const auto Opacity = static_cast<unsigned>(Clamped * 255.f + .5f);
+	return ((Opacity ? Opacity : 1u) << 24) | (Color & 0xFFFFFF);
+}
 }
 
 // Layout in 720p units. The entire board fits at 130% without scrolling.
@@ -155,11 +168,165 @@ void RenderScoreboard(TPainter& Painter, float Width, float Height, float Scale,
 	}
 }
 
-// The runtime and offline preview share rectangles, lines and vertically
-// centered, width-limited UTF-8 labels.
+// HUD text sits on the world without a panel, so every label carries a shadow.
+// Positions are 720p units from the top left. Each call returns the drawn width.
+template<class TPainter>
+struct THudInk
+{
+	TPainter& Painter;
+	float Scale;
+
+	void Box(float X, float Y, float W, float H, unsigned Color) const
+	{
+		const float Drop = 1.f * Scale;
+		Painter.Rect(X * Scale + Drop, Y * Scale + Drop, W * Scale, H * Scale, Shadow(Color));
+		Painter.Rect(X * Scale, Y * Scale, W * Scale, H * Scale, Color);
+	}
+	float Left(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		return Draw(X, Y, MaxWidth, Size, Color, Text, false);
+	}
+	float Center(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		return Draw(X, Y, MaxWidth, Size, Color, Text, true);
+	}
+	float Right(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		const float Drop = 1.5f * Scale;
+		Painter.LabelRight(X * Scale + Drop, Y * Scale + Drop, MaxWidth * Scale, Size * Scale, Shadow(Color), Text);
+		return Painter.LabelRight(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text) / Scale;
+	}
+
+private:
+	static constexpr unsigned Shadow(unsigned Color)
+	{
+		const unsigned Opacity = Color >> 24 ? Color >> 24 : 255u;
+		return ((Opacity * 3 / 4 + 1) << 24) | 0x05080A;
+	}
+	float Draw(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text, bool bCenter) const
+	{
+		const float Drop = 1.5f * Scale;
+		Painter.Label(X * Scale + Drop, Y * Scale + Drop, MaxWidth * Scale, Size * Scale, Shadow(Color), Text, bCenter, true);
+		return Painter.Label(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text, bCenter, true) / Scale;
+	}
+};
+
+constexpr unsigned SideColor(EHudSide Side)
+{
+	return Side == EHudSide::Blue ? HudColor::Blue : Side == EHudSide::Orange ? HudColor::Orange : HudColor::Ink;
+}
+
+constexpr unsigned HurryColor(EHudHurry Hurry)
+{
+	return Hurry == EHudHurry::Final ? HudColor::Final : Hurry == EHudHurry::Soon ? HudColor::Soon : HudColor::Ink;
+}
+
+template<class TPainter>
+void DrawGrenadeIcon(TPainter& Painter, float X, float Y, float Scale, EHudGrenade Kind, unsigned Color)
+{
+	const auto Bar = [&](float A, float B, float W, float H)
+	{
+		Painter.Rect(X + A * Scale, Y + B * Scale, W * Scale, H * Scale, Color);
+	};
+	// Fuse and lever are shared. A round body is a frag, a banded can a flash,
+	// and a plain can with one stripe a smoke.
+	Bar(-3, -10, 6, 3);
+	Bar(3, -10, 5, 2);
+	Bar(6, -8, 2, 6);
+	if (Kind == EHudGrenade::Frag)
+	{
+		Bar(-4, -6, 8, 2);
+		Bar(-6, -4, 12, 11);
+		Bar(-7, -2, 14, 7);
+		Bar(-4, 7, 8, 2);
+	}
+	else if (Kind == EHudGrenade::Smoke)
+	{
+		Bar(-5, -6, 10, 3);
+		Bar(-5, -1, 10, 10);
+	}
+	else
+	{
+		Bar(-4, -6, 8, 5);
+		Bar(-4, 0, 8, 3);
+		Bar(-4, 4, 8, 5);
+	}
+}
+
+// Weapon, magazine and grenades in the bottom right corner.
+template<class TPainter>
+void RenderGear(TPainter& Painter, float Width, float Height, float Scale, const FHudGear& Gear)
+{
+	namespace C = HudColor;
+	if (Width <= 0 || Height <= 0) return;
+	const float W = Width / Scale;
+	const float Y = Height / Scale - 720;
+	const THudInk<TPainter> Ink{Painter, Scale};
+	Painter.Shade(Width, Height, -470 * Scale, -190 * Scale, C::Shade);
+	float X = W - 184;
+	for (const auto& Item : Gear.Grenades)
+	{
+		if (Item.Count <= 0) continue;
+		DrawGrenadeIcon(Painter, (X + 1.5f) * Scale, (Y + 687.5f) * Scale, Scale, Item.Kind, 0xB805080A);
+		DrawGrenadeIcon(Painter, X * Scale, (Y + 686) * Scale, Scale, Item.Kind, C::Ink);
+		X -= 16 + Ink.Right(X - 12, Y + 687, 60, 14, C::Muted, Item.Key) + 14;
+	}
+	if (Gear.Weapon.empty()) return;
+
+	// One mark per round. Large magazines use narrower marks in the same span.
+	const float Step = (std::min)(9.f, 270.f / (std::max)(1, Gear.Capacity));
+	for (int I = 0; I < Gear.Capacity; ++I)
+	{
+		const bool bLoaded = I < Gear.Ammo;
+		const float Tall = bLoaded ? 20.f : 7.f;
+		Painter.Rect((W - 28 - Step * I - Step * .56f) * Scale, (Y + 636 - Tall) * Scale, Step * .56f * Scale, Tall * Scale,
+			bLoaded ? C::Ink : 0x70F6F5EE);
+	}
+	Ink.Right(W - 96, Y + 668, 74, 58, Gear.Ammo ? C::Ink : C::Warning, std::to_string(Gear.Ammo));
+	Ink.Left(W - 86, Y + 674, 62, 28, C::Muted, std::to_string(Gear.Reserve));
+	Ink.Right(W - 172, Y + 657, 190, 22, C::Ink, Gear.Weapon);
+	if (!Gear.Note.empty()) Ink.Right(W - 28, Y + 601, 260, 17, Gear.bWarning ? C::Warning : C::Muted, Gear.Note);
+}
+
+template<class TPainter>
+void RenderKills(TPainter& Painter, float Height, float Scale, const FHudModel& Model)
+{
+	namespace C = HudColor;
+	const THudInk<TPainter> Ink{Painter, Scale};
+	const float Bottom = Height / Scale - 720 + 596;
+	const int Count = static_cast<int>(Model.Kills.size());
+	for (int I = 0; I < Count; ++I)
+	{
+		const auto& Kill = Model.Kills[I];
+		const float Y = Bottom - 26 * (Count - 1 - I);
+		float X = 28;
+		const auto Name = [&](const std::string& Label, EHudSide Side, bool bLocal)
+		{
+			const unsigned Color = C::WithAlpha(SideColor(Side), Kill.Alpha);
+			const float Span = Ink.Left(X, Y, 190, 20, Color, Label);
+			if (bLocal) Painter.Rect(X * Scale, (Y + 11) * Scale, Span * Scale, 1.5f * Scale, Color);
+			X += Span + 10;
+		};
+		if (!Kill.Killer.empty()) Name(Kill.Killer, Kill.KillerSide, Kill.bLocalKiller);
+		const unsigned White = C::WithAlpha(C::Ink, Kill.Alpha);
+		if (Kill.Drawing >= 0)
+		{
+			const float Top = Y - FWeaponSheet::MarkHeight / 2;
+			Painter.WeaponMark((X + 1) * Scale, (Top + 1) * Scale, Scale, Kill.Drawing, C::WithAlpha(0x05080A, Kill.Alpha));
+			Painter.WeaponMark(X * Scale, Top * Scale, Scale, Kill.Drawing, White);
+			X += WeaponMarkSpan(Kill.Drawing) + 10;
+		}
+		else if (!Kill.Killer.empty()) X += Ink.Left(X, Y + 1, 120, 15, White, Kill.Cause) + 10;
+		Name(Kill.Victim, Kill.VictimSide, Kill.bLocalVictim);
+		if (Kill.Killer.empty()) Ink.Left(X, Y + 1, 120, 15, White, Kill.Cause);
+	}
+}
+
+// The runtime and offline preview share rectangles, lines, corner shades and
+// vertically centered, width-limited UTF-8 labels that return their width.
 template<class TPainter>
 void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Model,
-	const FHudControls& Controls, bool bHoldBoard, std::string_view BoardKey = "TAB", std::string_view MenuKey = "M")
+	const FHudControls& Controls, bool bHoldBoard)
 {
 	if (Width <= 0 || Height <= 0)
 	{
@@ -180,92 +347,77 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 	const float W = Width / Scale;
 	const float H = Height / Scale;
 	const float Mid = W * 0.5f;
-	const float Top = H * 0.5f - 136;
-	const auto Box = [&](float X, float Y, float SizeX, float SizeY, unsigned Color)
-	{
-		Painter.Rect(X * Scale, Y * Scale, SizeX * Scale, SizeY * Scale, Color);
-	};
-	const auto Label = [&](float X, float Y, float MaxWidth, float Size, unsigned Color,
-		std::string_view Text, bool bCenter = false)
-	{
-		Painter.Label(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text, bCenter);
-	};
-	const bool bMenu = Overlay == EHudOverlay::Menu;
+	const THudInk<TPainter> Ink{Painter, Scale};
 
-	// Round strip. Stable left/right slots follow teams through a side swap.
-	Box(Mid - 330, 16, 660, 66, C::Panel);
-	Box(Mid - 63, 16, 126, 66, C::Tile);
-	Label(Mid, 35, 108, 14, C::Muted, Model.Caption(), true);
-	Label(Mid, 60, 110, 30, Model.bUrgent ? C::Warning : C::Ink, Model.Clock, true);
-	Box(Mid - 120, 84, 240, 32, C::Panel);
-	Label(Mid, 100, 220, 16, Model.Phase == EHudPhase::Planted ? C::Accent : C::Ink, Model.Objective, true);
-
+	// Scores, clock and round stand in the bottom left corner. Blue keeps the
+	// upper row through a side swap.
+	Painter.Shade(0, Height, 520 * Scale, -270 * Scale, C::Shade);
+	RenderKills(Painter, Height, Scale, Model);
+	const float Y = H - 720;
 	const bool bFree = Model.Mode == EHudMode::FreeForAll;
+	const bool bSearch = Model.Mode == EHudMode::SearchDestroy;
 	for (int Side = 0; Side < 2; ++Side)
 	{
 		const auto& Team = Side == 0 ? Model.Blue : Model.Orange;
-		const auto Color = bFree ? C::Accent : Side == 0 ? C::Blue : C::Orange;
-		const char* Name = Side == 0 ? "BLUE" : "ORANGE";
-		const float X = Mid + (Side == 0 ? -310 : 147);
-		Box(Mid + (Side == 0 ? -330 : 63), 16, 267, 4, Color);
-		Label(Mid + (Side == 0 ? -105 : 105), 51, 72, 39, Color, Team.Score, true);
-		if (bFree)
+		const EHudSide Id = Side == 0 ? EHudSide::Blue : EHudSide::Orange;
+		const unsigned Color = bFree ? C::Signal : SideColor(Id);
+		const float Row = Y + 638 + 42 * Side;
+		if (!bFree && Model.LocalTeam == Id) Ink.Box(16, Row - 14, 4, 28, Color);
+		const float Score = Ink.Left(28, Row, 90, 40, bSearch ? C::Ink : Color, Team.Score);
+		if (bFree) Ink.Left(28 + Score + 14, Row + 3, 130, 17, C::Ink, Side == 0 ? "YOUR KILLS" : "BEST");
+		for (int I = 0; bSearch && I < Model.Target; ++I)
 		{
-			Label(X, 51, 158, 18, C::Ink, Side == 0 ? "YOUR KILLS" : "TOP SCORE");
-			continue;
-		}
-		Label(X, 40, 86, 17, C::Ink, Name);
-		if (Model.Mode == EHudMode::SearchDestroy)
-			Label(X + 95, 40, 63, 14, Color, Team.bAttacking ? "ATTACK" : "DEFEND");
-		for (int I = 0; I < (Model.Mode == EHudMode::Duel ? 1 : HudSlotsPerSide); ++I)
-		{
-			Box(X + I * 31, 60, Model.Mode == EHudMode::Duel ? 150 : 26, 6, I < Team.Alive ? Color : C::Line);
+			const bool bWon = I < static_cast<int>(Team.Rounds);
+			Painter.Rect((80 + 13 * I) * Scale, (Row - 5) * Scale, 10 * Scale, 10 * Scale, bWon ? Color : 0x60C6D0D6);
 		}
 	}
+	float X = bSearch ? 80 + 13 * Model.Target + 18 : 244;
+	if (!Model.PlayClock.empty())
+	{
+		X += Ink.Left(X, Y + 657, 200, 62, HurryColor(Model.Hurry), Model.PlayClock) + 16;
+	}
+	Ink.Left(X, Y + 646, 190, 18, C::Ink, Model.Caption());
+	const bool bRole = bSearch && Model.Phase == EHudPhase::Live && Model.LocalTeam != EHudSide::Unassigned;
+	const bool bAttacking = Model.LocalTeam == EHudSide::Blue ? Model.Blue.bAttacking : Model.Orange.bAttacking;
+	Ink.Left(X, Y + 670, 210, 18, Model.Phase == EHudPhase::Planted ? C::Signal : C::Muted,
+		bRole ? std::string_view(bAttacking ? "ATTACK" : "DEFEND") : std::string_view(Model.Objective));
 
-	if (bMenu)
+	if (bSearch && Model.Phase != EHudPhase::Waiting)
 	{
-		Box(Mid - 222, Top, 444, 296, C::Panel);
-		Box(Mid - 222, Top, 444, 4, C::Accent);
-		Label(Mid - 198, Top + 36, 208, 26, C::Ink, "Match menu");
-		Label(Mid + 62, Top + 36, 142, 14, C::Muted, "MATCH CONTINUES");
-		const char* Items[] = { "Resume", "Team rosters", "Interface scale" };
-		for (int I = 0; I < 3; ++I)
-		{
-			const bool bSelected = I == Controls.Selection;
-			const unsigned Color = bSelected ? C::Panel : C::Ink;
-			const float Y = Top + 70 + I * 60;
-			Box(Mid - 198, Y, 396, 54, bSelected ? C::Accent : C::Tile);
-			Label(Mid - 178, Y + 27, 24, 19, Color, bSelected ? ">" : " ");
-			Label(Mid - 146, Y + 27, 212, 20, Color, Items[I]);
-			if (I == 2)
-			{
-				Label(Mid + 114, Y + 27, 72, 19, Color, std::to_string(100 + Controls.ScaleIndex * 15) + "%");
-			}
-		}
-		Label(Mid, Top + 268, 398, 15, C::Muted, "Up / Down  |  Enter or D-pad Right to select", true);
+		Ink.Right(W - 122, Y + 567, 60, 46, C::Blue, std::to_string(Model.Blue.Alive));
+		Ink.Center(W - 99, Y + 572, 24, 20, C::Ink, "v");
+		Ink.Left(W - 76, Y + 567, 60, 46, C::Orange, std::to_string(Model.Orange.Alive));
 	}
+	if (Overlay != EHudOverlay::Menu) return;
 
-	const auto LocalColor = bFree ? C::Accent : Model.LocalTeam == EHudSide::Blue ? C::Blue :
-		Model.LocalTeam == EHudSide::Orange ? C::Orange : C::Muted;
-	Box(22, H - 64, 314, 46, C::Panel);
-	Box(22, H - 64, 5, 46, LocalColor);
-	Label(40, H - 41, 174, 18, C::Ink, Model.LocalLabel);
-	Label(224, H - 41, 104, 16, LocalColor, Model.LocalStatus);
-	const bool bPinned = Controls.Overlay != EHudOverlay::Play;
-	Box(W - 388, H - 64, 366, 46, C::Panel);
-	if (bPinned)
+	const float Top = H * 0.5f - 136;
+	const auto Box = [&](float Left, float BoxTop, float SizeX, float SizeY, unsigned Color)
 	{
-		Label(W - 205, H - 41, 340, 16, C::Ink, "Backspace or D-pad Left  |  Back", true);
-	}
-	else
+		Painter.Rect(Left * Scale, BoxTop * Scale, SizeX * Scale, SizeY * Scale, Color);
+	};
+	const auto Label = [&](float Left, float Middle, float MaxWidth, float Size, unsigned Color,
+		std::string_view Text, bool bCenter = false)
 	{
-		Box(W - 370, H - 54, 48, 26, C::Tile);
-		Label(W - 346, H - 41, 42, 15, C::Accent, BoardKey, true);
-		Label(W - 310, H - 41, 136, 16, C::Ink, bFree ? "Standings" : "Team rosters");
-		Box(W - 158, H - 54, 50, 26, C::Tile);
-		Label(W - 133, H - 41, 46, 15, C::Accent, MenuKey, true);
-		Label(W - 98, H - 41, 71, 16, C::Ink, "Menu");
+		Painter.Label(Left * Scale, Middle * Scale, MaxWidth * Scale, Size * Scale, Color, Text, bCenter);
+	};
+	Box(Mid - 222, Top, 444, 296, C::Panel);
+	Box(Mid - 222, Top, 444, 4, C::Accent);
+	Label(Mid - 198, Top + 36, 208, 26, C::Ink, "Match menu");
+	Label(Mid + 62, Top + 36, 142, 14, C::Muted, "MATCH CONTINUES");
+	const char* Items[] = { "Resume", "Team rosters", "Interface scale" };
+	for (int I = 0; I < 3; ++I)
+	{
+		const bool bSelected = I == Controls.Selection;
+		const unsigned Color = bSelected ? C::Panel : C::Ink;
+		const float Row = Top + 70 + I * 60;
+		Box(Mid - 198, Row, 396, 54, bSelected ? C::Accent : C::Tile);
+		Label(Mid - 178, Row + 27, 24, 19, Color, bSelected ? ">" : " ");
+		Label(Mid - 146, Row + 27, 212, 20, Color, Items[I]);
+		if (I == 2)
+		{
+			Label(Mid + 114, Row + 27, 72, 19, Color, std::to_string(100 + Controls.ScaleIndex * 15) + "%");
+		}
 	}
+	Label(Mid, Top + 268, 398, 15, C::Muted, "Up / Down  |  Enter or D-pad Right to select", true);
 }
 }

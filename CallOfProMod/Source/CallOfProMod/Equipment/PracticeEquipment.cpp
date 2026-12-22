@@ -295,7 +295,7 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		Params.ObjectFlags |= RF_Transient;
 		auto* Target = GetWorld()->SpawnActor<AFieldPracticeTarget>(Floor, Facing, Params);
 		if (!Target) return;
-		if (!Target->Setup(!bAlly && (bCrashRange || I == 1), I % 2, bAlly))
+		if (!Target->Setup(!bAlly && (bCrashRange || I == 1), I % 2, bAlly, I % 4))
 		{
 			Target->Destroy();
 			return;
@@ -389,9 +389,9 @@ void UPracticeEquipment::ToggleOutfit()
 
 bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 {
-	if (Key != EKeys::LeftMouseButton && Key != EKeys::RightMouseButton && Key != EKeys::R && Key != EKeys::V) return false;
+	if (Key != EKeys::LeftMouseButton && Key != EKeys::RightMouseButton && Key != EKeys::R && Key != EKeys::B) return false;
 	if (!IsFieldRange()) return false;
-	if (Key == EKeys::V)
+	if (Key == EKeys::B)
 	{
 		if (Event == IE_Pressed) ToggleOutfit();
 	}
@@ -430,7 +430,19 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	const FName Motion = MovementPose(*Character,Dt);
 	if (View && BodyView)
 	{
+		FFieldAction Action;
+		if (FieldTuning::IsWeapon(EquippedIndex))
+		{
+			const auto& Spec = FieldTuning::Spec(EquippedIndex);
+			Action.Seconds = Spec.ReloadSeconds(Combat.bEmptyReload, Combat.GetLoads());
+			Action.Rounds = Spec.Rounds;
+			Action.bFromEmpty = Combat.bEmptyReload;
+			Action.bEmpty = !Combat.Ammo;
+		}
+		View->SetAction(Action);
+		BodyView->SetAction(Action);
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
+		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 	}
 	for (AFieldPracticeTarget* Target : Targets)

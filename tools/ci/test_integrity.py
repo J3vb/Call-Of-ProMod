@@ -37,7 +37,8 @@ class IntegrityTests(unittest.TestCase):
         check.check_playable_assets(paths)
         for missing in ("Content/ProMod/Maps/Wawa/Lvl_Wawa.umap", "Resources/FrontEnd/Crash.png",
                         "Content/ProMod/Weapons/Field/Impacts/M_FieldImpacts.uasset",
-                        "Content/ProMod/Weapons/Field/Impacts/T_FieldImpacts.uasset"):
+                        "Content/ProMod/Weapons/Field/Impacts/T_FieldImpacts.uasset",
+                        "Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset"):
             with self.assertRaisesRegex(ValueError, missing):
                 check.check_playable_assets(paths - {"CallOfProMod/" + missing})
 

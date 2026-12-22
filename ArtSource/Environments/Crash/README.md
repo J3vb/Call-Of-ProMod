@@ -22,7 +22,7 @@ The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at 
 - `Crash.blend` contains the editable scene with packed textures, linked mesh data for repeated objects, nine street and interior cameras, an aerial camera and a plan camera. Select a camera in the Outliner and use **View → Cameras → Set Active Object as Camera** to change views.
 - `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
 - `studio.py` builds the Blender assets, exports each model and its collision boxes, assembles the scene, and saves the packed file. Local interchange files go to `CallOfProMod/Saved/Crash/Export`. The placement and asset manifest is `layout.json`.
-- `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors.
+- `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors. Rooms without a lamp, such as the one at bomb site A, depend on the sky light. The engine captures that light once while loading, and `Effects/SkyLightCheck.cpp` captures it again two or three times in the first 14 seconds of every map.
 
 ## Update the included level
 
@@ -79,7 +79,7 @@ After changing footprints, run `python -B ArtSource/Environments/radar.py` with 
 
 ## Verification
 
-`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the kitchen terrace. It also checks that the café and arcaded building stay closed. It approximates a walking player and cannot verify jumping or actual Unreal physics.
+`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the kitchen terrace. It also checks that the café and arcaded building stay closed. It reads sites A and B from `SearchDestroyGameMode.cpp` and fails when any part, even one without collision, enters the space of the open case or its close-up view. It approximates a walking player and cannot verify jumping or actual Unreal physics.
 
 After `CRASH READY`, close the editor and run `python tools/unreal.py`. The `CallOfProMod.Crash.Traversal` test checks the ten starts, the wreck, floors, shutters, lines of sight and passage clearance in both directions in PIE. It walks the player up the kitchen stairs and jumps onto the café pallets and the planter. For rendered evidence, run the following command separately. Player views and survey cameras write PNG files to `CallOfProMod/Saved/Crash`. The survey views hide the player and HUD.
 

@@ -7,12 +7,14 @@
 #include "InputCoreTypes.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
 class ACallOfProModCharacter;
 class AController;
 class ASearchDestroyGameMode;
+class UFieldPoseDriver;
 class UFieldView;
 class UPrimitiveComponent;
 struct FHitResult;
@@ -24,15 +26,19 @@ struct FSearchDestroyGunPose
 	GENERATED_BODY()
 
 	UPROPERTY() int32 Slot = 0;
-	UPROPERTY() bool bHeritage = false;
+	UPROPERTY() uint8 Faction = 0; // A row of FieldFaction.
+	UPROPERTY() uint8 Class = 0; // Headgear only.
 	UPROPERTY() double ReadyAt = 0.;
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
+	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() float WoundYaw = 0.f;
 	UPROPERTY() bool bAiming = false;
 	UPROPERTY() bool bProMod = false;
+	UPROPERTY() double MeleeAt = -1.;
 
 	const FieldTuning::FWeaponSpec& Spec() const { return FieldTuning::Spec(Slot, bProMod); }
 };
@@ -44,12 +50,12 @@ struct FSearchDestroyRifle
 	GENERATED_BODY()
 
 	FSearchDestroyRifle();
-	UPROPERTY() int32 Ammo[6];
-	UPROPERTY() int32 Reserve[6];
+	UPROPERTY() int32 Ammo[50];
+	UPROPERTY() int32 Reserve[50];
 
 	void Fill(bool bProMod);
-	/** Held is the length of this frame while an automatic burst continues, otherwise zero. */
-	bool TryShot(FSearchDestroyGunPose& Pose, double Now, double Held = 0.);
+	/** Held is the length of this frame while the weapon keeps firing, otherwise zero. The last round of a burst pauses. */
+	bool TryShot(FSearchDestroyGunPose& Pose, double Now, double Held = 0., bool bPause = false);
 	void StartReload(FSearchDestroyGunPose& Pose, double Now);
 	/** Stop loading single rounds after the one in hand. */
 	void EndReload(FSearchDestroyGunPose& Pose, double Now);
@@ -77,13 +83,18 @@ struct FSearchDestroyTrigger
 	void Drop();
 	/** Keep a held click alive while the weapon is lowered. */
 	void Delay(double Now);
-	void Fired(bool bAutomatic);
-	void StopBurst() { bHeld = false; }
-	bool IsBurst(bool bAutomatic) const { return bHeld && bAutomatic; }
-	bool Wants(double Now, bool bAutomatic) const { return Now <= ClickUntil || IsBurst(bAutomatic); }
+	void Fired(const FieldTuning::FWeaponSpec& Spec);
+	void Stop();
+	/** Held on an automatic weapon, or halfway a burst that no longer needs the finger. */
+	bool Continues(const FieldTuning::FWeaponSpec& Spec) const { return Burst > 0 || (bHeld && Spec.bAutomatic); }
+	bool Wants(double Now, const FieldTuning::FWeaponSpec& Spec) const { return Now <= ClickUntil || Continues(Spec); }
+	/** The next round ends a burst. */
+	bool Pauses() const { return Burst == 1; }
 
 private:
 	double ClickUntil = -1.;
+	// Rounds that still follow from the last pull.
+	int32 Burst = 0;
 	bool bDown = false;
 	bool bHeld = false;
 };
@@ -110,7 +121,7 @@ UENUM()
 enum class ESearchDestroyGunInput : uint8
 {
 	Press, Release, Reload, Cancel, Primary, Secondary, Pistol, Shrike, Osprey, ScopedAlder, NextWeapon,
-	AimDown, AimUp, Tick
+	AimDown, AimUp, Melee, Tick
 };
 
 /** Where the owner looked at the moment of an input. A request, like the movement rotation. */
@@ -148,15 +159,22 @@ class USearchDestroyCombat : public UActorComponent
 
 public:
 	USearchDestroyCombat();
-	void EquipForLife(uint8 Weapon, uint8 Outfit);
+	/** The number keys return to these two weapons where the rules hand out a class. */
+	void EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidearm = FieldWeapon::Harrier);
 	bool HandleInput(FKey Key, EInputEvent Event);
 	void CancelInput();
 	void PlayElimination();
 	int32 GetHealth() const;
 	int32 GetWeaponIndex() const { return Pose.Slot; }
+	int32 GetClassId() const { return Pose.Class; }
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
+	bool IsStriking() const;
+	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
+	float GetSwing() const;
+	/** The body that other players see, or null while there is none. */
+	UFieldPoseDriver* GetBody() const;
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
@@ -181,7 +199,7 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientHit();
 
 	void Wounded(FVector Point);
@@ -191,12 +209,19 @@ private:
 
 	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input, const FRotator& View, double Dt = 0.);
 	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode, const FRotator& View);
+	void Strike(ACallOfProModCharacter& Attacker, const FRotator& View);
+	void StartSwing(ACallOfProModCharacter& Attacker);
 	void SendInput(ESearchDestroyGunInput Input);
 	void PredictShot(ACallOfProModCharacter& Shooter, double Dt);
 	void PlayShot(ACallOfProModCharacter& Shooter, int32 Slot);
+	int32 PickWeapon(ESearchDestroyGunInput Input) const;
 	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
 	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise(Pose.bProMod); }
+	/** Alive in a live round with free hands. */
+	bool CanAct(const ACallOfProModCharacter& Character) const;
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
+	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
@@ -211,6 +236,9 @@ private:
 	UPROPERTY(ReplicatedUsing=OnRep_EliminatedAt)
 	double EliminatedAt = -1.;
 
+	// Server only.
+	uint8 IssuedWeapon = FieldWeapon::Kestrel;
+	uint8 IssuedSidearm = FieldWeapon::Harrier;
 	uint32 TriggerRound = 0;
 	FSearchDestroyTrigger Trigger;
 	bool bAimHeld = false;
@@ -225,12 +253,16 @@ private:
 	int32 EchoSlot = INDEX_NONE;
 	double NextEcho = 0.;
 	double PredictAfter = 0.;
+	// Local start of the visible knife attack and the last one the server reported.
+	double SwingAt = -1.;
+	double LastMelee = -1.;
 
 	// Resolved body shapes. The server also remembers them for delayed shooters.
 	FieldHitbox::FMotion HitMotion;
 	FieldHitbox::FHistory HitHistory;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	float UprightLean = 0.f;
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
@@ -241,7 +273,9 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	FFieldGait LastGait;
 	double FallDistance = 0.;
+	int32 ShownClass = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldView> Body;
