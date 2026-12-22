@@ -479,6 +479,8 @@ def ground(g):
         q = [(p*cos(t), p*sin(t)) for p, t in ((1.4, a), (1.6, a), (1.6, b), (1.4, b))]
         g.closed([("bluestone", [(*p, .11) for p in q]), ("bluestone", [(*p, -.05) for p in q[::-1]])]
                  + [("bluestone", ((*q[k-1], -.05), (*q[k], -.05), (*q[k], .11), (*q[k-1], .11))) for k in range(4)])
+    g.face("bluestone", ((0, 0, -.05), (1.4, 0, -.05), (1.4, 0, .1), (0, 0, .1)))
+    g.face("bluestone", ((0, 1.4, -.05), (0, 0, -.05), (0, 0, .1), (0, 1.4, .1)))
     g.collider((.6, .6, 0), (1.2, 1.2, .2))
     g.asset("DirtTrack")
     # 8 m of cart track, wheel ruts and grass in the middle.

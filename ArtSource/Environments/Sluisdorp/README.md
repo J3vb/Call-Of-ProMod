@@ -41,7 +41,7 @@ blender -b --factory-startup --python-exit-code 1 -P ArtSource/Environments/Slui
 blender -b --factory-startup --python-exit-code 1 -P ArtSource/Environments/Sluisdorp/studio.py -- export blend
 ```
 
-The FBX files, textures and `layout.json` go to `CallOfProMod/Saved/Sluisdorp/Export`. Pictures: add `shot=Cafe,Barn@200` (the number turns the camera) or `scene=all`, with `width=1600 samples=24`.
+The FBX files, textures and `layout.json` go to `CallOfProMod/Saved/Sluisdorp/Export`. Pictures: add `shot=Cafe,Barn@200` (the number turns the camera, `GardenWall!` leaves out the variants) or `scene=all`, with `width=1600 samples=24`.
 
 `verify.py` looks for overlapping surfaces and walks a player-sized shape through the open buildings and over two bridges, stairs included. It approximates a walking player and does not replace a test in Unreal.
 

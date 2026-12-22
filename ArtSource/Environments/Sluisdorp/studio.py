@@ -193,7 +193,9 @@ def floor(key="setts", size=60):
 def shot(name):
     """One model, or all parts that share its name, on a plain floor. NAME@yaw turns the camera."""
     name, _, turn = name.partition("@")
-    keys = [k for k in g.parts if k == village.PREFIX+name or k.startswith(village.PREFIX+name+"_")]
+    # A trailing "!" draws only that model, without the variants that share its name.
+    exact, name = name.endswith("!"), name.rstrip("!")
+    keys = [k for k in g.parts if k == village.PREFIX+name or not exact and k.startswith(village.PREFIX+name+"_")]
     assert keys, name
     if len(keys) > 1:
         keys = [k for k in keys if k[len(village.PREFIX):] not in village.LOOSE]
