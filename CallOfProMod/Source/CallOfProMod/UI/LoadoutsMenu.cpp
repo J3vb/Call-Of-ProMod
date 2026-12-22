@@ -62,7 +62,7 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 		return;
 	}
 	const auto Previous = GetActiveLoadout();
-	if (Selection >= 0 && Selection < L::Name) Slots.Active = Selection;
+	if (Selection >= 0 && Selection < L::Weapon) Slots.Active = Selection;
 	else if (Selection == L::Weapon)
 	{
 		auto& Weapon = Slots.Presets[Slots.Active].Choice.Weapon;

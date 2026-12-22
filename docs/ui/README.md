@@ -6,7 +6,7 @@ The two teams share aligned columns for score, kills, assists, deaths and ping. 
 
 ## During play
 
-The HUD draws straight on the world. Text has a shadow and the corners get a soft dark gradient, so there are no panels and the centre stays free. The layout follows the corners that ProMod players know. All drawings, colors and code are our own.
+The HUD draws straight on the world. Text has a shadow, labels over the open world and the crosshair have a dark edge, and the corners get a soft dark gradient, so there are no panels and the centre stays free. The layout follows the corners that ProMod players know. All drawings, colors and code are our own.
 
 | Corner | Content |
 | --- | --- |

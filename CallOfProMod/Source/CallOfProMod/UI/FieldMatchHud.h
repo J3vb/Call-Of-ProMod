@@ -68,7 +68,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	const THudInk<TPainter> Ink{P, Scale};
 	const auto Text = [&](float X, float Y, float Span, float Size, unsigned Color, std::string_view Label)
 	{
-		return Ink.Center(X, Y, Span, Size, Color, Label);
+		return Ink.Outline(X, Y, Span, Size, Color, Label);
 	};
 	const auto Banner = [&](std::string_view Label, unsigned Color = C::Ink)
 	{

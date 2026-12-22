@@ -99,7 +99,7 @@ public:
 		if (Step == 0)
 		{
 			Test.TestFalse(TEXT("Training has no case"), bool(TActorIterator<AObjectiveCase>(World)));
-			Tap(PC, EKeys::Right);
+			Tap(PC, EKeys::Two);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::Right);

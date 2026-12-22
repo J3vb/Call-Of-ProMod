@@ -208,7 +208,7 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		else if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
 			const int32 Split = FSettingsLayout::ColumnSplit(ItemCount());
-			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 1 : 2);
+			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 2 : 1);
 			else if (bRight && Selection < Split) Selection = FMath::Min(Selection + Split, ItemCount() - 3);
 			else if (bLeft && Selection >= Split) Selection = FMath::Min(Selection - Split, Split - 1);
 		}
@@ -225,11 +225,11 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		FVector2D Position;
 		if (!PC->GetMousePosition(Position.X, Position.Y)) return true;
 		const FVector2D Local = FSettingsLayout(W, H).Local(Position);
-		if (SetSlider(Local, false)) return true;
+		if (SetSlider(Local, false) || FSettingsLayout::HasSlider(Page, Selection)) return true;
 		const auto Row = FSettingsLayout::Row(Page, Selection, ItemCount());
-		const float Dec = FSettingsLayout::DecrementX(Page, Selection, Row);
+		const float Dec = Row.Min.X + FSettingsLayout::PreviousX;
 		const bool bDecrease = FSettingsLayout::Adjustable(Page, Selection, ItemCount()) &&
-			Local.X >= Dec - 19 && Local.X <= Dec + 19;
+			FMath::Abs(Local.X - Dec) <= 23;
 		ActivateSetting(bDecrease ? -1 : 1);
 		return true;
 	}
