@@ -10,6 +10,7 @@ import sys
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from kit import smooth, wire
 
+STATIC = True
 SIGHT = 15.3
 EYE = -20
 BONES = dict(muzzle=(3, 0, 8.5))
