@@ -460,7 +460,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Shooter.GetClassicMovement()->IsSprinting())
+	if (IsWeaponDown(Shooter))
 	{
 		// The weapon is down. A trigger that stays held fires once it is back up.
 		SprintedAt = Now;
@@ -583,6 +583,12 @@ bool USearchDestroyCombat::GetHitPose(double SecondsAgo, FieldHitbox::FPose& Out
 	return true;
 }
 
+bool USearchDestroyCombat::IsWeaponDown(const ACallOfProModCharacter& Shooter) const
+{
+	const auto& Move = *Shooter.GetClassicMovement();
+	return Move.IsSprinting() || (Pose.bProMod && Move.IsClimbing());
+}
+
 bool USearchDestroyCombat::IsWeaponReady(const ACallOfProModCharacter& Shooter) const
 {
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
@@ -591,7 +597,7 @@ bool USearchDestroyCombat::IsWeaponReady(const ACallOfProModCharacter& Shooter) 
 	const auto Phase = Game->Snapshot().Phase;
 	if (Phase != ProMod::EMatchPhase::Live && Phase != ProMod::EMatchPhase::Planted) return false;
 	const double Now = Game->GetServerWorldTimeSeconds();
-	return Now >= Pose.ReadyAt && Now >= Pose.ActionEnd && !Shooter.GetClassicMovement()->IsSprinting() &&
+	return Now >= Pose.ReadyAt && Now >= Pose.ActionEnd && !IsWeaponDown(Shooter) &&
 		IsRaised(GetWorld()->GetTimeSeconds());
 }
 
@@ -607,7 +613,7 @@ void USearchDestroyCombat::PredictShot(ACallOfProModCharacter& Shooter, double D
 		Predicted.Reset(GetAmmo());
 	}
 	Predicted.Update(Now, GetAmmo());
-	if (Shooter.GetClassicMovement()->IsSprinting() || !IsRaised(Now)) Trigger.Delay(Now);
+	if (IsWeaponDown(Shooter) || !IsRaised(Now)) Trigger.Delay(Now);
 	const auto& Spec = Pose.Spec();
 	if (!Trigger.Wants(Now, Spec) || Now < PredictAfter || Now + 1.e-8 < NextEcho ||
 		!IsWeaponReady(Shooter)) return;
@@ -785,11 +791,12 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	const auto* Player = Character.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Game) return;
 	auto& Move = *Character.GetClassicMovement();
-	if (Move.IsSprinting()) SprintedAt = GetWorld()->GetTimeSeconds();
+	const bool bDown = IsWeaponDown(Character);
+	if (bDown) SprintedAt = GetWorld()->GetTimeSeconds();
 
 	const auto& Spec = Pose.Spec();
 	const bool bWanted = Character.IsLocallyControlled() ? bAimHeld : Pose.bAiming;
-	bool bAim = bWanted && Player && !Player->bHolding && Pose.ActionEnd == 0 && !Move.IsSprinting();
+	bool bAim = bWanted && Player && !Player->bHolding && Pose.ActionEnd == 0 && !bDown;
 	// Remote sights only stay up while the received movement input is as slow as aiming requires.
 	const float AimPace = FieldTuning::AimPace(Pose.Slot, Pose.bProMod);
 	const bool bRushing = bAim && !Character.IsLocallyControlled() && Character.HasAuthority() &&
@@ -915,7 +922,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const auto* Move = Character.GetClassicMovement();
 	if (Arms && Arms->GetDriver())
 	{
-		const bool bVisible = !State->bHolding;
+		const bool bVisible = !State->bHolding && !(Pose.bProMod && Move->IsClimbing());
 		if (Arms->GetDriver()->GetVisibleFlag() != bVisible) Arms->GetDriver()->SetVisibility(bVisible, true);
 	}
 	const auto& Spec = Pose.Spec();

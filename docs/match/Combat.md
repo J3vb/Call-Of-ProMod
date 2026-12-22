@@ -67,6 +67,7 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 - **Reload.** A magazine counts at 1.5 s, or 1.77 s for the Swift, 2.2 s for the Dipper, 1.43 s for the Harrier and 1.2 s for the other sidearms. Switching weapons after that moment keeps it. The shotguns and the sniper rifles load one round at a time after a short opening. Fire stops the loading after the round in hand.
 - **Frag.** Bursts after 3.5 s. Damage runs from 270 to 67.5 over 6.5 m.
 - **Flash.** Bursts after 1.5 s and reaches 20.3 m. Up to 5 m it lasts six seconds when you look at it and three when you look away.
+- **Ladder.** Weapons stay down on a ladder: no shots, sights, reloads or weapon switches. Grenades still work. The settings do not describe this. It follows [a description of the game](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/LadderPhysics).
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
 These parts are estimates because the settings do not describe them: the flash formula between those limits, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce and the weapon switch time. Silencers, melee and smoke are not in the game yet.

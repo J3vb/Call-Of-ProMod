@@ -204,6 +204,8 @@ private:
 	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
 	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise(Pose.bProMod); }
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
+	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);

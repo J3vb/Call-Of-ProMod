@@ -137,7 +137,7 @@ public:
 			for (const auto* Player : Climber)
 			{
 				Test.TestTrue(TEXT("Releasing forward holds a rung on all peers"),
-					Player->GetClassicMovement()->MovementMode == MOVE_Custom && HoldZ < 428. &&
+					Player->GetClassicMovement()->IsClimbing() && HoldZ < 428. &&
 					FMath::Abs(Player->GetActorLocation().Z - HoldZ) < 5.);
 			}
 			PC->SetControlRotation(FRotator(-7, -90, 0));
@@ -153,7 +153,7 @@ public:
 			{
 				const FVector Roof = Player->GetActorLocation();
 				Test.TestTrue(TEXT("Terrace landing replicated"), Player->GetClassicMovement()->IsMovingOnGround()
-					&& Roof.Y < -842. && FMath::Abs(Roof.Z - 448.) < 5.);
+					&& !Player->GetClassicMovement()->IsClimbing() && Roof.Y < -842. && FMath::Abs(Roof.Z - 448.) < 5.);
 			}
 			Capture(PC, TEXT("LadderRoof.png"));
 			break;
