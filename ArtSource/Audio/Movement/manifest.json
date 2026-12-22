@@ -1685,6 +1685,30 @@
       "file": "Body/HardLand03.wav",
       "spatial": true,
       "loop": false
+    },
+    {
+      "id": "Movement.Melee.Swing01",
+      "file": "Melee/Swing01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Melee.Swing02",
+      "file": "Melee/Swing02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Melee.Swing03",
+      "file": "Melee/Swing03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Melee.Swing04",
+      "file": "Melee/Swing04.wav",
+      "spatial": true,
+      "loop": false
     }
   ]
 }

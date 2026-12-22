@@ -214,6 +214,15 @@ def fall(i, rng):
                   -20, release=.2)
 
 
+def swing(i, rng):
+    """An arm and a short blade through the air. The sleeve and pouches follow."""
+    names = ["swing-367182", "whoosh-325261", "woosh-stick-swung-in-the-air-352719", "bamboo-bamboo-swoosh-10"]
+    arm = load(names[i])
+    top = abs(np.convolve(arm ** 2, np.ones(480), "same")).argmax()
+    arm = fade(pitch(arm[max(0, top - frames(.1)):top + frames(.22)], 1.2), .02, .1)
+    return finish(mix((level(highpass(arm, 250), -18), 0), (gear(rng, .28, -27, i), .02)), -28, release=.1)
+
+
 def hard_land(i, rng):
     soft = loads("kenney-impact-impact-soft-heavy-00{}", (1, 3, 4))
     push = [load("arsenal-boots-leather-jump-02", 0, .6), load("arsenal-boots-leather-jump-03"), load("equipment-boots-leather-jump-01")]
@@ -225,4 +234,5 @@ CUES = {f"{surface}.{action}": (count, lambda i, rng, s=surface, a=action: step(
         for surface in SURFACES for action, count in STEPS.items()}
 CUES |= {"Gear.Shift": (6, shift), "Stance.Crouch": (4, crouch), "Stance.Prone": (4, prone), "Stance.Rise": (4, rise),
          "Stance.Crawl": (6, crawl), "Ladder.Rung": (8, rung), "Ladder.Mount": (3, mount), "Climb.Grab": (4, grab),
-         "Climb.Over": (4, over), "Body.Hit": (6, hit), "Body.Fall": (5, fall), "Body.HardLand": (3, hard_land)}
+         "Climb.Over": (4, over), "Body.Hit": (6, hit), "Body.Fall": (5, fall), "Body.HardLand": (3, hard_land),
+         "Melee.Swing": (4, swing)}

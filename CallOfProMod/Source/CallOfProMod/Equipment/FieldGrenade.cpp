@@ -126,7 +126,7 @@ void AFieldGrenade::BeginPlay()
 	if (!bBurst && GetNetMode() != NM_DedicatedServer)
 	{
 		if (FApp::CanEverRender()) Dress();
-		if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+		if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>(); Audio && Cloud.At < 0.)
 		{
 			using namespace ProMod::FieldAudio;
 			Audio->WorldSound(TEXT("Environment.Grenade.Throw"), EProfile::Soft, GetActorLocation(), GetInstigator());
@@ -303,7 +303,7 @@ void AFieldGrenade::Bounced(const FHitResult& Hit, const FVector& Velocity)
 
 void AFieldGrenade::OnRep_Bounce()
 {
-	if (GetNetMode() == NM_DedicatedServer || bBurst || !Bounce.Count) return;
+	if (GetNetMode() == NM_DedicatedServer || bBurst || Cloud.At >= 0. || !Bounce.Count) return;
 	static const TCHAR* Families[] = { TEXT("Environment.Grenade.BounceHard"), TEXT("Environment.Grenade.BounceMetal"),
 		TEXT("Environment.Grenade.BounceWood"), TEXT("Environment.Grenade.BounceSoft") };
 	if (int32(Bounce.Surface) >= UE_ARRAY_COUNT(Families)) return;
@@ -379,7 +379,11 @@ void AFieldGrenade::OnRep_Cloud()
 	Visual->SetRelativeLocation(FVector::ZeroVector);
 	FVector Origin;
 	double Age;
-	if (GetCloud(Origin, Age) && Age < 1.) FieldSmoke::PlayRelease(*this);
+	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
+	if (Audio && GetCloud(Origin, Age) && Age < 1.)
+	{
+		Audio->WorldSound(TEXT("Environment.Smoke.Release"), ProMod::FieldAudio::EProfile::Bounce, Origin);
+	}
 	if (!FApp::CanEverRender() || Haze) return;
 	if (!SmokeMaterial)
 	{

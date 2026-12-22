@@ -27,5 +27,4 @@ namespace FieldMelee
 
 	/** A plain thrust of arms and weapon. Replace this with a knife clip once there is one. */
 	void PoseArms(USceneComponent& Arms, float Amount);
-	void PlaySwing(const APawn& Attacker);
 }

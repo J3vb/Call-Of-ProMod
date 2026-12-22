@@ -81,9 +81,9 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	}
 	for (const TCHAR* Family : {TEXT("Movement.Ladder.Mount"), TEXT("Movement.Ladder.Rung"), TEXT("Movement.Stance.Crouch"),
 		TEXT("Movement.Stance.Prone"), TEXT("Movement.Stance.Rise"), TEXT("Movement.Stance.Crawl"), TEXT("Movement.Gear.Shift"),
-		TEXT("Movement.Body.Hit"), TEXT("Movement.Body.Fall"), TEXT("Movement.Body.HardLand"),
+		TEXT("Movement.Body.Hit"), TEXT("Movement.Body.Fall"), TEXT("Movement.Body.HardLand"), TEXT("Movement.Melee.Swing"),
 		TEXT("Environment.Frag.Burst"), TEXT("Environment.Frag.Far"), TEXT("Environment.Flash.Burst"), TEXT("Environment.Flash.Far"),
-		TEXT("Environment.Flash.Ringing"), TEXT("Environment.Grenade.Throw"), TEXT("Environment.Grenade.BounceHard"),
+		TEXT("Environment.Flash.Ringing"), TEXT("Environment.Smoke.Release"), TEXT("Environment.Grenade.Throw"), TEXT("Environment.Grenade.BounceHard"),
 		TEXT("Environment.Grenade.BounceMetal"), TEXT("Environment.Grenade.BounceWood"), TEXT("Environment.Grenade.BounceSoft"),
 		TEXT("Environment.Bullet.Crack"), TEXT("Environment.Bullet.Whiz"), TEXT("Environment.Bullet.Ricochet"),
 		TEXT("Environment.Training.Vent"), TEXT("Environment.Rooftops.Canvas"), TEXT("Environment.Courtyard.Bird")}) CheckSpatial(Family);
