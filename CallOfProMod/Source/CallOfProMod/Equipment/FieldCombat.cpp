@@ -108,6 +108,7 @@ void FFieldCombat::CancelInput()
 	bTriggerDown = bPressed = bAimDown = bReloadRequested = false;
 	// Never credit a partial reload. A pending bolt still has to cycle before the next shot.
 	Reload = 0.f;
+	Burst = 0;
 	bCycling = false;
 }
 
@@ -163,7 +164,8 @@ void FFieldCombat::Fire(APlayerController& PC)
 	const auto& Spec = FieldTuning::Spec(Current);
 	--Magazines[Current].Loaded;
 	++ShotCount;
-	Cooldown += Spec.Interval;
+	Cooldown += Burst == 1 ? Spec.Pause : Spec.Interval;
+	Burst = FMath::Max(Burst > 0 ? Burst - 1 : Spec.Burst - 1, 0);
 	if (FieldTuning::Cycles(Current))
 	{
 		Magazines[Current].bNeedsCycle = bCycling = true;
@@ -260,7 +262,8 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting();
 	RaiseTime = FMath::Max(RaiseTime - DT, bSprint ? .1f : 0.f);
 	// Carry sub-frame cadence across automatic shots. Never burst through a stall.
-	const bool bContinuous = bTriggerDown && Spec.bAutomatic && !bPressed && RaiseTime == 0.f && Reload == 0.f;
+	if (RaiseTime > 0.f || Reload > 0.f || !Mag.Loaded) Burst = 0;
+	const bool bContinuous = (Burst > 0 || (bTriggerDown && Spec.bAutomatic)) && !bPressed && RaiseTime == 0.f && Reload == 0.f;
 	Cooldown = FMath::Max(Cooldown - DT, bContinuous ? -FMath::Min(DT, Spec.Interval * .9f) : 0.f);
 
 	if (RaiseTime == 0.f && Reload == 0.f)
@@ -301,7 +304,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	const bool bAim = bReady && bAimDown;
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, DT, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
 	Lens->SetFieldOfView(BaseFOV * FMath::Lerp(1.f, Spec.Zoom, Aim * Aim * (3.f - 2.f * Aim)));
-	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || (bTriggerDown && Spec.bAutomatic)))
+	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || Burst > 0 || (bTriggerDown && Spec.bAutomatic)))
 	{
 		if (Mag.Loaded > 0) Fire(*PC);
 		else if (bPressed && Audio) Audio->Weapon(*Pawn, Current, EWeapon::Dry);

@@ -11,6 +11,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldArsenal.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
@@ -32,7 +33,7 @@ namespace SearchDestroyHandling
 	constexpr double EchoSeconds = .5;
 	constexpr double MaxDelay = .2;
 
-	// Carry the rest of the frame through a burst. Never catch up after a hitch or a batch of RPCs.
+	// Carry the rest of the frame while the weapon keeps firing. Never catch up after a hitch or a batch of RPCs.
 	static double NextShot(double Previous, double Now, double Interval, double Held)
 	{
 		return Held > 0. && Now - Previous <= FMath::Min(Held, Interval * .9) ? Previous + Interval : Now + Interval;
@@ -110,19 +111,27 @@ void FSearchDestroyTrigger::Release()
 
 void FSearchDestroyTrigger::Drop()
 {
-	bHeld = false;
+	Stop();
 	ClickUntil = -1.;
+}
+
+void FSearchDestroyTrigger::Stop()
+{
+	bHeld = false;
+	Burst = 0;
 }
 
 void FSearchDestroyTrigger::Delay(double Now)
 {
+	Burst = 0;
 	if (bHeld && Now <= ClickUntil) ClickUntil = Now + SearchDestroyHandling::ClickSeconds;
 }
 
-void FSearchDestroyTrigger::Fired(bool bAutomatic)
+void FSearchDestroyTrigger::Fired(const FieldTuning::FWeaponSpec& Spec)
 {
 	ClickUntil = -1.;
-	bHeld &= bAutomatic;
+	bHeld &= Spec.bAutomatic;
+	Burst = FMath::Max(Burst > 0 ? Burst - 1 : Spec.Burst - 1, 0);
 }
 
 void FSearchDestroyPrediction::Reset(int32 Ammo)
@@ -170,12 +179,13 @@ void FSearchDestroyRifle::Fill(bool bProMod)
 	}
 }
 
-bool FSearchDestroyRifle::TryShot(FSearchDestroyGunPose& Pose, double Now, double Held)
+bool FSearchDestroyRifle::TryShot(FSearchDestroyGunPose& Pose, double Now, double Held, bool bPause)
 {
 	if (!FieldTuning::IsWeapon(Pose.Slot) || Pose.ActionEnd > 0 || Ammo[Pose.Slot] <= 0 ||
 		Now + 1.e-8 < NextShot[Pose.Slot] || Now < Pose.ReadyAt || NeedsCycle(Pose.Slot)) return false;
 	--Ammo[Pose.Slot];
-	NextShot[Pose.Slot] = SearchDestroyHandling::NextShot(NextShot[Pose.Slot], Now, Pose.Spec().Interval, Held);
+	const auto& Spec = Pose.Spec();
+	NextShot[Pose.Slot] = SearchDestroyHandling::NextShot(NextShot[Pose.Slot], Now, bPause ? Spec.Pause : Spec.Interval, Held);
 	if (FieldTuning::Cycles(Pose.Slot))
 	{
 		bCyclePending[Pose.Slot] = true;
@@ -278,9 +288,11 @@ USearchDestroyCombat::USearchDestroyCombat()
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
-void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Outfit)
+void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm)
 {
 	if (!GetOwner()->HasAuthority() || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
+	IssuedWeapon = Weapon;
+	IssuedSidearm = FieldTuning::IsSidearm(Sidearm) ? Sidearm : uint8(FieldWeapon::Harrier);
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	Pose.Slot = Weapon;
 	Pose.bHeritage = Outfit == 1;
@@ -461,31 +473,36 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	using EInput = ESearchDestroyGunInput;
 	if (Input >= EInput::Primary && Input <= EInput::NextWeapon)
 	{
-		// Primary through ScopedAlder follow the six standard weapon slots.
-		static_assert(int32(EInput::NextWeapon) - int32(EInput::Primary) == FieldTuning::WeaponCount);
-		int32 Slot = Input == EInput::NextWeapon ? (Pose.Slot + 1) % FieldTuning::WeaponCount :
-			int32(Input) - int32(EInput::Primary);
-		if (State->bProMod)
-		{
-			if (Input == EInput::Primary) Slot = FieldTuning::ClassWeapon(Player->LifeClass);
-			else if (Input == EInput::Secondary || Input == EInput::Pistol) Slot = 2;
-			else return;
-		}
 		const int32 Previous = Pose.Slot;
-		Rifle.Select(Pose, Slot, Now);
+		Rifle.Select(Pose, PickWeapon(Input), Now);
 		if (Previous != Pose.Slot) Trigger.Drop();
 		return;
 	}
 	else if (Input == EInput::Reload) Rifle.StartReload(Pose, Now);
 	else if (Input == EInput::Press) Rifle.EndReload(Pose, Now);
-	const bool bAutomatic = Pose.Spec().bAutomatic;
-	const double Held = Input == EInput::Tick && Trigger.IsBurst(bAutomatic) ? Dt : 0.;
-	if (IsRaised(Now) && Trigger.Wants(Now, bAutomatic) && Rifle.TryShot(Pose, Now, Held))
+	const auto& Spec = Pose.Spec();
+	const double Held = Input == EInput::Tick && Trigger.Continues(Spec) ? Dt : 0.;
+	if (IsRaised(Now) && Trigger.Wants(Now, Spec) && Rifle.TryShot(Pose, Now, Held, Trigger.Pauses()))
 	{
-		Trigger.Fired(bAutomatic);
+		Trigger.Fired(Spec);
 		TraceShot(Shooter, *Mode, View);
 	}
-	if (!GetAmmo() || IsReloading()) Trigger.StopBurst();
+	if (!GetAmmo() || IsReloading()) Trigger.Stop();
+}
+
+int32 USearchDestroyCombat::PickWeapon(ESearchDestroyGunInput Input) const
+{
+	using EInput = ESearchDestroyGunInput;
+	if (Pose.bProMod)
+	{
+		if (Input == EInput::Primary) return IssuedWeapon;
+		return Input == EInput::Secondary || Input == EInput::Pistol ? IssuedSidearm : INDEX_NONE;
+	}
+	if (Input == EInput::NextWeapon) return FieldArsenal::Next(Pose.Slot, 1);
+	// The six number keys hold the first six weapons. A newer weapon from the loadout takes over the first key.
+	static_assert(int32(EInput::NextWeapon) - int32(EInput::Primary) == FieldWeapon::AlderScoped + 1);
+	if (Input == EInput::Primary && IssuedWeapon > FieldWeapon::AlderScoped) return IssuedWeapon;
+	return int32(Input) - int32(EInput::Primary);
 }
 
 void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode, const FRotator& View)
@@ -592,16 +609,17 @@ void USearchDestroyCombat::PredictShot(ACallOfProModCharacter& Shooter, double D
 	Predicted.Update(Now, GetAmmo());
 	if (Shooter.GetClassicMovement()->IsSprinting() || !IsRaised(Now)) Trigger.Delay(Now);
 	const auto& Spec = Pose.Spec();
-	if (!Trigger.Wants(Now, Spec.bAutomatic) || Now < PredictAfter || Now + 1.e-8 < NextEcho ||
+	if (!Trigger.Wants(Now, Spec) || Now < PredictAfter || Now + 1.e-8 < NextEcho ||
 		!IsWeaponReady(Shooter)) return;
 	if (Predicted.Left() <= 0)
 	{
 		// Keep the pull while the server still has rounds. It may refuse a shot that was shown here.
-		if (!GetAmmo()) Trigger.StopBurst();
+		if (!GetAmmo()) Trigger.Stop();
 		return;
 	}
-	NextEcho = SearchDestroyHandling::NextShot(NextEcho, Now, Spec.Interval, Trigger.IsBurst(Spec.bAutomatic) ? Dt : 0.);
-	Trigger.Fired(Spec.bAutomatic);
+	NextEcho = SearchDestroyHandling::NextShot(NextEcho, Now, Trigger.Pauses() ? Spec.Pause : Spec.Interval,
+		Trigger.Continues(Spec) ? Dt : 0.);
+	Trigger.Fired(Spec);
 	Predicted.Shot(Now);
 	PlayShot(Shooter, Pose.Slot);
 }
@@ -674,8 +692,8 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 		if (Predicted.Report()) return;
 		// This shot was not predicted. Count it before the local trigger fires again.
 		const auto& Spec = FieldTuning::Spec(ShotSlot, Pose.bProMod);
-		Trigger.Fired(Spec.bAutomatic);
-		NextEcho = GetWorld()->GetTimeSeconds() + Spec.Interval;
+		NextEcho = GetWorld()->GetTimeSeconds() + (Trigger.Pauses() ? Spec.Pause : Spec.Interval);
+		Trigger.Fired(Spec);
 	}
 	PlayShot(Shooter, ShotSlot);
 }
@@ -743,7 +761,7 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 				Character->FindComponentByClass<UFieldHealthComponent>()->ReceiveFall(PendingDrop);
 				PendingDrop = 0.;
 			}
-			if (Trigger.Wants(Now, Pose.Spec().bAutomatic) || Pose.ActionEnd > 0 || Rifle.NeedsCycle(Pose.Slot))
+			if (Trigger.Wants(Now, Pose.Spec()) || Pose.ActionEnd > 0 || Rifle.NeedsCycle(Pose.Slot))
 			{
 				AdvanceWeapon(*Character, ESearchDestroyGunInput::Tick, Character->GetControlRotation(), Dt);
 			}
