@@ -26,8 +26,9 @@ class FMatch final : public IAutomationLatentCommand
 {
 	FAutomationTestBase& Test;
 	int32 Step = 0;
-	double Deadline = FPlatformTime::Seconds() + 150.;
+	double Deadline = FPlatformTime::Seconds() + 180.;
 	double Next = 0.;
+	FVector Held = FVector::ZeroVector;
 	double Start = 0.;
 	int32 LastStep = -1;
 	TWeakObjectPtr<APawn> FirstCarrier;
@@ -48,7 +49,8 @@ public:
 			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
 			if (World->GetNetMode() != NM_Client || !World->GetGameState<ASearchDestroyGameState>()) continue;
 			auto* PC = World->GetFirstPlayerController();
-			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->bPickTeam) PS->RequestTeam(0);
 			if (!PS || !PS->Slot || PS->Slot > 10 || Clients[PS->Slot]) continue;
 			Clients[PS->Slot] = PC;
 			++Connected;
@@ -59,16 +61,50 @@ public:
 			return true;
 		}
 		if (!Server || Server->GetTimeSeconds() < Next) return false;
-		if (Step >= 14)
+		const auto Press = [](APlayerController* PC, FKey Button, bool bDown)
+		{
+			if (const auto* HUD = Cast<AProModHUD>(PC->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+		};
+		if (Step >= 20)
 		{
 			auto* GS = Server->GetGameState<ASearchDestroyGameState>();
 			if (Connected != 9 || !GS || GS->PlayerArray.Num() != 9 || !Clients[2]) return false;
 			const auto* Remote = Clients[2]->GetWorld()->GetGameState<ASearchDestroyGameState>();
-			if (Step == 15)
+			if (Step == 21)
 			{
-				if (!GS->IsBetweenRounds() || !Remote->IsBetweenRounds()) return false;
-				Test.TestTrue(TEXT("Nine ready players cannot start the next round"),
-					Remote->Snapshot().Round == 2 && Remote->Snapshot().OrangeScore == 2);
+				if (!Remote->bPaused) return false;
+				Test.TestTrue(TEXT("A timeout waits up to five minutes for nine players"), Remote->TimeoutTeam == 2 &&
+					Remote->TimeoutSeconds() > 290 && Remote->TimeoutSeconds() <= 300 && Remote->SecondsToStart() == INDEX_NONE);
+				for (int32 I = 2; I <= 10; ++I)
+				{
+					Press(Clients[I], EKeys::F, true);
+					Press(Clients[I], EKeys::F, false);
+				}
+				Deadline = FPlatformTime::Seconds() + 30.;
+				++Step;
+				return Test.HasAnyErrors();
+			}
+			if (Step == 22)
+			{
+				const auto View = Remote->Snapshot();
+				if (View.Round != 3 || View.Phase != EMatchPhase::Live) return false;
+				Test.TestTrue(TEXT("Everybody ready ends the timeout early"), !Remote->bPaused && !Remote->TimeoutTeam && Remote->Timeouts == 1);
+				Test.TestTrue(TEXT("Four against five start the next round"),
+					View.OrangeScore == 2 && !View.Players[0].bAlive && View.Players[1].bAlive && View.Players[9].bAlive);
+				Clients[10]->GetPlayerState<ASearchDestroyPlayerState>()->RequestTeam(1);
+				Deadline = FPlatformTime::Seconds() + 15.;
+				++Step;
+				return Test.HasAnyErrors();
+			}
+			if (Step == 23)
+			{
+				if (Clients[10] || !Clients[1]) return false;
+				const auto* Changed = Clients[1]->GetPlayerState<ASearchDestroyPlayerState>();
+				const auto View = GS->Snapshot();
+				Test.TestTrue(TEXT("A team change costs the current life and keeps an open class"),
+					Changed->IsBlue() && Changed->bReadyForSpawn && Changed->SelectedClass == 0 &&
+					!View.Players[0].bAlive && !View.Players[9].bAlive && View.Phase == EMatchPhase::Live);
 				return true;
 			}
 			if (!Remote->bDropped) return false;
@@ -83,6 +119,7 @@ public:
 				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 				if (PS && PS->IsBlue()) Mode->Eliminate(PC->GetPawn(), nullptr);
 			}
+			Deadline = FPlatformTime::Seconds() + 30.;
 			++Step;
 			return Test.HasAnyErrors();
 		}
@@ -112,11 +149,7 @@ public:
 		};
 		// Slots three and ten first try to exceed a specialist limit, then complete these lineups.
 		constexpr uint8 Classes[] = {255, 0,3,1,1,2, 1,2,3,1,0};
-		auto Key = [&](int32 Id, FKey Button, bool bDown)
-		{
-			if (const auto* HUD = Cast<AProModHUD>(Clients[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
-			Clients[Id]->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
-		};
+		auto Key = [&](int32 Id, FKey Button, bool bDown) { Press(Clients[Id], Button, bDown); };
 		auto Move = [&](int32 Id, FVector At, double Yaw)
 		{
 			const FRotator Rotation(0, Yaw, 0);
@@ -149,7 +182,7 @@ public:
 					return false;
 				}
 			}
-			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::Waiting && GS->bProMod);
+			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::Waiting && GS->bProMod && GS->bPaused);
 #if DO_ENABLE_NET_TEST
 			if (FParse::Param(FCommandLine::Get(), TEXT("SearchLatency")))
 			{
@@ -189,22 +222,74 @@ public:
 				!Player(3)->CanSelectClass(3) && !Player(10)->CanSelectClass(1));
 			Player(3)->RequestClass(3);
 			Player(10)->RequestClass(1);
+			Player(2)->RequestTeam(2);
 			Player(2)->RequestLoadout(1, 1);
-			Player(2)->RequestClass(0);
 			break;
 		case 2:
-			if (!Player(2)->bClassRejected || !Player(3)->bClassRejected || !Player(10)->bClassRejected)
+			if (!Player(3)->bClassRejected || !Player(10)->bClassRejected || !Player(2)->RefusedTeam)
 			{
 				--Step;
 				return false;
 			}
-			Test.TestTrue(TEXT("Server rejects a second sniper, third Spec Ops and a class change"),
+			Test.TestTrue(TEXT("A full team refuses a change"), Player(2)->RefusedTeam == 2 && Player(2)->Slot == 2);
+			Test.TestTrue(TEXT("Server rejects a second sniper and a third Spec Ops"),
 				Player(2)->SelectedClass == 3 && Player(3)->SelectedClass == 255 && Player(10)->SelectedClass == 255 &&
 				!Player(3)->bReadyForSpawn && !Player(10)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);
 			Player(3)->RequestClass(Classes[3]);
 			Player(10)->RequestClass(Classes[10]);
 			break;
 		case 3:
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				if (!Player(I)->bReadyForSpawn || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play)
+				{
+					--Step;
+					return false;
+				}
+			}
+			for (int32 I = 1; I <= 9; ++I)
+			{
+				Key(I, EKeys::F, true);
+				Key(I, EKeys::F, false);
+			}
+			Next = Now + .6;
+			break;
+		case 4:
+			for (int32 I = 1; I <= 9; ++I) if (!Player(I)->bReadyUp) { --Step; return false; }
+			Test.TestTrue(TEXT("Nine ready players wait for the tenth"), !Player(10)->bReadyUp &&
+				View.Phase == EMatchPhase::Waiting && GS->SecondsToStart() == INDEX_NONE);
+			Key(10, EKeys::F, true);
+			Key(10, EKeys::F, false);
+			Start = Now;
+			break;
+		case 5:
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				if (!Clients[I]->GetPawn() || !Owners[I]->GetPawn() || !ClientState(I)->IsFrozen()) { --Step; return false; }
+			}
+			Test.TestTrue(TEXT("Five second countdown after the last player"), Now >= Start + 4.9 && Now < Start + 8. && !GS->bPaused);
+			Test.TestTrue(TEXT("The case waits on the ground beside the attackers"), View.Round == 1 && GS->bDropped && !View.CarrierId &&
+				GS->CanReach(Owners[1]->GetPawn(), GS->CaseLocation, 180) && !GS->CanReach(Owners[6]->GetPawn(), GS->CaseLocation, 180));
+			Test.TestFalse(TEXT("No weapons before the round goes live"), Mode->CanFight(Owners[1]->GetPawn(), View.Round));
+			Held = Owners[1]->GetPawn()->GetActorLocation();
+			Key(1, EKeys::W, true);
+			Key(1, EKeys::F, true);
+			Key(1, EKeys::F, false);
+			Next = Now + 1.;
+			break;
+		case 6:
+			Test.TestTrue(TEXT("Players hold still and leave the case during strategy time"), GS->IsFrozen() && !Player(1)->bCarrier &&
+				FVector::Dist2D(Owners[1]->GetPawn()->GetActorLocation(), Held) < 2. &&
+				FVector::Dist2D(Clients[1]->GetPawn()->GetActorLocation(), Held) < 5.);
+			Key(1, EKeys::W, false);
+			break;
+		case 7:
+			if (View.Phase != EMatchPhase::Live || ClientState(1)->IsFrozen()) { --Step; return false; }
+			Test.TestTrue(TEXT("The full round clock starts after strategy time"), View.RemainingMs > 103000);
+			Key(1, EKeys::F, true);
+			Key(1, EKeys::F, false);
+			break;
+		case 8:
 		{
 			for (int32 I = 1; I <= 10; ++I)
 			{
@@ -236,8 +321,9 @@ public:
 						Owners[Defender]->GetPawn()->GetPawnViewLocation(), ECC_Visibility, Query)) ++Exposed;
 			Test.AddInfo(FString::Printf(TEXT("Crash S&D clear enemy spawn sight lines %d/25"), Exposed));
 			Test.TestEqual(TEXT("Opposing objective starts have cover"), Exposed, 0);
-			Test.TestTrue(TEXT("Full roster with unique carrier and no friendly damage"),
-				!GS->bPractice && !Player(2)->bCarrier && !Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
+			Test.TestTrue(TEXT("Full roster with unique carrier and ProMod friendly fire"),
+				!GS->bPractice && !Player(2)->bCarrier && Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
+			Player(2)->RequestClass(0);
 			Test.TestTrue(TEXT("ProMod keeps the scoped rifle despite custom loadout and class requests"), Equipped(2, 5));
 			Key(2, EKeys::Seven, true);
 			Key(2, EKeys::Seven, false);
@@ -251,14 +337,14 @@ public:
 			Next = Now + .8;
 			break;
 		}
-		case 4:
-			if (!Equipped(7, 2)) { --Step; return false; }
+		case 9:
+			if (!Equipped(7, 2) || Player(2)->SelectedClass != 0) { --Step; return false; }
 			Test.TestTrue(TEXT("Sniper cannot switch to Shrike"), Equipped(2, 5));
 			Key(1, EKeys::F, true);
 			Key(2, EKeys::Two, true);
 			Key(2, EKeys::Two, false);
 			break;
-		case 5:
+		case 10:
 			if (!Player(1)->bHolding || !Equipped(2, 2)) { --Step; return false; }
 			Test.TestTrue(TEXT("Plant blocks new fire but keeps earlier throws live"),
 				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
@@ -269,7 +355,7 @@ public:
 			Key(6, EKeys::Eight, false);
 			Start = Now;
 			break;
-		case 6:
+		case 11:
 			if (Owners[1]->GetPawn() && Now < Start + 2.) { --Step; return false; }
 			Key(6, EKeys::LeftMouseButton, false);
 			Key(1, EKeys::F, false);
@@ -290,7 +376,7 @@ public:
 			// Allow the trigger release to reach the server before entering its line of fire.
 			Next = Now + .45;
 			break;
-		case 7:
+		case 12:
 			if (!ClientState(2)->bDropped || !ClientState(6)->bDropped) { --Step; return false; }
 			Test.TestNotNull(TEXT("Eliminated player watches a teammate"), Cast<APawn>(Owners[1]->GetViewTarget()));
 			Key(2, EKeys::One, true);
@@ -298,21 +384,21 @@ public:
 			Move(2, Point, 180);
 			Next = Now + .6;
 			break;
-		case 8:
+		case 13:
 			if (!Equipped(2, 5)) { --Step; return false; }
-			Test.AddInfo(TEXT("Both teams equipped all four classes. Harrier switched back to scoped Alder. Shrike stopped the plant."));
+			Test.AddInfo(TEXT("Both teams equipped all four classes. A new class waits for the next life. Harrier switched back to scoped Alder. Shrike stopped the plant."));
 			Test.TestTrue(FString::Printf(TEXT("Living carrier replacement near case %s, pawn %s"),
 				*GS->CaseLocation.ToString(), Owners[2]->GetPawn() ? *Owners[2]->GetPawn()->GetActorLocation().ToString() : TEXT("absent")),
 				View.Players[1].bAlive && GS->CanReach(Owners[2]->GetPawn(), GS->CaseLocation, 180));
 			Key(2, EKeys::F, true);
 			Key(2, EKeys::F, false);
 			break;
-		case 9:
+		case 14:
 			if (!Player(2)->bCarrier) { --Step; return false; }
 			Key(2, EKeys::F, true);
 			Start = Now;
 			break;
-		case 10:
+		case 15:
 			if (View.Phase == EMatchPhase::Live) { --Step; return false; }
 			Key(2, EKeys::F, false);
 			Test.TestTrue(TEXT("Full remote plant"), View.ActiveSite == ESite::A && Now >= Start + 4.99 && View.RemainingMs > 44000);
@@ -320,23 +406,24 @@ public:
 			Move(6, Point, 0);
 			Next = Now + .6;
 			break;
-		case 11:
+		case 16:
 			Test.TestTrue(TEXT("Replicated plant and synchronized clock"), ClientState(2)->Snapshot().ActiveSite == ESite::A &&
 				ClientState(6)->Snapshot().ActiveSite == ESite::A && FMath::Abs(int32(ClientState(6)->Snapshot().RemainingMs) - int32(View.RemainingMs)) < 1000);
 			Key(6, EKeys::F, true);
 			Start = Now;
 			break;
-		case 12:
+		case 17:
 			if (View.Phase == EMatchPhase::Planted) { --Step; return false; }
 			Key(6, EKeys::F, false);
 			Test.TestTrue(TEXT("Remote defender holds seven seconds"), View.Result == ERoundResult::Defused &&
 				View.OrangeScore == 1 && Now >= Start + 6.99);
 			break;
-		default:
+		case 18:
 			for (int32 I = 1; I <= 10; ++I)
 			{
 				const auto Local = ClientState(I)->Snapshot();
-				if (Local.Round != 2 || Local.OrangeScore != 1 || !Equipped(I, FieldTuning::ClassWeapon(Classes[I])))
+				if (Local.Round != 2 || Local.OrangeScore != 1 || Local.Phase != EMatchPhase::Live ||
+					!Equipped(I, FieldTuning::ClassWeapon(I == 2 ? 0 : Classes[I])))
 				{
 					--Step;
 					return false;
@@ -346,6 +433,13 @@ public:
 			Test.TestEqual(TEXT("Interrupted plant has no personal award"), Player(1)->GetScore(), 0.f);
 			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart. Planter +3, killer and defuser +8."));
 			Test.TestFalse(TEXT("Eliminated body has expired"), FirstCarrier.IsValid());
+			Player(6)->RequestTimeout();
+			Key(1, EKeys::F, true);
+			Key(1, EKeys::F, false);
+			break;
+		default:
+			if (!Player(1)->bCarrier || GS->TimeoutTeam != 2) { --Step; return false; }
+			Test.TestTrue(TEXT("Orange spends its timeout and the round goes on"), GS->Timeouts == 1 && !GS->bPaused && View.Phase == EMatchPhase::Live);
 			Move(1, Point, 0);
 			// Leave via absolute client travel so UE tears down the connection
 			// and calls PawnLeavingGame and Logout in its normal order.

@@ -392,7 +392,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 			int32(Input) - int32(EInput::Primary);
 		if (State->bProMod)
 		{
-			if (Input == EInput::Primary) Slot = FieldTuning::ClassWeapon(Player->SelectedClass);
+			if (Input == EInput::Primary) Slot = FieldTuning::ClassWeapon(Player->LifeClass);
 			else if (Input == EInput::Secondary || Input == EInput::Pistol) Slot = 2;
 			else return;
 		}
@@ -732,27 +732,11 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const auto* Capsule = Character.GetCapsuleComponent();
 	if (!Body)
 	{
-		bViewHeritage = Pose.bHeritage;
-		if ((Game->Mode == EFieldMode::SearchDestroy || Game->Mode == EFieldMode::TeamDeathmatch) &&
-			UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("Lvl_Crash"))
-		{
-			// Team uniforms are relative to the local player, including a waiting spectator.
-			// The two server-assigned slots can arrive in either order on a client.
-			auto* Instance = GetWorld()->GetGameInstance();
-			const auto* Local = Instance ? Instance->GetFirstLocalPlayerController(GetWorld()) : nullptr;
-			const auto* Viewer = Local ? Local->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
-			if (!Viewer || !Viewer->Slot || !State || !State->Slot)
-			{
-				if (EliminatedAt >= 0.) Character.GetMesh()->SetVisibility(false);
-				return;
-			}
-			bViewHeritage = Viewer->IsBlue() != State->IsBlue();
-		}
 		Feet = NewObject<USceneComponent>(&Character, NAME_None, RF_Transient);
 		Feet->SetupAttachment(Character.GetCapsuleComponent());
 		Feet->RegisterComponent();
 		Body = NewObject<UFieldView>(this);
-		if (Body->Setup(&Character, Feet, false, bViewHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
+		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Smoothing = SearchDestroyHandling::SmoothingOffset(Character);
@@ -805,7 +789,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		BaseFov = Camera->FieldOfView;
 		Arms = NewObject<UFieldView>(this);
-		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, bViewHeritage, Pose.Slot))
+		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.bHeritage, Pose.Slot))
 		{
 			Character.GetFirstPersonMesh()->SetVisibility(false);
 		}

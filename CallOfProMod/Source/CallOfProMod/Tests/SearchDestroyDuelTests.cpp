@@ -259,7 +259,10 @@ public:
 			Test.TestTrue(TEXT("No early respawn"), Now - DownAt >= 3000);
 			Test.TestTrue(TEXT("Respawn within a second of deadline"), Now - DownAt < 4000);
 			Test.TestTrue(TEXT("Both clients received death and score"), bSeenDown[0] && bSeenDown[1]);
-			Test.TestTrue(TEXT("Server restores slot six at its start"), AtStart(Victim, TEXT("Yard2")) && Agrees(Server, 1, true));
+			bool bCorner = false;
+			for (const TCHAR* Tag : { TEXT("Yard1"), TEXT("Yard2"), TEXT("Yard3"), TEXT("Yard4") }) bCorner |= AtStart(Victim, Tag);
+			Test.TestTrue(TEXT("Server restores slot six at a yard corner away from its opponent"), bCorner && Agrees(Server, 1, true) &&
+				FVector::Dist2D(Victim->GetActorLocation(), Killer->GetActorLocation()) > 800.);
 			Test.TestEqual(TEXT("Next spawn honors the last valid preset"),
 				Victim->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex(), NextWeapon);
 			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));

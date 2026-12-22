@@ -36,7 +36,7 @@ class FSession final : public IAutomationLatentCommand
 	const bool bFFA;
 	const int32 Count;
 	const uint32 Victim;
-	const double Deadline = FPlatformTime::Seconds() + 120.;
+	const double Deadline = FPlatformTime::Seconds() + 150.;
 	int32 Step = 0;
 	uint64 DownAt = 0;
 	FVector Occupied = FVector::ZeroVector;
@@ -82,7 +82,8 @@ public:
 			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
 			if (World->GetNetMode() != NM_Client) continue;
 			auto* PC = World->GetFirstPlayerController();
-			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->bPickTeam) PS->RequestTeam(0);
 			if (PS && PS->Slot && PC->IsLocalPlayerController()) Clients.Add(PS->Slot, World);
 		}
 		if (FPlatformTime::Seconds() > Deadline)
@@ -101,8 +102,26 @@ public:
 				if (!GS || GS->PlayerArray.Num() != Count - 1 || GS->FinalNames.IsEmpty()) return false;
 				Test.TestTrue(TEXT("FFA winner survives disconnect"), GS->Snapshot().WinnerId == 1 &&
 					GS->Snapshot().Kills[0] == 20 && GS->FinalNames[0] == WinnerName);
+				Test.TestTrue(TEXT("Final board counts down to the next match"), GS->SecondsToStart() > 0 && GS->SecondsToStart() <= 15);
 			}
-			return true;
+			++Step;
+			return Test.HasAnyErrors();
+		}
+		if (Step == 5)
+		{
+			// The same map restarts in place. Both remaining clients stay connected.
+			for (const auto& Client : Clients)
+			{
+				const auto* GS = Client.Value->GetGameState<ASearchDestroyGameState>();
+				if (!GS || !GS->FinalNames.IsEmpty() || GS->Snapshot().Phase != ProMod::EMatchPhase::Live ||
+					!Client.Value->GetFirstPlayerController()->GetPawn()) return false;
+				const auto* PS = Client.Value->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+				if (PS->Deaths || PS->Kills) return false;
+				const auto View = GS->Snapshot();
+				Test.TestTrue(TEXT("A finished match restarts from zero"), !View.WinnerId && !View.Kills[0] &&
+					!View.Players[0].bAlive && View.Players[1].bAlive && View.Players[5].bAlive && GS->SecondsToStart() == INDEX_NONE);
+			}
+			return Clients.Num() == Count - 1;
 		}
 		if (Clients.Num() != Count) return false;
 		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
@@ -144,7 +163,18 @@ public:
 				Test.TestTrue(TEXT("FFA avoids an occupied respawn"),
 					FVector::Dist2D(Pawns[Victim]->GetActorLocation(), Occupied) > 800.);
 			}
-			else Test.TestTrue(TEXT("Respawn at tagged start"), OnStart(Pawns[Victim], Victim));
+			else
+			{
+				FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyCrashRespawn), false);
+				for (const auto& Player : Pawns) Query.AddIgnoredActor(Player.Value);
+				const FVector Head = Pawns[Victim]->GetActorLocation() + FVector(0,0,60);
+				for (uint32 Slot = 1; Slot <= 5; ++Slot)
+				{
+					Test.TestTrue(TEXT("Respawn out of sight and range of every opponent"), Pawns.Contains(Slot) &&
+						FVector::Dist2D(Pawns[Slot]->GetActorLocation(), Head) > 1500. &&
+						Server->LineTraceTestByChannel(Pawns[Slot]->GetPawnViewLocation(), Head, ECC_Visibility, Query));
+				}
+			}
 			Test.AddInfo(FString::Printf(TEXT("Crash respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
@@ -203,6 +233,16 @@ public:
 						Pawns[Orange]->GetPawnViewLocation(), ECC_Visibility, Query)) ++Exposed;
 				}
 			}
+			for (const FTransform& Point : Mode->GetSpawnPoints())
+			{
+				const FVector At = Point.GetLocation();
+				Test.TestFalse(FString::Printf(TEXT("Room to respawn at %s"), *At.ToCompactString()),
+					Server->OverlapBlockingTestByChannel(At, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(48.f, 98.f), Query));
+				FHitResult Floor;
+				Test.TestTrue(FString::Printf(TEXT("Floor below respawn %s"), *At.ToCompactString()),
+					Server->LineTraceSingleByChannel(Floor, At, At - FVector(0,0,130), ECC_Pawn, Query) && Floor.Distance > 90.);
+			}
+			Test.TestEqual(TEXT("Crash respawn points"), Mode->GetSpawnPoints().Num(), 26);
 			Test.AddInfo(FString::Printf(TEXT("Crash clear enemy spawn sight lines %d/25"), Exposed));
 			Test.TestEqual(TEXT("Opposing Crash starts have cover"), Exposed, 0);
 			Mode->Eliminate(Pawns[2], Pawns[1]);
