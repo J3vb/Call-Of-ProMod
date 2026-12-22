@@ -28,10 +28,10 @@ Only a server-confirmed hit callback plays the private hit tone. A rise in the l
 
 Run the repository checks and the Win64 runner described in [CI](../ci.md). The regular run disables audio. The tests under `CallOfProMod.Audio.` exercise staged PCM, surfaces and movement, case transitions and a dedicated server with two clients.
 
-For the additional silent stereo pass, use the built `UnrealEditor-Cmd` with the project descriptor, a fresh report directory and these arguments. Start it with no visible console. Leave the system volume unchanged.
+For the additional silent stereo pass, use the built `UnrealEditor-Cmd` with the project descriptor, a fresh report directory and these arguments. Start it with no visible console. Leave the system volume unchanged. Do not add `-NullRHI`. Without rendering `SearchDestroy.CasePIE` misses the case tick for both players.
 
 ```text
--unattended -RenderOffScreen -NullRHI -NoSplash -NoP4 -NoLiveCoding -DeterministicAudio -MuteAudio -UseFixedTimeStep -FPS=60 "-ExecCmds=Automation RunTests StartsWith:CallOfProMod.Audio.+CallOfProMod.Equipment.FieldPractice+CallOfProMod.Wawa.FieldPractice+CallOfProMod.Crash.FieldPractice+CallOfProMod.Crash.Arsenal+CallOfProMod.SearchDestroy.CasePIE+CallOfProMod.Match.CombatView+CallOfProMod.Impacts.Wawa+CallOfProMod.Impacts.Crash;Quit"
+-unattended -RenderOffScreen -NoSplash -NoP4 -NoLiveCoding -DeterministicAudio -MuteAudio -UseFixedTimeStep -FPS=60 "-ExecCmds=Automation RunTests StartsWith:CallOfProMod.Audio.+CallOfProMod.Equipment.FieldPractice+CallOfProMod.Wawa.FieldPractice+CallOfProMod.Crash.FieldPractice+CallOfProMod.Crash.Arsenal+CallOfProMod.SearchDestroy.CasePIE+CallOfProMod.Match.CombatView+CallOfProMod.Impacts.Wawa+CallOfProMod.Impacts.Crash;Quit"
 ```
 
 The test checks separate non-realtime devices and reads the observer's stereo submix before final muting. Inspect the network case's automation entries. A dedicated server and two PIE clients cover all four gaits, standing and prone silence, left and right mono contacts, four and ten aligned contacts, all three distance limits and occlusion. The Training and Wawa cases compare accepted mixer starts against practice shot, hit, reload, bolt, dry-fire, menu and ambience events.
