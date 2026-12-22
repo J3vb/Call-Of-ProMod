@@ -27,7 +27,7 @@ The stereo renderer uses the tested C++ profile constants, equal-power panning, 
 
 ## Provenance
 
-The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots, reloads, movement and environment sounds are layered from free CC0 recordings, listed with their licence and link in the `Sources.csv` of each bank. The Match and Interface banks are built from CC0 recordings too, listed in their source records. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
+The Call Of ProMod audio teams made these WAV sets. The shots and reloads are built from free recordings of real guns, and the movement and environment sounds are layered from free CC0 recordings. The Match and Interface banks are built from CC0 recordings too. Their source records list each one with its licence and link. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
 
 | Bank | Source record when installed |
 | --- | --- |

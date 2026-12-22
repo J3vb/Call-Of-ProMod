@@ -65,6 +65,9 @@ sealed class FakeGitHub : HttpMessageHandler
     public bool Prerelease;
     public bool Stall;
     public int Downloads;
+    public int Drops;
+    public bool IgnoreRange;
+    public readonly List<long?> Offsets = [];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
     {
@@ -96,10 +99,33 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (Redirect != null)
                 return new(HttpStatusCode.Found) { Headers = { Location = Redirect } };
-            return Ok(Current.Zip);
+            return Asset(request);
         }
-        if (url == "https://release-assets.githubusercontent.com/fixture") return Ok(Current.Zip);
+        if (url == "https://release-assets.githubusercontent.com/fixture") return Asset(request);
         throw new Exception("Unexpected outgoing request in fixture");
+    }
+
+    // Serve ranges like the GitHub asset host. A drop delivers half of what is
+    // left and then fails the way a real socket does.
+    HttpResponseMessage Asset(HttpRequestMessage request)
+    {
+        long? from = request.Headers.Range?.Ranges.Single().From;
+        Offsets.Add(from);
+        int start = IgnoreRange ? 0 : (int)(from ?? 0);
+        var rest = Current!.Zip[start..];
+        HttpContent content = Drops-- > 0 ? new StreamContent(new DroppedStream(rest)) : new ByteArrayContent(rest);
+        var result = new HttpResponseMessage(start > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content };
+        if (start > 0) content.Headers.ContentRange = new(start, Current.Zip.Length - 1, Current.Zip.Length);
+        return result;
+    }
+
+    sealed class DroppedStream(byte[] data) : MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            if (Position != 0) throw new IOException("Simulated connection reset");
+            return base.ReadAsync(buffer[..Math.Min(buffer.Length, Math.Max(1, (int)Length / 2))], token);
+        }
     }
 
     static HttpResponseMessage Ok(byte[] data) =>

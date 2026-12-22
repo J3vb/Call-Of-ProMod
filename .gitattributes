@@ -6,6 +6,9 @@
 *.ini text
 LICENSES/UnrealEngine/LICENSE.txt -text
 
+# Small build input. The launcher needs it without an LFS download.
+Launcher/App/Launcher.ico -text
+
 # Binary source assets. LFS stores a pointer in Git and the payload in LFS.
 *.uasset filter=lfs diff=lfs merge=lfs -text
 *.umap filter=lfs diff=lfs merge=lfs -text

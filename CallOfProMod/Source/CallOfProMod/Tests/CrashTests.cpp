@@ -5,6 +5,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Editor.h"
+#include "Effects/SkyLightCheck.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
@@ -179,7 +180,8 @@ namespace Crash
 				{{-2630,-1480,514}, {-8,159,0}, 94.f, TEXT("UE_19_Kitchen.png")},
 				{{-3110,-911,514}, {-6,-20,0}, 94.f, TEXT("UE_20_Roof.png")},
 				{{-4001.83,1679.89,163}, {0,84.11,0}, 94.f, TEXT("UE_21_Kiosk.png")},
-				{{-1156,-911,127}, {-60,41,0}, 83.f, TEXT("UE_22_Asphalt.png")}
+				{{-1156,-911,127}, {-60,41,0}, 83.f, TEXT("UE_22_Asphalt.png")},
+				{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("UE_23_SiteA.png")}
 			};
 			Next = Now + .45;
 			switch (Step++)
@@ -282,7 +284,10 @@ namespace Crash
 			}
 			case 10:
 			{
+				const auto* Sky = World->GetSubsystem<USkyLightCheck>();
+				Test.TestTrue(TEXT("Sky light captured again after loading"), Sky && Sky->GetCaptures() > 0);
 				if (!bScreens) return true;
+				Test.TestTrue(TEXT("Sky light reaches the map"), Sky && Sky->GetLevel() > 0.f);
 				PC->GetPawn()->GetMovementComponent()->StopMovementImmediately();
 				if (!Test.TestTrue(TEXT("Plaza view clear"),
 					PC->GetPawn()->TeleportTo(FVector(-1156,-911,105), FRotator(0,41,0)))) return true;
