@@ -2,6 +2,7 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "CallOfProModGameMode.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "GameFramework/Controller.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
@@ -48,5 +49,10 @@ void ACallOfProModGameMode::ChangeName(AController* Other, const FString& Name, 
 		Super::ChangeName(Other, Guest, false);
 		return;
 	}
-	if (ProMod::FPlayerPreferences::IsCallsign(Name)) Super::ChangeName(Other, Name, bNameChange);
+	if (!ProMod::FPlayerPreferences::IsCallsign(Name)) return;
+	const APlayerState* PS = Other ? Other->PlayerState.Get() : nullptr;
+	const FString Before = UProModMatchLog::Describe(PS);
+	Super::ChangeName(Other, Name, bNameChange);
+	const FString After = UProModMatchLog::Describe(PS);
+	if (PS && After != Before) UProModMatchLog::Note(this, TEXT("name"), Before + TEXT(" is now ") + After);
 }
