@@ -19,6 +19,9 @@
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
 
+If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
+of the host and of the player with the problem.
+
 | Development console command | Game |
 | --- | --- |
 | `ProMod.Host Wawa DM OFF` | One-on-one Deathmatch |
