@@ -34,17 +34,25 @@ public:
 	void Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment);
 	void SetGripOffsets(const FQuat& Basis, const FVector& Grip, const FVector& Support);
 	void SetReaction(float Stagger, float Side, float Down);
+	/** World body only. Pitch in degrees, both low leans from -1 to 1. FieldHitbox bends its shapes the same way. */
+	void SetAim(double Pitch, float InCrouchLean, float InProneLean);
 	virtual void FinalizeBoneTransform() override;
 
 private:
 	void FitArms();
 	void ApplyReaction();
+	void ApplyAim(double Weight);
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
+	double AimPitch = 0.;
+	float CrouchLean = 0.f;
+	float ProneLean = 0.f;
+	// The last pose before the aim, so a clip change never blends the aim in twice.
+	TArray<FTransform> LevelPose;
 	TArray<FTransform> PreviousPose;
 	FTransform Compensation = FTransform::Identity;
 	float Blend = 1.f;

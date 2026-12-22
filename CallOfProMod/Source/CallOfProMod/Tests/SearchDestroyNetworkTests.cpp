@@ -332,6 +332,8 @@ public:
 			Move(1, Point, 180);
 			FirstCarrier = Owners[1]->GetPawn();
 			Move(6, Point + FVector(0,360,0), -90);
+			// Aim at the chest, so the hip spread of the burst stays on the body.
+			Owners[6]->ClientSetRotation(FRotator(-7., -90., 0.));
 			Next = Now + .8;
 			break;
 		}
