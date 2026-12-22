@@ -108,6 +108,7 @@ void AProModHUD::RefreshLoadoutRules()
 		GetWorldTimerManager().SetTimer(LoadoutTimer, this, &AProModHUD::RefreshLoadoutRules, .15f, true);
 	}
 	if (!Rules) return;
+	JoinTeam();
 	auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Rules->bProMod)
 	{
