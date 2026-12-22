@@ -1,6 +1,6 @@
 """Preview one weapon of this set: python tools/art/service4/preview.py falcon OUT_DIR [size] [views] [samples]
 
-Every view is framed to the weapon. Views: L R Q F T as in service/look.py, B rear right from below, A aim.
+Every view is framed to the weapon. Views: L R Q F T as in service/look.py, B rear right from below, A aim, P held in first person.
 Size 0 skips the bake.
 """
 
@@ -22,6 +22,9 @@ EYES = {**look.EYES, "Q": (-260, 330, 150), "F": (300, -300, 120), "B": (-240, -
 
 
 def view(obj, module, path, key, resolution, samples=24):
+    if key == "P":
+        z = getattr(module, "SIGHT", 12)
+        return look.shoot(path, (60, 3, z - 9), (getattr(module, "EYE", -14) - 6, 8, z + 8), 90, resolution, samples, lens=60)
     if key == "A":
         z = getattr(module, "SIGHT", 12)
         return look.shoot(path, (90, 0, z), (getattr(module, "EYE", -14), 0, z), 90, resolution, samples, lens=50)

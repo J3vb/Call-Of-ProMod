@@ -33,7 +33,7 @@ def stock(g):
     for s in (-1, 1):
         rail = g.plate(L((52, 100, .3), (640, 100), (640, 122), (52, 122, .3)), .42, 1.62 * s)
         g.cut(rail, g.plate(L((70, 108), (630, 108), (630, 114), (70, 114)), .16, 1.86 * s))
-        g.add(rail, "gunmetal", bevel=.07)
+        g.add(rail, "moss", bevel=.07)
     butt = g.plate(L((38, 70, .5), (62, 76, .5), (70, 100, .8), (68, 128, .8), (52, 160, 1), (44, 236, .5), (30, 246, .3),
                      (8, 240, .4), (5, 160), (14, 78, .4)), 8)
     g.meet(butt, g.loft([g.pill(Z(v), X(38), 0, 4, w, 5, 28) for v, w in
@@ -42,7 +42,7 @@ def stock(g):
     g.add(butt, "polymer", bevel=.09)
     cap = g.plate(L((308, 58, .6), (322, 47, .4), (380, 47), (380, 156, .2), (322, 156, .7), (308, 130, .5)), 8)
     g.meet(cap, g.extrude(across([(.9, Z(46)), (1.4, Z(56)), (1.86, Z(80)), (1.92, Z(100)), (1.92, Z(128)), (1.6, Z(157))]), -FAR, FAR, "x"))
-    g.add(cap, "gunmetal", bevel=.12)
+    g.add(cap, "moss", bevel=.12)
     for s in (-1, 1):
         g.pin(X(354), Z(142), s, 1.75, .32, "worn")
     g.add(g.lathe([(0, .55), (.5, .55), (.6, .45)], (X(308), 0, Z(90)), 20, (0, 0, 180)), "worn", bevel=.04)
@@ -50,7 +50,7 @@ def stock(g):
     g.cut(hook, g.plate(L((298, 124, .2), (310, 124, .2), (310, 144, .2), (300, 144, .2)), 2, 1.2))
     g.add(hook, "worn", bevel=.07)
     # Release lever under the cap.
-    g.add(g.plate(L((318, 154), (352, 154), (346, 168, .3), (322, 166, .3)), 1.6), "gunmetal", bevel=.08)
+    g.add(g.plate(L((318, 154), (352, 154), (346, 168, .3), (322, 166, .3)), 1.6), "moss", bevel=.08)
 
 
 def receiver(g):
@@ -61,13 +61,17 @@ def receiver(g):
     for s in (-1, 1):
         # Pressed dimple and stiffening line.
         g.cut(body, g.plate(L((400, 70, .3), (530, 70, .3), (530, 78, .3), (400, 78, .3)), .12, 1.6 * s))
-    g.add(body, "gunmetal", bevel=.07)
+    g.add(body, "moss", bevel=.07)
     g.add(g.lathe([(X(540), .95), (X(620), .95)], (0, -.25, Z(76)), 24), "worn", "bolt", bevel=0)
     g.add(g.box((X(566), -1.12, Z(74)), (.5, .3, .5)), "worn", "bolt", bevel=.06)
+    # Raised collars where the receiver takes the cocking tube.
+    for u, r in ((598, 1.72), (646, 1.78)):
+        hoop = g.meet(g.lathe([(X(u) - .55, r - .12), (X(u) - .4, r), (X(u) + .4, r), (X(u) + .55, r - .12)], (0, 0, Z(70)), 28), g.box((X(u), 0, Z(70) + 1.15), (3, 5, 1.4)))
+        g.add(hoop, "moss", bevel=.06)
     # Weld line pads on top, the claw rail bumps.
     for u in (470, 625):
         for s in (-1, 1):
-            g.add(g.box((X(u), 1.0 * s, Z(53)), (1.5, .5, .5), (-38 * s, 0, 0)), "gunmetal", bevel=.1)
+            g.add(g.box((X(u), 1.0 * s, Z(53)), (1.5, .5, .5), (-38 * s, 0, 0)), "moss", bevel=.1)
 
 
 def lower(g):
@@ -75,19 +79,25 @@ def lower(g):
     g.cut(well, g.box((X(613), 0, Z(180)), (3.0, 1.95, 7)))
     for s in (-1, 1):
         g.cut(well, g.plate(L((588, 134, .3), (630, 134, .3), (630, 176, .3), (588, 176, .3)), .12, 1.45 * s))
-    g.add(well, "gunmetal", bevel=.1)
+    g.add(well, "moss", bevel=.1)
     frame = g.plate(L((376, 124), (574, 124), (592, 130, .3), (590, 172, .3), (574, 194, .3), (478, 194, .4), (470, 212, .5),
                       (398, 206, .6), (376, 156, .4)), 2.98)
-    g.add(frame, "polymer", bevel=.16)
+    g.add(frame, "moss", bevel=.16)
     # Plain raised panel around the selector.
     for s in (-1, 1):
-        g.add(g.plate(L((392, 134, .4), (560, 134, .4), (560, 178, .5), (410, 178, .8)), .14, 1.5 * s), "polymer", bevel=.05)
-        lever = g.plate(L((460, 146, .4), (478, 146, .3), (516, 152, .2), (516, 160, .2), (478, 166, .3), (460, 166, .4)), .26, 1.68 * s)
-        g.add(lever, "worn", bevel=.07)
-        g.pin(X(469), Z(156), s, 1.78, .42, "worn", slot=True)
-        # Fire marks as coloured dots, no lettering.
-        for u, v, c in ((524, 146, "signal"), (524, 157, "signal"), (522, 168, "white")):
-            rivet(g, X(u), Z(v), s, 1.53, .15, c)
+        g.add(g.plate(L((392, 134, .4), (548, 134, .4), (548, 180, .5), (410, 180, .8)), .14, 1.5 * s), "moss", bevel=.05)
+        lever = g.plate(L((456, 150, .4), (474, 148, .4), (500, 156, .3), (506, 164, .3), (498, 170, .3), (470, 172, .4), (456, 168, .4)), .3, 1.7 * s)
+        g.add(lever, "moss", bevel=.09)
+        g.pin(X(466), Z(160), s, 1.82, .4, "steel", slot=True)
+        # Fire marks: a row of outlined cells, one red cell and one white. No lettering.
+        cells = [(404 + i * 13, 140, 5, "signal") for i in range(8)] + [(526, 152, 6, "signal"), (524, 170, 6, "white")]
+        for u, v, half, colour in cells:
+            cell = g.plate(L((u - half, v), (u - half + 2, v - 3.2), (u + half - 2, v - 3.2), (u + half, v), (u + half - 2, v + 3.2), (u - half + 2, v + 3.2)), .06, 1.585 * s)
+            g.cut(cell, g.plate(L((u - half + 2, v), (u - half + 3, v - 1.6), (u + half - 3, v - 1.6), (u + half - 2, v), (u + half - 3, v + 1.6), (u - half + 3, v + 1.6)), 1, 1.585 * s))
+            g.add(cell, colour, bevel=0)
+        # Stepped lock plates between the housing and the magazine well.
+        g.add(g.plate(L((556, 126, .1), (590, 126, .3), (590, 176, .3), (576, 192, .3), (556, 184, .2), (562, 152, .3)), .18, 1.54 * s), "moss", bevel=.06)
+        g.add(g.box((X(577), 1.66 * s, Z(152)), (.9, .22, .8)), "steel", bevel=.08)
         rivet(g, X(396), Z(148), s, 1.5, .24, "worn")
         rivet(g, X(580), Z(150), s, 1.44, .28, "worn")
     guard = g.bar(L((474, 196), (464, 232, .8), (486, 246, .6), (548, 243, .6), (566, 190)), 1.5, .34)
@@ -100,16 +110,13 @@ def lower(g):
     grip = lambda grow: g.loft([g.pill(Z(v), (X(a) + X(b)) / 2, 0, (X(b) - X(a)) / 2 + grow / 3, w + grow, 2.8, 28)
                                 for v, a, b, w in edges], "z")
     g.add(grip(0), "polymer", bevel=.12)
-    for s in (-1, 1):
-        panel = g.plate(L((402, 222, .4), (446, 226, .4), (434, 274, .4), (418, 306, .4), (360, 300, .4), (372, 268, .5)), 1.4, 1.7 * s)
-        g.add(g.meet(panel, grip(.06)), "pebble", bevel=.03, segments=1)
 
 
 def front(g):
     # Cocking tube above, slim handguard below with shallow ribs.
     tube = g.lathe([(X(650), .7), (X(893), .7), (X(897), .6)], (0, 0, Z(58)), 28)
     g.cut(tube, g.plate(L((706, 50, .1), (800, 50, .1), (800, 57, .1), (706, 57, .1)), 1.4, .9))
-    g.add(tube, "gunmetal", bevel=.03)
+    g.add(tube, "moss", bevel=.03)
     g.add(g.rod((X(781), .3, Z(54)), (X(781), 1.5, Z(49)), .28, 16), "worn", "bolt", bevel=.03)
     g.add(g.loft([g.pill(y, X(781), Z(v), a, b, 2.4, 18) for y, v, a, b in
                   ((1.3, 50, .5, .4), (1.7, 48, .85, .5), (2.5, 45, .9, .5), (2.8, 44, .7, .36))], "y"), "polymer", "bolt", bevel=.06)
@@ -117,19 +124,15 @@ def front(g):
             (886, 72, 121, 1.5), (892, 74, 117, 1.35)]
     guard = D.skin(g, rows, 3, 28)
     for s in (-1, 1):
-        for i in range(3):
-            v = 90 + i * 11
-            g.cut(guard, g.plate(L((684, v, .1), (848 - i * 8, v - i * 1.5, .1), (848 - i * 8, v + 4 - i * 1.5, .1), (684, v + 4, .1)), .5,
-                                 2.08 * s))
         g.cut(guard, g.plate(L((640, 66), (900, 66), (900, 74), (640, 74)), .5, 2.0 * s))
     g.add(guard, "polymer", bevel=.1)
     for s in (-1, 1):
-        g.pin(X(879), Z(84), s, 1.45, .26, "worn")
+        g.pin(X(872), Z(84), s, 1.9, .26, "steel")
     # Barrel with three lugs, dark crown.
-    g.add(g.lathe([(X(640), .74), (X(905), .74), (X(906), .62), (X(922), .62)], (0, 0, 10), 28), "gunmetal", bevel=0)
+    g.add(g.lathe([(X(640), .74), (X(905), .74), (X(906), .62), (X(922), .62)], (0, 0, 10), 28), "moss", bevel=0)
     tip = g.pipe([(X(920), .7), (X(923), .76), (X(964), .76), (X(969), .68)], .46, (0, 0, 10), 28, depth=1.6)
     g.join(tip, *[g.move(g.box((X(944), 0, .74), (.8, .5, .42)), (0, 0, 10), (a, 0, 0)) for a in (0, 120, 240)])
-    g.add(tip, "gunmetal", bevel=.05)
+    g.add(tip, "moss", bevel=.05)
     g.add(g.lathe([(X(944), .44), (X(946), .44)], (0, 0, 10), 14), "void", bevel=0)
 
 
@@ -139,27 +142,28 @@ def sights(g):
                       (892, 116, .2)), 5)
     g.meet(tower, g.extrude(across([(.55, 17), (.7, Z(44)), (.82, Z(58)), (.8, Z(74)), (1.0, Z(92)), (.98, Z(106)), (.6, Z(116))]),
                             -FAR, FAR, "x"))
-    g.add(tower, "gunmetal", bevel=.1)
+    g.add(tower, "moss", bevel=.1)
     ring = g.pipe([(X(893), 1.36), (X(916), 1.36)], 1.1, (0, 0, SIGHT), 36, depth=8)
-    g.add(ring, "gunmetal", bevel=.06)
+    g.add(ring, "moss", bevel=.06)
     g.add(g.lathe([(0, .26), (.3, .16), (SIGHT - 13.95, .1)], (X(905), 0, 13.95), 12, (0, -90, 0)), "black", "sight", bevel=0)
     # Rear drum: low base, tilted drum with four openings.
-    base = g.plate(L((384, 50), (390, 38, .2), (438, 38, .2), (446, 50)), 1.7)
-    g.add(base, "gunmetal", bevel=.08)
+    g.add(g.plate(L((378, 52), (380, 42, .15), (452, 42, .15), (456, 52)), 3.1), "moss", bevel=.09)
     for s in (-1, 1):
-        g.add(g.plate(L((388, 46), (390, 24, .4), (400, 18, .3), (430, 22, .4), (440, 46)), .26, 1.12 * s), "gunmetal", bevel=.07)
+        ear = g.plate(L((386, 46), (388, 16, .5), (398, 8, .4), (424, 8, .5), (438, 24, .5), (446, 46)), .34, 1.32 * s)
+        g.add(ear, "moss", bevel=.09)
     drum = g.lathe([(-.75, .8), (-.6, .92), (.6, .92), (.75, .8)], (X(414), 0, 14.62), 28, (0, 62, 0))
     g.cut(drum, g.lathe([(-4, .24), (4, .24)], (X(414), 0, SIGHT), 18))
     g.cut(drum, g.box((X(414), 0, SIGHT + .75), (5, .34, .6)))
     g.add(drum, "worn", bevel=.04)
-    g.pin(X(414), 14.4, -1, 1.26, .36, "worn", slot=True)
+    g.pin(X(414), 14.4, -1, 1.5, .36, "worn", slot=True)
 
 
 def magazine(g):
     rear = smooth([(594, 130), (595, 190), (608, 250), (638, 320), (677, 390)], 4)
     face = smooth([(634, 130), (635, 185), (646, 233), (674, 298), (716, 366)], 4)
     line = lambda a, b, i=0, j=None: L(*between(rear[i:j], face[i:j], a, b))
-    g.add(g.plate(line(0, 1), 1.75), "gunmetal", "magazine", bevel=.16)
-    for a, b in ((.16, .34), (.62, .8)):
-        g.add(g.plate(line(a, b, 5, -1), 1.94), "gunmetal", "magazine", bevel=.08)
-    g.add(g.plate(line(-.09, 1.09, -2), 2.05), "gunmetal", "magazine", bevel=.09)
+    g.add(g.plate(line(0, 1), 1.75), "phosphate", "magazine", bevel=.16)
+    # Plain sides with one deep channel near the back edge.
+    for a, b in ((.03, .2), (.34, .97)):
+        g.add(g.plate(line(a, b, 4, -1), 1.95), "phosphate", "magazine", bevel=.1)
+    g.add(g.plate(line(-.09, 1.09, -2), 2.05), "phosphate", "magazine", bevel=.09)

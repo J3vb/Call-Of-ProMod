@@ -3,6 +3,7 @@
 The modelling tools and finishes come from tools/art/service. Drawings use picture units with v pointing down.
 """
 
+from math import cos, sin, tau
 from pathlib import Path
 import sys
 
@@ -11,11 +12,25 @@ sys.path[:0] = [str(SERVICE), str(SERVICE.parent)]
 import surface
 
 surface.FINISH.update({
-    "cherry": dict(base=(.20, .040, .011), rough=.36, metal=0, edge=(.34, .12, .045), wear=.6, bump="wood", depth=.07),
-    "gunmetal": dict(base=(.085, .092, .100), rough=.40, metal=1, edge=(.40, .41, .42), wear=1, bump="fine", depth=.08),
-    "phosphate": dict(base=(.034, .036, .038), rough=.52, metal=.85, edge=(.27, .27, .28), wear=.9, bump="fine", depth=.14),
-    "slate": dict(base=(.034, .041, .043), rough=.42, metal=.95, edge=(.30, .31, .31), wear=.8, bump="fine", depth=.06),
-    "tape": dict(base=(.24, .185, .105), rough=.82, metal=0, edge=(.33, .27, .17), wear=.4, bump="mould", depth=.4),
+    "scale": dict(base=(.020, .030, .032), rough=.50, metal=0, edge=(.085, .10, .10), wear=1.2, bump="pebble", depth=.3),
+    "moss": dict(base=(.038, .042, .036), rough=.47, metal=.7, edge=(.38, .39, .35), wear=1.6, bump="fine", depth=.12),
+    "steel": dict(base=(.17, .185, .195), rough=.36, metal=1, edge=(.52, .53, .54), wear=1.2, bump="brush", depth=.05),
+    "cherry": dict(base=(.125, .046, .020), rough=.50, metal=0, edge=(.32, .17, .085), wear=.9, bump="wood", depth=.35),
+    "gunmetal": dict(base=(.082, .098, .110), rough=.40, metal=1, edge=(.46, .48, .49), wear=1.4, bump="fine", depth=.08),
+    "phosphate": dict(base=(.058, .060, .062), rough=.46, metal=.9, edge=(.42, .42, .42), wear=1.6, bump="fine", depth=.12),
+    "slate": dict(base=(.050, .066, .068), rough=.42, metal=.95, edge=(.36, .38, .38), wear=1.3, bump="fine", depth=.08),
+    "spruce": dict(base=(.060, .064, .055), rough=.60, metal=0, edge=(.21, .22, .19), wear=1.3, bump="mould", depth=.2),
+    "nickel": dict(base=(.30, .29, .27), rough=.38, metal=1, edge=(.58, .57, .55), wear=.8, bump="brush", depth=.06),
+    "bare": dict(base=(.165, .150, .122), rough=.45, metal=.9, edge=(.48, .45, .39), wear=1.5, bump="fine", depth=.1),
+    "pewter": dict(base=(.155, .152, .142), rough=.44, metal=.95, edge=(.50, .49, .45), wear=1.4, bump="fine", depth=.1),
+    "padauk": dict(base=(.165, .040, .018), rough=.42, metal=0, edge=(.34, .13, .06), wear=.9, bump="wood", depth=.3),
+    "hull": dict(base=(.19, .050, .040), rough=.45, metal=0, edge=(.30, .12, .10), wear=.5, bump="mould", depth=.1),
+    "graphite": dict(base=(.082, .086, .088), rough=.43, metal=.95, edge=(.44, .45, .45), wear=1.5, bump="fine", depth=.1),
+    "char": dict(base=(.044, .042, .038), rough=.64, metal=0, edge=(.13, .125, .115), wear=1.0, bump="pebble", depth=.22),
+    "amber": dict(base=(.060, .029, .014), rough=.24, metal=0, edge=(.16, .09, .045), wear=.4, bump="swirl", depth=.03),
+    "ash": dict(base=(.040, .044, .041), rough=.60, metal=0, edge=(.12, .125, .115), wear=.9, bump="mould", depth=.35),
+    "tan": dict(base=(.36, .215, .105), rough=.62, metal=0, edge=(.56, .40, .23), wear=1.1, bump="mould", depth=.12),
+    "tape": dict(base=(.105, .092, .058), rough=.78, metal=0, edge=(.20, .18, .12), wear=.6, bump="mould", depth=.4),
     "tritium": dict(base=(.16, .55, .20), rough=.3, metal=0, edge=(.16, .55, .20), wear=0, bump=None, depth=0),
     "signal": dict(base=(.50, .018, .012), rough=.45, metal=0, edge=(.5, .018, .012), wear=0, bump=None, depth=0),
 })
@@ -91,3 +106,65 @@ def comb(x0, x1, base, low, high, pitch=1.0, gap=.45):
         a = x0 + i * step
         points += [(a, high), (a + step * (1 - gap), high), (a + step * (1 - gap), low), (a + step, low)]
     return points
+
+
+def limb(g, plan, rows, step=.45, n=36):
+    """Rounded stock through measured stations (u, top v, bottom v, half width, power). Slopes never overshoot."""
+    def at(u):
+        i = max(0, min(len(rows) - 2, sum(row[0] <= u for row in rows) - 1))
+        a, b = rows[i], rows[i + 1]
+        before, after = rows[max(0, i - 1)], rows[min(len(rows) - 1, i + 2)]
+        span = b[0] - a[0]
+        t = (u - a[0]) / span
+        out = []
+        for k in range(1, 5):
+            mid = (b[k] - a[k]) / span
+            left = (a[k] - before[k]) / (a[0] - before[0]) if i else mid
+            right = (after[k] - b[k]) / (after[0] - b[0]) if i < len(rows) - 2 else mid
+            near = 2 * left * mid / (left + mid) if left * mid > 0 else 0
+            far = 2 * right * mid / (right + mid) if right * mid > 0 else 0
+            out.append(a[k] * (1 + 2 * t) * (1 - t) ** 2 + near * span * t * (1 - t) ** 2
+                       + b[k] * t * t * (3 - 2 * t) + far * span * t * t * (t - 1))
+        return out
+    stations = []
+    for a, b in zip(rows, rows[1:]):
+        count = max(1, round(abs(b[0] - a[0]) / plan.scale / (step * 6)))
+        busy = max(abs(b[1] - a[1]), abs(b[2] - a[2])) / plan.scale
+        count = max(count, min(5, round(busy / step)))
+        stations += [a[0] + (b[0] - a[0]) * i / count for i in range(count)]
+    stations.append(rows[-1][0])
+    return g.loft([g.pill(plan.x(u), 0, (plan.z(a) + plan.z(b)) / 2, w, (plan.z(a) - plan.z(b)) / 2, k, n)
+                   for u in stations for a, b, w, k in (at(u),)])
+
+
+def knob(g, centre, r, h, rot=(0, 0, 0), teeth=20, depth=.07):
+    """Knurled drum standing on centre along local Z."""
+    points = []
+    for i in range(teeth):
+        for d, rr in ((0, r), (.5, r), (.55, r - depth), (.95, r - depth)):
+            a = tau * (i + d) / teeth
+            points.append((rr * cos(a), rr * sin(a)))
+    return g.move(g.extrude(points, 0, h, "z", step=9), centre, rot)
+
+
+def scope(g, z, body, turret, rings, base, finish="phosphate", ring=1.55, drum=1.15):
+    """Rifle scope: body is (x, radius) from eyepiece to front lens. rings are X places, base the Z they stand on."""
+    shell = g.lathe(body, (0, 0, z), 32)
+    (x0, r0), (x1, r1) = body[0], body[-1]
+    g.cut(shell, g.lathe([(x0 - 1, r0 - .22), (x0 + .9, r0 - .32)], (0, 0, z), 28), g.lathe([(x1 - 1.3, r1 - .34), (x1 + 1, r1 - .22)], (0, 0, z), 28))
+    g.add(shell, finish, bevel=.03, segments=1)
+    g.add(g.lathe([(x0 + .6, r0 - .3), (x0 + .75, .1)], (0, 0, z), 24), "glass", bevel=0)
+    g.add(g.lathe([(x1 - 1.0, .1), (x1 - .85, r1 - .32)], (0, 0, z), 24), "glass", bevel=0)
+    g.add(g.lathe([(turret - 1.7, ring), (turret - 1.3, ring + .32), (turret + 1.3, ring + .32), (turret + 1.7, ring)], (0, 0, z), 24), finish, bevel=.03, segments=1)
+    for rot, out in (((0, 0, 0), (0, 0, 1)), ((-90, 0, 0), (0, 1, 0))):
+        at = lambda d: (turret, out[1] * d, z + out[2] * d)
+        g.add(g.move(g.extrude([(drum * .78 * cos(tau * i / 20), drum * .78 * sin(tau * i / 20)) for i in range(20)], 0, 1.4, "z", step=9), at(ring - .4), rot), finish, bevel=0)
+        g.add(knob(g, at(ring + .75), drum, 1.05, rot), finish, bevel=0)
+        g.add(g.move(g.extrude([(drum * .86 * cos(tau * i / 20), drum * .86 * sin(tau * i / 20)) for i in range(20)], 0, .16, "z", step=9), at(ring + 1.8), rot), finish, bevel=.05, segments=1)
+    for x in rings:
+        clamp = g.lathe([(x - .75, ring + .3), (x + .75, ring + .3)], (0, 0, z), 24)
+        g.join(clamp, g.box((x, 0, (z + base) / 2 - .4), (1.5, 1.5, z - base - .8)), g.box((x, 0, base + .3), (1.7, 2.7, .8)),
+               g.box((x, 0, z), (1.3, 2 * ring + 1.5, .55)))
+        g.add(clamp, finish, bevel=.06, segments=1)
+        for s in (-1, 1):
+            g.pin(x, base + .3, s, 1.35, .32, "worn", slot=True)

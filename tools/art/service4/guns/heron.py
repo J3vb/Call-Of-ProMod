@@ -68,8 +68,8 @@ def upper(g):
     g.add(g.lathe([(1.4, .42), (1.75, .42), (1.75, .62), (2.15, .62), (2.25, .5)], seat, 18, turn), "worn", bevel=.03)
     # Charging handle: a T bar above the stock.
     g.add(g.plate(L((222, 44.5), (240, 44.5), (240, 48.5), (222, 48.5)), 1.1), "phosphate", "bolt", bevel=.05)
-    bar = g.extrude([(-2.2, X(223), .2), (-1.3, X(221), .2), (1.4, X(221), .2), (2.7, X(224), .2), (2.7, X(229), .2),
-                     (1.0, X(229), .2), (-1.0, X(229), .2), (-2.2, X(228), .2)], Z(48.5), Z(44.5), "z")
+    bar = g.extrude([(-3.0, X(221), .3), (3.1, X(221), .3), (3.1, X(229), .3), (1.4, X(230), .3),
+                     (-1.4, X(230), .3), (-3.0, X(229), .3)], Z(48.5), Z(44.5), "z")
     # The contour above is (y, x): swap into gun space.
     for vert in bar.data.vertices:
         vert.co.x, vert.co.y = vert.co.y, vert.co.x
@@ -138,16 +138,24 @@ def handle(g):
             g.cut(nut, g.box((X(u) + .7 * cos(a), 1.56, Z(40) + .7 * sin(a)), (.1, .8, .1), (0, -i * 30, 0)))
         g.add(nut, "worn", bevel=0)
         g.pin(X(u), Z(40), -1, 1.22, .3, "worn")
+    # Tapered tower under the rear sight with the range drum behind a window, and the long clamp tube.
+    tower = g.meet(g.plate(L((239, 43.5, .2), (243, 19), (270, 19, .3), (282, 36, .4), (284, 43.5, .2)), 5),
+                   g.extrude(across([(1.18, Z(18)), (1.2, Z(23)), (1.52, Z(41)), (1.52, Z(44))]), -FAR, FAR, "x"))
+    g.cut(tower, g.box((X(260), 1.5, Z(29)), (1.9, .9, 1.0)))
+    g.add(tower, "phosphate", bevel=.1)
+    drum = g.lathe([(-.45, .62), (.45, .62)], (X(260), .72, Z(29)), 20, (0, 90, 0))
+    g.cut(drum, *[g.box((X(260) + .62 * sin(radians(a)), .72 + .62 * cos(radians(a)), Z(29)), (.05, .16, .5), (0, 0, -a)) for a in range(-60, 61, 20)])
+    g.add(drum, "steel", bevel=0)
+    g.add(g.lathe([(X(288), .3), (X(289), .44), (X(345), .44), (X(346), .3)], (0, 1.42, Z(40.5)), 18), "phosphate", bevel=0)
     # Rear sight: two ears, elevation wheel, round aperture and windage knob.
     house = g.plate(L((242, 20), (243, 10, .4), (249, 4.5, .4), (264, 5, .5), (268, 10, .3), (272, 17), (270, 22)), 2.7)
     g.cut(house, g.box((X(255), 0, SIGHT + .1), (5, 1.6, 2.3)))
     g.add(house, "phosphate", bevel=.09)
     wheel = g.lathe([(-.28, 1.0), (.28, 1.0)], (X(254), 0, Z(21.5)), 24, (0, 90, 0))
     g.add(wheel, "worn", bevel=.05)
-    leaf = g.extrude([(-.72, 13.7), (.72, 13.7), (.72, 15.0, .2), (.5, 15.75, .3), (-.5, 15.75, .3), (-.72, 15.0, .2)],
-                     X(254), X(254) + .28, "x")
-    g.cut(leaf, g.lathe([(-1, .3), (1, .3)], (X(254), 0, SIGHT), 18))
-    g.add(leaf, "phosphate", bevel=.04)
+    ring = g.pipe([(X(254) - .1, .46), (X(254), .54), (X(254) + .4, .54), (X(254) + .5, .46)], .33, (0, 0, SIGHT), 28, depth=4)
+    g.add(ring, "phosphate", bevel=.03)
+    g.add(g.box((X(254) + .2, 0, SIGHT - 1.0), (.34, .62, 1.1)), "phosphate", bevel=.05)
     knob = g.lathe([(0, .5), (.12, .62), (.5, .62), (.6, .5)], (X(256), -1.34, Z(11)), 20, (0, 0, -90))
     g.add(knob, "worn", bevel=.03)
     rivet(g, X(256), Z(11), 1, 1.34, .3, "worn")
@@ -160,7 +168,7 @@ def handguard(g):
     cuts = []
     for k in range(4):
         for i in range(7):
-            slot = g.loft([g.pill(d, 0, 0, .95, .42, 2.2, 10) for d in (1.75, 3)], "z")
+            slot = g.loft([g.pill(d, 0, 0, 1.3, .4, 2.6, 12) for d in (1.75, 3)], "z")
             g.move(slot, (0, 0, 0), (45 + 90 * k, 0, 0))
             g.move(slot, (X(408) + i * 4.2, 0, 8.9))
             cuts.append(slot)
@@ -213,10 +221,9 @@ def magazine(g):
     face = smooth([(361.5, 92), (362, 113), (365, 143), (369.5, 171), (376.5, 193)], 3)
     line = lambda a, b, i=0, j=None: L(*between(rear[i:j], face[i:j], a, b))
     g.add(g.plate(line(0, 1), 1.9), "phosphate", "magazine", bevel=.14)
-    for a, b in ((.1, .2), (.38, .48), (.62, .72)):
-        g.add(g.plate(line(a, b, 4, -1), 2.12), "phosphate", "magazine", bevel=.09)
-    # Cloth tape around the lower half, then the floor plate.
-    for i, (a, b) in enumerate(((6, 9), (8, 12))):
-        wrap = g.plate(line(-.025 - i * .01, 1.025 + i * .01, a, b), 2.26 + i * .06)
-        g.add(wrap, "tape", "magazine", bevel=.1)
+    for a, b in ((.08, .17), (.36, .46), (.64, .74), (.9, .98)):
+        g.add(g.plate(line(a, b, 3, -1), 2.1), "phosphate", "magazine", bevel=.08)
+    # Olive tape around the lowest part, in two uneven turns, then the floor plate.
+    for i, (a, b) in enumerate(((8, 12), (9, 13))):
+        g.add(g.plate(line(-.02 - i * .012, 1.02 + i * .012, a, b), 2.2 + i * .05), "tape", "magazine", bevel=.1)
     g.add(g.plate(L((329.5, 203), (376, 191), (378.5, 196, .1), (331, 209, .1)), 2.3), "phosphate", "magazine", bevel=.06)

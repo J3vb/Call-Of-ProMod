@@ -63,23 +63,31 @@ def receiver(g):
     for s in (-1, 1):
         for u, v, r in ((1155, 180, .2), (1207, 180, .2), (1030, 205, .22), (1070, 215, .22), (920, 227, .2), (972, 222, .24),
                         (716, 160, .24), (716, 218, .24), (1378, 156, .22), (1378, 206, .22), (800, 190, .2)):
-            rivet(g, X(u), Z(v), s, 1.55, r, "gunmetal" if r < .24 else "worn")
+            rivet(g, X(u), Z(v), s, 1.55, r + .05, "steel")
     # Top cover, round on top, with two raised ribs.
-    dome = lambda r, top: across([(r * .34, top), (r * .62, top - .16), (r * .84, top - .5), (r * .96, top - .95),
-                                  (r, top - 1.5), (r, 7.4)])
-    outline = L((688, 140), (688, 118, .3), (730, 66, 1), (768, 47, .6), (1357, 47), (1357, 134), (690, 134))
-    cover = g.meet(g.plate(outline, 8), g.extrude(dome(1.5, Z(47)), -FAR, FAR, "x"))
+    curve = [(.18, 0), (.42, .07), (.63, .22), (.80, .46), (.91, .78), (.98, 1.18), (1, 1.6)]
+    dome = lambda r, top: across([(r * w, top - d) for w, d in curve] + [(r, 7.4)])
+    outline = L((688, 140), (688, 118, .3), (722, 72, 1), (768, 47, 1.2), (1357, 47), (1357, 134), (690, 134))
+    cover = g.meet(g.plate(outline, 8), g.extrude(dome(1.5, Z(47)), -FAR, FAR, "x"),
+                   g.extrude([(X(688), -1.5, .7), (X(1400), -2), (X(1400), 2), (X(688), 1.5, .7)], 0, 20, "z"))
     g.cut(cover, g.plate(L((1122, 72, .3), (1400, 72), (1400, 150), (1122, 150)), 2.2, -1.7))
     g.cut(cover, g.lathe([(X(1124), 1.12), (X(1400), 1.12)], (0, 0, Z(96)), 28))
     g.add(cover, "gunmetal", bevel=.06)
-    ribbed = L((688, 140), (688, 118, .3), (727, 63, 1), (766, 43, .6), (1357, 43), (1357, 134), (690, 134))
-    for a, b in ((830, 846), (946, 962), (1062, 1078), (1335, 1357)):
-        rib = g.meet(g.plate(ribbed, 8), g.extrude(dome(1.58, Z(43.6)), X(a), X(b), "x"))
+    ribbed = L((688, 140), (688, 118, .3), (727, 62, 1), (766, 42, .6), (1357, 42), (1357, 134), (690, 134))
+    for a, b in ((892, 920), (1068, 1096), (1335, 1357)):
+        rib = g.meet(g.plate(ribbed, 8), g.extrude(dome(1.62, Z(43)), X(a), X(b), "x"))
         g.cut(rib, g.box((X(a), 0, 6.6), (4, 5, 2.4)))
         if a > 1100:
             g.cut(rib, g.plate(L((1122, 64), (1400, 64), (1400, 150), (1122, 150)), 2.4, -1.7))
             g.cut(rib, g.lathe([(X(1124), 1.12), (X(1400), 1.12)], (0, 0, Z(96)), 28))
-        g.add(rib, "gunmetal", bevel=.07)
+        g.add(rib, "steel", bevel=.09)
+    # Pressed stiffening ribs along both shoulders of the cover.
+    for s, spans in ((1, ((778, 884), (928, 1060), (1104, 1328))), (-1, ((778, 884), (928, 1060)))):
+        for a, b in spans:
+            g.add(g.lathe([(X(a), .04), (X(a) + .3, .2), (X(b) - .3, .2), (X(b), .04)], (0, 1.33 * s, Z(73)), 12), "gunmetal", bevel=0)
+    # Bare steel strap on the left, next to the sight block.
+    g.add(g.plate(L((1240, 160, .5), (1268, 146, .5), (1404, 134, .1), (1404, 212, .3), (1384, 212, .3), (1370, 190, .4), (1262, 196, .5)), .22, 1.63),
+          "steel", bevel=.06)
     g.add(g.box((X(700), 0, Z(98)), (.5, .9, .7)), "worn", bevel=.1)
     # Selector: a long stamped lever on the right.
     lever = g.plate(L((836, 158, .3), (872, 146, .3), (1085, 112, .1), (1122, 108, .1), (1124, 128, .1), (1096, 140, .3),
@@ -101,7 +109,7 @@ def receiver(g):
     g.add(grip, "cherry", bevel=.12)
     for u, v in ((770, 306), (722, 440)):
         for s in (-1, 1):
-            g.pin(X(u), Z(v), s, 1.38 if v < 400 else 1.55, .3, "worn", slot=True)
+            g.pin(X(u), Z(v), s, 1.37 if v < 400 else 1.54, .46, "gunmetal", slot=True)
 
 
 def action(g):
@@ -109,10 +117,10 @@ def action(g):
     g.join(carrier, g.box((X(1238), -.72, Z(116)), (7.4, 1.35, 1.3)))
     g.cut(carrier, g.plate(L((1210, 100, .2), (1300, 100, .2), (1300, 118, .2), (1210, 118, .2)), .3, -1.4))
     g.add(carrier, "worn", "bolt", bevel=.07)
-    handle = g.loft([g.pill(-y, X(u), Z(v), a, b, 2.4, 20) for y, u, v, a, b in
-                     ((1.0, 1318, 114, .62, .42), (1.7, 1322, 113, .5, .36), (2.4, 1330, 110, .42, .36),
-                      (3.1, 1338, 107, .5, .46), (3.5, 1340, 106, .42, .4))], "y")
-    g.add(handle, "worn", "bolt", bevel=.1)
+    handle = g.loft([g.pill(-y, X(u), Z(v), a, b, 3, 20) for y, u, v, a, b in
+                     ((1.0, 1318, 112, .62, .34), (1.8, 1322, 111, .55, .26), (2.8, 1330, 110, .62, .22),
+                      (3.8, 1337, 112, .7, .22), (4.3, 1336, 115, .6, .2))], "y")
+    g.add(handle, "gunmetal", "bolt", bevel=.07)
 
 
 def front(g):
@@ -143,7 +151,7 @@ def front(g):
     # Gas tube with vent holes, gas block, barrel, cleaning rod.
     tube = g.lathe([(X(1868), .86), (X(1890), .86), (X(1892), .78), (X(2000), .78), (X(2002), .86), (X(2020), .86)],
                    (0, 0, Z(78)), 28)
-    g.add(tube, "gunmetal", bevel=.04)
+    g.add(tube, "steel", bevel=.04)
     for u in (1908, 1934, 1960, 1986):
         for s in (-1, 1):
             g.add(g.rod((X(u), s * .7, Z(76)), (X(u), s * .785, Z(76)), .24, 14), "void", bevel=0)
@@ -154,7 +162,7 @@ def front(g):
     g.add(gas, "gunmetal", bevel=.12)
     g.pin(X(2060), Z(90), -1, .95, .16, "worn")
     g.add(g.lathe([(X(1400), .9), (X(2040), .82), (X(2170), .78), (X(2180), .73), (X(2460), .73)], (0, 0, 7), 32),
-          "gunmetal", bevel=0)
+          "steel", bevel=0)
     g.add(g.rod((X(1850), 0, Z(187)), (X(2470), 0, Z(187)), .2, 14), "worn", bevel=0)
     g.add(g.lathe([(X(2462), .2), (X(2466), .3), (X(2486), .3), (X(2490), .22)], (0, 0, Z(187)), 14), "worn", bevel=0)
     # Muzzle nut, slanted like the original.
@@ -175,19 +183,22 @@ def sights(g):
     g.add(tower, "gunmetal", bevel=.09)
     ring = g.lathe([(X(2392), .86), (X(2436), .86)], (0, 0, 11.78), 36)
     g.cut(ring, g.lathe([(X(2380), .66), (X(2450), .66)], (0, 0, 11.78), 36))
-    g.cut(ring, g.box((X(2414), 0, 12.8), (3, .55, .8)))
+    g.cut(ring, g.box((X(2414), 0, 12.7), (3, .95, .9)))
     g.add(ring, "gunmetal", bevel=.04)
     g.add(g.lathe([(0, .2), (.35, .2), (.4, .11), (12 - 10.95, .09)], (X(2414), 0, 10.95), 12, (0, -90, 0)), "black",
           "sight", bevel=0)
     # Rear leaf with its sliding range piece and notch.
-    leaf = g.plate(L((1348, 22), (1352, 6, .05), (1372, 6, .1), (1380, 16, .2), (1500, 26, .3), (1514, 40, .2), (1490, 44),
-                     (1376, 34, .2)), 1.36)
-    g.cut(leaf, g.box((X(1360), 0, 12.0), (3, .2, .56)))
-    g.cut(leaf, g.box((X(1440), 0, 11.4), (2.6, .5, 2)))
-    g.add(leaf, "gunmetal", bevel=.035)
-    slider = g.box((X(1412), 0, Z(24)), (.8, 2.05, .62), (0, 5, 0))
-    g.add(slider, "worn", bevel=.1)
-    g.add(g.rod((X(1502), -1.12, Z(36)), (X(1502), 1.12, Z(36)), .2, 16), "worn", bevel=.03)
+    leaf = g.plate(L((1356, 24), (1364, 12, .1), (1490, 24, .2), (1512, 34, .2), (1490, 44), (1376, 36, .2)), 1.5)
+    g.cut(leaf, *[g.box((X(1400 + i * 14), .42, 11.55 - i * .07), (.12, .4, .3)) for i in range(6)])
+    g.add(leaf, "steel", bevel=.035)
+    # Wide notch block at the back, and the slider that rides on the leaf.
+    notch = g.plate(L((1344, 30), (1346, 4, .06), (1368, 4, .1), (1374, 30)), 2.45)
+    g.cut(notch, g.box((X(1356), 0, 12.05), (3, .34, .75)))
+    g.add(notch, "gunmetal", bevel=.05)
+    g.add(g.box((X(1420), 0, Z(24)), (.85, 2.3, .66), (0, 5, 0)), "gunmetal", bevel=.1)
+    for s in (-1, 1):
+        g.add(g.plate(L((1384, 52), (1392, 30, .2), (1500, 24, .3), (1522, 34, .3), (1522, 52)), .3, 1.02 * s), "gunmetal", bevel=.07)
+        g.add(g.lathe([(0, .3), (.25, .3), (.3, .22)], (X(1508), 1.15 * s, Z(36)), 16, (0, 0, 90 * s)), "steel", bevel=0)
 
 
 def magazine(g):

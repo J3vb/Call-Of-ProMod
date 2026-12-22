@@ -41,14 +41,14 @@ def slide(g):
     g.add(body, "slate", "bolt", bevel=.05)
     # Barrel with a stepped chamber block and an open muzzle.
     tube = g.pipe([(X(360), .7), (X(30), .7), (X(16), .73), (X(11), .66)], .45, (0, 0, 7.62), 32, depth=3)
-    g.add(tube, "gunmetal", bevel=.03)
+    g.add(tube, "slate", bevel=.03)
     g.add(g.lathe([(X(80), .44), (X(78), .44)], (0, 0, 7.62), 16), "void", bevel=0)
     chamber = g.meet(g.plate(L((296, 40, .2), (366, 40), (366, 84), (296, 84)), 1.7),
                      g.lathe([(-5, .84), (20, .84)], (0, 0, 7.62), 28))
-    g.add(chamber, "worn", bevel=.05)
-    g.add(g.lathe([(X(110), .33), (X(36), .33), (X(33), .25)], (0, 0, Z(91)), 18), "worn", bevel=0)
+    g.add(chamber, "slate", bevel=.05)
+    g.add(g.lathe([(X(110), .33), (X(36), .33), (X(33), .25)], (0, 0, Z(91)), 18), "slate", bevel=0)
     # Extractor on the right, hammer slot at the back.
-    g.add(g.plate(L((366, 56), (428, 56, .1), (428, 63, .1), (366, 63)), .1, -1.33), "worn", "bolt", bevel=.03)
+    g.add(g.plate(L((366, 56), (428, 56, .1), (428, 63, .1), (366, 63)), .1, -1.33), "slate", "bolt", bevel=.03)
 
 
 def frame(g):
@@ -75,7 +75,7 @@ def frame(g):
     for s in (-1, 1):
         shelf = g.plate(L((84, 105), (590, 105), (590, 114, .1), (84, 114, .1)), .12, 1.26 * s)
         g.add(shelf, "slate", bevel=.03, segments=1)
-    g.add(g.bar(L((392, 150), (378, 186, 1.2), (356, 214, .8), (338, 224)), .82, .34), "worn", "trigger", bevel=.09)
+    g.add(g.bar(L((392, 150), (378, 186, 1.2), (356, 214, .8), (338, 224)), .82, .34), "slate", "trigger", bevel=.09)
     # Magazine: body in the grip, floor plate with a toe.
     g.add(g.box((P(545, 300)[0], 0, P(545, 300)[1]), (3.2, 1.55, 7), (0, 12, 0)), "slate", "magazine", bevel=.15)
     g.add(g.plate(L((474, 403, .1), (630, 403, .1), (628, 413, .1), (480, 415, .2)), 2.35), "black", "magazine", bevel=.06)
@@ -84,27 +84,27 @@ def frame(g):
 def controls(g):
     # Takedown lever, slide release and trigger bar.
     g.add(g.plate(L((286, 116, .3), (304, 108, .3), (344, 112, .2), (342, 124, .2), (310, 128, .3), (302, 146, .2), (290, 146, .2)),
-                  .24, 1.36), "worn", bevel=.05)
-    g.pin(X(299), Z(120), 1, 1.46, .26, "worn")
-    g.pin(X(299), Z(124), -1, 1.25, .28, "worn")
+                  .24, 1.36), "slate", bevel=.05)
+    g.pin(X(299), Z(120), 1, 1.46, .26, "slate")
+    g.pin(X(299), Z(124), -1, 1.25, .28, "slate")
     release = g.plate(L((362, 118, .1), (398, 104, .2), (470, 106, .2), (472, 116, .2), (420, 118, .4), (400, 130, .3), (364, 132, .2)),
                       .26, 1.38)
     g.cut(release, *[g.box((X(374 + i * 6), 1.52, Z(124)), (.07, .1, .7)) for i in range(5)])
-    g.add(release, "worn", bevel=.04)
-    g.add(g.plate(L((330, 134, .2), (470, 126, .2), (476, 134, .2), (402, 144, .4), (336, 146, .2)), .16, -1.32), "worn", bevel=.04)
+    g.add(release, "slate", bevel=.04)
+    g.add(g.plate(L((330, 134, .2), (470, 126, .2), (476, 134, .2), (402, 144, .4), (336, 146, .2)), .16, -1.32), "slate", bevel=.04)
     # Safety levers with a red dot on the slide.
     for s in (-1, 1):
         lever = g.plate(L((508, 60, .2), (524, 46, .5), (542, 48, .4), (546, 66, .4), (530, 76, .4), (498, 84, .2), (490, 78, .2)),
                         .3, 1.42 * s)
         g.cut(lever, *[g.plate(L((499 + i * 6, 60), (501 + i * 6, 60), (499 + i * 6, 88), (497 + i * 6, 88)), .1, 1.58 * s) for i in range(3)])
-        g.add(lever, "worn", "bolt", bevel=.05)
-        g.pin(X(531), Z(60), s, 1.56, .22, "worn", "bolt", slot=True)
-        rivet(g, X(520), Z(92), s, 1.37, .09, "signal", "bolt")
-    hammer = g.plate(L((560, 104), (556, 66, .3), (560, 44, .3), (578, 37, .5), (596, 48, .5), (594, 66, .4), (580, 84, .6), (582, 108)), .74)
+        g.add(lever, "slate", "bolt", bevel=.05)
+        g.pin(X(531), Z(60), s, 1.56, .22, "slate", "bolt", slot=True)
+        rivet(g, X(520), Z(92), s, 1.37, .15, "signal", "bolt")
+    hammer = g.plate(L((560, 104), (556, 66, .3), (560, 44, .3), (578, 37, .5), (596, 48, .5), (594, 66, .4), (580, 84, .6), (582, 108)), .95)
     g.cut(hammer, g.rod((X(577), -2, Z(56)), (X(577), 2, Z(56)), .2, 16))
     g.add(hammer, "slate", bevel=.07)
-    g.pin(X(456), Z(222), 1, 1.27, .3, "worn")
-    rivet(g, X(456), Z(222), -1, 1.25, .2, "worn")
+    g.pin(X(456), Z(222), 1, 1.27, .3, "slate")
+    rivet(g, X(456), Z(222), -1, 1.25, .2, "slate")
 
 
 def grip(g):
@@ -114,15 +114,15 @@ def grip(g):
     for s in (-1, 1):
         scale = g.plate(L((470, 138, .3), (570, 134, .5), (578, 170, .8), (574, 200, .8), (590, 262, 1.4), (620, 345, .8), (618, 394, .3),
                           (494, 396, .2), (468, 300, .8), (458, 244, .4), (466, 200, .5)), 1.0, 1.5 * s)
-        g.add(g.meet(scale, shape(0)), "polymer", bevel=.07)
+        g.add(g.meet(scale, shape(0)), "scale", bevel=.07)
         field = g.plate(L((480, 166, .3), (562, 166, .4), (562, 206, .5), (578, 270, .8), (606, 348, .5), (604, 372, .3), (504, 374, .3),
                           (482, 300, .5), (472, 246, .3), (478, 206, .3)), 1.0, 1.62 * s)
         g.meet(field, shape(.05))
         g.cut(field, g.lathe([(-3, .85), (3, .85)], (X(522), 0, Z(243)), 28, (0, 0, 90)))
-        g.add(field, "pebble", bevel=.03, segments=1)
+        g.add(field, "scale", bevel=.03, segments=1)
         for u, v, y in ((498, 150, 1.42), (556, 384, 1.6)):
-            g.pin(X(u), Z(v), s, y, .24, "worn", slot=True)
-        g.add(g.lathe([(1.3, .8), (1.72, .8), (1.78, .72), (1.78, .5), (1.72, .46)], (X(522), 0, Z(243)), 28, (0, 0, 90 * s)), "polymer", bevel=0)
+            g.pin(X(u), Z(v), s, y, .24, "slate", slot=True)
+        g.add(g.lathe([(1.3, .8), (1.72, .8), (1.78, .72), (1.78, .5), (1.72, .46)], (X(522), 0, Z(243)), 28, (0, 0, 90 * s)), "scale", bevel=0)
 
 
 def sights(g):
