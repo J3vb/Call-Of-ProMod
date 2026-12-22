@@ -8,6 +8,8 @@ import tempfile
 import unittest
 import wave
 
+from audio_weapons.bank import catalog, make
+
 from .__main__ import import_plan
 from .bank import BANKS, Cue
 from .preview import RATE, ROOT, Scene, comparison, policy
@@ -81,17 +83,21 @@ class MixTests(unittest.TestCase):
             self.assertFalse(path.exists())
 
     def test_banks_stay_below_the_declared_peak(self):
-        ceiling = self.settings[0][-1] * 32768
+        declared = self.settings[0][-1]
+        # World shots are the loudest sources. Rendering them also covers a pointer-only checkout.
+        for cue in catalog():
+            if cue[1] == "ShotWorld":
+                self.assertLess(max(map(abs, make(*cue))), declared, cue)
         for bank in BANKS:
             for path in sorted((ROOT / "ArtSource/Audio" / bank).rglob("*.wav")):
                 with path.open("rb") as source:
                     if source.read(12) == b"version http":
-                        self.skipTest("Git LFS payloads are not downloaded")
+                        continue
                 with wave.open(str(path), "rb") as source:
                     samples = array("h", source.readframes(source.getnframes()))
                 if sys.byteorder != "little":
                     samples.byteswap()
-                self.assertLess(max(max(samples), -min(samples)), ceiling, path.name)
+                self.assertLess(max(max(samples), -min(samples)), declared * 32768, path.name)
 
     def test_silence_after_quantization(self):
         scene = Scene(1, self.settings)
