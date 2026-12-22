@@ -15,7 +15,7 @@ The user supplied nine views of [Crash from Call of Duty 4](https://callofdutyma
 
 The outer walls, building positions, vehicles and wreck follow the plan. The calibration is approximately 4.5 pixels per metre, giving the playable perimeter an extent of about 132 × 70 m. Pixel (300, 308) maps to the gap between the two halves. East and north are positive X and Y in Blender. Dimensions, angles, building interiors, obstructed areas, signs, street detail and lighting are inferred. Some footprint edges are simplified. Camera views are approximations, and routes and sight lines may differ from the source game.
 
-Ten practice starts are distributed across the two ends of the map without team assignments. Buildings outside the boundary are scenery. Cars, rubble, fire and vegetation are static. The level uses simple collision for the main obstacles, floors and stairs, with small decorative objects left clear. It adds no mode objectives, team logic or AI navigation.
+The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at the two ends of the map. At runtime `CallOfProModGameMode.cpp` moves them to fitted positions, and Search & Destroy uses its own starts and sites from `SearchDestroyGameMode.cpp`. Moving a start in the editor therefore has no effect in game. See [Crash starts](../../../docs/match/README.md#crash-starts). Buildings outside the boundary are scenery. Cars, rubble, fire and vegetation are static. The level uses simple collision for the main obstacles, floors and stairs, with small decorative objects left clear. The level file itself holds no mode objectives, team logic or AI navigation.
 
 ## Assets and placement
 
