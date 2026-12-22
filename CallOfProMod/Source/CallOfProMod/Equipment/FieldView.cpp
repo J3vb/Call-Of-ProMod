@@ -27,6 +27,7 @@ namespace FieldPose
 	// All clips hold a weapon with its sight line and its fore-end where the Kestrel has them.
 	constexpr double ClipSight = 12.;
 	const FVector ClipSupport(21, 0, 3);
+	const FVector ClipMagazine(10.6, 0, -15.7);
 	const FVector PistolSupport(2, 0, -1);
 
 	bool HasOwnClip(int32 Slot)
@@ -426,9 +427,10 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 	case FieldTuning::EAction::Magazine:
 	{
 		const float Grasp = Pulse(Phase, .06f, .24f, .73f, .95f);
+		const FVector Base = FVector(Row.MagazineX, Row.MagazineY, Row.MagazineZ) - ClipMagazine;
 		if (HasOwnClip(Rig.Weapon))
 		{
-			SupportDelta = Hold * (1.f - Grasp);
+			SupportDelta = FMath::Lerp(Hold, Base, Grasp);
 			break;
 		}
 		// Match the existing Kestrel hand keys without assigning its skeleton to another rig.
@@ -440,8 +442,6 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 		// Follow the base plate. The Kestrel palm keys roll outward during
 		// extraction while this magazine translates straight out. They always pull
 		// down, so add the difference for a magazine that leaves another way.
-		const auto& Kestrel = FieldTuning::Weapon(FieldWeapon::Kestrel);
-		const FVector Base(Row.MagazineX - Kestrel.MagazineX, Row.MagazineY, Row.MagazineZ - Kestrel.MagazineZ);
 		SupportDelta = FMath::Lerp(Hold, Base + Magazine - Down + FVector(-2.4, 1.5, -.3) * Drift, Grasp);
 		Bolt.X = -2. * Recoil;
 		break;

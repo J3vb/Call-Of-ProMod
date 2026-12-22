@@ -342,7 +342,7 @@ namespace FieldTuning
 		},
 		{
 			.Slot = FieldWeapon::Sparrow, .Label = "SPARROW", .Type = "SMG", .Model = TEXT("Sparrow"),
-			.StandIn = FieldWeapon::Shrike, .MagazineX = 28.4f, .MagazineZ = -16.5f,
+			.StandIn = FieldWeapon::Shrike, .MagazineX = 29.6f, .MagazineZ = -16.f,
 			.Standard = {
 				.Spec = { 32, .12f, .19f, .2f, 2.2f, 2.8f, .76f, .72f, true }, .Reserve = 128,
 				.Bullet = { 32., 20., 1200., 3200., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact

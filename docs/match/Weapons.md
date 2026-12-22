@@ -117,5 +117,5 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 
 - ProMod also allows silencers. They are not in the game yet.
 - The RPG-7, C4, Claymore and grenade launchers need rules of their own and are not in the table.
-- The magazine positions are measured on the models. Hands, aim and reload of the new models still need a look in Unreal, first of all the magazines of the Petrel, the Crane and the Starling, because the hand animation was made for a magazine below the weapon.
+- The magazine positions are measured on the models. The reworked Kestrel and Shrike have shorter magazines: with their import, set them to 13.2 and -11, and to 15.1 and -12. Hands, aim and reload of the new models still need a look in Unreal, first of all the magazines of the Petrel, the Crane and the Starling, because the hand animation was made for a magazine below the weapon.
 - The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.
