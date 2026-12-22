@@ -31,6 +31,42 @@ namespace FieldGrenadeTuning
 	inline constexpr float MatchFlashSeconds = 6.f;
 	constexpr const FRules& Rules(bool bProMod) { return bProMod ? MatchRules : StandardRules; }
 
+	/** Draws an even flight on a client, which only gets a position 45 times a second. */
+	struct FGlide
+	{
+		// Longer than the wait for the next position, so the drawing never stops in the air.
+		static constexpr double Catch = .04;
+		static constexpr double Jump = 400.;
+
+		void Reset(FVector Location)
+		{
+			At = Goal = Location;
+			Left = 0.;
+		}
+
+		FVector Step(FVector Location, double DeltaSeconds)
+		{
+			if (Location != Goal)
+			{
+				Goal = Location;
+				Left = Catch;
+			}
+			if (Left <= DeltaSeconds || FVector::DistSquared(At, Goal) > FMath::Square(Jump))
+			{
+				Reset(Goal);
+				return At;
+			}
+			At += (Goal - At) * (DeltaSeconds / Left);
+			Left -= DeltaSeconds;
+			return At;
+		}
+
+	private:
+		FVector At = FVector::ZeroVector;
+		FVector Goal = FVector::ZeroVector;
+		double Left = 0.;
+	};
+
 	inline float Damage(float Distance, bool bProMod = false)
 	{
 		if (!FMath::IsFinite(Distance) || Distance < 0.f) return 0.f;
