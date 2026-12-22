@@ -30,7 +30,7 @@ def asset_path(name):
     return f"{TARGET}/{name}.{name}"
 
 
-def import_mesh(path, skeletal):
+def import_mesh(path, skeletal, colors=False):
     task = ue.AssetImportTask()
     task.filename = str(path)
     task.destination_path = TARGET
@@ -57,6 +57,8 @@ def import_mesh(path, skeletal):
         data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     else:
         data.auto_generate_collision = False
+        if colors:
+            data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     task.options = options
     ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     meshes = [a for a in task.get_objects() if isinstance(a, (ue.SkeletalMesh, ue.StaticMesh))]
