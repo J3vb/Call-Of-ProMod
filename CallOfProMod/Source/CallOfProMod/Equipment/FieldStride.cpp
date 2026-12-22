@@ -12,7 +12,7 @@ FFieldGait FFieldGait::Of(const ACallOfProModCharacter& Character)
 	Gait.Height = Character.GetActorLocation().Z - Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	Gait.Lean = Move.GetLeanDirection();
 	Gait.bSprint = Move.IsSprinting();
-	if (Move.MovementMode == MOVE_Custom) Gait.Mode = EMode::Climb;
+	if (Move.IsClimbing()) Gait.Mode = EMode::Climb;
 	else if (Move.IsFalling()) Gait.Mode = EMode::Air;
 	else if (Move.IsProne()) Gait.Mode = EMode::Prone;
 	else if (Character.bIsCrouched) Gait.Mode = EMode::Crouch;
