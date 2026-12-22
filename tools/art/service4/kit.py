@@ -32,6 +32,14 @@ surface.FINISH.update({
     "tan": dict(base=(.36, .215, .105), rough=.62, metal=0, edge=(.56, .40, .23), wear=1.1, bump="mould", depth=.12),
     "tape": dict(base=(.105, .092, .058), rough=.78, metal=0, edge=(.20, .18, .12), wear=.6, bump="mould", depth=.4),
     "tritium": dict(base=(.16, .55, .20), rough=.3, metal=0, edge=(.16, .55, .20), wear=0, bump=None, depth=0),
+    "fern": dict(base=(.030, .085, .052), rough=.62, metal=0, edge=(.12, .19, .14), wear=.9, bump="mould", depth=.2),
+    "canvas": dict(base=(.050, .056, .036), rough=.85, metal=0, edge=(.13, .14, .10), wear=.8, bump="mould", depth=.5),
+    "earth": dict(base=(.120, .104, .088), rough=.50, metal=.75, edge=(.40, .36, .31), wear=1.5, bump="fine", depth=.14),
+    "copper": dict(base=(.42, .19, .085), rough=.34, metal=1, edge=(.6, .34, .18), wear=.3, bump="brush", depth=.02),
+    "khaki": dict(base=(.150, .118, .058), rough=.60, metal=0, edge=(.30, .25, .15), wear=1.3, bump="paint", depth=.25),
+    "putty": dict(base=(.185, .172, .110), rough=.62, metal=0, edge=(.32, .30, .22), wear=.9, bump="mould", depth=.35),
+    "cloth": dict(base=(.022, .023, .025), rough=.88, metal=0, edge=(.075, .078, .08), wear=.9, bump="mould", depth=.6),
+    "cord": dict(base=(.42, .20, .060), rough=.5, metal=0, edge=(.5, .3, .12), wear=.3, bump=None, depth=0),
     "signal": dict(base=(.50, .018, .012), rough=.45, metal=0, edge=(.5, .018, .012), wear=0, bump=None, depth=0),
 })
 
@@ -168,3 +176,31 @@ def scope(g, z, body, turret, rings, base, finish="phosphate", ring=1.55, drum=1
         g.add(clamp, finish, bevel=.06, segments=1)
         for s in (-1, 1):
             g.pin(x, base + .3, s, 1.35, .32, "worn", slot=True)
+
+
+def cartridge(g, tip, length, r, bone="root", link=True):
+    """Belted round lying along X, bullet forward. The link is a dark band around the case."""
+    x, y, z = tip
+    turn = lambda points: g.lathe([(x - length + a * length, k * r) for a, k in points], (0, y, z), 12)
+    g.add(turn([(0, .9), (.02, 1), (.05, 1), (.07, .84), (.09, 1), (.58, .94), (.66, .62), (.72, .6)]), "brass", bone, bevel=0)
+    g.add(turn([(.71, .56), (.85, .46), (.95, .24), (1, .06)]), "copper", bone, bevel=0)
+    if link:
+        g.add(turn([(.24, 1.16), (.5, 1.14)]), "phosphate", bone, bevel=0)
+
+
+def wire(g, path, r, n=12):
+    """Round rod bent along a 3D path."""
+    from mathutils import Vector
+    pts = [Vector(p) for p in path]
+    verts, up = [], None
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        if up is None:
+            up = d.orthogonal().normalized()
+        up = (up - d * up.dot(d)).normalized()
+        side = d.cross(up)
+        verts += [tuple(p + up * r * cos(tau * k / n) + side * r * sin(tau * k / n)) for k in range(n)]
+    faces = [tuple(range(n)), tuple(range(len(verts) - n, len(verts)))]
+    for i in range(len(pts) - 1):
+        faces += [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for k in range(n)]
+    return g._solid(verts, faces)

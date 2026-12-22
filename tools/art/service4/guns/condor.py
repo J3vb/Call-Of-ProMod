@@ -33,11 +33,11 @@ def receiver(g):
     top = g.meet(g.plate(L((48, 112, .2), (1322, 112, .2), (1322, 167), (48, 167)), 8), g.extrude(shape, -FAR, FAR, "x"))
     g.cut(top, g.plate(L((464, 148, .2), (520, 148, .2), (590, 133, .3), (815, 133, .2), (815, 168), (464, 168)), 2.2, -2.2))
     slots(g, top, 138)
-    g.add(top, "graphite", bevel=.12)
+    g.add(top, "graphite", bevel=.1, segments=1)
     low = g.meet(g.plate(L((62, 166, .1), (1322, 166, .1), (1322, 192, .3), (62, 190, .3)), 8),
                  g.extrude(across([(2.42, Z(166)), (2.42, Z(182)), (2.0, Z(192))]), -FAR, FAR, "x"))
     slots(g, low, 181)
-    g.add(low, "phosphate", bevel=.1)
+    g.add(low, "phosphate", bevel=.08, segments=1)
     # Bolt carrier and return spring in the open side.
     g.add(g.box(((X(540) + X(812)) / 2, -.9, Z(152)), (X(812) - X(540), 1.6, 2.4)), "steel", "bolt", bevel=.1)
     g.add(g.rod((X(466), -1.0, Z(158)), (X(545), -1.0, Z(158)), .5, 16), "steel", bevel=0)
@@ -55,7 +55,7 @@ def slots(g, obj, v):
     for i in range(8):
         u = 978 + i * 41.5
         for s in (-1, 1):
-            cutters.append(g.plate(L((u - 14, v - 8, .5), (u + 14, v - 8, .5), (u + 14, v + 7, .5), (u - 14, v + 7, .5)), 1.5, 2.4 * s))
+            cutters.append(g.plate(L((u - 14, v - 8, .5), (u + 14, v - 8, .5), (u + 14, v + 7, .5), (u - 14, v + 7, .5)), 1.5, 2.4 * s, .9))
     g.cut(obj, *cutters)
 
 
@@ -110,7 +110,7 @@ def fore(g):
     # Inner liner behind the slots, rail pieces, folded grip and bipod.
     g.add(g.rod((X(955), 0, Z(152)), (X(1300), 0, Z(152)), 1.72, 24), "void", bevel=0)
     for u in range(975, 1290, 24):
-        g.add(g.lathe([(X(u), 1.72), (X(u + 3), 1.86), (X(u + 8), 1.86), (X(u + 11), 1.72)], (0, 0, 10.5), 18), "steel", bevel=0)
+        g.add(g.lathe([(X(u), 1.72), (X(u + 3), 1.86), (X(u + 8), 1.86), (X(u + 11), 1.72)], (0, 0, 10.5), 12), "steel", bevel=0)
     rail = g.plate(comb(X(850), X(955), Z(113), Z(107), Z(101), 1.05, .45), 2.1)
     g.add(rail, "phosphate", bevel=.04, segments=1)
     hoop = g.join(g.rod((X(944), 1.4, Z(110)), (X(944), 3.4, Z(116)), .32, 14), g.rod((X(944), 3.3, Z(115)), (X(944), 3.9, Z(196)), .32, 14),
@@ -122,8 +122,8 @@ def fore(g):
     g.add(g.rod((X(1180), -2.4, Z(204)), (X(1180), 2.4, Z(204)), .6, 18), "steel", bevel=.06)
     for s in (-1, 1):
         leg = g.plate(L((830, 200, .3), (1182, 197, .4), (1182, 208, .4), (830, 209, .3)), .5, 1.9 * s)
-        g.cut(leg, *[g.rod((X(u), 0, Z(204)), (X(u), 4 * s, Z(204)), .24, 10) for u in range(850, 1150, 26)])
-        g.add(leg, "phosphate", bevel=.07)
+        g.cut(leg, *[g.rod((X(u), 0, Z(204)), (X(u), 4 * s, Z(204)), .24, 8) for u in range(850, 1150, 34)])
+        g.add(leg, "phosphate", bevel=.05, segments=1)
         g.add(g.box((X(824), 1.9 * s, Z(206)), (1.1, 1.0, 1.2)), "rubber", bevel=.14)
 
 

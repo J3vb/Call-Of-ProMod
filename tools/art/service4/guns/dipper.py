@@ -30,12 +30,12 @@ def receiver(g):
     body = g.meet(g.plate(L((42, 60, .2), (122, 58, .1), (214, 54, .5), (246, 48, .8), (418, 48, .5), (440, 55, .3), (562, 60, .1), (562, 131), (42, 131, .2)), 5), g.extrude(shape, -FAR, FAR, "x"))
     g.cut(body, g.plate(L((212, 60, .2), (306, 60, .2), (306, 102, .2), (212, 102, .2)), 1.1, -1.75))
     g.cut(body, g.box((X(372), 0, Z(48)), (6.6, .62, 1.0)))
-    g.add(body, "gunmetal", bevel=.09)
+    g.add(body, "graphite", bevel=.09)
     g.add(g.rod((X(200), -.55, Z(82)), (X(320), -.55, Z(82)), .95, 20), "steel", "bolt", bevel=0)
     # Pressed grooves run along both sides, longer on the left.
     for s, spans in ((1, ((222, 386, 86), (222, 386, 102), (222, 386, 118), (72, 168, 86))), (-1, ((322, 378, 89), (322, 378, 109), (72, 146, 115)))):
         for a, b, v in spans:
-            g.add(g.lathe([(X(a), .04), (X(a) + .25, .24), (X(b) - .25, .24), (X(b), .04)], (0, 1.55 * s, Z(v)), 12), "gunmetal", bevel=0)
+            g.add(g.lathe([(X(a), .04), (X(a) + .25, .24), (X(b) - .25, .24), (X(b), .04)], (0, 1.55 * s, Z(v)), 12), "graphite", bevel=0)
     # Top cover seam and the knurled cocking knob.
     g.add(g.plate(L((126, 59), (128, 53, .2), (160, 52, .2), (164, 58)), 1.6), "phosphate", bevel=.07)
     g.add(g.rod((X(378), 0, Z(52)), (X(378), 0, Z(40)), .55, 18), "steel", "bolt", bevel=0)
@@ -53,7 +53,7 @@ def sights(g):
         for s in (-1, 1):
             arc = smooth([(u - r, 60), (u - r + 1, 36), (u - r * .62, 16), (u, 6), (u + r * .62, 16), (u + r - 1, 36), (u + r, 60)], 3)
             ear = g.plate(L(*arc), w, 1.08 * s)
-            g.add(ear, "gunmetal", bevel=.08)
+            g.add(ear, "graphite", bevel=.08)
             g.add(g.lathe([(0, .82), (.14, .82), (.2, .7), (.2, .3), (.1, .24)], (X(u), 1.22 * s, Z(34)), 22, (0, 0, 90 * s)), "steel", bevel=0)
     leaf = g.box((X(88), 0, Z(40)), (.3, 1.5, 1.9))
     g.cut(leaf, g.lathe([(-20, .17), (20, .17)], (0, 0, SIGHT), 14))
@@ -93,15 +93,16 @@ def lower(g):
 
 
 def front(g):
-    shape = across([(1.3, Z(80)), (1.72, Z(90)), (1.86, Z(110)), (1.84, Z(140)), (1.5, Z(158)), (1.2, Z(163))])
-    guard = g.meet(g.plate(L((402, 81, .2), (553, 81, .3), (560, 100, .2), (560, 140, .4), (522, 163, .4), (402, 160, .2)), 6), g.extrude(shape, -FAR, FAR, "x"))
-    grooves = []
-    for i in range(15):
-        u = 412 + i * 9
-        ring = g.extrude(shape, X(u), X(u + 3.6), "x")
-        g.cut(ring, g.extrude(across([(1.18, Z(83)), (1.58, Z(92)), (1.72, Z(110)), (1.70, Z(139)), (1.38, Z(155.5)), (1.1, Z(160))]), X(u) - 1, X(u) + 1.5, "x"))
-        grooves.append(ring)
-    g.cut(guard, *grooves)
+    # Fore end lofted with its grooves in place.
+    outer = [(1.3, Z(80)), (1.72, Z(90)), (1.86, Z(110)), (1.84, Z(140)), (1.5, Z(158)), (1.2, Z(163))]
+    inner = [(1.18, Z(83)), (1.58, Z(92)), (1.72, Z(110)), (1.70, Z(139)), (1.38, Z(155.5)), (1.1, Z(160))]
+    stations = [(402, outer)]
+    for i in range(13):
+        u = 411 + i * 9
+        stations += [(u, outer), (u + .7, inner), (u + 3.6, inner), (u + 4.3, outer)]
+    nose = [(w * .93, max(z, Z(148))) for w, z in outer[:3]] + [(1.72, Z(134)), (1.4, Z(145)), (1.1, Z(149))]
+    stations += [(526, outer), (553, [(w * .97, z if i < 4 else z + .35) for i, (w, z) in enumerate(outer)]), (561, nose)]
+    guard = g.loft([(X(u), across(p)) for u, p in stations])
     g.add(guard, "polymer", bevel=0)
     for s in (-1, 1):
         for u in (440, 508):
@@ -111,7 +112,7 @@ def front(g):
     g.add(knob(g, (X(568), 0, 8.7), 1.56, 2.3, (0, 90, 0), 30, .05), "phosphate", bevel=0)
     g.add(g.lathe([(X(566), 1.3), (X(568), 1.45), (X(611), 1.45), (X(615), 1.25)], (0, 0, 8.7), 26), "phosphate", bevel=0)
     g.add(g.plate(L((556, 72), (570, 72), (570, 54, .1), (564, 54, .1), (562, 64), (556, 64)), .9), "phosphate", bevel=.05)
-    g.add(g.pipe([(X(600), .74), (X(683), .74), (X(685), .66)], .42, (0, 0, 8.7), 24, depth=2.4), "gunmetal", bevel=0)
+    g.add(g.pipe([(X(600), .74), (X(683), .74), (X(685), .66)], .42, (0, 0, 8.7), 24, depth=2.4), "graphite", bevel=0)
     g.add(g.lathe([(X(685) - 2.3, .41), (X(685) - 2.2, .41)], (0, 0, 8.7), 12), "void", bevel=0)
 
 
@@ -119,12 +120,12 @@ def stock(g):
     # Hinge drum at the back, strut along the right side, butt hanging in front of the hand.
     g.add(g.rod((X(27), -1.35, Z(60)), (X(27), -1.35, Z(130)), .5, 18), "steel", bevel=.08)
     for a, b in ((62, 74), (80, 110), (116, 128)):
-        g.add(g.rod((X(27), -1.35, Z(a)), (X(27), -1.35, Z(b)), .74, 22), "gunmetal", bevel=.07)
+        g.add(g.rod((X(27), -1.35, Z(a)), (X(27), -1.35, Z(b)), .74, 22), "graphite", bevel=.07)
     g.add(g.lathe([(-.16, .42), (0, .5), (.16, .42)], (X(27), -1.35, Z(138)), 16, (0, 0, 90)), "steel", bevel=0)
     for v in (68, 122):
-        g.add(g.box((X(38), -1.0, Z(v)), (1.2, 1.3, .55)), "gunmetal", bevel=.08)
-    g.add(g.plate(L((24, 80, .2), (68, 80, .2), (68, 110, .2), (24, 110, .2)), .5, -1.98), "gunmetal", bevel=.09)
+        g.add(g.box((X(38), -1.0, Z(v)), (1.2, 1.3, .55)), "graphite", bevel=.08)
+    g.add(g.plate(L((24, 80, .2), (68, 80, .2), (68, 110, .2), (24, 110, .2)), .5, -1.98), "graphite", bevel=.09)
     strut = g.bar(L((60, 95), (165, 94, 2), (252, 140, 2.5), (494, 180)), .42, .92, -1.98)
-    g.add(strut, "gunmetal", bevel=.1)
+    g.add(strut, "graphite", bevel=.1)
     butt = g.plate(L((474, 186, .2), (490, 166, .3), (512, 190, .4), (512, 350, .3), (501, 373, .2), (494, 372, .1), (494, 212, .6)), 2.9, -.55)
-    g.add(butt, "gunmetal", bevel=.12)
+    g.add(butt, "graphite", bevel=.12)
