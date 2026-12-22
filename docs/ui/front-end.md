@@ -48,7 +48,7 @@ Use a trusted private network. Discovery uses UDP 14001 and shows up to five mat
 
 The first-person game mode selects `AProModHUD`. The owning controller offers input to the HUD before Enhanced Input. An open menu consumes gameplay events, flushes pressed keys and holds one move/look lock. Closing releases those locks. A held scoreboard is read-only and allows normal play. Losing focus clears held scoreboard keys.
 
-`UI/FrontEndCanvas.cpp` uses the same row bounds for drawing and hit testing. The runtime module stages the title artwork, wordmark and three map previews from `Resources/FrontEnd`. It also stages three radar plates. Keep all eight PNGs hydrated with Git LFS. The HUD loads the previews when the player first opens **Select Map**. The [scoreboard](README.md) shares its model and drawing instructions with the portable tests.
+`UI/FrontEndCanvas.cpp` uses the same row bounds for drawing and hit testing. The runtime module stages the title artwork, wordmark and three map previews from `Resources/FrontEnd`. It also stages three radar plates and the [weapon drawings](artwork.md#weapons). Keep these PNGs hydrated with Git LFS. The HUD loads the previews when the player first opens **Select Map**. The [scoreboard](README.md) shares its model and drawing instructions with the portable tests.
 
 ## Capture the interface
 

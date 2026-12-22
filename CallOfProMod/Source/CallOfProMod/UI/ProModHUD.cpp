@@ -6,6 +6,7 @@
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/TextEntry.h"
+#include "UI/WeaponMarks.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
@@ -74,6 +75,10 @@ void AProModHUD::BeginPlay()
 	if (const auto* Plate = ProMod::RadarFor(CurrentLevel); Plate && FApp::CanEverRender())
 	{
 		RadarPlate = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / Plate->File);
+	}
+	if (FApp::CanEverRender())
+	{
+		WeaponMarks = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd/WeaponMarks.png"));
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
 	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
@@ -256,8 +261,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		Line.bLocalKiller = LocalId && Kill.KillerSlot == LocalId;
 		Line.bLocalVictim = LocalId && Kill.VictimSlot == LocalId;
 		Line.Alpha = Alpha;
-		// Only the first weapons have a drawing. The others show their name.
-		if (FieldTuning::IsWeapon(Kill.Cause) && FieldTuning::Weapon(Kill.Cause).StandIn == Kill.Cause) Line.Drawing = Kill.Cause;
+		if (WeaponMarks && HasWeaponMark(Kill.Cause)) Line.Drawing = Kill.Cause;
 		else Line.Cause = FieldTuning::IsWeapon(Kill.Cause) ? FieldTuning::Label(Kill.Cause) :
 			Kill.Cause == FFieldKill::Knife ? "KNIFE" : Kill.Cause == FFieldKill::Grenade ? "GRENADE" : Kill.Killer.IsEmpty() ? "DIED" : "KILLED";
 	}

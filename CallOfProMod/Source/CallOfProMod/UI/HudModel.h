@@ -106,7 +106,7 @@ struct FHudKill
 	EHudSide VictimSide = EHudSide::Unassigned;
 	bool bLocalKiller = false;
 	bool bLocalVictim = false;
-	int Drawing = -1; // A drawing of LoadoutsWeapon.h. Below zero shows the cause as text.
+	int Drawing = -1; // A weapon ID with a mark in WeaponMarks.h. Below zero shows the cause as text.
 	std::string Cause;
 	float Alpha = 1.f;
 };

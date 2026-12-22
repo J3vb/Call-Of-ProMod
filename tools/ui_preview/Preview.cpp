@@ -1,4 +1,4 @@
-// Render sample presentation data without the engine, external fonts or image assets.
+// Render sample presentation data without the engine or external fonts. Weapon marks come from the shipped sheet.
 #include "UI/HudLayout.h"
 
 #include <cmath>
@@ -21,6 +21,22 @@ struct FSvgPainter
 	void Rect(float X, float Y, float W, float H, unsigned Rgb) const
 	{
 		std::cout << "<rect x='" << X << "' y='" << Y << "' width='" << W << "' height='" << H << "' fill='";
+		Color(Rgb);
+		std::cout << "'/>\n";
+	}
+
+	void WeaponMark(float X, float Y, float Scale, int Id, unsigned Rgb) const
+	{
+		using Sheet = ProMod::FWeaponSheet;
+		static int Masks = 0;
+		++Masks;
+		const float W = Sheet::MarkWidth * Scale, H = Sheet::MarkHeight * Scale;
+		std::cout << "<mask id='mark" << Masks << "'><svg x='" << X << "' y='" << Y << "' width='" << W << "' height='" << H
+			<< "' viewBox='" << Id % Sheet::Columns * Sheet::MarkWidth << ' ' << Id / Sheet::Columns * Sheet::MarkHeight << ' '
+			<< Sheet::MarkWidth << ' ' << Sheet::MarkHeight << "'><image href='../../Resources/FrontEnd/WeaponMarks.png' width='"
+			<< Sheet::MarkWidth * Sheet::Columns << "' height='" << Sheet::MarkHeight * Sheet::Rows
+			<< "'/></svg></mask>\n<rect x='" << X << "' y='" << Y << "' width='" << W << "' height='" << H
+			<< "' mask='url(#mark" << Masks << ")' fill='";
 		Color(Rgb);
 		std::cout << "'/>\n";
 	}
@@ -127,7 +143,7 @@ int main(int argc, char** argv)
 	Model.Target = 11;
 	Model.Kills = {
 		{"Gridlock", "deWinter", EHudSide::Orange, EHudSide::Blue, false, false, 5, ""},
-		{"rune.BE", "Calibre", EHudSide::Blue, EHudSide::Orange, false, false, -1, "FALCON"},
+		{"rune.BE", "Calibre", EHudSide::Blue, EHudSide::Orange, false, false, 7, ""},
 		{"Kestrel", "Foxglove", EHudSide::Blue, EHudSide::Orange, true, false, 0, ""}
 	};
 	RenderHud(Painter, 1280, 720, Model, Controls, Mode == "board");

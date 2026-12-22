@@ -5,6 +5,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldFeedback.h"
@@ -14,7 +16,6 @@
 #include "GlobalRenderResources.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
-#include "UI/LoadoutsWeapon.h"
 #include "UI/FieldMatchHud.h"
 #include "UI/FieldRadar.h"
 #include "UI/PracticeLevels.h"
@@ -43,6 +44,7 @@ struct FHudPainter
 {
 	AHUD& Hud;
 	UCanvas& Canvas;
+	UTexture2D* Marks = nullptr;
 
 	void Scope(float Radius) const
 	{
@@ -163,6 +165,15 @@ struct FHudPainter
 	void Rect(float X, float Y, float W, float H, unsigned Color) const
 	{
 		Hud.DrawRect(HudTint(Color), X, Y, W, H);
+	}
+
+	void WeaponMark(float X, float Y, float Scale, int32 Id, unsigned Color) const
+	{
+		using Sheet = ProMod::FWeaponSheet;
+		if (!Marks || !ProMod::HasWeaponMark(Id)) return;
+		constexpr float U = 1.f / Sheet::Columns, V = 1.f / Sheet::Rows;
+		Hud.DrawTexture(Marks, X, Y, Sheet::MarkWidth * Scale, Sheet::MarkHeight * Scale,
+			U * (Id % Sheet::Columns), V * (Id / Sheet::Columns), U, V, HudTint(Color));
 	}
 
 	void Line(float X1, float Y1, float X2, float Y2, float Thickness, unsigned Color) const
@@ -603,7 +614,7 @@ void AProModHUD::DrawHUD()
 
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
-	FHudPainter P{*this, *Canvas};
+	FHudPainter P{*this, *Canvas, WeaponMarks};
 	const FFrontLayout Layout(W, H, GetNetMode() != NM_Standalone);
 	const float S = Layout.S;
 	const float X = Layout.Left;
@@ -1230,6 +1241,40 @@ void AProModHUD::DrawSettings()
 	}
 }
 
+FString AProModHUD::WeaponArtFile(int32 Weapon)
+{
+	const auto& Row = FieldTuning::Weapon(Weapon);
+	return FPaths::ProjectDir() / TEXT("Resources/FrontEnd/Weapons") /
+		FString(Row.ScopePart ? Row.ScopePart : Row.Model) + TEXT(".png");
+}
+
+// The largest size that fits the area, in its middle.
+void AProModHUD::DrawWeapon(int32 Weapon, const FBox2D& Area)
+{
+	if (WeaponArtId != Weapon)
+	{
+		WeaponArtId = Weapon;
+		WeaponArt = FImageUtils::ImportFileAsTexture2D(WeaponArtFile(Weapon));
+	}
+	if (!WeaponArt) return;
+	const FVector2D Size(WeaponArt->GetSizeX(), WeaponArt->GetSizeY());
+	const FVector2D Drawn = Size * (Area.GetSize() / Size).GetMin();
+	const FVector2D At = Area.GetCenter() - Drawn / 2;
+	DrawTexture(WeaponArt, At.X, At.Y, Drawn.X, Drawn.Y, 0, 0, 1, 1);
+}
+
+// The large drawing would flicker at this size, so a sheet holds small ones.
+void AProModHUD::DrawSmallWeapon(int32 Weapon, FVector2D Middle, float Scale)
+{
+	using Sheet = ProMod::FWeaponSheet;
+	if (!WeaponSmall) WeaponSmall = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd/WeaponSmall.png"));
+	if (!WeaponSmall || !ProMod::HasWeaponMark(Weapon)) return;
+	constexpr float U = 1.f / Sheet::Columns, V = 1.f / Sheet::Rows;
+	const FVector2D Size = FVector2D(Sheet::SmallWidth, Sheet::SmallHeight) * Scale;
+	DrawTexture(WeaponSmall, Middle.X - Size.X / 2, Middle.Y - Size.Y / 2, Size.X, Size.Y,
+		U * (Weapon % Sheet::Columns), V * (Weapon / Sheet::Columns), U, V);
+}
+
 void AProModHUD::DrawLoadouts()
 {
 	using L = ProMod::FLoadoutLayout;
@@ -1274,7 +1319,7 @@ void AProModHUD::DrawLoadouts()
 	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
 	if (FieldTuning::IsWeapon(Weapon))
 	{
-		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, FieldTuning::Weapon(Weapon).StandIn);
+		DrawWeapon(Weapon, FBox2D((FVector2D(662, 176) + Layout.Origin)*S, (FVector2D(1142, 326) + Layout.Origin)*S));
 		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
 		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), UTF8_TO_TCHAR(FieldTuning::Weapon(Weapon).Type),
 			FieldTuning::Spec(Weapon).Capacity), true, 1, true);
@@ -1409,7 +1454,7 @@ void AProModHUD::DrawClasses()
 	if (FieldTuning::IsWeapon(Weapon))
 	{
 		const auto& Row = FieldTuning::Weapon(Weapon);
-		ProMod::DrawLoadoutWeapon(P, (620 + DX)*S, (190 + DY)*S, 1.38f*S, Row.StandIn);
+		DrawWeapon(Weapon, FBox2D(FVector2D(620 + DX, 184 + DY)*S, FVector2D(1180 + DX, 396 + DY)*S));
 		Text(620, 428, 560, 44, C::Ink, UTF8_TO_TCHAR(Row.Label));
 		Text(620, 466, 560, 20, C::Muted, FString::Printf(TEXT("%d rounds, %d spare"),
 			FieldTuning::Spec(Weapon, true).Capacity, FieldTuning::Reserve(Weapon, true)));
@@ -1421,7 +1466,7 @@ void AProModHUD::DrawClasses()
 	const float SX = Slide.Min.X, SY = Slide.GetCenter().Y;
 	if (FieldTuning::IsWeapon(Sidearm))
 	{
-		ProMod::DrawLoadoutWeapon(P, (SX - 48 + DX)*S, (SY - 31 + DY)*S, .45f*S, FieldTuning::Weapon(Sidearm).StandIn);
+		DrawSmallWeapon(Sidearm, FVector2D(SX + 44 + DX, SY + DY)*S, S);
 		Middle(SX + (L::SidearmPreviousX + L::SidearmNextX) / 2, SY, 126, 20, C::Ink, UTF8_TO_TCHAR(FieldTuning::Label(Sidearm)));
 	}
 	if (FClassMenu::Choices(FClassMenu::Sidearm).Num() > 1)

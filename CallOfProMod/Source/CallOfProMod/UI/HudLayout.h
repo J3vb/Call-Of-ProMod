@@ -1,7 +1,7 @@
 #pragma once
 
 #include "UI/HudModel.h"
-#include "UI/LoadoutsWeapon.h"
+#include "UI/WeaponMarks.h"
 #include <algorithm>
 #include <string_view>
 
@@ -221,28 +221,6 @@ constexpr unsigned HurryColor(EHudHurry Hurry)
 	return Hurry == EHudHurry::Final ? HudColor::Final : Hurry == EHudHurry::Soon ? HudColor::Soon : HudColor::Ink;
 }
 
-// A weapon drawing in a single color. Returns its width.
-template<class TPainter>
-float DrawWeaponSilhouette(TPainter& Painter, float X, float CenterY, float Scale, int Drawing, unsigned Color)
-{
-	struct FTint
-	{
-		TPainter& Painter;
-		unsigned Color;
-		void Rect(float A, float B, float W, float H, unsigned) const { Painter.Rect(A, B, W, H, Color); }
-		void Line(float A, float B, float D, float E, float Width, unsigned) const
-		{
-			Painter.Line(A, B, D, E, Width, Color);
-		}
-	};
-	// Left and right end of each drawing in its 420 x 138 canvas.
-	constexpr float Ends[][2] = { {32, 388}, {18, 403}, {106, 300}, {64, 353}, {16, 403}, {18, 403} };
-	const auto& End = Ends[Drawing >= 0 && Drawing < 6 ? Drawing : 0];
-	FTint Tint{Painter, Color};
-	DrawLoadoutWeapon(Tint, X - End[0] * Scale, CenterY - 64 * Scale, Scale, Drawing);
-	return (End[1] - End[0]) * Scale;
-}
-
 template<class TPainter>
 void DrawGrenadeIcon(TPainter& Painter, float X, float Y, float Scale, EHudGrenade Kind, unsigned Color)
 {
@@ -333,9 +311,10 @@ void RenderKills(TPainter& Painter, float Height, float Scale, const FHudModel& 
 		const unsigned White = C::WithAlpha(C::Ink, Kill.Alpha);
 		if (Kill.Drawing >= 0)
 		{
-			DrawWeaponSilhouette(Painter, (X + 1) * Scale, (Y + 1) * Scale, .16f * Scale, Kill.Drawing,
-				C::WithAlpha(0x05080A, Kill.Alpha));
-			X += DrawWeaponSilhouette(Painter, X * Scale, Y * Scale, .16f * Scale, Kill.Drawing, White) / Scale + 10;
+			const float Top = Y - FWeaponSheet::MarkHeight / 2;
+			Painter.WeaponMark((X + 1) * Scale, (Top + 1) * Scale, Scale, Kill.Drawing, C::WithAlpha(0x05080A, Kill.Alpha));
+			Painter.WeaponMark(X * Scale, Top * Scale, Scale, Kill.Drawing, White);
+			X += WeaponMarkSpan(Kill.Drawing) + 10;
 		}
 		else if (!Kill.Killer.empty()) X += Ink.Left(X, Y + 1, 120, 15, White, Kill.Cause) + 10;
 		Name(Kill.Victim, Kill.VictimSide, Kill.bLocalVictim);

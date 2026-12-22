@@ -148,6 +148,11 @@ struct FProbe
 	{
 		return Add(X - W, Y, W, H, Color, Text);
 	}
+	void WeaponMark(float X, float Y, float Scale, int Id, unsigned Color) const
+	{
+		Require(HasWeaponMark(Id), "mark in the sheet");
+		Rect(X, Y, WeaponMarkSpan(Id) * Scale, FWeaponSheet::MarkHeight * Scale, Color);
+	}
 	void Shade(float X, float Y, float RadiusX, float RadiusY, unsigned Color) const
 	{
 		Rect((std::min)(X, X + RadiusX), (std::min)(Y, Y + RadiusY), std::abs(RadiusX), std::abs(RadiusY), Color);
@@ -178,6 +183,16 @@ double Luminance(unsigned Rgb)
 		return V <= 0.04045 ? V / 12.92 : std::pow((V + 0.055) / 1.055, 2.4);
 	};
 	return 0.2126 * Channel(Rgb >> 16) + 0.7152 * Channel(Rgb >> 8) + 0.0722 * Channel(Rgb);
+}
+
+void CheckMarks()
+{
+	Require(WeaponMarkCount <= FWeaponSheet::Columns * FWeaponSheet::Rows && !HasWeaponMark(-1) && !HasWeaponMark(WeaponMarkCount), "mark IDs");
+	Require(FWeaponSheet::MarkHeight < 26, "marks fit between two kill lines");
+	for (int Id = 0; Id < WeaponMarkCount; ++Id)
+	{
+		Require(WeaponMarkSpan(Id) > 20 && WeaponMarkSpan(Id) <= FWeaponSheet::MarkWidth, "mark stays in its cell");
+	}
 }
 
 // A long kill list, a tied late match and a belt-fed magazine at each size.
@@ -278,6 +293,7 @@ int main()
 {
 	CheckSnapshot();
 	CheckStats();
+	CheckMarks();
 	CheckMenu();
 	CheckLayout();
 	CheckPractice();
