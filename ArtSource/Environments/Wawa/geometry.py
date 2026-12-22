@@ -2,6 +2,9 @@
 from math import cos, sin, tau, radians, sqrt
 from itertools import pairwise
 
+# Separate boards get their own stretch of grain.
+BOARDS = {"wood", "wood_dark", "pine", "bark"}
+
 
 def cross(a, b):
     x, y, z = a
@@ -50,8 +53,11 @@ class Kit:
     def asset(self, name, location=(0, 0, 0), yaw=0):
         if name in self.parts:
             raise ValueError(f"Duplicate part: {name}")
-        self.parts[name] = self.current = dict(verts=[], faces=[], slots=[], ids=[], uv=[], boxes=[], group=self.group)
+        self.parts[name] = self.current = dict(verts=[], faces=[], slots=[], ids=[], uv=[], boxes=[], shell=[],
+                                               group=self.group)
         self.index = {}
+        self.shift = (0, 0)
+        self.solid = False
         self.instance(name, location, yaw)
 
     def instance(self, name, location, yaw=0):
@@ -69,7 +75,8 @@ class Kit:
             normal = cross(sub(b, a), sub(c, a))
             d = max(range(3), key=lambda k: abs(normal[k]))
             scale = self.materials[mat][2]
-            uv = [(p[1 if d == 0 else 0]/scale+.5, p[1 if d == 2 else 2]/scale+.5) for p in coords]
+            s, t = self.shift
+            uv = [(p[1 if d == 0 else 0]/scale+.5+s, p[1 if d == 2 else 2]/scale+.5+t) for p in coords]
         face = []
         for v in coords:
             if v not in self.index:
@@ -83,6 +90,19 @@ class Kit:
         if mat not in data["slots"]:
             data["slots"].append(mat)
         data["ids"].append(data["slots"].index(mat))
+        data["shell"].append(self.solid)
+
+    def closed(self, faces):
+        """Add a watertight primitive with every face turned outward."""
+        volume = 0
+        for _, points in faces:
+            for b, c in pairwise(points[1:]):
+                n = cross(sub(b, points[0]), sub(c, points[0]))
+                volume += sum(i*(j-k) for i, j, k in zip(n, points[0], faces[0][1][0]))
+        self.solid = True
+        for mat, points in faces:
+            self.face(mat, points if volume >= 0 else points[::-1])
+        self.solid = False
 
     def box(self, mat, center, size, yaw=0):
         x, y, z = center
@@ -90,8 +110,12 @@ class Kit:
         u, v = cos(radians(yaw)), sin(radians(yaw))
         corners = [(x+i*u-j*v, y+i*v+j*u, z+k) for k in (-c, c)
                    for i, j in ((-a,-b), (a,-b), (a,b), (-a,b))]
-        for f in ((0,3,2,1), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7)):
-            self.face(mat, [corners[i] for i in f])
+        if mat in BOARDS:
+            seed = 127.1*x + 311.7*y + 74.7*z
+            self.shift = (seed % 1, seed*1.618 % 1)
+        self.closed([(mat, [corners[i] for i in f]) for f in
+                     ((0,3,2,1), (4,5,6,7), (0,1,5,4), (1,2,6,5), (2,3,7,6), (3,0,4,7))])
+        self.shift = (0, 0)
 
     def cyl(self, mat, start, end, radius, n=10, r2=None):
         if tuple(start) == tuple(end):
@@ -102,10 +126,10 @@ class Kit:
         def ring(p, r):
             return [tuple(x+r*(u*cos(tau*i/n)+v*sin(tau*i/n)) for x,u,v in zip(p,a,b)) for i in range(n)]
         lo, hi = ring(start, radius), ring(end, radius if r2 is None else r2)
-        self.face(mat, lo[::-1])
-        self.face(mat, hi)
+        faces = [(mat, lo[::-1]), (mat, hi)]
         for i in range(n):
-            self.face(mat, (lo[i-1], lo[i], hi[i]) if r2 == 0 else (lo[i-1], lo[i], hi[i], hi[i-1]))
+            faces.append((mat, (lo[i-1], lo[i], hi[i]) if r2 == 0 else (lo[i-1], lo[i], hi[i], hi[i-1])))
+        self.closed(faces)
 
     def tube(self, mat, points, radius, n=8):
         for a,b in pairwise(points):
@@ -115,14 +139,16 @@ class Kit:
         x,y,z = center
         a,b,c = radii
         steps = max(3, n//2)
+        faces = []
         for j in range(1, steps):
             t = tau*(j/steps-.5)/2
             hi = [(x+a*cos(tau*i/n)*cos(t), y+b*sin(tau*i/n)*cos(t), z+c*sin(t)) for i in range(n)]
             for i in range(n):
                 if j == 1:
-                    self.face(mat, ((x,y,z-c), hi[i], hi[i-1]))
+                    faces.append((mat, ((x,y,z-c), hi[i], hi[i-1])))
                 else:
-                    self.face(mat, (lo[i-1],lo[i],hi[i],hi[i-1]))
+                    faces.append((mat, (lo[i-1],lo[i],hi[i],hi[i-1])))
                 if j == steps-1:
-                    self.face(mat, (hi[i-1], hi[i], (x,y,z+c)))
+                    faces.append((mat, (hi[i-1], hi[i], (x,y,z+c))))
             lo = hi
+        self.closed(faces)

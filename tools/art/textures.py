@@ -55,15 +55,30 @@ def scuffs(rng):
     return np.asarray(mask.resize((N, N), Image.Resampling.LANCZOS), dtype=np.float32) / 255
 
 
+# Woven tiles stay pale. wardrobe.py dyes them per team.
 FABRICS = {
     # Dyed sRGB, dry roughness, warp and weft counts, raised nap.
-    "wool": ((94, 89, 70), .86, 108, 126, .12),
-    "twill": ((77, 81, 78), .69, 154, 168, .053),
-    "webbing": ((102, 89, 69), .77, 148, 58, .062),
-    "canvas": ((74, 76, 62), .73, 104, 110, .074),
-    "glove": ((50, 50, 47), .72, 112, 90, .064),
-    "scarf": ((58, 55, 48), .85, 112, 100, .095),
+    "wool": ((150, 146, 136), .86, 108, 126, .12),
+    "twill": ((176, 158, 128), .74, 154, 168, .053),
+    "webbing": ((152, 135, 104), .77, 148, 58, .062),
+    "canvas": ((158, 142, 112), .76, 104, 110, .074),
+    "glove": ((112, 100, 80), .72, 112, 90, .064),
+    "scarf": ((178, 162, 140), .85, 112, 100, .095),
 }
+
+
+def camouflage(rng):
+    """Original blocky desert print with sand, clay and shadow tones."""
+    cells = 128
+    block = N // cells
+    y, x = (np.indices((cells, cells), dtype=np.float32) + .5) / cells
+    field = noise(rng, 15, 23, x=x, y=y) + .5 * noise(rng, 41, 53, x=x, y=y)
+    clay = noise(rng, 19, 13, x=x, y=y) + .5 * noise(rng, 47, 37, x=x, y=y)
+    print_ = np.ones((cells, cells, 3), dtype=np.float32)
+    print_[field > .5] = (1.14, 1.15, 1.18)
+    print_[clay > .62] = (.84, .80, .74)
+    print_[(field < -.62) & (clay < .3)] = (.68, .64, .59)
+    return print_.repeat(block, 0).repeat(block, 1)
 
 
 def textile(name, rng, mottling):
@@ -102,14 +117,17 @@ def textile(name, rng, mottling):
         base *= (1 + .124 * cord)[..., None]
         dye = np.tanh(1.45 * noise(rng, 7, 11) + .61 * noise(rng, 23) + .23 * grit)
         base += tint((7, 3, -6), dye)
+    if name == "twill":
+        base *= camouflage(rng)
     if name == "scarf":
         # Lozenge checks woven into a loose dark ground. Vary the width
         # and path of the crossing threads as the cloth stretches.
         a = 23 * (X + Y) + .074 * noise(rng, 9)
         b = 23 * (X - Y) + .074 * noise(rng, 8)
         line = np.maximum(np.cos(a * TAU), np.cos(b * TAU))
-        check = saturate(5.5 * (line - .75))
-        base += tint((62, 58, 49), check * (1 + yarn))
+        check = saturate(5.5 * (line - .42))
+        red = tint((118, 27, 25), 1 + yarn)
+        base += (red - base) * (.94 * check)[..., None]
         relief += .49 * check
     return base, relief, rough, 0
 

@@ -49,6 +49,7 @@ private:
 	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu };
 	APlayerController* ResolveListener();
 	void ResetVoices();
+	void ChangePawn();
 	void UpdateRound(APlayerController& PC);
 	void Ambience(bool bActive);
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,

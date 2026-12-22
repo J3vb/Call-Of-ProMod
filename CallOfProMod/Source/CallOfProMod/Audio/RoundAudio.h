@@ -19,6 +19,11 @@ struct FRoundView
 	TOptional<FVector> PublicCase;
 	TOptional<bool> LocalWin;
 	float LocalHold = -1.f;
+	bool bDropped = false; // Public: the case lies on the ground.
+	// The listener's own state. Unset without a seat.
+	bool bCarrier = false;
+	TOptional<bool> Alive;
+	TOptional<int32> Kills;
 };
 
 struct FRoundAudio
@@ -27,7 +32,12 @@ struct FRoundAudio
 	void Update(const FRoundView& View, double Now, FEmit Emit);
 
 private:
+	void UpdateSelf(const FRoundView& View, bool bChanged, FEmit Emit);
+
 	TOptional<FRoundView> Last;
+	bool bCaseFell = false;
+	bool bLostCase = false;
+	bool bOut = false;
 	uint32 LowestSecond = MAX_uint32;
 	int32 LastKey = -1;
 	double EndAt = -1;

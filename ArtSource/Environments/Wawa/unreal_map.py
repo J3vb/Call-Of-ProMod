@@ -37,7 +37,8 @@ def import_file(filename, dest, mesh=False):
         settings.combine_meshes = True
         settings.auto_generate_collision = False
         settings.convert_scene = False
-        settings.build_nanite = plan["assets"][Path(filename).stem[3:]]["group"] == "Buildings"
+        settings.build_nanite = Path(filename).stem != "SM_Sky"
+        settings.normal_import_method = u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
         task.options = ui
     else:
         task.factory = u.TextureFactory()
@@ -50,7 +51,8 @@ def import_file(filename, dest, mesh=False):
 
 def create_surface(key, props):
     material = tools.create_asset("M_"+key, ROOT+"/Surfaces", u.Material, u.MaterialFactoryNew())
-    material.set_editor_property("two_sided", True)
+    material.set_editor_property("two_sided", props["two_sided"])
+    material.set_editor_property("used_with_nanite", not props["sky"])
     def expression(cls, x, y):
         return graph.create_material_expression(material,cls,x,y)
     def channel(suffix, normal, y):
@@ -93,6 +95,12 @@ def part(name,spec):
     ensure(set(slots)==set(spec["slots"]),name+" materials "+str(slots))
     for index,key in enumerate(slots):
         mesh.set_material(index,mats[key])
+    if name != "Sky":
+        # Shots, footsteps and decals trace the fallback. Keep it identical.
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("fallback_target",u.NaniteFallbackTarget.RELATIVE_ERROR)
+        settings.set_editor_property("fallback_relative_error",0.0)
+        mesh.set_editor_property("nanite_settings",settings)
     # Blender FBX (-Y,Z), legacy importer, no scene conversion: negate X only.
     bounds = mesh.get_bounding_box()
     for expected, value in ((spec["hi"],(-bounds.min.x,bounds.max.y,bounds.max.z)),

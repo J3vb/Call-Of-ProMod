@@ -132,7 +132,7 @@ def _sleeve(g, side, modern):
     tangent, outside = _unit(_offset(a, b)), _unit(_diff(a, b))
     width = _unit(_cross(b, a))
     na, nb = _cross(width, a), _cross(width, b)
-    mat = 'twill' if modern else 'wool'
+    mat = g.cloth
 
     def weights(x, y, z):
         point = x, y, z

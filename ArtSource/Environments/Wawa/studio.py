@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import geometry
 import surfaces
+import meshes as finish
 import yard
 import architecture
 import cover
@@ -51,7 +52,7 @@ def surface(key):
         node.image.packed_files[0].filepath = node.image.filepath
         return node
 
-    rough = {"glass":.28, "metal":.64, "tarp":.58}.get(kind,.9)
+    rough = {"glass":.28, "metal":.64, "tarp":.58, "paint":.42}.get(kind,.9)
     bs.inputs["Roughness"].default_value = rough
     mat.diffuse_color = [*(float(c/255)**2.2 for c in bytes.fromhex(spec[0].strip("#"))),1]
     paint = texture("",320)
@@ -75,9 +76,10 @@ def surface(key):
         links.new(n.outputs[0],flip.inputs[0])
         links.new(flip.outputs[0],bump.inputs["Color"])
         links.new(bump.outputs[0],bs.inputs["Normal"])
-    return mat, dict(bump=normal, rough=rough, sky=kind=="sky")
+    return mat, dict(bump=normal, rough=rough, sky=kind=="sky", two_sided=key not in culled)
 
 
+culled = finish.one_sided(g.parts)
 materials = {key:surface(key) for key in sorted({m for p in g.parts.values() for m in p["slots"]})}
 meshes = {}
 meta = {}
@@ -91,6 +93,7 @@ for key, part in g.parts.items():
     uv.data.foreach_set("uv",np.array(part["uv"],dtype="f").ravel())
     mesh.validate(verbose=False)
     mesh.update()
+    finish.smooth(mesh)
     meshes[key] = mesh
     coords = np.array(part["verts"])
     meta[key] = dict(group=part["group"], slots=part["slots"], boxes=part["boxes"],

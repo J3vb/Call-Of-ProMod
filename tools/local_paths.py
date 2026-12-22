@@ -3,6 +3,7 @@
 Unreal 5.9 stores the full path of every imported LOD file, and Python cannot change it. Close the
 editor and run `python tools/local_paths.py --fix` after an import, before the commit. Without --fix
 it only reports. A path keeps its length, because Unreal stores the length in front of the text.
+A cleaned LOD path no longer finds its FBX file, so reimport with import_equipment.py, not per LOD.
 """
 
 from pathlib import Path
