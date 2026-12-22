@@ -27,6 +27,7 @@ static class Program
         var library = new GameLibrary(Path.Combine(local, "CallOfProModLauncher"), key, saved, support);
         var window = new MainWindow(library, feed, info =>
         {
+            VisualCpp.Require(info.WorkingDirectory);
             using var process = Process.Start(info) ?? throw new System.ComponentModel.Win32Exception();
         });
         window.Loaded += async (_, _) => await window.Check(startup: true);
