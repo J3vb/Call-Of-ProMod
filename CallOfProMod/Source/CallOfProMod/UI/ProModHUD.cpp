@@ -7,6 +7,7 @@
 #include "UI/SettingsLayout.h"
 #include "UI/TextEntry.h"
 #include "UI/MatchHudAdapter.h"
+#include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
 
 #include <algorithm>
@@ -159,19 +160,19 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	const auto View = State.Snapshot();
 	auto Roster = MakeHudInput(View);
 	if (State.IsBetweenRounds()) Roster.Phase = EHudPhase::Waiting;
+	// The round clock stands still until the round goes live.
+	if (State.IsFrozen()) Roster.RemainingMs = FMatchRules::RoundMs;
 	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const uint32 LocalId = Local ? Local->Slot : 0;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
 	const bool bDuel = State.Mode == EFieldMode::Duel;
 	constexpr uint32 Slots = 2 * HudSlotsPerSide;
 	const ASearchDestroyPlayerState* Owners[Slots] = {};
-	int32 Ready = 0;
 	for (const APlayerState* Player : State.PlayerArray)
 	{
 		const auto* MatchPlayer = Cast<ASearchDestroyPlayerState>(Player);
 		if (!IsValid(MatchPlayer) || !MatchPlayer->Slot || MatchPlayer->Slot > Slots) continue;
 		Owners[MatchPlayer->Slot - 1] = MatchPlayer;
-		if (MatchPlayer->bReadyForSpawn) ++Ready;
 	}
 
 	std::array<FHudSlot, Slots> Players{};
@@ -200,7 +201,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 			continue;
 		}
 		Row.Name = TCHAR_TO_UTF8(*Player->GetPlayerName());
-		Row.bReady = Player->bReadyForSpawn;
+		Row.bReady = State.bPaused ? Player->bReadyUp : Player->bReadyForSpawn;
 		Row.Kills = bFree ? int32(View.Kills[I]) : Player->Kills;
 		Row.Deaths = Player->Deaths;
 		Row.Score = FMath::RoundToInt(Player->GetScore());
@@ -231,8 +232,13 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
-		Model.Announcement = std::string(Model.Title()) + "    /    " + std::to_string(Ready) +
-			(bFree ? " READY   /   MIN 2" : bDuel || State.bPractice ? " / 2 READY" : " / 10 READY");
+		Model.Announcement = State.bPaused ? PauseText(State) : std::string(Model.Title()) + "    /    " + WaitingText(State);
+	}
+	else if (State.IsFrozen())
+	{
+		const bool bAttacking = Local && Local->IsBlue() == (View.Attackers == ETeam::Blue);
+		Model.Announcement = std::string(bAttacking ? "ATTACK" : "DEFEND") + "    /    STRAT TIME  " +
+			std::to_string((View.RemainingMs + 999) / 1000);
 	}
 	else if (View.Phase == EMatchPhase::MatchOver || View.Phase == EMatchPhase::RoundOver)
 	{
@@ -250,6 +256,11 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 		case ERoundResult::Timeout: Model.Announcement = "TIME EXPIRED"; break;
 		case ERoundResult::Elimination: Model.Announcement = "ELIMINATION"; break;
 		default: break;
+		}
+		if (const int32 Seconds = State.SecondsToStart(); View.Phase == EMatchPhase::MatchOver && Seconds != INDEX_NONE)
+		{
+			if (!Model.Announcement.empty()) Model.Announcement += "    /    ";
+			Model.Announcement += "NEXT MATCH IN " + std::to_string(Seconds);
 		}
 	}
 	else if (State.Mode != EFieldMode::SearchDestroy)
@@ -343,7 +354,7 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
-		if (GetNetMode() != NM_Standalone) return 2;
+		if (GetNetMode() != NM_Standalone) return 2 + LobbyItems();
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
 	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
@@ -503,7 +514,8 @@ void AProModHUD::ActivateServer()
 	if (!Browser || Browser->IsBusy()) return;
 	if (GetNetMode() != NM_Standalone)
 	{
-		Browser->Leave();
+		if (Selection == 0) Browser->Leave();
+		else ActivateLobby(Selection - (BackItem() + 1));
 	}
 	else if (Selection == 0)
 	{

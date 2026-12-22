@@ -15,6 +15,8 @@
 5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
    for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
    ends the match for everyone. There is no host migration.
+6. The same page switches your [team](../match/README.md#teams-start-and-next-match)
+   and lets the host remove a player with two presses on their row.
 
 | Development console command | Game |
 | --- | --- |
@@ -31,7 +33,10 @@ Discovery uses local UDP broadcasts on 14001 with up to five results. Use a
 trusted private IPv4 network. Discovery is unauthenticated and there is no
 public directory, account service, port forwarding or automatic internet
 discovery. A VPN or multiple adapters can interfere with broadcasts.
-Direct connect needs a reachable address. If the builds differ, update both
+The host advertises its home network address ahead of common VPN and virtual
+machine adapters. Direct connect needs a reachable address, such as the
+host's VPN address on a shared VPN. A player who drops out without leaving
+frees the seat after about 20 seconds and can then rejoin. If the builds differ, update both
 installations before retrying.
 
 ## Integration contract
@@ -58,7 +63,9 @@ offline. The match code owns teams, spawns, round start, scoring and damage.
 `ServerLabel(Index)`. `Join(Index)` and `Connect(IPv4[:port])` travel by endpoint
 only. `GetStatus()` supplies the connected lobby summary. `Leave()` disconnects
 the client or stops hosting. Home can display `GetLastError()` after connection
-loss. A new attempt clears the last error. A replicated component on GameState
+loss. A new attempt clears the last error. `OpenNextMap()` travels the running
+host to a random other map in the table above with the same mode and player
+limit. It returns false without one. A replicated component on GameState
 supplies the lobby preset even on direct connections. PlayerState supplies the
 live count. Neither the LAN row nor the client's URL grants a slot or a team.
 

@@ -19,6 +19,7 @@
 #include "Match/SearchDestroyState.h"
 #include "Objective/ObjectiveCase.h"
 #include "PlayInEditorDataTypes.h"
+#include "Servers/ProModLanServers.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
@@ -81,11 +82,29 @@ class FSession final : public IAutomationLatentCommand
 	bool bAudioShot = false;
 	bool bLateObserverHasPawn = false;
 	int32 PlantKeys = 0;
+	TWeakObjectPtr<UProModLanServers> Removed;
+	double RemovedAt = 0.;
+
+	bool RemoveGuest(UWorld* Host, APlayerController* Guest)
+	{
+		auto* Mode = Host->GetAuthGameMode<ASearchDestroyGameMode>();
+		Test.TestFalse(TEXT("The host cannot remove itself"), Mode->RemovePlayer(
+			Host->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>()));
+		// Unreal logs the closed connection of the removed player as an error.
+		Test.AddExpectedError(TEXT("FailureType = ConnectionLost"), EAutomationExpectedErrorFlags::Contains, 0);
+		Removed = Guest->GetGameInstance()->GetSubsystem<UProModLanServers>();
+		for (APlayerState* Player : Host->GetGameState()->PlayerArray)
+		{
+			auto* PS = Cast<ASearchDestroyPlayerState>(Player);
+			if (PS && PS->Slot == 2) return Mode->RemovePlayer(PS);
+		}
+		return false;
+	}
 
 	bool CheckUniforms(APlayerController* const* Local)
 	{
 		if (!FApp::CanEverRender()) return true;
-		// Slots 1 and 2 are allies. Slot 2 may be waiting without a pawn in round one.
+		// Every viewer sees the same faction on the same player. Slot 2 may still wait without a pawn.
 		for (const uint32 Viewer : {1u, 2u, 6u})
 		{
 			int32 Checked = 0;
@@ -94,8 +113,9 @@ class FSession final : public IAutomationLatentCommand
 				const auto* PS = It->GetPlayerState<ASearchDestroyPlayerState>();
 				if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
 				const bool bOwner = PS->Slot == Viewer;
-				const bool bEnemy = (Viewer == 6) != (PS->Slot == 6);
-				const FName ExpectedBody = bEnemy ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
+				const bool bOrange = PS->Slot == 6;
+				const FName ExpectedBody = bOrange ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
+				const FName ExpectedArms = bOrange ? TEXT("SKM_FieldHeritage_Arms") : TEXT("SKM_FieldModern_Arms");
 				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
 				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
 				int32 Bodies = 0, Arms = 0;
@@ -103,9 +123,9 @@ class FSession final : public IAutomationLatentCommand
 				{
 					const FName Mesh = GetFNameSafe(Driver->GetSkeletalMeshAsset());
 					if (Mesh == ExpectedBody) ++Bodies;
-					if (Mesh == TEXT("SKM_FieldModern_Arms")) ++Arms;
+					if (Mesh == ExpectedArms) ++Arms;
 				}
-				Test.TestTrue(FString::Printf(TEXT("Viewer %u sees slot %u as %s with owner-only Modern arms"),
+				Test.TestTrue(FString::Printf(TEXT("Viewer %u sees slot %u as %s with matching owner-only arms"),
 					Viewer, PS->Slot, *ExpectedBody.ToString()),
 					Bodies == 1 && Arms == int32(bOwner) && Drivers.Num() == Bodies + Arms);
 				++Checked;
@@ -183,6 +203,16 @@ public:
 			auto* PC = World->GetFirstPlayerController();
 			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PC->IsLocalPlayerController() && PS->Slot <= 6) Local[PS->Slot] = PC;
+		}
+		if (Removed.IsValid())
+		{
+			if (!Host || Host->GetGameState()->PlayerArray.Num() != 2 || Removed->GetLastError().IsEmpty()) return false;
+			// The lost connection can follow the reason. It must not replace it.
+			if (!RemovedAt) RemovedAt = Host->GetTimeSeconds();
+			if (Host->GetTimeSeconds() < RemovedAt + 1.) return false;
+			Test.TestTrue(TEXT("A removed player leaves with a clear reason"), !Local[2] && Local[6] &&
+				Removed->GetLastError().Contains(TEXT("Removed by the host")));
+			return true;
 		}
 		// Slot two can join after the two-player practice round has already begun.
 		if (!Host || !Local[1] || !Local[2] || !Local[6] || (Step < 20 && !Local[1]->GetPawn()) || !Local[6]->GetPawn()) return false;
@@ -456,7 +486,11 @@ public:
 				View.Result == ERoundResult::Detonation && View.BlueScore == 1 && View.OrangeScore == 1);
 			All(nullptr);
 			Test.AddInfo(TEXT("Listen host and both Crash clients agree on drop, recovery, defuse, restart and explosion"));
-			if (!bAudio) return true;
+			if (!bAudio)
+			{
+				Test.TestTrue(TEXT("Host removes slot two"), RemoveGuest(Host, Local[2]));
+				return Test.HasAnyErrors();
+			}
 			// Drain expiry and the delayed round ending before offline mixer teardown.
 			Next = Now + 1.85;
 			break;

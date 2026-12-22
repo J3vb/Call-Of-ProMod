@@ -303,8 +303,9 @@ void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D
 struct FFrontLayout
 {
 	float S, W, H, Left, Top;
+	bool bConnected; // The server page then lists the lobby in compact rows.
 
-	FFrontLayout(float Width, float Height)
+	FFrontLayout(float Width, float Height, bool bInConnected) : bConnected(bInConnected)
 	{
 		S = FMath::Max(0.01f, FMath::Min(Width / 1280.f, Height / 720.f));
 		W = Width / S;
@@ -348,6 +349,11 @@ struct FFrontLayout
 			Y = Top + 252 + 42 * I + (I >= 4 ? 18 : 0);
 			Width = 370;
 			Height = 38;
+			if (bConnected && I >= 2)
+			{
+				Y = Top + 352 + 30 * (I - 2);
+				Height = 27;
+			}
 		}
 		return FBox2D(FVector2D(Left, Y), FVector2D(Left + Width, Y + Height));
 	}
@@ -489,7 +495,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		}
 		return INDEX_NONE;
 	}
-	const FFrontLayout Layout(W, H);
+	const FFrontLayout Layout(W, H, GetNetMode() != NM_Standalone);
 	if (Page == EFrontPage::Home && CanChooseLevel() && Layout.Row(Page, ProMod::MatchShortcut).IsInside(Point / Layout.S))
 	{
 		return ProMod::MatchShortcut;
@@ -514,7 +520,7 @@ void AProModHUD::DrawHUD()
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
 	FHudPainter P{*this, *Canvas};
-	const FFrontLayout Layout(W, H);
+	const FFrontLayout Layout(W, H, GetNetMode() != NM_Standalone);
 	const float S = Layout.S;
 	const float X = Layout.Left;
 	const float T = Layout.Top;
@@ -813,7 +819,7 @@ void AProModHUD::DrawHUD()
 	const int32 BackIndex = BackItem();
 	if (bServers && Count > BackIndex + 1)
 	{
-		P.Fade(X * S, (T + 427) * S, 355 * S, 1, 0x68D5DDE5);
+		P.Fade(X * S, (T + (bConnected ? 343 : 427)) * S, 355 * S, 1, 0x68D5DDE5);
 	}
 	for (int32 I = 0; I < Count; ++I)
 	{
@@ -872,7 +878,11 @@ void AProModHUD::DrawHUD()
 		else if (bServers)
 		{
 			const char* Actions[] = { "REFRESH LAN", "HOST LAN GAME", "DIRECT CONNECT" };
-			if (bConnected || I < 3)
+			if (bConnected && I > BackIndex)
+			{
+				Text(X + 18, Y, 314, 17, Tint, TCHAR_TO_UTF8(*LobbyLabel(I - BackIndex - 1)), true, 0.6f);
+			}
+			else if (bConnected || I < 3)
 			{
 				const char* Leave = GetNetMode() == NM_ListenServer ? "STOP HOSTING" : "LEAVE SERVER";
 				Text(X + 18, Y, 314, 20, Tint, bConnected ? Leave : Actions[I], true, 1.2f);
@@ -1245,7 +1255,7 @@ void AProModHUD::DrawLoadouts()
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
 	FString Status;
 	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
-		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Your class is locked for this match.");
+		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Another class applies from your next spawn.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
 	else Status = bEnteredPlay ? TEXT("Saved for next spawn. Crash solo and team modes set uniforms.") :

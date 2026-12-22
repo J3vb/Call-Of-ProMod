@@ -18,6 +18,8 @@
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Servers/ProModLanServers.h"
+#include "Engine/GameInstance.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldFeedback.h"
 
@@ -101,6 +103,12 @@ void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
 	{
 		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);
 	}
+}
+
+void ACallOfProModPlayerController::ClientWasKicked_Implementation(const FText& KickReason)
+{
+	// The connection closes next. Never show text supplied by the host.
+	if (auto* Servers = GetGameInstance()->GetSubsystem<UProModLanServers>()) Servers->NoteRemoval();
 }
 
 void ACallOfProModPlayerController::PawnLeavingGame()

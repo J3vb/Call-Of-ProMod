@@ -81,6 +81,13 @@ private:
 	void ActivateLevel();
 	void HostMatch(int32 Route);
 	void ActivateServer();
+	// Rows below Leave and Back on the server page during a match.
+	int32 LobbyItems() const;
+	FString LobbyLabel(int32 Item) const;
+	void ActivateLobby(int32 Item);
+	void JoinTeam();
+	std::string WaitingText(const class ASearchDestroyGameState& State) const;
+	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
 	void PasteDraft(int32 Limit);
 	class UProModLanServers* Servers() const;
@@ -127,6 +134,7 @@ private:
 	double ClassDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;
 	FString Draft;
 	FString EditError;

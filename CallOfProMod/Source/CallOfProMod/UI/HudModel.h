@@ -208,7 +208,8 @@ inline FHudModel BuildHudModel(const FHudInput& Match, std::uint32_t LocalPlayer
 	case EHudPhase::RoundOver:
 	case EHudPhase::MatchOver:
 		Hud.Objective = Match.Winner == EHudSide::Blue ? "BLUE WINS" :
-			Match.Winner == EHudSide::Orange ? "ORANGE WINS" : "RESULT PENDING";
+			Match.Winner == EHudSide::Orange ? "ORANGE WINS" :
+			Match.Phase == EHudPhase::MatchOver ? "DRAWN" : "RESULT PENDING";
 		Hud.Objective += Match.Phase == EHudPhase::MatchOver ? " MATCH" : " ROUND";
 		break;
 	}
