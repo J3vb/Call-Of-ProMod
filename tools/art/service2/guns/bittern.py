@@ -24,23 +24,39 @@ def build(g):
     g.cut(stock, d.box(290, 440, 20, 60, -15, 15), d.box(300, 390, 84, 110, -7, 7))
     g.add(stock, "redwood", bevel=.05)
     g.add(d.body([(-.5, 110, 186, 13, 2.5), (2.6, 103, 193, 16.4, 2.6)], step=3), "gunblue", bevel=.03)
-    # Tang screw plate behind the cover, seen when aiming.
-    tang = d.plate([(262, 54, 1), (289, 38.5, 2), (289, 43), (264, 57.5)], 17)
-    g.add(tang, "worn", bevel=.05)
-    # Receiver cover: pressed tube with a raised rear cap.
-    cover = d.body([(286, 33, 44, 10, 2.2), (289, 28.5, 46, 14.5, 2.4), (296, 25.8, 48, 16.8, 2.6), (306, 25, 50, 17.6, 2.7), (437, 25.5, 50, 17.6, 2.7)], step=60, n=32)
+    # Tang plate with its big screw, bent down over the wrist of the stock.
+    tang = g.extrude([(.2, 1.32), (-.5, 1.32, .15), (-1.35, .95, .6), (-3.0, .84, .3), (-4.1, .72, .7), (-4.1, -.72, .7), (-3.0, -.84, .3), (-1.35, -.95, .6), (-.5, -1.32, .15), (.2, -1.32)], -.35, .06, "z")
+    place = (d.X(289), 0, d.Z(38.2)), (0, -37.5, 0)
+    g.add(g.move(tang, *place), "phosphate", bevel=.05)
+    screw = g.lathe([(-.1, .60), (.10, .60), (.20, .50), (.24, .3)], n=32, rot=(0, -90, 0))
+    g.cut(screw, g.box((0, 0, .24), (.16, 1.5, .2), (0, 0, 25)))
+    g.move(screw, (-2.95, 0, 0))
+    g.add(g.move(screw, *place), "worn", bevel=.02)
+    # Receiver cover: a domed pressing with three ribs across the back.
+    dome = lambda k: d.body([(284.6 - k, 36.5, 64, 11.5 + k, 2.6), (285.8 - k, 32.5 - k, 66, 14.3 + k, 2.6), (288.8 - k, 28.4 - k, 68, 16.2 + k, 2.55), (294, 25 - k, 70, 17.3 + k, 2.5),
+                             (303, 23 - k, 71, 17.9 + k, 2.45), (318, 22.6 - k, 71, 18 + k, 2.45), (352, 24.4 - k, 71, 17.8 + k, 2.5), (437, 25.5 - k, 71, 17.6 + k, 2.7)], step=6, n=40)
+    cover = g.meet(dome(0), d.box(270, 437, 10, 50, -40, 40))
     g.cut(cover, d.slot(352, 434, 34.5, 42, -30, -12))
     g.add(cover, "gunblue", bevel=.04)
-    g.add(d.body([(308, 22.6, 46, 18.4, 2.8), (311, 21.6, 46, 18.8, 2.8), (344, 20.8, 46, 18.8, 2.8), (349, 21.8, 46, 18.4, 2.8)], step=18, n=32), "gunblue", bevel=.05)
+    ribs = d.box(270, 296, 34, 35.4, -13, 13)
+    g.join(ribs, d.box(270, 294, 37.4, 38.8, -14, 14), d.box(270, 292, 40.8, 42.2, -13.4, 13.4))
+    g.add(g.meet(ribs, dome(.8)), "gunblue", bevel=.045, segments=3)
+    # Raised spine from the sight to the dome.
+    spine = g.extrude([(d.X(304), -.62), (d.X(312), -.8), (d.X(362), -.8), (d.X(362), .8), (d.X(312), .8), (d.X(304), .62)], 7, 9.6, "z")
+    g.meet(spine, d.plate([(303, 30), (303, 23), (309, 20.6, 4), (362, 21), (362, 30)], 40))
+    g.add(spine, "gunblue", bevel=.08, segments=3)
     g.add(d.box(353, 433, 35, 41.5, -14.5, -11), "worn", "bolt", bevel=0)
     for s in (-1, 1):
-        g.pin(d.X(310), d.Z(33), s, 1.8, .3, "worn")
-    g.add(d.cross(360, 38.5, -14, -34, 3.4), "worn", "bolt", bevel=.04)
-    g.add(d.cross(360, 38.5, -32, -38, 5), "worn", "bolt", bevel=.16)
+        ring = d.cross(322, 43, 16 * s, 18.9 * s, 2.8, 20)
+        g.cut(ring, d.cross(322, 43, 18 * s, 20 * s, 1.6, 16))
+        g.add(ring, "worn", bevel=.03)
+    g.add(d.cross(360, 38.5, -14, -27, 3.4), "worn", "bolt", bevel=.04)
+    g.add(d.cross(360, 38.5, -21, -37, 6, 32), "worn", "bolt", bevel=.2, segments=4)
+    g.add(d.gear(360, 38.5, -37.4, -34, 5.4, 26, .5), "phosphate", "bolt", bevel=0)
     # Rear sight: spring base, ears and flip leaf.
     g.add(d.plate([(359, 27), (360, 19, 3), (374, 17.5, 2), (398, 17.5, 2), (408, 19.5, 3), (409, 27)], 17), "phosphate", bevel=.08)
     for s in (-1, 1):
-        g.add(d.plate([(372, 19), (379, 10, 3), (384, 7, 3), (389, 10, 3), (396, 19)], 2.2, 7.4 * s), "phosphate", bevel=.05)
+        g.add(d.plate([(368, 19), (376, 14, 5), (380, 6.6, 3), (385, 5.6, 3), (389, 10, 4), (398, 19)], 2.2, 7.8 * s), "phosphate", bevel=.05)
         g.pin(d.X(384), d.Z(15.5), s, .84, .2, "worn")
     leaf = d.plate([(381, 19), (381, 9.5, 1), (383.5, 9.5, 1), (383.5, 19)], 12)
     g.cut(leaf, d.box(378, 386, 5, 12, -1.1, 1.1))

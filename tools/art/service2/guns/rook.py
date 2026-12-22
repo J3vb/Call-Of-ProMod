@@ -21,6 +21,11 @@ def build(g):
                         (209, 66), (204, 66, 1)], 60)
     section = [(d.Z(v), w / 10) for v, w in ((32, 13.5), (37, 19), (54, 19), (56, 17.5), (58, 17.5), (60, 19), (71, 19))]
     g.meet(receiver, g.extrude([(w, z) for z, w in section] + [(-w, z) for z, w in reversed(section)], -30, 30, "x"))
+    # The rear corners are planed off, so the back shows three faces.
+    x0 = d.X(204)
+    g.meet(receiver, g.extrude([(x0, -1.12), (x0 + .75, -1.9), (40, -1.9), (40, 1.9), (x0 + .75, 1.9), (x0, 1.12)], -9, 14, "z"))
+    for s in (-1, 1):
+        g.add(d.plate([(213, 58, 1), (440, 58), (440, 70.4), (213, 70.4, 1)], 3.4, 20.2 * s), "gunblue", bevel=.08)
     g.cut(receiver, d.slot(325, 424, 39.5, 48.5, -30, -10))
     g.cut(receiver, d.box(447, 493, 25, 42, -30, 6))
     g.cut(receiver, d.box(445, 477, 50, 80, -11.5, 11.5))
@@ -34,16 +39,25 @@ def build(g):
     g.add(knob, "worn", "bolt", bevel=.07)
     for u, v in ((516, 39), (516, 62)):
         g.pin(d.X(u), d.Z(v), -1, 1.86, .26, "worn")
-    # Rear cap with the buffer pin.
-    g.add(d.turn([(200.5, 3), (202, 5), (206, 5)], 44, 20), "worn", bevel=.02)
-    # Rear sight with its two protective wings.
+    # Rear cap with the domed buffer pin on its washer.
+    g.add(d.turn([(202.6, 6.4), (205, 6.8)], 45, 36), "gunblue", bevel=.03)
+    g.add(d.turn([(198.4, 0), (198.8, 3.2), (200.2, 4.9), (202, 5.6), (206, 5.6)], 45, 32), "worn", bevel=.02)
+    # Rear sight: bent base plate with two flared wings, rivets and a notched leaf.
+    g.add(d.plate([(227, 29.4, .5), (284, 29.4, .5), (284, 33), (227, 33)], 25), "gunblue", bevel=.05)
     for s in (-1, 1):
-        wing = d.plate([(226.5, 33), (226.5, 25, 2), (239, 8, 3), (246, 7, 2), (283, 26, 2), (283, 33)], 2.4, 9 * s)
+        wing = d.plate([(227, 32), (227, 25.5, 2), (238.5, 6.5, 3), (244, 6.5, 2), (284, 27, 2), (284, 32)], 1.9)
+        g.move(wing, (0, 0, -d.Z(31)))
+        g.move(wing, (0, s * 1.16, d.Z(31)), (-7 * s, 0, 0))
         g.add(wing, "gunblue", bevel=.05)
-    g.add(d.box(226.5, 283, 29.5, 33, -10, 10), "gunblue", bevel=.05)
-    leaf = d.plate([(238, 31), (238, 11, 1.5), (242, 11, 1.5), (243, 31)], 14)
-    g.cut(leaf, d.turn([(230, 2.6), (250, 2.6)], 19.5, 16), d.turn([(236, 4.4), (239.5, 2.6)], 19.5, 20))
+        g.add(g.lathe([(0, .19), (.05, .17), (.09, .08)], (d.X(236), s * .72, d.Z(29.4)), 14, (0, -90, 0)), "worn", bevel=0)
+    leaf = d.plate([(262, 31), (262, 12.6, .6), (264.4, 12.6, .6), (264.4, 31)], 13)
+    g.cut(leaf, d.turn([(250, 2.1), (280, 2.1)], 19.5, 20), d.turn([(261, 3), (262.9, 2.1)], 19.5, 20))
+    g.cut(leaf, g.move(g.box((0, 0, 0), (3, .2, .2)), (d.X(263), 0, d.Z(12.4)), (45, 0, 0)))
     g.add(leaf, "gunblue", bevel=.04)
+    foot = d.plate([(261, 30), (265, 22.5, 1), (281, 28), (281, 30)], 60)
+    g.meet(foot, g.extrude([(-1.1, d.Z(30)), (-.68, d.Z(22)), (.68, d.Z(22)), (1.1, d.Z(30))], -40, 40, "x"))
+    g.cut(foot, d.turn([(250, 2.6), (290, 2.6)], 19.5, 20))
+    g.add(foot, "gunblue", bevel=.05)
     # Lower frame: stock tang, trigger housing and magazine catch.
     frame = d.plate([(209, 70), (442, 70), (442, 121, 2), (386, 121, 2), (386, 108, 6), (380, 97, 5), (346, 96, 3), (338, 95, 3), (330, 85, 12), (300, 82, 4), (222, 82, 3)], 30)
     g.cut(frame, d.plate([(396, 95, 8), (418, 89, 12), (435, 98, 8), (435, 113, 6), (424, 118.5, 8), (404, 118.5, 8), (392, 110, 8)], 60))

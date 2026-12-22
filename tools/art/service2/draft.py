@@ -3,7 +3,7 @@
 Contours are measured in millimetres on a public side view of the real gun: u along the gun, v down.
 """
 
-from math import radians, sin, tau
+from math import cos, sin, tau
 from pathlib import Path
 import sys
 
@@ -13,13 +13,20 @@ import surface
 
 # Phosphate steel, oiled dark walnut and red-brown birch next to the shared finishes.
 surface.FINISH.update({
-    "phosphate": dict(base=(.062, .066, .063), rough=.54, metal=.9, edge=(.30, .30, .30), wear=.75, bump="fine", depth=.12),
-    "gunblue": dict(base=(.058, .064, .073), rough=.40, metal=1, edge=(.36, .37, .38), wear=.9, bump="brush", depth=.03),
+    "phosphate": dict(base=(.120, .122, .128), rough=.46, metal=1, edge=(.46, .46, .48), wear=1, bump="fine", depth=.12),
+    "gunblue": dict(base=(.092, .104, .118), rough=.42, metal=1, edge=(.44, .46, .48), wear=1, bump="fine", depth=.08),
+    "armory": dict(base=(.170, .156, .136), rough=.36, metal=1, edge=(.52, .49, .45), wear=1, bump="brush", depth=.03),
+    "honey": dict(base=(.290, .135, .034), rough=.44, metal=0, edge=(.46, .30, .12), wear=.6, bump="grain", depth=.45),
+    "drab": dict(base=(.120, .110, .094), rough=.55, metal=.9, edge=(.34, .33, .31), wear=.8, bump="fine", depth=.12),
+    "greened": dict(base=(.080, .108, .100), rough=.44, metal=1, edge=(.42, .47, .45), wear=1, bump="fine", depth=.12),
+    "beech": dict(base=(.200, .098, .030), rough=.48, metal=0, edge=(.36, .23, .10), wear=.6, bump="grain", depth=.45),
+    "dusk": dict(base=(.062, .034, .024), rough=.50, metal=0, edge=(.20, .13, .09), wear=.6, bump="grain", depth=.45),
+    "ebonite": dict(base=(.022, .023, .028), rough=.50, metal=0, edge=(.09, .09, .10), wear=.8, bump="pebble", depth=.05),
     "straw": dict(base=(.30, .17, .06), rough=.30, metal=1, edge=(.5, .4, .25), wear=.3, bump="brush", depth=.02),
-    "oiled": dict(base=(.105, .040, .016), rough=.48, metal=0, edge=(.23, .12, .06), wear=.6, bump="grain", depth=.2),
-    "redwood": dict(base=(.215, .070, .020), rough=.42, metal=0, edge=(.36, .18, .08), wear=.6, bump="grain", depth=.2),
-    "checkered": dict(base=(.100, .038, .015), rough=.50, metal=0, edge=(.28, .15, .08), wear=.6, bump="checker", depth=.9),
-    "knurled": dict(base=(.030, .032, .037), rough=.38, metal=1, edge=(.34, .34, .35), wear=.9, bump="checker", depth=.8),
+    "oiled": dict(base=(.100, .042, .019), rough=.50, metal=0, edge=(.23, .12, .06), wear=.6, bump="grain", depth=.45),
+    "redwood": dict(base=(.300, .105, .030), rough=.42, metal=0, edge=(.36, .18, .08), wear=.6, bump="grain", depth=.45),
+    "checkered": dict(base=(.200, .080, .030), rough=.48, metal=0, edge=(.28, .15, .08), wear=.6, bump="checker", depth=.9),
+    "knurled": dict(base=(.120, .113, .102), rough=.38, metal=1, edge=(.34, .34, .35), wear=.9, bump="checker", depth=.8),
 })
 _wear = surface.wear_graph
 
@@ -34,11 +41,11 @@ def wear_graph(material, finish, edge_radius=.07):
                                          "Scale": 1.0, "Detail": 2.0}).outputs["Color"]
         path = g.node("VectorMath", operation='MULTIPLY_ADD', inputs={0: bend, 1: (0, 3.2, 3.2), 2: place}).outputs[0]
         fibre = lambda x, y, scale, detail: g.noise(g.node("Mapping", inputs={"Vector": path, "Scale": (x, y, y)}).outputs[0], scale, detail, .6)
-        broad, thin = g.ramp(fibre(.045, 1, .85, 4.0), .40, .62), g.ramp(fibre(.07, 5, 1.4, 4.0), .42, .66)
-        pore = g.ramp(fibre(.25, 13, 2.4, 2.0), .56, .72)
+        broad, thin = g.ramp(fibre(.045, 1, .85, 4.0), .40, .62), g.ramp(fibre(.06, 4, 1.4, 5.0), .44, .60)
+        pore = g.ramp(fibre(.075, 8, 2.0, 3.0), .53, .68)
         oil = g.ramp(g.noise(place, .16, 3.0), .48, .70)
-        shade = g.math("SUBTRACT", 1.12, g.math("MULTIPLY", broad, .42))
-        for mask, amount in ((thin, .26), (pore, .30), (oil, .28)):
+        shade = g.math("SUBTRACT", 1.45, g.math("MULTIPLY", broad, .50))
+        for mask, amount in ((thin, .42), (pore, .50), (oil, .30)):
             shade = g.math("MULTIPLY", shade, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", mask, amount)))
         tone = g.node("CombineColor", inputs={0: shade, 1: g.math("POWER", shade, 1.25), 2: g.math("POWER", shade, 1.4)}).outputs[0]
         mix = g.node("Mix", data_type='RGBA', blend_type='MULTIPLY')
@@ -48,6 +55,27 @@ def wear_graph(material, finish, edge_radius=.07):
         colour = mix.outputs[2]
         normal = g.node("Bump", inputs={"Strength": f["depth"], "Distance": .04, "Height": g.math("SUBTRACT", 1.0, pore),
                                         "Normal": normal}).outputs[0]
+    if f["metal"] > .5 and finish != "void":
+        # Service wear: cloudy tone, small pits, and polish that spreads from the edges over the faces.
+        place = g.node("TexCoord").outputs["Object"]
+        cloud, pit = g.noise(place, .9, 4.0, .6), g.noise(place, 7.0, 5.0, .68)
+        shade = g.math("ADD", .50, g.math("ADD", g.math("MULTIPLY", g.ramp(cloud, .32, .68), .45), g.math("MULTIPLY", g.ramp(pit, .34, .66), .55)))
+        mix = g.node("Mix", data_type='RGBA', blend_type='MULTIPLY')
+        mix.inputs[0].default_value = 1
+        g.tree.links.new(colour, mix.inputs[6])
+        g.tree.links.new(g.node("CombineColor", inputs={0: shade, 1: shade, 2: shade}).outputs[0], mix.inputs[7])
+        flat = g.node("NewGeometry").outputs["Normal"]
+        soft = g.node("Bevel", samples=8, inputs={"Radius": .22}).outputs[0]
+        bend = g.math("SUBTRACT", 1.0, g.node("VectorMath", operation='DOT_PRODUCT', inputs={0: flat, 1: soft}).outputs["Value"])
+        inside = g.node("AmbientOcclusion", samples=8, inside=True, inputs={"Distance": .5}).outputs["AO"]
+        rim = g.math("MULTIPLY", g.ramp(bend, .004, .11), g.ramp(g.math("SUBTRACT", 1.0, inside), .12, .5))
+        rim = g.math("MULTIPLY", rim, g.math("ADD", .25, g.math("MULTIPLY", g.ramp(pit, .36, .62), .6)))
+        rim = g.math("MULTIPLY", rim, f["wear"], clamp=True)
+        colour = g.blend(rim, mix.outputs[2], (*f["edge"], 1))
+        rough = g.math("ADD", rough, g.math("MULTIPLY", g.math("SUBTRACT", .5, pit), .35), clamp=True)
+        orm = g.node("CombineColor", inputs={0: g.node("AmbientOcclusion", samples=12, inputs={"Distance": 2.5}).outputs["AO"],
+                                             1: rough, 2: metal}).outputs[0]
+        normal = g.node("Bump", inputs={"Strength": .10, "Distance": .03, "Height": pit, "Normal": normal}).outputs[0]
     if f["bump"] == "checker":
         # Crossed grooves on the side faces, 1.3 mm apart.
         axes = g.node("SeparateXYZ", inputs={0: g.node("TexCoord").outputs["Object"]})
@@ -69,11 +97,12 @@ surface.wear_graph = wear_graph
 class Draft:
     """Maps drawing millimetres to gun space. u0 lands on X 0 and bore on Z 7."""
 
-    def __init__(self, gun, u0, bore):
-        self.g, self.u0, self.bore = gun, u0, bore
+    def __init__(self, gun, u0, bore, flip=False):
+        """Set flip when the muzzle is on the left of the drawing."""
+        self.g, self.u0, self.bore, self.sign = gun, u0, bore, -1 if flip else 1
 
     def X(self, u):
-        return (u - self.u0) / 10
+        return self.sign * (u - self.u0) / 10
 
     def Z(self, v):
         return 7 - (v - self.bore) / 10
@@ -103,8 +132,31 @@ class Draft:
 
     def drill(self, obj, u, r, v=None, depth=18):
         """Drill the muzzle that ends at u."""
-        self.g.add(self.turn([(u - depth, r), (u - depth + 1, r)], v, 20), "void", bevel=0)
-        return self.g.cut(obj, self.turn([(u - depth + .5, r), (u - 1.2, r), (u + .1, r + 1.2), (u + 2, r + 1.2)], v, 20))
+        k = self.sign
+        self.g.add(self.turn([(u - k * depth, r), (u - k * (depth - 1), r)], v, 20), "void", bevel=0)
+        return self.g.cut(obj, self.turn([(u - k * (depth - .5), r), (u - k * 1.2, r), (u + k * .1, r + 1.2), (u + k * 2, r + 1.2)], v, 20))
+
+    def butt(self, stations, heel, toe, thick, finish, metal, **kw):
+        """Stock with a slanted steel butt plate. heel and toe are the (u, v) ends of the plate line."""
+        slope = (toe[0] - heel[0]) / (toe[1] - heel[1])
+        line = lambda v, o: (heel[0] + slope * (v - heel[1]) + o, v)
+        wood, plate = self.body(stations, **kw), self.body(stations, **kw)
+        self.g.cut(wood, self.plate([line(-50, -300), line(-50, thick), line(350, thick), line(350, -300)], 200))
+        self.g.meet(plate, self.plate([line(-50, 0), line(-50, thick - .3), line(350, thick - .3), line(350, 0)], 200))
+        self.g.add(plate, metal, bevel=.08)
+        for v in (heel[1] + 18, toe[1] - 20):
+            u = line(v, 0)[0]
+            self.g.add(self.g.lathe([(self.X(u - .5), .4), (self.X(u + 1.5), .4)], (0, 0, self.Z(v)), 14), "worn", bevel=.02)
+        return wood
+
+    def gear(self, u, v, y0, y1, r, teeth, depth=.6):
+        """Knurled drum across the gun."""
+        points = []
+        for i in range(teeth):
+            for t, k in ((0, 0), (.3, 0), (.5, depth), (.8, depth)):
+                a = tau * (i + t) / teeth
+                points.append((self.X(u) + (r - k) / 10 * cos(a), self.Z(v) + (r - k) / 10 * sin(a)))
+        return self.g.extrude(points, y0 / 10, y1 / 10)
 
     def cross(self, u, v, y0, y1, r, n=24):
         """Cylinder across the gun."""

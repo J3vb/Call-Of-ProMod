@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from draft import Draft
 
-SIGHT = 9.9
+SIGHT = 10
 EYE = -14
 BONES = {"sight": (0, 0, SIGHT), "bolt": (17, -1, 7), "magazine": (13, 0, 6), "trigger": (4.8, 0, 2), "support_l": (34, 0, 3), "muzzle": (81.1, 0, 7)}
 
@@ -29,36 +29,45 @@ def build(g):
     g.add(d.body([(2.5, 91, 214, 18.5, 2.6), (6, 90.5, 217.5, 20, 2.6), (9.6, 91, 217.5, 20, 2.6)], step=4), "phosphate", bevel=.05)
     for v in (112, 190):
         g.add(g.lathe([(d.X(1.6), .42), (d.X(4), .42)], (0, 0, d.Z(v)), 16), "worn", bevel=.02)
-    # Receiver: tapered heel, rear sight base, open action and barrel ring.
-    receiver = d.plate([(302.5, 70), (304.5, 50.5, 2), (338, 46.5, 6), (348, 41, 3), (357, 36, 5), (384, 36, 5), (394, 43.5, 4), (497, 47, 2),
-                        (499, 39, 3), (518, 38.5, 1), (519, 72), (519, 78), (302.5, 78)], 38)
-    g.meet(receiver, d.body([(290, 33, 100, 16, 3), (330, 34, 100, 18.5, 3.4), (530, 34, 100, 18.8, 3.4)], step=60, n=40))
-    g.cut(receiver, d.slot(385, 494, 30, 72, -9.5, 9.5))
-    g.cut(receiver, d.box(392, 470, 36, 52, -30, -9))
+    # Receiver: tapered heel, side walls that rise to the ring, open action.
+    receiver = d.plate([(302.5, 70), (305, 52, 2), (336, 47.5, 10), (350, 43.5, 6), (378, 43), (396, 43.5), (410, 45.5, 8), (458, 45.5, 14), (490, 38.5, 5),
+                        (500, 36.3, 3), (517, 36.3, 1), (523.5, 46, 1), (523.5, 78), (302.5, 78)], 38)
+    g.meet(receiver, d.body([(290, 33, 100, 15, 3), (322, 33.5, 100, 18, 3.6), (520, 33.5, 100, 19, 3.6), (530, 33.5, 100, 19, 3.6)], step=60, n=44))
+    g.cut(receiver, d.slot(376, 498, 20, 74, -9.8, 9.8))
+    g.cut(receiver, d.box(380, 476, 36, 50, -30, -9))
+    # Clip guide: a round bite out of the ring and two bolt lug recesses.
+    g.cut(receiver, d.turn([(480, 9), (505, 9)], 36, 28))
+    for s in (-1, 1):
+        g.cut(receiver, d.plate([(484, 20), (494, 20), (494, 50, 3), (484, 50, 3)], 4, 11 * s))
     g.add(receiver, "phosphate", bevel=.07)
+    # Saddle of the rear sight, bridging the bolt.
+    saddle = d.plate([(347.5, 47), (348, 36, 7), (354, 29, 7), (366, 28.4, 5), (378, 32.5, 8), (394, 33.5, 2), (408, 42.5, 2), (408, 46), (347.5, 46)], 26.4)
+    g.cut(saddle, d.turn([(330, 7.2), (367, 7.2), (371, 6)], 27.5, 40), d.turn([(376, 10), (430, 10)], 53, 28))
+    g.add(saddle, "phosphate", bevel=.10, segments=3)
     g.add(d.box(384, 494, 71, 73, -10, 10), "void", bevel=0)
-    # Bolt, its lug and the charging handle on the right.
-    bolt = d.turn([(383, 8.4), (478, 8.4), (480, 9.2), (496, 9.2)], 48.5, 28)
-    g.cut(bolt, d.box(398, 446, 36, 42.5, -4, 4))
+    # Bolt with its cam lug, extractor and firing pin channel. Charging handle on the right.
+    bolt = d.turn([(378, 7.6), (384, 8.6), (478, 8.6), (480, 9.2), (496, 9.2)], 52.5, 32)
+    g.cut(bolt, d.slot(400, 446, 36, 46.5, -3.4, 3.4), d.box(481, 500, 40, 46, 2.5, 5.5))
     g.add(bolt, "worn", "bolt", bevel=.04)
-    g.add(d.plate([(474, 40, 2), (493, 40, 2), (493, 52, 2), (474, 52, 2)], 14, -11), "worn", "bolt", bevel=.08)
-    rod = d.plate([(456, 53, 1), (478, 53, 2), (640, 53, 1), (655, 60.5, 1), (640, 63, 1), (456, 63, 1)], 5, -22.8)
+    g.add(d.plate([(474, 44, 2), (493, 44, 2), (493, 55, 2), (474, 55, 2)], 14, -11), "worn", "bolt", bevel=.08)
+    g.add(d.plate([(383, 47.5, 1), (474, 47.5), (474, 53.5), (383, 53.5, 1)], 3.4, -19), "phosphate", "bolt", bevel=.1, segments=3)
+    rod = d.plate([(456, 53, 1), (478, 53, 2), (638, 51.5, 1), (655, 60.5, 1), (638, 63, 1), (456, 63, 1)], 5, -22.8)
     g.add(rod, "phosphate", "bolt", bevel=.06)
-    handle = d.body([(470, 44, 62, 5, 2.4), (476, 41.5, 63, 7, 2.6), (485, 42, 63, 7, 2.6), (497, 46, 63, 5, 2.4)], step=4)
+    handle = d.body([(470, 43, 62, 5, 2.4), (476, 40.5, 63, 7, 2.6), (485, 41, 63, 7, 2.6), (498, 46, 63, 5, 2.4)], step=4)
     g.move(handle, (0, -2.75, 0))
     g.add(handle, "phosphate", "bolt", bevel=0)
-    # Rear sight: ears, two knurled drums, aperture.
+    # Rear sight: tall round ears, knurled drums with a neck and a screw cap, ring aperture on a stalk.
     for s in (-1, 1):
-        g.add(d.plate([(352, 46), (353, 30, 5), (362, 23, 6), (372, 30, 5), (378, 44)], 4.2, 13.5 * s), "phosphate", bevel=.07)
-        drum = g.lathe([(0, .5), (.1, .84), (.62, .84), (.72, .7)], n=36)
-        for i in range(12):
-            g.cut(drum, g.move(g.box((.4, 0, .87), (.9, .14, .14)), (0, 0, 0), (i * 30, 0, 0)))
-        g.move(drum, (d.X(362), s * 1.56, d.Z(37)), (0, 0, 90 * s))
-        g.add(drum, "gunblue", bevel=.015, segments=1)
-        g.pin(d.X(362), d.Z(37), s, 2.27, .3, "worn", slot=True)
-    leaf = d.plate([(356, 42), (357, 20.5, 5), (363, 19.5, 3), (365.5, 42)], 13)
-    g.cut(leaf, d.turn([(340, 2.3), (380, 2.3)], 28, 16), d.turn([(355, 4.8), (360, 2.3)], 28, 20))
-    g.add(leaf, "phosphate", bevel=.12, segments=3)
+        g.add(d.plate([(349, 49), (350, 31, 4), (355, 21, 9), (367, 20.5, 9), (374, 31, 5), (380, 45), (380, 49)], 3.4, 14.9 * s), "phosphate", bevel=.07)
+        g.add(d.cross(361.5, 35.5, 16 * s, 18.6 * s, 9.2, 40), "phosphate", bevel=.03)
+        drum = d.gear(361.5, 35.5, 18.4 * s, 28 * s, 10.6, 34, .55)
+        g.meet(drum, g.move(g.lathe([(.6, .9), (1.88, .99), (1.96, 1.07), (2.7, 1.07), (2.81, .97), (2.9, .5)], n=40), (d.X(361.5), 0, d.Z(35.5)), (0, 0, 90 * s)))
+        g.add(drum, "phosphate", bevel=0)
+        g.pin(d.X(361.5), d.Z(35.5), s, 2.95, .46, "worn", slot=True)
+    ring = d.turn([(356, 5), (357, 5.4), (359.4, 5.4), (360.4, 5)], 26.6, 40)
+    g.join(ring, d.plate([(356.6, 30), (356.6, 44), (360, 44), (360, 30)], 3.6))
+    g.cut(ring, d.turn([(340, 3.9), (380, 3.9)], 26.6, 32))
+    g.add(ring, "phosphate", bevel=.04)
     # Barrel, gas cylinder and front sight.
     g.add(d.drill(d.turn([(500, 13), (540, 13), (760, 9.4), (950, 7.8), (1090, 7.2), (1091, 5.7), (1108, 5.6)], n=32), 1108, 3.8), "phosphate", bevel=.02)
     gas = d.turn([(958, 6.6), (962, 7.6), (1060, 7.6), (1062, 8.6), (1084, 8.6), (1086, 7.2), (1092, 7.2)], 72, 28)
@@ -67,16 +76,17 @@ def build(g):
     g.add(gas, "phosphate", bevel=.06)
     g.add(d.box(1090, 1093, 71, 73, -6, 6), "void", bevel=0)
     for s in (-1, 1):
-        ear = d.plate([(1060, 48), (1061, 34, 6), (1064, 26, 5), (1075, 26, 5), (1080, 36, 6), (1081, 48)], 2.6, 6.6 * s)
+        ear = d.plate([(1060, 48), (1061, 33, 6), (1064, 24.5, 6), (1075, 24.5, 6), (1080, 36, 6), (1081, 48)], 2.6, 6.6 * s)
         g.add(ear, "phosphate", bevel=.05)
     g.add(d.box(1060, 1081, 43, 48.5, -8, 8), "phosphate", bevel=.05)
-    g.add(d.plate([(1066, 46), (1067, 28), (1073, 28), (1076, 46)], 1.9), "black", bevel=.02)
+    g.add(d.plate([(1066, 46), (1067, 27), (1073, 27), (1076, 46)], 1.9), "black", bevel=.02)
     stack = d.plate([(1006, 77), (1020, 77), (1020, 82), (1022, 86, 1), (1003, 86, 1), (1006, 82)], 6)
     g.add(stack, "phosphate", bevel=.05)
     # Handguards wrap the barrel.
     rear = d.body([(519, 37, 64, 19.5, 2.4), (600, 38, 64, 19, 2.3), (700, 40, 64, 18.6, 2.2), (751, 41, 64, 18.4, 2.2)], step=40)
     g.cut(rear, d.box(500, 668, 50, 70, -40, -17))
     g.add(rear, "oiled", bevel=.05)
+    g.add(d.body([(557.5, 36.6, 51, 20, 2.35), (568.5, 36.7, 51, 20, 2.35)], step=20), "worn", bevel=.04)
     front = d.body([(767, 42, 86, 18.8, 2.1), (860, 42.8, 84.5, 18, 2.1), (946, 44, 83, 17.2, 2.1)], step=40, n=32)
     g.cut(front, d.box(760, 950, 60.5, 61.5, -30, -14), d.box(760, 950, 60.5, 61.5, 14, 30))
     g.add(front, "oiled", bevel=.05)
