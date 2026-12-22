@@ -14,6 +14,7 @@ public:
 	virtual void FinalizeBoneTransform() override;
 
 protected:
+	virtual void BeginPlay() override;
 	virtual void OnVisibilityChanged() override;
 
 private:

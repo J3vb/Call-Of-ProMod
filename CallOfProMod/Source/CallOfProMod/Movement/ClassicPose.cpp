@@ -25,6 +25,13 @@ void UClassicPoseMesh::FinalizeBoneTransform()
 	Super::FinalizeBoneTransform();
 }
 
+void UClassicPoseMesh::BeginPlay()
+{
+	Super::BeginPlay();
+	// Play starts with the tick enabled, even when the mesh was hidden earlier.
+	SetComponentTickEnabled(GetVisibleFlag());
+}
+
 void UClassicPoseMesh::OnVisibilityChanged()
 {
 	Super::OnVisibilityChanged();
