@@ -4,7 +4,9 @@
 #include "Camera/CameraTypes.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "Objective/ObjectiveCase.h"
 
@@ -37,6 +39,7 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 	const bool bStationary = bDropped || bDeploying || bArmed || bSafe;
 	const bool bCarried = Carrier && !bStationary && Carrier != Viewer.GetPawn();
 	FTransform Pose;
+	UFieldPoseDriver* Body = nullptr;
 	if (bStationary)
 	{
 		// Before arming, only a private sight sample can disclose the site.
@@ -51,6 +54,8 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 		const FTransform Backpack(FRotator(bProne ? 0 : 90, 0, 0),
 			bProne ? FVector(0,0,15) : FVector(-23,0,Height * .27));
 		Pose = Backpack * Carrier->GetActorTransform();
+		const auto* Combat = Carrier->FindComponentByClass<USearchDestroyCombat>();
+		Body = Combat ? Combat->GetBody() : nullptr;
 	}
 	if (!bStationary && !bCarried)
 	{
@@ -66,7 +71,17 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 		CaseVisual = GetWorld()->SpawnActor<AObjectiveCase>(AObjectiveCase::StaticClass(), Pose, Params);
 	}
 	if (!IsValid(CaseVisual)) return;
-	if (!CaseVisual->GetActorTransform().Equals(Pose)) CaseVisual->SetActorTransform(Pose);
+	auto& Case = *CaseVisual->GetRootComponent();
+	if (Body)
+	{
+		// Flat against the back of someone who stands straight. The chest takes it along from there.
+		Body->Wear(Case, FTransform(FRotator(90, 0, 0), FVector(-23, 0, 122)));
+	}
+	else
+	{
+		if (Case.GetAttachParent()) Case.DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		if (!Case.GetComponentTransform().Equals(Pose)) CaseVisual->SetActorTransform(Pose);
+	}
 
 	bCaseView = Local && Local->bHolding && Viewer.GetPawn() &&
 		((bDeploying && Local->bCarrier) || (bArmed && !Local->bCarrier));

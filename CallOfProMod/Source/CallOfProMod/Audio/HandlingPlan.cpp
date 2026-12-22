@@ -9,7 +9,7 @@ namespace
 {
 	enum class EHandlingClip : uint8 { Reload, ReloadEmpty, ReloadStart, ReloadRound, ReloadEnd, Cycle, FireLast };
 
-	struct FMoment
+	struct FSoundMoment
 	{
 		EContact Sound = EContact::Count;
 		float Share = 0.f;
@@ -19,10 +19,10 @@ namespace
 	{
 		const TCHAR* Model;
 		EHandlingClip Clip;
-		FMoment Moments[8];
+		FSoundMoment Moments[8];
 	};
 
-	constexpr FClipMoments Clips[] = {
+	constexpr FClipMoments ClipMoments[] = {
 		// The first animations and every weapon without clips of its own.
 		{ TEXT("Magazine"), EHandlingClip::Reload, { { EContact::MagazineOut, .25f }, { EContact::MagazineIn, .72f } } },
 		{ TEXT("Magazine"), EHandlingClip::ReloadEmpty, { { EContact::MagazineOut, .25f }, { EContact::MagazineIn, .72f }, { EContact::BoltClosed, .88f } } },
@@ -40,7 +40,7 @@ namespace
 
 	const FClipMoments* FindClip(const TCHAR* Model, EHandlingClip Clip)
 	{
-		for (const auto& Row : Clips)
+		for (const auto& Row : ClipMoments)
 		{
 			if (Row.Clip == Clip && FCString::Strcmp(Row.Model, Model) == 0) return &Row;
 		}
@@ -65,7 +65,7 @@ TArray<FContact> PlanHandling(const FHandling& Action)
 		const auto* Row = FindClip(Weapon.Model, Clip);
 		if (!Row) Row = FindClip(First, Clip);
 		if (!Row) return;
-		for (const FMoment& Moment : Row->Moments)
+		for (const FSoundMoment& Moment : Row->Moments)
 		{
 			if (Moment.Share > 0.f) Plan.Add({ Moment.Sound, Start + Moment.Share * Seconds });
 		}

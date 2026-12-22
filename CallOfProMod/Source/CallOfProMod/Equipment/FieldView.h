@@ -54,6 +54,9 @@ public:
 	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
 	void SetStrike(float Amount) { Strike = Amount; }
 	float GetStrike() const { return Strike; }
+	/** World body only. Hangs an item on the back, so it follows every stance. Place is where it sits on an
+	 *  operator who stands straight, seen from the feet. */
+	void Wear(USceneComponent& Item, const FTransform& Place);
 	virtual void FinalizeBoneTransform() override;
 
 private:

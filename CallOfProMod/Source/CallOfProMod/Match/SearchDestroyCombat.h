@@ -14,6 +14,7 @@
 class ACallOfProModCharacter;
 class AController;
 class ASearchDestroyGameMode;
+class UFieldPoseDriver;
 class UFieldView;
 class UPrimitiveComponent;
 struct FHitResult;
@@ -172,6 +173,8 @@ public:
 	bool IsStriking() const;
 	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
 	float GetSwing() const;
+	/** The body that other players see, or null while there is none. */
+	UFieldPoseDriver* GetBody() const;
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */

@@ -199,6 +199,13 @@ class FSession final : public IAutomationLatentCommand
 			const FVector Floor = GS->bDropped ? GS->CaseLocation : GS->SiteA;
 			const FVector At = Case->GetActorLocation();
 			Test.TestTrue(Context + TEXT("case placement"), bCarried ? At.Z > Floor.Z + 40. : At.Equals(Floor, 20.));
+			const auto* Body = Cast<UFieldPoseDriver>(Case->GetRootComponent()->GetAttachParent());
+			Test.TestEqual(Context + TEXT("case hangs on the body"), Body != nullptr, bCarried);
+			if (Body)
+			{
+				const double Gap = FVector::Dist(At, Body->GetSocketLocation(TEXT("spine_03")));
+				Test.TestTrue(FString::Printf(TEXT("%scase %.1f cm from the chest bone"), *Context, Gap), Gap > 20. && Gap < 28.);
+			}
 		}
 		if (bHand)
 		{
