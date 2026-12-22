@@ -3,7 +3,10 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/NetSerialization.h"
 #include "InputCoreTypes.h"
+#include "Equipment/FieldHandling.h"
+#include "Equipment/FieldHitbox.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
@@ -11,6 +14,8 @@ class ACallOfProModCharacter;
 class AController;
 class ASearchDestroyGameMode;
 class UFieldView;
+class UPrimitiveComponent;
+struct FHitResult;
 
 /** Public weapon pose. Timing drives presentation only on clients. */
 USTRUCT()
@@ -26,6 +31,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() bool bCycling = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() bool bAiming = false;
 
 	const FieldTuning::FWeaponSpec& Spec() const { return FieldTuning::Spec(Slot); }
 };
@@ -40,7 +46,8 @@ struct FSearchDestroyRifle
 	UPROPERTY() int32 Ammo[6];
 	UPROPERTY() int32 Reserve[6];
 
-	bool TryShot(FSearchDestroyGunPose& Pose, double Now);
+	/** Held is the length of this frame while an automatic burst continues, otherwise zero. */
+	bool TryShot(FSearchDestroyGunPose& Pose, double Now, double Held = 0.);
 	void StartReload(FSearchDestroyGunPose& Pose, double Now);
 	void Update(FSearchDestroyGunPose& Pose, double Now);
 	void Interrupt(FSearchDestroyGunPose& Pose);
@@ -53,10 +60,77 @@ private:
 	bool bReloadQueued = false;
 };
 
+/** One finger on the trigger, used by the server and by the owner that predicts its own shots. */
+struct FSearchDestroyTrigger
+{
+	/** Returns false while the trigger is still down, so a held button is never a second click. */
+	bool Press(double Now);
+	void Release();
+	/** Forget the pull. The button has to come up before the next one. */
+	void Drop();
+	/** Keep a held click alive while the weapon is lowered. */
+	void Delay(double Now);
+	void Fired(bool bAutomatic);
+	void StopBurst() { bHeld = false; }
+	bool IsBurst(bool bAutomatic) const { return bHeld && bAutomatic; }
+	bool Wants(double Now, bool bAutomatic) const { return Now <= ClickUntil || IsBurst(bAutomatic); }
+
+private:
+	double ClickUntil = -1.;
+	bool bDown = false;
+	bool bHeld = false;
+};
+
+/** Shots that the owner already showed before the server confirmed them. */
+struct FSearchDestroyPrediction
+{
+	void Reset(int32 Ammo);
+	/** The replicated magazine also confirms shots whose report got lost. */
+	void Update(double Now, int32 Ammo);
+	void Shot(double Now);
+	/** One server report. Returns true if that shot was already shown. */
+	bool Report();
+	/** Rounds that the owner may still show. */
+	int32 Left() const { return Magazine - Unpaid.Num(); }
+
+private:
+	TArray<double, TInlineAllocator<8>> Unreported;
+	TArray<double, TInlineAllocator<8>> Unpaid;
+	int32 Magazine = 0;
+};
+
 UENUM()
 enum class ESearchDestroyGunInput : uint8
 {
-	Press, Release, Reload, Cancel, Primary, Secondary, Pistol, Shrike, Osprey, ScopedAlder, NextWeapon, Tick
+	Press, Release, Reload, Cancel, Primary, Secondary, Pistol, Shrike, Osprey, ScopedAlder, NextWeapon,
+	AimDown, AimUp, Tick
+};
+
+/** Where the owner looked at the moment of an input. A request, like the movement rotation. */
+USTRUCT()
+struct FSearchDestroyView
+{
+	GENERATED_BODY()
+
+	UPROPERTY() uint16 Pitch = 0;
+	UPROPERTY() uint16 Yaw = 0;
+
+	static FSearchDestroyView Pack(const FRotator& View);
+	FRotator Unpack() const;
+};
+
+/** The public contact of one shot. Carries no victim and nothing beyond the first surface. */
+USTRUCT()
+struct FSearchDestroyImpact
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UPrimitiveComponent> Surface;
+	UPROPERTY() FVector_NetQuantize10 Point = FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantizeNormal Direction = FVector::ZeroVector;
+	UPROPERTY() int32 Item = INDEX_NONE;
+
+	FHitResult ToHit() const;
 };
 
 /** Installed on the playable character. Inactive outside multiplayer game modes. */
@@ -78,6 +152,13 @@ public:
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
+	/** Half angle of the current hip spread in degrees, for the reticle. */
+	float GetSpread() const;
+
+	/** Server only. The body at that many seconds ago, or false if it cannot be hit. */
+	bool GetHitPose(double SecondsAgo, FieldHitbox::FPose& Out) const;
+	/** How far in the past this shooter sees everyone else, in seconds. */
+	static double ShotDelay(const APawn& Shooter);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Tick) override;
@@ -88,10 +169,10 @@ protected:
 
 private:
 	UFUNCTION(Server, Reliable)
-	void ServerInput(uint32 Round, ESearchDestroyGunInput Input);
+	void ServerInput(uint32 Round, ESearchDestroyGunInput Input, FSearchDestroyView View);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastShot(const FHitResult& Scenery, uint8 ShotSlot);
+	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
 	UFUNCTION(Client, Unreliable)
 	void ClientHit();
@@ -100,8 +181,15 @@ private:
 	void Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer);
 	UFUNCTION() void OnRep_EliminatedAt();
 
-	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input);
-	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode);
+	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input, const FRotator& View, double Dt = 0.);
+	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode, const FRotator& View);
+	void SendInput(ESearchDestroyGunInput Input);
+	void PredictShot(ACallOfProModCharacter& Shooter, double Dt);
+	void PlayShot(ACallOfProModCharacter& Shooter, int32 Slot);
+	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
+	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise; }
+	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
+	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
 
@@ -116,9 +204,23 @@ private:
 	double EliminatedAt = -1.;
 
 	uint32 TriggerRound = 0;
-	bool bTriggerDown = false;
-	bool bTriggerHeld = false;
+	FSearchDestroyTrigger Trigger;
 	bool bAimHeld = false;
+	double SprintedAt = -1.;
+	FFieldSpread Spread;
+	FFieldRecoil Recoil;
+
+	// The server report of a shot that this owner already showed only adds the impact.
+	FSearchDestroyPrediction Predicted;
+	int32 EchoSlot = INDEX_NONE;
+	double NextEcho = 0.;
+	double PredictAfter = 0.;
+
+	// Resolved body shapes. The server also remembers them for delayed shooters.
+	FieldHitbox::FMotion HitMotion;
+	FieldHitbox::FHistory HitHistory;
+	float CrouchLean = 0.f;
+	float ProneLean = 0.f;
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;

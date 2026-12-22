@@ -47,7 +47,7 @@ def hemisphere(count):
         yield Vector((r * cos(angle), r * sin(angle), sqrt(1 - r*r)))
 
 
-def shade_folds(mesh, surfaces):
+def shade_folds(mesh, surfaces, dyes):
     """Bake only short-range cavity and handling wear within the same module."""
     tree = BVHTree.FromPolygons([v.co for v in mesh.vertices],
                                 [p.vertices[:] for p in mesh.polygons], all_triangles=True)
@@ -59,7 +59,7 @@ def shade_folds(mesh, surfaces):
     rays = list(hemisphere(24))
     up = Vector((0, 0, 1))
     colors = []
-    for vert, surface in zip(mesh.vertices, surfaces):
+    for vert, surface, dye in zip(mesh.vertices, surfaces, dyes):
         p, normal = vert.co, vert.normal
         rotation = up.rotation_difference(normal)
         origin = p + .04 * normal
@@ -78,7 +78,7 @@ def shade_folds(mesh, surfaces):
         dirt = min(1, max(0, (52 - z) / 46 + .08 * patina))
         gain = .88 + (.33 * ridge + .075 * patina if cloth else .17 * ridge)
         gain *= 1 - .63 * shade
-        colors.append(tuple(max(.15, min(1, gain * (1 - dirt * amount)))
-                            for amount in (.10, .22, .31)) + (1,))
+        colors.append(tuple(max(.15, min(1, gain * (1 - dirt * amount))) * tone
+                            for amount, tone in zip((.10, .22, .31), dye)) + (1,))
     layer = mesh.color_attributes.new(name="FieldWear", type='FLOAT_COLOR', domain='CORNER')
     layer.data.foreach_set("color", [c for loop in mesh.loops for c in colors[loop.vertex_index]])

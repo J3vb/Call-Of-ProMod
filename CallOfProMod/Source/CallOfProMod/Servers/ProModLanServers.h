@@ -52,6 +52,7 @@ private:
 	bool CanStart();
 	void OnMapLoaded(UWorld* World);
 	void OnFailure(const FString& Reason);
+	void NoteMatchLog(const FString& Details) const;
 	void StartBeacon();
 	void StopBeacon();
 	void Poll();

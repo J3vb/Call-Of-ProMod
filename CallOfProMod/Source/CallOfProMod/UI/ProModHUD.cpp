@@ -5,6 +5,7 @@
 #include "UI/PracticeLevels.h"
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
+#include "UI/TextEntry.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
@@ -15,10 +16,13 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Input/DigitRow.h"
 #include "Servers/ProModLanServers.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "ImageUtils.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
@@ -110,6 +114,11 @@ void AProModHUD::OpenClasses()
 
 void AProModHUD::SetMenuOpen(bool bOpen)
 {
+	if (!bOpen && Page == EFrontPage::Home && TeamMenu.bPick)
+	{
+		OpenTeams();
+		return;
+	}
 	// An unconfirmed player can reach the server browser and leave. Resume
 	// restores the picker with the existing menu focus until the server replies.
 	if (!bOpen && Page == EFrontPage::Home && bClassRules && ClassMenu.Confirmed == INDEX_NONE)
@@ -354,6 +363,7 @@ int32 AProModHUD::ItemCount() const
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
 	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
+	case EFrontPage::Team: return ProMod::FTeamMenu::Count;
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
 	// Two context-specific actions are hidden. The reset and back rows replace them.
@@ -391,6 +401,12 @@ void AProModHUD::Back()
 		// Avoid reopening over Home, Settings or Leave while the class is
 		// unconfirmed. OpenClasses refreshes the state and restarts polling.
 		GetWorldTimerManager().ClearTimer(LoadoutTimer);
+	}
+	if (Page == EFrontPage::Team)
+	{
+		// Leave Home, Settings and the server browser usable without a team. Resume asks again.
+		PendingTeam = INDEX_NONE;
+		if (TeamMenu.bPick) GetWorldTimerManager().ClearTimer(LoadoutTimer);
 	}
 	CancelSettingInput();
 	Notice.Reset();
@@ -495,7 +511,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, bProModHost);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -523,7 +539,7 @@ void AProModHUD::ActivateServer()
 	}
 	else if (Selection == 2)
 	{
-		Draft = LastAddress;
+		Draft = Preferences.ServerAddress;
 		bEditing = true;
 	}
 	else
@@ -536,7 +552,7 @@ void AProModHUD::EditInput(FKey Key)
 {
 	const bool bProfile = Page == EFrontPage::Profile;
 	const bool bLoadout = Page == EFrontPage::Loadout;
-	const int32 Limit = bLoadout ? ProMod::FLoadouts::MaxNameLength : bProfile ? 16 : 21;
+	const int32 Limit = bLoadout ? ProMod::FLoadouts::MaxNameLength : bProfile ? 16 : ProMod::FTextEntry::AddressLimit;
 	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem() : INDEX_NONE;
 	EditError.Reset();
 	if (Key == EKeys::Escape || Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_FaceButton_Right
@@ -577,7 +593,8 @@ void AProModHUD::EditInput(FKey Key)
 				EditError = TEXT("Enter an IPv4 address and optional port.");
 				return;
 			}
-			LastAddress = Draft;
+			Preferences.ServerAddress = Draft;
+			SavePreferences();
 			Servers()->Connect(Draft);
 		}
 		bEditing = false;
@@ -590,8 +607,8 @@ void AProModHUD::EditInput(FKey Key)
 	}
 	if (Key.IsGamepadKey())
 	{
-		const FString Alphabet = bLoadout ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_ ") :
-			bProfile ? TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") : TEXT("0123456789.:");
+		const FString Alphabet = bLoadout ? ProMod::FTextEntry::LoadoutCharacters() :
+			bProfile ? ProMod::FTextEntry::CallsignCharacters() : ProMod::FTextEntry::AddressCharacters();
 		if (Key == EKeys::Gamepad_DPad_Right && Draft.Len() < Limit) Draft.AppendChar(Alphabet[0]);
 		if (Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_DPad_Down)
 		{
@@ -604,6 +621,12 @@ void AProModHUD::EditInput(FKey Key)
 				Draft[Draft.Len() - 1] = Alphabet[(Index + Alphabet.Len() + Step) % Alphabet.Len()];
 			}
 		}
+		return;
+	}
+	// Menus consume key state, so ask Slate for Ctrl instead of the player input.
+	if (Key == EKeys::V && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetModifierKeys().IsControlDown())
+	{
+		PasteDraft(Limit);
 		return;
 	}
 	if (Draft.Len() >= Limit) return;
@@ -628,7 +651,25 @@ void AProModHUD::EditInput(FKey Key)
 		else if (Key == EKeys::SpaceBar || Key == EKeys::Underscore) Draft.AppendChar('_');
 	}
 	else if (Key == EKeys::Period || Key == EKeys::Decimal) Draft.AppendChar('.');
+	// On AZERTY the period is Shift + semicolon, while the colon has its own key.
+	else if (Key == EKeys::Semicolon && ProMod::FDigitRow::IsShifted()) Draft.AppendChar('.');
 	else if (Key == EKeys::Colon || Key == EKeys::Semicolon) Draft.AppendChar(':');
+}
+
+void AProModHUD::PasteDraft(int32 Limit)
+{
+	FString Clipboard;
+	FPlatformApplicationMisc::ClipboardPaste(Clipboard);
+	if (Page == EFrontPage::Servers)
+	{
+		const FString Address = ProMod::FTextEntry::Address(Clipboard);
+		if (Address.IsEmpty()) EditError = TEXT("The clipboard has no address.");
+		else Draft = Address;
+		return;
+	}
+	Draft += ProMod::FTextEntry::Name(Clipboard, Page == EFrontPage::Loadout ?
+		ProMod::FTextEntry::LoadoutCharacters() : ProMod::FTextEntry::CallsignCharacters());
+	Draft.LeftInline(Limit);
 }
 
 void AProModHUD::Activate(int32 Direction)
@@ -672,6 +713,10 @@ void AProModHUD::Activate(int32 Direction)
 		if (Selection == BackItem()) Back();
 		else ChooseClass();
 	}
+	else if (Page == EFrontPage::Team)
+	{
+		ChooseTeam();
+	}
 	else if (Page == EFrontPage::Profile && Selection < 2)
 	{
 		if (Selection == 0)
@@ -709,7 +754,13 @@ void AProModHUD::Activate(int32 Direction)
 bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 {
 	const FKey Key = Input.Key;
-	const bool bPress = Input.Event == IE_Pressed;
+	// A quick second click arrives as a double click. Count it where clicks step through values,
+	// but not on a page that the first click only just opened.
+	const bool bSteps = Page == EFrontPage::Loadout || Page == EFrontPage::Profile || Page == EFrontPage::SearchDestroy;
+	const bool bSecondClick = Input.Event == IE_DoubleClick && Key == EKeys::LeftMouseButton &&
+		bSteps && Page == ClickPage && !bEditing;
+	const bool bPress = Input.Event == IE_Pressed || bSecondClick;
+	if (bPress && Key == EKeys::LeftMouseButton) ClickPage = Page;
 	// InputKey translates gameplay keys only. Keep physical menu navigation available after a swap.
 	const bool bNavigation = Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right;
 	const bool bMenuKey = Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape ||
@@ -773,7 +824,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 Volume = Preferences.Volume;
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
-	const bool bRule = bProModHost;
+	const bool bRule = Preferences.bProModHost;
 	ON_SCOPE_EXIT
 	{
 		if (!bCheck || bDragging) return;
@@ -787,7 +838,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
-		else if (bRule != bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+		else if (bRule != Preferences.bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
 	};
@@ -805,7 +856,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode &&
 		(Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
-		bProModHost = !bProModHost;
+		Preferences.bProModHost = !Preferences.bProModHost;
+		SavePreferences();
 	}
 	else if (Page == EFrontPage::Home && CanChooseLevel() && (bRight || Click == ProMod::MatchShortcut))
 	{
@@ -835,6 +887,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::MouseScrollDown)
 	{
 		Selection = (Selection + 1) % ItemCount();
+	}
+	else if (Page == EFrontPage::Team)
+	{
+		if (bRight) Selection = ProMod::FTeamMenu::Orange;
+		else if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Selection = ProMod::FTeamMenu::Blue;
 	}
 	else if (Page == EFrontPage::Loadout)
 	{

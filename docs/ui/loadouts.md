@@ -34,6 +34,12 @@ ProMod is a server rule for a match. With it enabled, **Choose Class** replaces 
 
 Press **1** for your assigned primary and **2** or **6** for the Harrier sidearm. Free-for-all and duel have no shared quota. Team counts are a preview. The server checks availability, membership and limits at request time. There are no perks or skills in either profile.
 
+## Choose team
+
+Search and Destroy and Team Deathmatch open **Choose Team** before the class or loadout. It lists the players on **Marines** (Blue) and **OpFor** (Orange) and the open places. **Automatic** joins the smaller team. A full team cannot be chosen. If the last place goes to somebody else first, the page asks again.
+
+**Back** leads to Home without a seat, so Settings and **Leave Server** stay reachable. **Resume** returns to the team page. The server decides every request, as described in the [match guide](../match/README.md).
+
 ## Integration
 
 - `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5) and per-slot `NameN`, `WeaponN` and `OutfitN`. Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
@@ -43,7 +49,7 @@ Press **1** for your assigned primary and **2** or **6** for the Harrier sidearm
 
 ## Verification
 
-Run `python tools/check.py` and `python tools/unreal.py`. The `CallOfProMod.UI.Loadouts` test opens PIE on Training, edits all six slots through controller input, checks equipped meshes and ammunition, fires the saved Kestrel on Crash, travels to Wawa and exercises the class screen with injected server snapshots. These snapshots exercise the UI only.
+Run `python tools/check.py` and `python tools/unreal.py`. The `CallOfProMod.UI.Loadouts` test opens PIE on Training, edits all six slots through controller input, checks equipped meshes and ammunition, fires the saved Kestrel on Crash, travels to Wawa and exercises the class and team screens with injected server snapshots. These snapshots exercise the UI only.
 
 For a rendered run, follow [the front-end capture procedure](front-end.md#capture-the-interface) with `CallOfProMod.UI.Loadouts` and `-LoadoutScreens`. This adds a mouse pick and writes images under `Saved/Loadouts`. Add `-LoadoutWrite=<32 hex digits>` with a fresh GUID, then run that test in a second editor process with `-LoadoutRead=<same digits>` to verify startup from the isolated profile. Readback removes the temporary file. The editor's user profile is never the test destination. Use `-LoadoutNetwork` separately to run a dedicated practice server and two PIE clients on port 28538 and check local selection isolation.
 
