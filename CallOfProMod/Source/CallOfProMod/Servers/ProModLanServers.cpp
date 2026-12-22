@@ -8,6 +8,7 @@
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
 #include "EngineGlobals.h"
+#include "Equipment/FieldFaction.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
@@ -67,14 +68,15 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HostCommand(TEXT("ProMod.Host"),
-		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF]"),
+		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF] [teams 1-5]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
-		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 3) return;
-		if (Args.Num() == 3 && Args[2] != TEXT("ON") && Args[2] != TEXT("OFF")) return;
+		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 4) return;
+		if (Args.Num() > 2 && Args[2] != TEXT("ON") && Args[2] != TEXT("OFF")) return;
 		if (auto* Browser = World->GetGameInstance()->GetSubsystem<UProModLanServers>())
 		{
-			Browser->Host(Args[0], Args[1], Args.Num() == 3 && Args[2] == TEXT("ON"));
+			Browser->Host(Args[0], Args[1], Args.Num() > 2 && Args[2] == TEXT("ON"),
+				Args.Num() > 3 ? FCString::Atoi(*Args[3]) - 1 : 0);
 		}
 	}));
 
@@ -109,10 +111,10 @@ namespace
 		return (Ip >> 16) == 0xA9FE ? 1 : 0;
 	}
 
-	FString HostOptions(const FHostPreset& Match, bool bProMod)
+	FString HostOptions(const FHostPreset& Match, bool bProMod, int32 Pairing)
 	{
-		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d"),
-			Match.Mode, Match.Capacity, bProMod ? 1 : 0);
+		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d?ProModTeams=%d"),
+			Match.Mode, Match.Capacity, bProMod ? 1 : 0, Pairing);
 		// The competitive mode is integrated separately. Its native class is registered at module load.
 		if (FindObject<UClass>(nullptr, CompetitiveMode)) Options += FString(TEXT("?game=")) + CompetitiveMode;
 		return Options;
@@ -313,7 +315,7 @@ void UProModLanServers::Host()
 	Host(bWawa ? TEXT("Wawa") : TEXT("Crash"), bWawa ? TEXT("DM") : TEXT("SD"));
 }
 
-void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProMod)
+void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProMod, int32 Pairing)
 {
 	if (!CanStart()) return;
 	for (uint32 Id = 1; Id <= UE_ARRAY_COUNT(Presets); ++Id)
@@ -325,10 +327,16 @@ void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProM
 			Status = TEXT("Map missing. Update your game.");
 			return;
 		}
+		if (!FieldFaction::IsInstalled(Pairing))
+		{
+			Status = TEXT("Soldiers missing. Update your game.");
+			return;
+		}
 		Travel = ETravel::Hosting;
 		HostPreset = Id | (bProMod ? ProModFlag : 0u);
+		HostPairing = Pairing;
 		Status = TEXT("Starting LAN server...");
-		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, HostOptions(Match, bProMod));
+		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, HostOptions(Match, bProMod, Pairing));
 		return;
 	}
 	Status = TEXT("Choose Wawa DM or Crash SD, TDM or DM.");
@@ -352,7 +360,7 @@ bool UProModLanServers::OpenNextMap()
 	const uint32 Id = Others[FMath::RandHelper(Others.Num())];
 	const FHostPreset& Next = Presets[Id - 1];
 	// Connected players follow to the same address.
-	if (!World->ServerTravel(FString(Next.Package) + TEXT("?") + HostOptions(Next, Rules != 0), true)) return false;
+	if (!World->ServerTravel(FString(Next.Package) + TEXT("?") + HostOptions(Next, Rules != 0, HostPairing), true)) return false;
 	Travel = ETravel::Hosting;
 	HostPreset = Id | Rules;
 	Status = TEXT("Loading the next map...");
@@ -463,7 +471,8 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 			|| !Cast<AProModGameSession>(Mode->GameSession) || Mode->GameSession->MaxPlayers != int32(Match->Capacity)
 			|| UGameplayStatics::GetCurrentLevelName(World, true) != FPackageName::GetShortName(Match->Package)
 			|| UGameplayStatics::ParseOption(Mode->OptionsString, TEXT("ProModMode")) != Match->Mode
-			|| UGameplayStatics::GetIntOption(Mode->OptionsString, TEXT("ProModRules"), -1) != ((HostPreset & ProModFlag) ? 1 : 0))
+			|| UGameplayStatics::GetIntOption(Mode->OptionsString, TEXT("ProModRules"), -1) != ((HostPreset & ProModFlag) ? 1 : 0)
+			|| UGameplayStatics::GetIntOption(Mode->OptionsString, TEXT("ProModTeams"), -1) != HostPairing)
 		{
 			HostPreset = 0;
 			LastError = Status = TEXT("Could not start the selected LAN match.");

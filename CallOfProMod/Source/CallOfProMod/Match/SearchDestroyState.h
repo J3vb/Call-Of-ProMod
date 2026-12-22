@@ -61,6 +61,8 @@ public:
 	UPROPERTY(Replicated) bool bPractice = false;
 	UPROPERTY(Replicated) bool bProMod = false;
 	UPROPERTY(Replicated) EFieldMode Mode = EFieldMode::SearchDestroy;
+	// The factions of both sides, a row of FieldFaction::Pairings. Fixed for the whole match.
+	UPROPERTY(Replicated) uint8 Pairing = 0;
 	UPROPERTY(Replicated) FVector SiteA = FVector::ZeroVector;
 	UPROPERTY(Replicated) FVector SiteB = FVector::ZeroVector;
 	// Freeze individual standings when players can still leave the final board.
@@ -141,7 +143,7 @@ public:
 	UPROPERTY(Replicated) bool bClassRejected = false;
 	uint8 NextWeapon = 0;
 	uint8 NextSidearm = FieldWeapon::Harrier;
-	uint8 NextOutfit = 0;
+	uint8 NextOutfit = 0; // The side whose uniform to wear without teams, 0 Blue or 1 Orange.
 	uint8 ClassArms[FieldTuning::ClassCount] = { 255, 255, 255, 255 }; // 255 is the default of the class.
 	double LoadoutDeadline = 0.;
 	double NextTeamChange = 0.;

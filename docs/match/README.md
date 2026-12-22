@@ -17,7 +17,7 @@ ProMod defaults to off. Choose one of the six personal presets in **Loadout**. I
 
 ## Teams, start and next match
 
-In Search & Destroy and Team Deathmatch each player joins a team first. **Blue** always plays in the light Marines kit and **Orange** in the dark OpFor kit, for every viewer and after the side switch. The [Choose Team](../ui/loadouts.md#choose-team) screen opens on joining. To change later, press **M** and select **Server Browser**, then **Change Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
+In Search & Destroy and Team Deathmatch each player joins a team first. Each side is one faction with its own uniform, the same for every viewer and after the side switch. The host picks the [factions](#factions) and they stay for the whole match. The [Choose Team](../ui/loadouts.md#choose-team) screen opens on joining. To change later, press **M** and select **Server Browser**, then **Change Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
 
 - A match starts 20 seconds after both teams have a ready player. A new arrival keeps at least ten seconds on the clock. Ten ready players start at once. Free-for-all needs any two players.
 - In ProMod a player is ready after choosing a class. When only missing choices hold up the start for 30 seconds, the server gives those players an open class.
@@ -36,6 +36,20 @@ In Search & Destroy and Team Deathmatch each player joins a team first. **Blue**
 | M | Open the menu and cancel held inputs |
 
 Visible teammates carry a green name with a plus and **ALLY**. An opponent shows a red name with a cross and **FOE** only while your crosshair is on them. Both labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
+
+## Factions
+
+On a host row press **T** or gamepad **X**, or click the team names, to change the factions. The choice is saved and the next map keeps it.
+
+| Number | Blue | Orange |
+| --- | --- | --- |
+| 1 (default) | Marines | OpFor |
+| 2 | Raven | Taiga |
+| 3 | US Rangers | Germany |
+| 4 | Britain | Germany |
+| 5 | USSR | Germany |
+
+The table is `Pairings` in [FieldFaction.h](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFaction.h). It only holds uniforms that are easy to tell apart. The menu skips a pair when this build does not contain the soldiers of both sides. Factions change the look only. Weapons, classes and rules stay the same. Without teams, in Deathmatch, the outfit in your preset selects the uniform of one of the two sides. Only the Marines and OpFor have separate headgear per class.
 
 ## Crash starts
 
