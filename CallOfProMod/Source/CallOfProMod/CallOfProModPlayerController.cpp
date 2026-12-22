@@ -57,7 +57,7 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>())
 	{
 		// Never pass practice equipment shortcuts to the template pawn during a match.
-		if (Routed.Key == EKeys::Three || Routed.Key == EKeys::V || Routed.Key == EKeys::Gamepad_DPad_Down) return true;
+		if (Routed.Key == EKeys::Three || Routed.Key == EKeys::B || Routed.Key == EKeys::Gamepad_DPad_Down) return true;
 		const bool bDrop = Routed.Key == EKeys::G || Routed.Key == EKeys::Gamepad_FaceButton_Top;
 		if (GS->Mode == EFieldMode::SearchDestroy &&
 			(bDrop || Routed.Key == EKeys::F || Routed.Key == EKeys::Gamepad_FaceButton_Left))

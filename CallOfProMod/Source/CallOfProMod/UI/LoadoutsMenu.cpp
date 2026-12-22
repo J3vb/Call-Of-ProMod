@@ -123,6 +123,7 @@ void AProModHUD::RefreshLoadoutRules()
 	}
 
 	LoadoutOwner.Reset();
+	if (Player && Player->Slot != 0 && SpecialOwner.Get() != Player) RequestSpecial();
 	ProMod::FClassMenu State;
 	State.bTeam = Rules->Mode != EFieldMode::FreeForAll && Rules->Mode != EFieldMode::Duel;
 	if (Player && Player->Slot != 0)
@@ -170,8 +171,30 @@ void AProModHUD::UpdateClassMenu(const ProMod::FClassMenu& State)
 	}
 }
 
+void AProModHUD::ToggleSpecial()
+{
+	Preferences.Loadouts.bSmoke = !Preferences.Loadouts.bSmoke;
+	Preferences.SaveLoadouts();
+	RequestSpecial();
+}
+
+void AProModHUD::RequestSpecial()
+{
+#if __has_include("Match/SearchDestroyState.h")
+	auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	if (!Player || Player->Slot == 0) return;
+	Player->RequestSpecial(Preferences.Loadouts.bSmoke);
+	SpecialOwner = Player;
+#endif
+}
+
 void AProModHUD::ChooseClass()
 {
+	if (Selection == ProMod::FClassMenu::Special)
+	{
+		ToggleSpecial();
+		return;
+	}
 	if (PendingClass != INDEX_NONE) return;
 	if (Selection == BackItem())
 	{

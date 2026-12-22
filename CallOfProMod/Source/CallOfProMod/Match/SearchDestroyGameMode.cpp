@@ -4,6 +4,7 @@
 #include "CallOfProModPlayerController.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "GameFramework/GameSession.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -249,6 +250,16 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 	const APawn* Pawn = PS->GetPawn();
 	if (Pawn && Current().Phase == EMatchPhase::Strategy) Equip(*PS, *Pawn);
 	return true;
+}
+
+void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke)
+{
+	if (!PS || !State()->bProMod) return;
+	PS->bNextSmoke = bSmoke;
+	// Same rule as a class: at once during strategy time, otherwise with the next life.
+	const APawn* Pawn = PS->GetPawn();
+	auto* Kit = Pawn && Current().Phase == EMatchPhase::Strategy ? Pawn->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
+	if (Kit) Kit->Issue(bSmoke);
 }
 
 bool ASearchDestroyGameMode::CallTimeout(ASearchDestroyPlayerState* PS)
@@ -546,6 +557,7 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 	// Each team is one faction with one look, the same for every viewer.
 	const uint8 Outfit = State()->HasTeams() ? uint8(!PS.IsBlue()) : PS.NextOutfit;
 	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon, Outfit);
+	if (auto* Kit = Pawn.FindComponentByClass<UFieldGrenadeComponent>()) Kit->Issue(PS.bNextSmoke);
 }
 
 void ASearchDestroyGameMode::Tick(float DeltaSeconds)

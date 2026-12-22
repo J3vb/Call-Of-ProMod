@@ -30,6 +30,7 @@ public:
 
 	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
+	void SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke);
 	// 0 is the smaller team, 1 Blue, 2 Orange. A later change costs the current life, never a score.
 	bool ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Team);
 	// Competitive only. The pause begins before the next round.

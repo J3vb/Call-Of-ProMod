@@ -63,6 +63,8 @@ private:
 	void RefreshLoadoutRules();
 	void UpdateClassMenu(const ProMod::FClassMenu& State);
 	void ChooseClass();
+	void ToggleSpecial();
+	void RequestSpecial();
 	void RequestLoadout();
 	void DrawLoadouts();
 	UFUNCTION()
@@ -132,6 +134,7 @@ private:
 	double ClassDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	TWeakObjectPtr<APlayerState> SpecialOwner;
 	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;
 	FString Draft;

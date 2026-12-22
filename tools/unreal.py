@@ -38,6 +38,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Equipment.FieldHitbox",
     "CallOfProMod.Equipment.FieldShot",
     "CallOfProMod.Field.Grenades",
+    "CallOfProMod.Field.SmokeMelee",
     "CallOfProMod.Match.CombatView",
     "CallOfProMod.Match.FieldScore",
     "CallOfProMod.Match.FieldScorePIE",

@@ -34,11 +34,13 @@ ProMod is a server rule for a match. With it enabled, **Choose Class** replaces 
 
 Press **1** for your assigned primary and **2** or **6** for the Harrier sidearm. Free-for-all and duel have no shared quota. Team counts are a preview. The server checks availability, membership and limits at request time. There are no perks or skills in either profile.
 
+Every class carries one frag and one special grenade. Set **Special Grenade** on the class page to **Flash** or **Smoke** with a click, Enter or Left / Right. The choice applies to every class, stays saved on your PC and starts with your next life, or at once during strat time.
+
 ## Integration
 
-- `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5) and per-slot `NameN`, `WeaponN` and `OutfitN`. Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
+- `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5), `Smoke` (0 or 1) and per-slot `NameN`, `WeaponN` and `OutfitN`. Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
 - `AProModHUD::GetActiveLoadout()` returns a local `ProMod::FLoadoutChoice`. Standard requests contain only weapon (0 Kestrel, 1 Alder, 2 Harrier, 3 Shrike, 4 Osprey, 5 scoped Alder) and outfit (0 Modern, 1 Heritage). The server must reject other IDs and apply a valid request only on a new life. Names, preset numbers and ammunition never cross this interface.
-- When `Match/SearchDestroyState.h` is present, the HUD reads `ASearchDestroyGameState::bProMod` independently of the mode. It calls `ASearchDestroyPlayerState::RequestLoadout` for Standard and `RequestClass` for ProMod. The server owns the final kit. Confirm with `SelectedClass` and report rejection through `bClassRejected`. Practice-only builds have no match RPCs.
+- When `Match/SearchDestroyState.h` is present, the HUD reads `ASearchDestroyGameState::bProMod` independently of the mode. It calls `ASearchDestroyPlayerState::RequestLoadout` for Standard and `RequestClass` and `RequestSpecial` for ProMod. The server owns the final kit. Confirm with `SelectedClass` and report rejection through `bClassRejected`. Practice-only builds have no match RPCs.
 - On integration, verify that the controller passes menu input to the HUD even before possession. Drop any temporary class shortcuts. Check both profiles with two users, including a rejected request, a late join and a respawn. Enable each future class on both sides only when its matching weapon is ready.
 
 ## Verification
@@ -51,4 +53,4 @@ For a rendered run, follow [the front-end capture procedure](front-end.md#captur
 
 Infinity Ward described five named, persistent Create-a-Class slots for different maps and play styles in a [2007 interview](https://www.shacknews.com/article/48430/call-of-duty-4-modern). The [ProMod LIVE class binds](https://github.com/promod/promod4#readme) support fast role selection. The [class defaults](https://github.com/cod4mw/promod/blob/master/maps/mp/gametypes/_promod.gsc#L15-L18) and [public rules](https://github.com/cod4mw/promod/blob/master/promod_ruleset/custom_public.gsc#L74-L78) use limits of 64, 2, 1 and 1. The first is effectively unrestricted on a five-player team.
 
-This project uses six immediately available presets and its own Field illustrations and code. Future additions could include an independent sidearm slot, a rebindable melee action and server-approved equipment choices by role. The [original PC manual](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7940/manuals/manual_en.pdf) assigned melee to V. Here the existing outfit binding stays intact.
+This project uses six immediately available presets and its own Field illustrations and code. Future additions could include an independent sidearm slot and server-approved equipment choices by role. The [original PC manual](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7940/manuals/manual_en.pdf) assigned melee to V. ProMod matches use that key too, and the outfit switch moved to B. An older profile that still has the outfit on V changes in the same way.

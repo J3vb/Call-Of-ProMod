@@ -20,7 +20,7 @@ Choose **Play** or press **Enter**. Try both outfits on Training and Wawa. Chang
 | 7 | Shrike automatic SMG, 32 rounds |
 | 8 | Osprey pump shotgun, 6 shells |
 | 9 | Alder with a scope, 5 rounds |
-| V | Switch between Modern and Heritage on Training or Wawa |
+| B | Switch between Modern and Heritage on Training or Wawa |
 | Left mouse | Fire after raising the weapon and leaving sprint |
 | Hold right mouse | Aim down sights or look through the scope |
 | R | Reload from reserve |

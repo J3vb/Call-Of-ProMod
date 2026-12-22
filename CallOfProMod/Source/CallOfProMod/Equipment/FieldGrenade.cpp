@@ -5,6 +5,7 @@
 
 #include "CallOfProModCharacter.h"
 #include "Components/AudioComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -15,10 +16,12 @@
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
+#include "Equipment/FieldSmoke.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
 #include "Movement/MatchMotion.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -145,6 +148,8 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bFrag, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, bBurst);
+	DOREPLIFETIME_CONDITION(AFieldGrenade, bSmoke, COND_InitialOnly);
+	DOREPLIFETIME(AFieldGrenade, Cloud);
 }
 
 void AFieldGrenade::BeginPlay()
@@ -158,21 +163,25 @@ void AFieldGrenade::BeginPlay()
 		return;
 	}
 	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
-	Flight->Velocity = GetActorForwardVector() * Throw.Speed + FVector(0, 0, Throw.Loft);
+	Flight->Velocity = GetActorForwardVector() * (bSmoke ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
+		FVector(0, 0, bSmoke ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
 	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->Activate();
 	FTimerHandle Fuse;
-	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
+	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate,
+		bSmoke ? FieldGrenadeTuning::SmokeFuse : bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
 void AFieldGrenade::Dress()
 {
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
 	Body->SetRelativeScale3D(bFrag ? FVector(.115) : FVector(.078, .078, .115));
-	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(.12f, .15f, .08f) : FLinearColor(.09f, .14f, .25f), false);
+	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(.12f, .15f, .08f) :
+		bSmoke ? FLinearColor(.2f, .22f, .21f) : FLinearColor(.09f, .14f, .25f), false);
 	Band->SetStaticMesh(Cylinder);
 	Band->SetRelativeScale3D(bFrag ? FVector(.12, .12, .023) : FVector(.086, .086, .05));
-	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(3.f, .75f, .08f) : FLinearColor(.28f, 2.f, 4.f), true);
+	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(3.f, .75f, .08f) :
+		bSmoke ? FLinearColor(.9f, .9f, .85f) : FLinearColor(.28f, 2.f, 4.f), true);
 }
 
 void AFieldGrenade::Detonate()
@@ -190,9 +199,25 @@ void AFieldGrenade::Detonate()
 		Destroy();
 		return;
 	}
+	if (bSmoke && !IsSettled() && GetGameTimeSinceCreation() < FieldGrenadeTuning::SmokeLimit)
+	{
+		FTimerHandle Fuse;
+		GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, .1f, false);
+		return;
+	}
 	Flight->StopMovementImmediately();
 	Flight->Deactivate();
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (bSmoke)
+	{
+		// One origin and one start time for everybody, including players who join later.
+		Cloud.Origin = GetActorLocation();
+		Cloud.At = GetWorld()->GetTimeSeconds();
+		ForceNetUpdate();
+		OnRep_Cloud();
+		SetLifeSpan(FieldSmoke::Seconds + .5f);
+		return;
+	}
 	bApplying = true;
 	if (GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
@@ -273,6 +298,11 @@ void AFieldGrenade::OnRep_Burst()
 void AFieldGrenade::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bSmoke)
+	{
+		UpdateCloud();
+		return;
+	}
 	PulseAge += DeltaSeconds;
 	const float T = FMath::Min(1.f, PulseAge / FieldGrenadeTuning::PulseTime);
 	Body->SetRelativeScale3D(FVector(.78 * FMath::Sin(UE_PI * FMath::Sqrt(T))));
@@ -282,5 +312,90 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 		Body->SetVisibility(false);
 		Band->SetVisibility(false);
 		SetActorTickEnabled(false);
+	}
+}
+
+bool AFieldGrenade::IsSettled() const
+{
+	if (Flight->Velocity.SizeSquared() > FMath::Square(150.)) return false;
+	// The top of a steep throw is slow as well. Only the ground counts.
+	const FVector At = GetActorLocation();
+	return GetWorld()->LineTraceTestByChannel(At, At - FVector(0, 0, 25), ECC_Visibility,
+		FCollisionQueryParams(SCENE_QUERY_STAT(FieldSmokeGround), false, this));
+}
+
+bool AFieldGrenade::GetCloud(FVector& Origin, double& Age) const
+{
+	const auto* State = GetWorld()->GetGameState();
+	if (!bSmoke || Cloud.At < 0. || !State) return false;
+	Origin = Cloud.Origin;
+	Age = FMath::Max(0., State->GetServerWorldTimeSeconds() - Cloud.At);
+	return Age < FieldSmoke::Seconds;
+}
+
+void AFieldGrenade::OnRep_Cloud()
+{
+	if (Cloud.At < 0.) return;
+	SetActorTickEnabled(true);
+	if (GetNetMode() == NM_DedicatedServer) return;
+	FVector Origin;
+	double Age;
+	if (GetCloud(Origin, Age) && Age < 1.) FieldSmoke::PlayRelease(*this);
+	if (!FApp::CanEverRender() || !Puffs.IsEmpty()) return;
+	for (int32 I = 0; I < FieldSmoke::PuffCount; ++I)
+	{
+		auto* Puff = NewObject<ULocalFogVolumeComponent>(this);
+		Puff->SetMobility(EComponentMobility::Movable);
+		Puff->SetUsingAbsoluteLocation(true);
+		Puff->SetUsingAbsoluteRotation(true);
+		Puff->SetUsingAbsoluteScale(true);
+		Puff->SetupAttachment(Collision);
+		Puff->SetHeightFogExtinction(0.f);
+		Puff->SetRadialFogExtinction(0.f);
+		Puff->SetFogAlbedo(FLinearColor(.62f, .64f, .66f));
+		Puff->SetFogPhaseG(0.f);
+		Puff->SetVisibility(false);
+		Puff->RegisterComponent();
+		Puffs.Add(Puff);
+	}
+	UpdateCloud();
+}
+
+void AFieldGrenade::UpdateCloud()
+{
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	if (HasAuthority() && Match)
+	{
+		const auto View = Match->Snapshot();
+		if (View.Round != ThrowRound || View.Phase == ProMod::EMatchPhase::Waiting)
+		{
+			// The next round always starts with clear air.
+			Destroy();
+			return;
+		}
+	}
+	if (Puffs.IsEmpty()) return;
+	FVector Origin;
+	double Age;
+	const bool bOpen = GetCloud(Origin, Age);
+	const float Size = bOpen ? FieldSmoke::Growth(Age) : 0.f;
+	const float Density = bOpen ? FieldSmoke::Density(Age) : 0.f;
+	if (Size == ShownSize && Density == ShownDensity) return;
+	ShownSize = Size;
+	ShownDensity = Density;
+	// The engine sphere has a radius of 5 m at scale one.
+	constexpr double FogRadius = 500.;
+	const bool bVisible = Size > 0.f && Density > 0.f;
+	for (int32 I = 0; I < Puffs.Num(); ++I)
+	{
+		auto* Puff = Puffs[I].Get();
+		const auto& Shape = FieldSmoke::Puff(I);
+		if (bVisible)
+		{
+			Puff->SetWorldLocation(Origin + Shape.Offset * Size);
+			Puff->SetWorldScale3D(FVector(Shape.Radius * Size / FogRadius));
+			Puff->SetRadialFogExtinction(FieldSmoke::Extinction * Density);
+		}
+		Puff->SetVisibility(bVisible);
 	}
 }

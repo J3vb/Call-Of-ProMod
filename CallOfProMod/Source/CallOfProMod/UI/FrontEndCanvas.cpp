@@ -579,7 +579,7 @@ void AProModHUD::DrawHUD()
 						P.Label(Left+53*Scale,Y,98*Scale,14*Scale,Count ? C::Ink : C::Muted,TCHAR_TO_UTF8(*Label),true,true);
 					};
 					Slot(Right-216*Scale,EKeys::Four,TEXT("FRAG"),Grenades->GetFragCount());
-					Slot(Right-106*Scale,EKeys::Five,TEXT("FLASH"),Grenades->GetFlashCount());
+					Slot(Right-106*Scale,EKeys::Five,Grenades->CarriesSmoke() ? TEXT("SMOKE") : TEXT("FLASH"),Grenades->GetFlashCount());
 				}
 				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())
 				{
@@ -1211,6 +1211,13 @@ void AProModHUD::DrawLoadouts()
 		if (I == BackItem())
 		{
 			Text(X + 17, Y, 148, 18, Tint, TEXT("<   BACK"));
+		}
+		else if (bClasses && I == ClassMenu.Special)
+		{
+			Text(X + 18, Y, 208, 18, Tint, TEXT("SPECIAL GRENADE"));
+			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Slots.bSmoke ? TEXT("SMOKE") : TEXT("FLASH"), true, .7f, true);
+			Text(X + 510, Y, 20, 19, Tint, TEXT(">"));
+			Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
 		}
 		else if (bClasses)
 		{

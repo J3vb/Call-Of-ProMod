@@ -353,7 +353,7 @@ int32 AProModHUD::ItemCount() const
 		if (GetNetMode() != NM_Standalone) return 2 + LobbyItems();
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
-	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
+	case EFrontPage::Classes: return ProMod::FClassMenu::Items + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
 	// Two context-specific actions are hidden. The reset and back rows replace them.
@@ -771,6 +771,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 Preset = Preferences.Loadouts.Active;
 	const auto Choice = GetActiveLoadout();
 	const int32 Volume = Preferences.Volume;
+	const bool bSmoke = Preferences.Loadouts.bSmoke;
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = bProModHost;
@@ -787,7 +788,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
-		else if (bRule != bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
 	};
@@ -847,6 +848,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		}
 		else if (bLeft && Selection == L::Name) Selection = Preferences.Loadouts.Active;
 		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout(bLeft ? -1 : 1);
+	}
+	else if (Page == EFrontPage::Classes && Selection == ProMod::FClassMenu::Special)
+	{
+		if (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) ToggleSpecial();
 	}
 	else if (Page == EFrontPage::Profile && Selection == 1)
 	{

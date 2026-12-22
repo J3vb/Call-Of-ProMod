@@ -9,6 +9,18 @@ class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
+class ULocalFogVolumeComponent;
+
+/** Everything a client needs to draw the same cloud as everybody else. */
+USTRUCT()
+struct FFieldCloud
+{
+	GENERATED_BODY()
+
+	/** Server time, or negative while the canister is closed. */
+	UPROPERTY() double At = -1.;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+};
 
 /** Simulated only by the server. Clients receive the flight and a single burst. */
 UCLASS(Transient, NotPlaceable)
@@ -19,6 +31,9 @@ class CALLOFPROMOD_API AFieldGrenade : public AActor
 public:
 	AFieldGrenade();
 	bool IsFrag() const { return bFrag; }
+	bool IsSmoke() const { return bSmoke; }
+	/** False without an open smoke cloud. Age is in seconds on the server clock. */
+	bool GetCloud(FVector& Origin, double& Age) const;
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
 	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
@@ -35,9 +50,14 @@ private:
 	void Detonate();
 	void Affect(AActor& Target);
 	void Dress();
+	bool IsSettled() const;
+	void UpdateCloud();
 
 	UFUNCTION()
 	void OnRep_Burst();
+
+	UFUNCTION()
+	void OnRep_Cloud();
 
 	UPROPERTY() TObjectPtr<USphereComponent> Collision;
 	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
@@ -47,6 +67,11 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
+	UPROPERTY(Replicated) bool bSmoke = false;
+	UPROPERTY(ReplicatedUsing=OnRep_Cloud) FFieldCloud Cloud;
+	UPROPERTY(Transient) TArray<TObjectPtr<ULocalFogVolumeComponent>> Puffs;
+	float ShownSize = -1.f;
+	float ShownDensity = -1.f;
 	uint32 ThrowRound = 0;
 	uint32 Thrower = 0;
 	bool bProMod = false;

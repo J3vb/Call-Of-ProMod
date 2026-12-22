@@ -313,3 +313,8 @@ void ASearchDestroyPlayerState::RequestTimeout_Implementation()
 {
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->CallTimeout(this);
 }
+
+void ASearchDestroyPlayerState::RequestSpecial_Implementation(bool bSmoke)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->SelectSpecial(this, bSmoke);
+}

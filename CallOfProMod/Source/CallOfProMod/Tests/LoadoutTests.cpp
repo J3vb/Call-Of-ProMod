@@ -336,6 +336,14 @@ namespace LoadoutTests
 				ClassState.bRejected = false;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Special);
+				Test.TestFalse(TEXT("Flash is the default"), Slots.bSmoke);
+				Press(EKeys::Enter);
+				Test.TestTrue(TEXT("Enter picks smoke without a class request"), Slots.bSmoke &&
+					FLoadoutTestAccess::Pending(*HUD) == INDEX_NONE);
+				Press(EKeys::Left);
+				Test.TestFalse(TEXT("Left returns to flash"), Slots.bSmoke);
+				Press(EKeys::Down);
 				Press(EKeys::Enter);
 				Press(EKeys::M);
 				Check(EPage::Classes, 0);
@@ -528,6 +536,10 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Corrupt fields recover independently"), Slots.Active == 0 &&
 			Slots.Current().Name == TEXT("VANGUARD") && Slots.Current().Choice.Weapon == 0 &&
 			Slots.Current().Choice.Outfit == 0 && Slots.Presets[1].Name == TEXT("OTHER"));
+		Preferences.Loadouts.bSmoke = true;
+		Preferences.SaveLoadouts();
+		Preferences.Load();
+		TestTrue(TEXT("Smoke is remembered"), Preferences.Loadouts.bSmoke);
 		Preferences.Loadouts = {};
 		Preferences.SaveLoadouts();
 		GConfig->Flush(true, Ini);
