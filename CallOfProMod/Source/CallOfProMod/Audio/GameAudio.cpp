@@ -35,8 +35,8 @@ void UGameAudio::Deinitialize()
 void UGameAudio::ResetVoices()
 {
 	if (Mix) Mix->Reset(++Epoch);
-	bPlayingBed = false;
-	NextBedAttempt = 0.;
+	Bed.bPlaying = false;
+	Bed.NextAttempt = 0.;
 	Contacts.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
@@ -80,9 +80,9 @@ APlayerController* UGameAudio::ResolveListener()
 		ResetVoices();
 		Rounds = {};
 		const FString Map = UGameplayStatics::GetCurrentLevelName(World, true);
-		if (Map == TEXT("Lvl_FirstPerson")) Bed = TEXT("Environment.Training.Room");
-		else if (Map == TEXT("Lvl_Crash")) Bed = TEXT("Environment.Rooftops.Traffic");
-		else if (Map == TEXT("Lvl_Wawa")) Bed = TEXT("Environment.Courtyard.Air");
+		if (Map == TEXT("Lvl_FirstPerson")) Bed.Family = TEXT("Environment.Training.Room");
+		else if (Map == TEXT("Lvl_Crash")) Bed.Family = TEXT("Environment.Rooftops.Traffic");
+		else if (Map == TEXT("Lvl_Wawa")) Bed.Family = TEXT("Environment.Courtyard.Air");
 		if (!Bank && GEngine && GEngine->UseSound())
 		{
 			Bank = MakeUnique<FCueBank>();
@@ -110,20 +110,18 @@ bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ER
 	return bStarted;
 }
 
-void UGameAudio::Ambience(bool bActive)
+void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile)
 {
-#if WITH_DEV_AUTOMATION_TESTS
-	if (bMuteAmbienceForTest) bActive = false;
-#endif
-	if (!bActive && bPlayingBed)
+	if (!bActive && Loop.bPlaying)
 	{
-		Mix->StopLoop({Epoch, uint64(EStream::Bed), ++Serial});
-		bPlayingBed = false;
+		Mix->StopLoop({Epoch, uint64(Loop.Layer), ++Serial});
+		Loop.bPlaying = false;
 	}
-	else if (bActive && !bPlayingBed && !Bed.IsEmpty() && Bank && GetWorld()->GetTimeSeconds() >= NextBedAttempt)
+	else if (bActive && !Loop.bPlaying && !Loop.Family.IsEmpty() && Bank &&
+		GetWorld()->GetTimeSeconds() >= Loop.NextAttempt)
 	{
-		bPlayingBed = Play(EStream::Bed, Bed, EProfile::Ambience, ERoute::Public2D);
-		if (!bPlayingBed) NextBedAttempt = GetWorld()->GetTimeSeconds() + 1.;
+		Loop.bPlaying = Play(Loop.Layer, Loop.Family, Profile, ERoute::Public2D);
+		if (!Loop.bPlaying) Loop.NextAttempt = GetWorld()->GetTimeSeconds() + 1.;
 	}
 }
 
@@ -139,7 +137,11 @@ void UGameAudio::Tick(float DeltaSeconds)
 	const auto* Receiver = Pawn ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
 	const bool bPlaying = Pawn && Pawn->GetClassicMovement()->bUseClassicMovement &&
 		(!HUD || HUD->GetPage() == ProMod::EFrontPage::Play) && (!Receiver || Receiver->IsAlive());
-	Ambience(bPlaying);
+	bool bAmbience = bPlaying;
+#if WITH_DEV_AUTOMATION_TESTS
+	if (bMuteAmbienceForTest) bAmbience = false;
+#endif
+	UpdateLoop(Bed, bAmbience, EProfile::Ambience);
 	if (!bPlaying)
 	{
 		Footsteps.Reset();
@@ -259,7 +261,15 @@ void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)
 	const TCHAR* Family = Finish == EFinish::Wood ? TEXT("Environment.Wood.Impact") :
 		Finish == EFinish::Metal ? TEXT("Environment.Metal.Impact") :
 		Finish == EFinish::Earth ? TEXT("Environment.Sand.Impact") : TEXT("Environment.Stone.Impact");
-	Play(EStream::Impact, Family, EProfile::Ambience, ERoute::Public3D, Origin);
+	Play(EStream::Impact, Family, EProfile::Impact, ERoute::Public3D, Origin);
+}
+
+void UGameAudio::WorldSound(const FString& Family, EProfile Profile, FVector Origin, const APawn* Source)
+{
+	const auto* PC = ResolveListener();
+	if (!PC || !PC->GetPawn()) return;
+	const bool bOwn = Source && Source == PC->GetPawn();
+	Play(EStream::World, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Public3D, Origin, bOwn);
 }
 
 void UGameAudio::ConfirmedHit(APawn& Shooter)

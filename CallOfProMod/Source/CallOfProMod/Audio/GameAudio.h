@@ -36,6 +36,9 @@ public:
 	void LastShot(APawn& Source, int32 Slot);
 	void CancelHandling();
 	void SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin);
+	/** A public sound in the world. The source, if it is the listener's own pawn, hears it in 2D. */
+	void WorldSound(const FString& Family, ProMod::FieldAudio::EProfile Profile, FVector Origin,
+		const APawn* Source = nullptr);
 	void ConfirmedHit(APawn& Shooter);
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -51,12 +54,20 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World };
+	struct FLoop
+	{
+		EStream Layer;
+		FString Family;
+		bool bPlaying = false;
+		double NextAttempt = 0.;
+	};
 	APlayerController* ResolveListener();
 	void ResetVoices();
 	void ChangePawn();
 	void UpdateRound(APlayerController& PC);
-	void Ambience(bool bActive);
+	/** Start, keep or stop one loop. A loop that could not start tries again after a second. */
+	void UpdateLoop(FLoop& Loop, bool bActive, ProMod::FieldAudio::EProfile Profile);
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,
 		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f);
 	void UpdateHandling();
@@ -78,7 +89,5 @@ private:
 	float Health = 0.f;
 	double LastDamage = -1.;
 	double LastMenuMove = -1.;
-	FString Bed;
-	bool bPlayingBed = false;
-	double NextBedAttempt = 0.;
+	FLoop Bed{EStream::Bed};
 };
