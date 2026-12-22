@@ -50,7 +50,7 @@ def build(g):
         g.cut(cyl, g.move(g.box((d.X(115), 2.16, 0), (.5, .24, .22)), axis, (i * 60 + 6, 0, 0)))
         hole = g.rod((d.X(134.6), 1.34 * cos(radians(i * 60 + 90)), d.Z(35) + 1.34 * sin(radians(i * 60 + 90))), (d.X(139), 1.34 * cos(radians(i * 60 + 90)), d.Z(35) + 1.34 * sin(radians(i * 60 + 90))), .58, 20)
         g.cut(cyl, hole)
-    g.add(cyl, "armory", "magazine", bevel=.035)
+    g.add(cyl, "gunblue", "magazine", bevel=.035)
     g.add(d.turn([(98, 11), (99.8, 11)], 35, 32), "worn", "magazine", bevel=.03)
     g.add(d.turn([(130, 5), (145, 5)], 35, 24), "worn", "magazine", bevel=.03)
     # Cylinder retainer cam and hinge screw.
@@ -77,7 +77,7 @@ def build(g):
     g.add(g.bar(d.L((67, 85), *d.curve((78, 84.6), (83, 90), (87, 98), (96, 105), (108, 107.4), (121, 104.6), (130, 96), (133, 85), (131.6, 75), (127, 68), count=3)), .78, .36), "gunblue", bevel=.12, segments=3)
     g.add(d.plate([(66, 80), (80, 76), (90, 71), (98, 70), (86, 78, 6), (82, 86, 3), (70, 87, 2)], 8.4), "gunblue", bevel=.1)
     g.add(d.plate([(126, 67), (149, 66), (149, 69.8, 1), (141, 71, 2), (133.4, 74, 4), (130, 80)], 8.4), "gunblue", bevel=.09)
-    g.add(d.plate([(100, 66), (117, 66), (112, 72, 5), (106.4, 79, 8), (105.6, 88, 9), (109, 96, 9), (115, 101.6, 1), (109, 100, 5), (103, 93, 8), (101, 84, 8), (103, 76, 3)], 6), "armory", "trigger", bevel=.13, segments=3)
+    g.add(d.plate([(100, 66), (117, 66), (112, 72, 5), (106.4, 79, 8), (105.6, 88, 9), (109, 96, 9), (115, 101.6, 1), (109, 100, 5), (103, 93, 8), (101, 84, 8), (103, 76, 3)], 6), "gunblue", "trigger", bevel=.13, segments=3)
     # Grip: smooth black shell with chequered fields and a lanyard ring.
     rear = d.curve((40, 51), (33.5, 58), (26, 72), (17, 91), (9.6, 113), (3.6, 130), (1, 140))
     fore = d.curve((50.6, 143), (51, 130), (51.4, 118), (54, 106), (60, 95), (68, 87), (72, 79))

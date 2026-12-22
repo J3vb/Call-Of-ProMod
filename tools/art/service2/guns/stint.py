@@ -31,9 +31,9 @@ def build(g):
     g.cut(slide, d.plate([(85, 4), (118, 4), (118, 19, 2.4), (85, 19, 2.4)], 30, -13))
     g.cut(slide, d.plate([(-10, 0), (27, 0), (27, 10.6), (23, 14, 2), (18, 40), (-10, 40)], 9.6))
     g.cut(slide, d.turn([(188, 7.4), (200, 7.4)], n=32), d.turn([(170, 5), (200, 5)], 34.4, 24))
-    g.add(slide, "greened", "bolt", bevel=.055, segments=3)
+    g.add(slide, "olivesteel", "bolt", bevel=.055, segments=3)
     g.add(d.box(56, 84, 15.4, 17, -11.8, -11), "void", "bolt", bevel=0)
-    g.add(d.plate([(57, 15.6), (84, 15.6), (84, 18.2, 1), (57, 18.2, 1)], 1, -11.4), "greened", "bolt", bevel=.03)
+    g.add(d.plate([(57, 15.6), (84, 15.6), (84, 18.2, 1), (57, 18.2, 1)], 1, -11.4), "olivesteel", "bolt", bevel=.03)
     for s in (-1, 1):
         g.pin(d.X(36.4), d.Z(16.2), s, 1.12, .19, "worn", "bolt")
     g.add(d.plate([(73, 11), (73, 9.2, .5), (75.4, 9.2, .5), (75.4, 11)], 3, -3), "worn", "bolt", bevel=.03)
@@ -42,7 +42,7 @@ def build(g):
     g.add(d.drill(d.turn([(122, 6.4), (195.4, 6.4), (196, 6)], n=32), 196, 3.9), "worn", bevel=.02)
     bush = d.turn([(186, 7.3), (195.6, 7.3)], n=36)
     g.cut(bush, d.turn([(180, 6.5), (200, 6.5)], n=28))
-    g.add(bush, "greened", bevel=.03)
+    g.add(bush, "olivesteel", bevel=.03)
     g.add(d.turn([(180, 4.8), (194.6, 4.8), (195.4, 4)], 34.4, 28), "worn", bevel=.03)
     g.add(d.turn([(194, 2), (196, 1.8)], 34.4, 20), "void", bevel=0)
     # Frame.
@@ -55,9 +55,9 @@ def build(g):
     for s in (-1, 1):
         g.cut(frame, d.plate([(86, 42), (130, 42), (130, 80), (86, 80)], 10, 9.2 * s))
     g.cut(frame, d.plate([(4, 20), (25, 20), (25, 34), (8, 40, 4)], 9))
-    g.add(frame, "greened", bevel=.1, segments=3)
+    g.add(frame, "olivesteel", bevel=.1, segments=3)
     # Hammer unit: walls inside the slide, ring hammer with cut edge.
-    g.add(d.plate([(7, 44, 2), (4, 34, 3), (6, 26, 4), (14, 16.6, 4), (25, 14, 1), (25, 44)], 8.8), "greened", bevel=.07)
+    g.add(d.plate([(7, 44, 2), (4, 34, 3), (6, 26, 4), (14, 16.6, 4), (25, 14, 1), (25, 44)], 8.8), "olivesteel", bevel=.07)
     g.add(d.plate([(8, 30), (10, 17, 3), (14, 8, 4), (20, 9, 3), (22, 14, 2), (20, 30)], 5.2), "worn", "bolt", bevel=.08)
     ring = d.gear(15.8, 11.4, -2.9, 2.9, 6, 22, .7)
     g.cut(ring, d.cross(15.4, 10.8, -9, 9, 1.9, 20))
@@ -65,17 +65,17 @@ def build(g):
     # Sights.
     rs = d.plate([(23.6, 12), (24, 8.6, 1), (25.6, 5.0, .6), (28, 4.8, .6), (29.2, 9, 1), (30, 12)], 13)
     g.cut(rs, d.box(20, 34, 2, 7.6, -1.2, 1.2))
-    g.add(rs, "greened", "bolt", bevel=.04)
-    g.add(d.plate([(182.6, 11), (183.6, 7.0, 1), (187, 6.0, .6), (190, 6.6, .6), (190.4, 11)], 2.4), "greened", "bolt", bevel=.04)
+    g.add(rs, "olivesteel", "bolt", bevel=.04)
+    g.add(d.plate([(182.6, 11), (183.6, 7.0, 1), (187, 6.0, .6), (190, 6.6, .6), (190.4, 11)], 2.4), "olivesteel", "bolt", bevel=.04)
     # Slide stop pins with the spring clip on the right, lever on the left.
     clip = d.plate([(70, 34, 2), (98.4, 33.6, 1), (98.4, 35.4, 1), (96, 36, 1), (98.4, 37.6, 1), (98.4, 39.6, 1), (70, 40.4, 2)], 1.6, -11.6)
     g.add(clip, "worn", bevel=.05)
     for u, v, r in ((74, 37, 2.4), (93.4, 36.4, 2)):
-        g.add(d.cross(u, v, -11, -13, r, 22), "greened", bevel=.04)
+        g.add(d.cross(u, v, -11, -13, r, 22), "olivesteel", bevel=.04)
     g.add(d.plate([(56, 32, 1), (72, 32, 1), (76, 34.6, 2), (97, 35, 2), (97, 38.6, 2), (74, 40, 2), (66, 36.6, 2), (56, 36.4, 1)], 2.2, 12), "worn", bevel=.05)
     g.add(d.cross(65.4, 66.4, -11, 12.2, 2.7, 24), "worn", bevel=.05)
     # Trigger: a sliding block with a hollow face.
-    g.add(d.plate([(88.6, 45), (85.6, 49.6, 4), (84.6, 57, 9), (86, 64.6, 6), (89.6, 70), (80.4, 70.4, 1), (75, 67.6, 4), (72.4, 57, 9), (76, 48, 4)], 7.6), "greened", "trigger", bevel=.1, segments=3)
+    g.add(d.plate([(88.6, 45), (85.6, 49.6, 4), (84.6, 57, 9), (86, 64.6, 6), (89.6, 70), (80.4, 70.4, 1), (75, 67.6, 4), (72.4, 57, 9), (76, 48, 4)], 7.6), "olivesteel", "trigger", bevel=.1, segments=3)
     # Black panels with slanted ribs and a plain boss.
     for s in (-1, 1):
         back = d.curve((25.6, 48), (24, 58), (19.8, 80), (16, 102), (12.2, 125))
@@ -94,8 +94,8 @@ def build(g):
     for s in (-1, 1):
         for i in range(4):
             g.cut(mag, d.cross(44.6 - i * 2, 62 + i * 15, s * 8, s * 10, 2.3, 14), d.cross(32 - i * 2, 69 + i * 15, s * 8, s * 10, 2.3, 14))
-    g.add(mag, "greened", "magazine", bevel=.09)
-    g.add(d.plate([(13, 129.8), (55, 129.8, 1), (56, 132, 1), (54, 134, 1), (13.4, 134, 1)], 25), "greened", "magazine", bevel=.07, segments=3)
+    g.add(mag, "olivesteel", "magazine", bevel=.09)
+    g.add(d.plate([(13, 129.8), (55, 129.8, 1), (56, 132, 1), (54, 134, 1), (13.4, 134, 1)], 25), "olivesteel", "magazine", bevel=.07, segments=3)
     ring = d.cross(9.4, 124, 4, 7, 4, 24)
     g.cut(ring, d.cross(9.4, 124, 0, 10, 2.6, 20))
-    g.add(ring, "greened", bevel=.05)
+    g.add(ring, "olivesteel", bevel=.05)

@@ -21,13 +21,22 @@ surface.FINISH.update({
     "greened": dict(base=(.080, .108, .100), rough=.44, metal=1, edge=(.42, .47, .45), wear=1, bump="fine", depth=.12),
     "beech": dict(base=(.200, .098, .030), rough=.48, metal=0, edge=(.36, .23, .10), wear=.6, bump="grain", depth=.45),
     "dusk": dict(base=(.062, .034, .024), rough=.50, metal=0, edge=(.20, .13, .09), wear=.6, bump="grain", depth=.45),
-    "ebonite": dict(base=(.022, .023, .028), rough=.50, metal=0, edge=(.09, .09, .10), wear=.8, bump="pebble", depth=.05),
+    "olivesteel": dict(base=(.092, .097, .080), rough=.46, metal=1, edge=(.42, .43, .40), wear=1, bump="fine", depth=.12),
+    "ebonite": dict(base=(.012, .012, .014), rough=.50, metal=0, edge=(.09, .09, .10), wear=.8, bump="pebble", depth=.05),
     "straw": dict(base=(.30, .17, .06), rough=.30, metal=1, edge=(.5, .4, .25), wear=.3, bump="brush", depth=.02),
     "oiled": dict(base=(.100, .042, .019), rough=.50, metal=0, edge=(.23, .12, .06), wear=.6, bump="grain", depth=.45),
     "redwood": dict(base=(.300, .105, .030), rough=.42, metal=0, edge=(.36, .18, .08), wear=.6, bump="grain", depth=.45),
     "checkered": dict(base=(.200, .080, .030), rough=.48, metal=0, edge=(.28, .15, .08), wear=.6, bump="checker", depth=.9),
     "soot": dict(base=(.074, .070, .070), rough=.44, metal=1, edge=(.40, .39, .38), wear=1, bump="fine", depth=.12),
-    "chequer": dict(base=(.026, .025, .026), rough=.46, metal=0, edge=(.10, .10, .10), wear=.6, bump="checker", depth=.9),
+    "wrap": dict(base=(.150, .122, .086), rough=.92, metal=0, edge=(.24, .20, .15), wear=.6, bump="mould", depth=.5),
+    "sheet": dict(base=(.300, .185, .072), rough=.62, metal=0, edge=(.24, .20, .15), wear=.9, bump="paint", depth=.25,
+                  patches=((.150, .040, .018), (.085, .090, .042))),
+    "fieldgreen": dict(base=(.062, .078, .046), rough=.55, metal=.1, edge=(.26, .26, .23), wear=.8, bump="paint", depth=.22),
+    "smokegrey": dict(base=(.235, .255, .200), rough=.55, metal=.1, edge=(.20, .18, .15), wear=.9, bump="paint", depth=.2),
+    "castiron": dict(base=(.050, .062, .034), rough=.55, metal=.3, edge=(.17, .18, .13), wear=.8, bump="paint", depth=.55),
+    "varnished": dict(base=(.095, .052, .030), rough=.42, metal=.4, edge=(.30, .26, .21), wear=.9, bump="paint", depth=.5),
+    "redlead": dict(base=(.260, .085, .034), rough=.55, metal=.2, edge=(.40, .26, .17), wear=1, bump="paint", depth=.35),
+    "chequer": dict(base=(.015, .015, .016), rough=.46, metal=0, edge=(.10, .10, .10), wear=.6, bump="checker", depth=.9),
     "knurled": dict(base=(.120, .113, .102), rough=.38, metal=1, edge=(.34, .34, .35), wear=.9, bump="checker", depth=.8),
 })
 _wear = surface.wear_graph
@@ -78,6 +87,10 @@ def wear_graph(material, finish, edge_radius=.07):
         orm = g.node("CombineColor", inputs={0: g.node("AmbientOcclusion", samples=12, inputs={"Distance": 2.5}).outputs["AO"],
                                              1: rough, 2: metal}).outputs[0]
         normal = g.node("Bump", inputs={"Strength": .10, "Distance": .03, "Height": pit, "Normal": normal}).outputs[0]
+    for i, patch in enumerate(f.get("patches", ())):
+        # Soft sprayed camouflage bands.
+        place = g.node("VectorMath", operation='ADD', inputs={0: g.node("TexCoord").outputs["Object"], 1: (17.0 * i, 9.0, 4.0 * i)}).outputs[0]
+        colour = g.blend(g.math("MULTIPLY", g.ramp(g.noise(place, .075, 2.0), .53, .60), .92), colour, (*patch, 1))
     if f["bump"] == "checker":
         # Crossed grooves on the side faces, 1.3 mm apart.
         axes = g.node("SeparateXYZ", inputs={0: g.node("TexCoord").outputs["Object"]})
@@ -150,6 +163,34 @@ class Draft:
             u = line(v, 0)[0]
             self.g.add(self.g.lathe([(self.X(u - .5), .4), (self.X(u + 1.5), .4)], (0, 0, self.Z(v)), 14), "worn", bevel=.02)
         return wood
+
+    def split_ring(self, u0, u1, v, inner, outer, finish, foot=None):
+        """Scope ring with clamp screws. foot is a list of solids that hold it to the mount."""
+        ring = self.turn([(u0, outer), (u1, outer)], v, 40)
+        self.g.join(ring, self.box(u0, u1, v - 3, v + 3, -outer - 4.5, outer + 4.5), *(foot or []))
+        self.g.cut(ring, self.turn([(u0 - 5, inner), (u1 + 5, inner)], v, 40), self.box(u0 - 2, u1 + 2, v - .4, v + .4, -40, 40))
+        self.g.add(ring, finish, bevel=.06)
+        for s in (-1, 1):
+            for u in (u0 + (u1 - u0) * .28, u1 - (u1 - u0) * .28):
+                self.g.add(self.g.lathe([(0, .22), (.08, .22), (.12, .14)], (self.X(u), s * (outer + 2) / 10, self.Z(v - 3)), 14, (0, -90, 0)), "worn", bevel=0)
+
+    def stand(self, profile, y=0, u=0, n=40):
+        """Turn (height, radius) stations around the vertical. Used for grenades, in millimetres."""
+        return self.g.lathe([(h / 10, r / 10) for h, r in profile], (u / 10, y / 10, 0), n, (0, -90, 0))
+
+    def fuse(self, h):
+        """Zinc grenade fuse at height h: head, lever, pull ring."""
+        g, d = self.g, self
+        g.add(d.stand([(h, 11), (h + 9, 11), (h + 10, 9.6), (h + 14, 9.6)], n=32), "satin", bevel=.05)
+        head = g.extrude([(-1.15, (h + 8) / 10), (1.0, (h + 8) / 10), (1.25, (h + 13) / 10, .2), (1.7, (h + 20) / 10, .2), (1.6, (h + 25) / 10, .3), (-1.3, (h + 25) / 10, .3), (-1.7, (h + 20) / 10, .2)], -.75, .75)
+        g.cut(head, g.box((.2, 0, (h + 24) / 10), (3.0, .7, .5)))
+        g.add(head, "drab", bevel=.08, segments=3)
+        lever = g.bar([(1.3, (h + 26) / 10), (-1.7, (h + 26) / 10, .3), (-2.5, (h + 18) / 10, .8), (-2.75, (h - 6) / 10, 2), (-3.35, (h - 30) / 10, 4), (-3.3, (h - 68) / 10)], 1.3, .13)
+        g.add(lever, "fieldgreen", bevel=.04)
+        g.add(g.rod((.95, -1.15, (h + 18) / 10), (.95, 1.15, (h + 18) / 10), .13, 14), "worn", bevel=.03)
+        ring = g.rod((0, -.1, 0), (0, .1, 0), 1.5, 40)
+        g.cut(ring, g.rod((0, -1, 0), (0, 1, 0), 1.28, 36))
+        g.add(g.move(ring, (1.25, -1.35, (h + 7) / 10), (22, 0, 24)), "worn", bevel=.07, segments=3)
 
     def gear(self, u, v, y0, y1, r, teeth, depth=.6):
         """Knurled drum across the gun."""

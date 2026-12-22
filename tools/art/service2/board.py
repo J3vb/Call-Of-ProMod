@@ -23,12 +23,19 @@ NEAR = {"I": (-60, -400, 110), "J": (-60, 400, 110), "K": (-120, 40, 400)}
 
 
 def main(path, folder, size=2048, views="RLQFAHIJ"):
+    # "lark.py+larkscope" shows a loose part on its weapon.
+    path, *extra = path.split("+")
     path, folder = Path(path).resolve(), Path(folder).resolve()
     module = pack.module(path)
+    parts = [pack.module(path.with_name(name + ".py")) for name in extra]
     build.clear()
     bpy.context.scene.world = None
-    gun = Gun(path.stem.capitalize())
+    gun = Gun(getattr(module, "NAME", path.stem.capitalize()))
     module.build(gun)
+    for part in parts:
+        part.build(gun)
+        gun.name = part.NAME
+        module.SIGHT = part.SIGHT
     obj = gun.assemble()
     print(f"{gun.name}: {len(obj.data.polygons)} triangles", flush=True)
     if size:
@@ -43,10 +50,10 @@ def main(path, folder, size=2048, views="RLQFAHIJ"):
     for view in views:
         out = folder / f"{gun.name}_{view}.png"
         if view == "A":
-            y = module.BONES["sight"][1]
+            y = getattr(module, "BONES", {}).get("sight", (0, 0, 0))[1]
             look.shoot(out, (90, y, module.SIGHT), (module.EYE, y, module.SIGHT), 90, (1000, 640), 24, lens=50)
         elif view == "H":
-            x, y, z = getattr(module, "CARRY", (module.EYE - 4, 11, module.SIGHT + 12))
+            x, y, z = getattr(module, "CARRY", None) or (module.EYE - 4, 11, module.SIGHT + 12)
             look.shoot(out, (x + 60, -6, z - 28), (x, y, z), 60, (1300, 900), 24, lens=50)
         elif view in NEAR:
             x, z, wide = getattr(module, "CLOSE", (6, 6, 34))

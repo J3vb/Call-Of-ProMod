@@ -1,4 +1,4 @@
-"""Lapwing. Bolt-action marksman rifle: dark walnut, slim telescope with a long rubber eyecup.
+"""Lapwing. Bolt-action marksman rifle: dark walnut, scope base and no iron sights. The scope is a separate mesh.
 
 Proportions follow a public side view of the real M1903A4, 1097 mm long. No marks or logos.
 """
@@ -39,6 +39,7 @@ def build(g):
     g.cut(body, d.box(404, 474, 40, 82, -11.4, 11.4), d.turn([(350, 10), (480, 10)], n=28))
     g.cut(body, d.box(404, 474, 40, 77, -30, 0))
     g.add(body, "gunblue", bevel=.06)
+    g.add(d.plate([(318, 88, 1), (324, 84.6, 2), (338, 79.4, 4), (352, 75.6, 3), (374, 74), (374, 100), (338, 100), (320, 94)], 26), "gunblue", bevel=.12, segments=3)
     g.add(d.turn([(508, 18), (516, 18)], n=40), "gunblue", bevel=.04)
     # Bolt, extractor, cocking piece and safety wing.
     g.add(d.turn([(352, 11), (364, 11.4), (368, 9), (476, 9), (480, 8)], n=28), "worn", "bolt", bevel=.04)
@@ -58,15 +59,6 @@ def build(g):
     g.add(base, "gunblue", bevel=.1, segments=3)
     for u in (381, 505):
         g.add(g.lathe([(0, .34), (.07, .34), (.1, .26)], (d.X(u), 0, d.Z(53.4)), 18, (0, -90, 0)), "worn", bevel=0)
-    telescope(g, d, 33.5)
-    for u0, u1 in ((394, 407), (491, 510)):
-        ring = d.turn([(u0, 14), (u1, 14)], 33.5, 40)
-        g.join(ring, d.box(u0, u1, 30.8, 36.2, -19, 19), d.box(u0, u1, 44, 52.5, -7, 7))
-        g.cut(ring, d.turn([(u0 - 5, 11.3), (u1 + 5, 11.3)], 33.5, 40), d.box(u0 - 2, u1 + 2, 33.1, 33.9, -30, 30))
-        g.add(ring, "gunblue", bevel=.05)
-        for s in (-1, 1):
-            for u in ((u0 + u1) / 2,) if u1 - u0 < 15 else (u0 + 5, u1 - 5):
-                g.add(g.lathe([(0, .24), (.08, .24), (.12, .16)], (d.X(u), s * 1.62, d.Z(30.9)), 16, (0, -90, 0)), "worn", bevel=0)
     # Big windage screws of the rear ring.
     for s in (-1, 1):
         screw = d.cross(400, 50, s * 6, s * 12, 5.2, 28)
@@ -93,30 +85,3 @@ def build(g):
     for u, v in ((92, 214),):
         g.add(d.plate([(u - 12, v - 4), (u + 14, v - 9), (u + 13, v - 2, 2), (u - 11, v + 4, 2)], 9), "gunblue", bevel=.07)
         g.add(g.bar(d.L((u - 8, v + 1), (u - 6, v + 14, 5), (u + 10, v + 10, 5), (u + 9, v - 4)), 3, .28), "gunblue", bevel=.08)
-
-
-def telescope(g, d, v):
-    """Slim 2.5 power telescope with a slanted rubber eyecup."""
-    tube = d.turn([(355, 11.6), (358, 11.9), (386, 11.9), (389, 11), (545, 11), (563, 14.8), (566, 15.2), (614, 15.2), (617, 14.2)], v, 44)
-    g.cut(tube, d.turn([(600, 12.8), (616, 12.8), (620, 13.8)], v, 36), d.turn([(340, 9.6), (372, 9.6)], v, 32))
-    g.add(tube, "gunblue", bevel=.03)
-    g.add(d.turn([(600, 12.7), (600.5, 13), (602, 13)], v, 32), "void", bevel=0)
-    g.add(d.turn([(341, 0), (341.6, 6), (343.4, 11.9), (348, 11.9)], v, 32), "glass", bevel=0)
-    for u in (360, 364, 368, 372, 376, 380):
-        g.add(d.turn([(u, 11.7), (u + .4, 12.4), (u + 1.8, 12.4), (u + 2.2, 11.7)], v, 36), "gunblue", bevel=0)
-    cup = d.turn([(296, 21.4), (299, 22.4), (312, 22), (326, 20.8), (334, 18.6), (337, 15.2), (346, 14.2), (357, 13.8), (359, 12.4)], v, 48)
-    g.cut(cup, d.turn([(290, 19.2), (300, 18.8), (322, 17.4), (330, 14), (340, 11.8), (365, 11.8)], v, 44))
-    g.cut(cup, d.plate([(270, -20), (293, -20), (319, 90), (270, 90)], 80))
-    g.add(cup, "rubber", bevel=.04)
-    # Turret block with a knurled cap on top and one on the left.
-    block = d.box(512, 544, v - 12.6, v + 14, -12.6, 12.6)
-    g.add(block, "gunblue", bevel=.32, segments=4)
-    cap = lambda k: g.extrude([(.82 * c, .82 * s) for c, s in teeth(30)], 0, k, "z")
-    g.add(g.move(cap(.85), (d.X(528), 0, d.Z(v - 12.4))), "gunblue", bevel=.03, segments=1)
-    g.add(g.lathe([(0, .6), (.1, .5)], (d.X(528), 0, d.Z(v - 20.8)), 24, (0, -90, 0)), "worn", bevel=0)
-    g.add(g.move(cap(.85), (d.X(528), 1.24, d.Z(v)), (-90, 0, 0)), "gunblue", bevel=.03, segments=1)
-
-
-def teeth(n):
-    from math import cos, sin, tau
-    return [((1 if j else .94) * cos(tau * (i + j / 2) / n), (1 if j else .94) * sin(tau * (i + j / 2) / n)) for i in range(n) for j in (0, 1)]
