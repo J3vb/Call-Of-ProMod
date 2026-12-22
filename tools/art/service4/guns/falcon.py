@@ -3,6 +3,10 @@
 Proportions follow public side views of the real AK-47: 87 cm long. No marks or logos.
 """
 
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 from kit import Plan, across, between, rivet, smooth
 
 SIGHT = 12

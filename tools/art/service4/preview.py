@@ -4,7 +4,6 @@ Every view is framed to the weapon. Views: L R Q F T as in service/look.py, B re
 Size 0 skips the bake.
 """
 
-import importlib
 from pathlib import Path
 import sys
 import time
@@ -15,6 +14,7 @@ import bpy
 from mathutils import Vector
 import build
 import look
+import pack
 import surface
 from solid import Gun
 
@@ -35,7 +35,7 @@ def view(obj, module, path, key, resolution, samples=24):
 
 def main(name, folder, size=1024, views="LQ", samples=2):
     start = time.time()
-    module = importlib.import_module(name)
+    module = pack.module(Path(__file__).resolve().parent / "guns" / f"{name}.py")
     folder = Path(folder).resolve()
     build.clear()
     bpy.context.scene.world = None

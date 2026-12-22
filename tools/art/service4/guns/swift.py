@@ -4,6 +4,10 @@ Proportions follow public side views of the real MP5 A3: 66 cm with the stock ou
 The bore sits at Z 10 so the trigger meets the shared hand pose. Sight line at Z 15.2.
 """
 
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 from kit import Plan, across, between, rivet, smooth
 
 SIGHT = 15.2

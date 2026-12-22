@@ -5,7 +5,10 @@ The bore sits at Z 8.9 so the trigger meets the shared hand pose. Sight line at 
 """
 
 from math import cos, radians, sin
+from pathlib import Path
+import sys
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 from kit import Plan, across, between, comb, rivet, smooth
 
 SIGHT = 15.2

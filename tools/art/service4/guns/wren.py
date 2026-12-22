@@ -3,6 +3,10 @@
 Proportions follow public side views of the real Beretta 92 family: 21.7 cm long. No marks or logos.
 """
 
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 from kit import Plan, across, rivet, smooth
 
 SIGHT = 9
