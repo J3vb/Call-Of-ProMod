@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldGrenadeTuning.h"
 #include "GameFramework/Actor.h"
 #include "FieldGrenade.generated.h"
 
@@ -21,6 +22,8 @@ public:
 	bool IsFrag() const { return bFrag; }
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
+	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
+	uint32 GetThrower() const { return Thrower; }
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -51,7 +54,10 @@ private:
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	uint32 ThrowRound = 0;
+	uint32 Thrower = 0;
+	bool bProMod = false;
 	bool bApplying = false;
 	float PulseAge = 0.f;
 	FVector LastLocation = FVector::ZeroVector;
+	FieldGrenadeTuning::FGlide Glide;
 };

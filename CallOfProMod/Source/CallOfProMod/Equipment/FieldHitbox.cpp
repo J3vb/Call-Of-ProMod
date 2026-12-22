@@ -50,12 +50,14 @@ namespace FieldHitbox
 			double Radius;
 			EZone Zone;
 			bool bStride = false;
+			double Start = 0.; // Skips this share of the line between the joints.
 		};
 
 		constexpr FShape Shapes[] = {
 			{ Head, Head, 12.5, EZone::Head },
 			{ Neck, Head, 7., EZone::Neck },
-			{ Pelvis, Chest, 18., EZone::Torso },
+			{ Pelvis, Chest, 18., EZone::Stomach },
+			{ Pelvis, Chest, 18., EZone::Torso, false, .9 },
 			{ LeftShoulder, LeftElbow, 6.5, EZone::Limb },
 			{ LeftElbow, LeftHand, 5.5, EZone::Limb },
 			{ RightShoulder, RightElbow, 6.5, EZone::Limb },
@@ -187,7 +189,8 @@ namespace FieldHitbox
 		bool bHit = false;
 		for (const FShape& Shape : Shapes)
 		{
-			const double Distance = Enter(Eye, Ray, Pose.Joints[Shape.From], Pose.Joints[Shape.To],
+			const FVector& End = Pose.Joints[Shape.To];
+			const double Distance = Enter(Eye, Ray, FMath::Lerp(Pose.Joints[Shape.From], End, Shape.Start), End,
 				Shape.Radius + (Shape.bStride ? Pose.Stride : 0.));
 			if (Distance <= 0. || Distance > Range) continue;
 			Out.Distance = bHit ? FMath::Min(Out.Distance, Distance) : Distance;

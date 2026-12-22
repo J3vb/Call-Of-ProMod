@@ -19,6 +19,7 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
+#include "Movement/MatchMotion.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
@@ -170,15 +171,19 @@ void AFieldGrenade::BeginPlay()
 		Flight->SetComponentTickEnabled(false);
 		return;
 	}
-	using namespace FieldGrenadeTuning;
-	Flight->Velocity = GetActorForwardVector() * Speed + FVector(0, 0, Loft);
+	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
+	Flight->Velocity = GetActorForwardVector() * Throw.Speed + FVector(0, 0, Throw.Loft);
+	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->Activate();
 	FTimerHandle Fuse;
-	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, bFrag ? FragFuse : FlashFuse, false);
+	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
 void AFieldGrenade::Dress()
 {
+	LastLocation = GetActorLocation();
+	Glide.Reset(LastLocation);
+	SetActorTickEnabled(true);
 	if (UStaticMesh* Model = bFrag ? FragModel : FlashModel)
 	{
 		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
@@ -186,8 +191,6 @@ void AFieldGrenade::Dress()
 		Body->SetUsingAbsoluteRotation(true);
 		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
 		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
-		LastLocation = GetActorLocation();
-		SetActorTickEnabled(true);
 		return;
 	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
@@ -201,8 +204,8 @@ void AFieldGrenade::Dress()
 void AFieldGrenade::Tumble()
 {
 	// Cosmetic. Clients have no velocity, so turn by the distance travelled.
-	const FVector Travel = GetActorLocation() - LastLocation;
-	LastLocation = GetActorLocation();
+	const FVector Travel = Visual->GetComponentLocation() - LastLocation;
+	LastLocation = Visual->GetComponentLocation();
 	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Travel).GetSafeNormal();
 	if (!Axis.IsZero()) Body->AddWorldRotation(FQuat(Axis, .012 * FMath::Min(Travel.Size(), 100.)));
 }
@@ -212,8 +215,10 @@ void AFieldGrenade::Detonate()
 	APawn* Shooter = GetInstigator();
 	const auto* Kit = IsValid(Shooter) ? Shooter->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
-	// A case interaction can block a new throw without cancelling a live fuse.
-	if (!Kit || Shooter != GetOwner() ||
+	// A case interaction can block a new throw without cancelling a live fuse. A ProMod
+	// grenade also outlives its thrower, for the rest of the round.
+	const bool bBelongs = Kit && Shooter == GetOwner();
+	if (Mode && bProMod ? !Mode->IsRunning(ThrowRound) : !bBelongs ||
 		!(Mode ? Mode->HasLivePawn(Shooter, ThrowRound) : Kit->CanFight(ThrowRound)))
 	{
 		// The throw belongs to the old pawn, never a later occupant of the seat.
@@ -261,7 +266,8 @@ void AFieldGrenade::Affect(AActor& Target)
 	if (!Health || !Health->IsAlive() || !Target.CanBeDamaged()) return;
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
-		if (!Pawn || ((bFrag || Pawn != GetInstigator()) && !Mode->CanDamage(GetInstigator(), Pawn))) return;
+		if (!Pawn || (bProMod ? !Mode->CanBlast(Thrower, ThrowRound, Pawn) :
+			(bFrag || Pawn != GetInstigator()) && !Mode->CanDamage(GetInstigator(), Pawn))) return;
 	}
 
 	const FVector Origin = GetActorLocation();
@@ -269,19 +275,20 @@ void AFieldGrenade::Affect(AActor& Target)
 	const FVector Point = !bFrag && Pawn ? Pawn->GetPawnViewLocation() : Center;
 	const FVector ToBurst = Origin - Point;
 	const float Distance = float(ToBurst.Size());
-	if (ToBurst.ContainsNaN() || Distance >= (bFrag ? FieldGrenadeTuning::FragRange : FieldGrenadeTuning::FlashRange)) return;
+	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
+	if (ToBurst.ContainsNaN() || Distance >= (bFrag ? Throw.FragRange : Throw.FlashRange)) return;
 	if (!FieldGrenadeTuning::HasBlastPath(*GetWorld(), Origin, Point)) return;
 
 	if (bFrag)
 	{
-		Health->ReceiveGrenadeDamage(this, GetInstigator(), FieldGrenadeTuning::Damage(Distance), Origin);
+		Health->ReceiveGrenadeDamage(this, GetInstigator(), FieldGrenadeTuning::Damage(Distance, bProMod), Origin);
 	}
 	else if (Pawn)
 	{
 		if (auto* Kit = Pawn->FindComponentByClass<UFieldGrenadeComponent>())
 		{
 			const float Facing = float(FVector::DotProduct(Pawn->GetControlRotation().Vector(), ToBurst.GetSafeNormal()));
-			Kit->Expose(FieldGrenadeTuning::Exposure(Distance, Facing));
+			Kit->Expose(FieldGrenadeTuning::Exposure(Distance, Facing, bProMod));
 		}
 	}
 }
@@ -291,6 +298,7 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	FieldGrenadeFX::Play(*this);
 	if (!FApp::CanEverRender()) return;
+	Visual->SetRelativeLocation(FVector::ZeroVector);
 	Body->SetUsingAbsoluteRotation(false);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
@@ -305,7 +313,8 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bBurst)
 	{
-		Tumble();
+		if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
+		if (Body->IsUsingAbsoluteRotation()) Tumble();
 		return;
 	}
 	PulseAge += DeltaSeconds;

@@ -30,6 +30,7 @@ public:
 
 	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
+	void SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm);
 	// 0 is the smaller team, 1 Blue, 2 Orange. A later change costs the current life, never a score.
 	bool ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Team);
 	// Competitive only. The pause begins before the next round.
@@ -39,9 +40,14 @@ public:
 	bool CanFight(const APawn* Pawn, uint32 Round);
 	bool HasLivePawn(const APawn* Pawn, uint32 Round);
 	bool CanDamage(const APawn* Shooter, const APawn* Victim);
+	bool IsRunning(uint32 Round);
+	// ProMod blasts also hurt the thrower and their team, and count after the thrower died.
+	bool CanBlast(uint32 Thrower, uint32 Round, const APawn* Victim);
 	void RecordWound(AActor* Victim, const APawn* Shooter);
 	void ClearWounds(AActor* Victim);
 	void Eliminate(APawn* Victim, APawn* Killer);
+	// A fall or a ProMod blast. Zero or the victim's own slot means nobody scores.
+	void Perish(APawn* Victim, uint32 Killer);
 	const TArray<FTransform>& GetSpawnPoints() const { return SpawnPoints; }
 
 private:
@@ -86,11 +92,12 @@ private:
 	void SpawnSlot(int32 Index, bool bOpening = false);
 	FTransform SafeSpawn(int32 Index) const;
 	void Equip(ASearchDestroyPlayerState& PS, const APawn& Pawn);
+	void EquipEarly(ASearchDestroyPlayerState& PS);
 	void UpdateHold(uint64 Now);
 	FVector CaseStart() const;
 	void Explode();
 	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
-	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer);
+	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false);
 	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const;
 };

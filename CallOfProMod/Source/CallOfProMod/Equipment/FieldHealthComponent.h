@@ -29,6 +29,8 @@ public:
 	void ResetForRound();
 
 	void ReceiveGrenadeDamage(AActor* Source, APawn* Shooter, float Damage, FVector Origin);
+	/** ProMod only. The owner landed after a drop of that many centimetres. */
+	void ReceiveFall(double Drop);
 	float GetDamageAge() const;
 	float GetDamageYaw() const { return FRotator::DecompressAxisFromByte(DamageBearing); }
 

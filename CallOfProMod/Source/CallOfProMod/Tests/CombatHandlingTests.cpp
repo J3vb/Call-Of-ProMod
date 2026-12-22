@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldHandlingTest, "CallOfProMod.Equipment.Fie
 bool FFieldHandlingTest::RunTest(const FString& Parameters)
 {
 	// The host frame rate must not change the length of a magazine.
-	for (const int32 Slot : {0, 3})
+	for (const int32 Slot : {FieldWeapon::Kestrel, FieldWeapon::Shrike, FieldWeapon::Bittern})
 	{
 		for (const double Rate : {30., 60., 144.})
 		{
@@ -23,7 +23,7 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 			const double First = 10.;
 			double Last = First;
 			TestTrue(TEXT("First round"), Rifle.TryShot(Pose, First));
-			for (int32 I = 1; I < 400 && Rifle.Ammo[Slot]; ++I)
+			for (int32 I = 1; I < 900 && Rifle.Ammo[Slot]; ++I)
 			{
 				if (Rifle.TryShot(Pose, First + I * Frame, Frame)) Last = First + I * Frame;
 			}
@@ -39,21 +39,23 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Shot after a hitch"), Hitch.TryShot(Pose, 1.6, .6));
 	TestFalse(TEXT("A hitch never fires the missed rounds"), Hitch.TryShot(Pose, 1.68, .08));
 
+	const auto& Single = FieldTuning::Spec(FieldWeapon::Harrier);
+	const auto& Automatic = FieldTuning::Spec(FieldWeapon::Kestrel);
 	FSearchDestroyTrigger Trigger;
 	TestTrue(TEXT("Pull"), Trigger.Press(1.));
 	TestFalse(TEXT("A held trigger is no second pull"), Trigger.Press(1.01));
-	TestTrue(TEXT("Early click waits a moment"), Trigger.Wants(1.09, false));
-	TestFalse(TEXT("Old click is forgotten"), Trigger.Wants(1.11, false));
-	TestTrue(TEXT("Automatic fire continues"), Trigger.Wants(5., true));
-	Trigger.Fired(false);
-	TestFalse(TEXT("One semi-automatic round per pull"), Trigger.Wants(1.05, false) || Trigger.Wants(1.05, true));
+	TestTrue(TEXT("Early click waits a moment"), Trigger.Wants(1.09, Single));
+	TestFalse(TEXT("Old click is forgotten"), Trigger.Wants(1.11, Single));
+	TestTrue(TEXT("Automatic fire continues"), Trigger.Wants(5., Automatic));
+	Trigger.Fired(Single);
+	TestFalse(TEXT("One semi-automatic round per pull"), Trigger.Wants(1.05, Single) || Trigger.Wants(1.05, Automatic));
 	Trigger.Release();
 	TestTrue(TEXT("Next pull"), Trigger.Press(2.));
 	for (double Now = 2.; Now < 3.; Now += .05) Trigger.Delay(Now);
-	TestTrue(TEXT("Trigger held through a sprint fires afterwards"), Trigger.Wants(3., false));
+	TestTrue(TEXT("Trigger held through a sprint fires afterwards"), Trigger.Wants(3., Single));
 	Trigger.Release();
 	Trigger.Drop();
-	TestFalse(TEXT("Dropped pull"), Trigger.Wants(3., false) || Trigger.Wants(3., true));
+	TestFalse(TEXT("Dropped pull"), Trigger.Wants(3., Single) || Trigger.Wants(3., Automatic));
 
 	// The owner shows every round once and on time, also when the server report of one shot gets lost.
 	for (const int32 Lost : {0, 1, 3, 5})
@@ -106,7 +108,10 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 			for (int32 Stance = 0; Stance < 3; ++Stance)
 			{
 				TestEqual(TEXT("Cold hip spread"), Spread.Cone(Spec, Stance, 0.f), Spec.Rest[Stance]);
-				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bProMod && Slot == 4 ? 5.5f : 0.f);
+				// Only the shotguns of the ProMod classes spread behind raised sights.
+				const auto& Row = FieldTuning::Weapon(Slot);
+				const bool bWide = bProMod && Row.Pellets > 1 && Row.Match.Spec.Capacity > 0;
+				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bWide ? 5.5f : 0.f);
 				TestTrue(TEXT("Lower stances are at least as steady"), !Stance || Spec.Rest[Stance] <= Spec.Rest[Stance - 1]);
 			}
 			for (int32 I = 0; I < 20; ++I) Spread.Shot(Spec);
@@ -130,6 +135,8 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 	{
 		for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 		{
+			// Only the weapons that a ProMod class can carry have a kick of their own.
+			if (FieldTuning::Weapon(Slot).Match.Spec.Capacity == 0) continue;
 			const auto& Kick = FieldTuning::Kick(Slot, false);
 			double Angle = 0., Speed = Kick.UpMax, Peak = 0.;
 			for (double Time = 0.; Time < 2.; Time += 1. / Rate)
@@ -140,6 +147,98 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Kick rises, stays bounded and returns to zero"), Peak > .5 && Peak <= 10. && Angle == 0. && Speed == 0.);
 		}
 	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldBurstTest, "CallOfProMod.Equipment.FieldBurst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFieldBurstTest::RunTest(const FString& Parameters)
+{
+	constexpr int32 Heron = FieldWeapon::Heron;
+	const auto& Spec = FieldTuning::Spec(Heron);
+	if (!TestTrue(TEXT("Three rounds and a pause"), Spec.Burst == 3 && Spec.Pause > Spec.Interval && !Spec.bAutomatic)) return false;
+	struct FGun
+	{
+		FSearchDestroyRifle Rifle;
+		FSearchDestroyGunPose Pose;
+		FSearchDestroyTrigger Trigger;
+		TArray<double> Shots;
+
+		FGun() { Rifle.Select(Pose, FieldWeapon::Heron, 0.); }
+		// The same steps as the server takes on each frame.
+		void Step(double Now, double Dt)
+		{
+			const auto& Own = Pose.Spec();
+			const double Held = Trigger.Continues(Own) ? Dt : 0.;
+			if (Trigger.Wants(Now, Own) && Rifle.TryShot(Pose, Now, Held, Trigger.Pauses()))
+			{
+				Trigger.Fired(Own);
+				Shots.Add(Now);
+			}
+			if (!Rifle.Ammo[Pose.Slot]) Trigger.Stop();
+		}
+	};
+
+	for (const double Rate : {30., 60., 144.})
+	{
+		const double Frame = 1. / Rate;
+		const FString Tag = FString::Printf(TEXT(" at %.0f fps"), Rate);
+
+		FGun Tap;
+		Tap.Trigger.Press(1.);
+		Tap.Step(1., 0.);
+		Tap.Trigger.Release();
+		for (int32 I = 1; I < Rate; ++I) Tap.Step(1. + I * Frame, Frame);
+		if (!TestEqual(TEXT("A short click still fires the whole burst") + Tag, Tap.Shots.Num(), 3)) return false;
+		TestTrue(TEXT("Burst cadence") + Tag, FMath::Abs(Tap.Shots[2] - Tap.Shots[0] - 2. * Spec.Interval) < Frame + 1.e-4);
+		TestEqual(TEXT("Three rounds spent") + Tag, Tap.Rifle.Ammo[Heron], Spec.Capacity - 3);
+
+		FGun Hold;
+		Hold.Trigger.Press(1.);
+		for (int32 I = 0; I < Rate; ++I) Hold.Step(1. + I * Frame, I ? Frame : 0.);
+		TestEqual(TEXT("A held trigger is one burst") + Tag, Hold.Shots.Num(), 3);
+
+		// Click as fast as the frames allow. The pause decides when the next burst starts.
+		FGun Spam;
+		for (int32 I = 0; I < 2. * Rate; ++I)
+		{
+			const double Now = 1. + I * Frame;
+			Spam.Trigger.Release();
+			Spam.Trigger.Press(Now);
+			Spam.Step(Now, I ? Frame : 0.);
+		}
+		if (!TestTrue(TEXT("Several bursts") + Tag, Spam.Shots.Num() > 9)) return false;
+		for (int32 I = 3; I < Spam.Shots.Num(); I += 3)
+		{
+			const double Pause = Spam.Shots[I] - Spam.Shots[I - 1];
+			TestTrue(TEXT("Clicking faster never shortens the pause") + Tag, Pause > Spec.Pause - Frame - 1.e-4 && Pause < Spec.Pause + Frame + 1.e-4);
+		}
+	}
+
+	auto Begin = [](FGun& Gun)
+	{
+		Gun.Trigger.Press(1.);
+		Gun.Step(1., 0.);
+		Gun.Trigger.Release();
+	};
+	FGun Lowered, Switched, Last;
+	Begin(Lowered);
+	Lowered.Trigger.Delay(1.01); // A sprint.
+	Lowered.Step(1.2, .02);
+	TestEqual(TEXT("A sprint ends the burst"), Lowered.Shots.Num(), 1);
+	Begin(Switched);
+	Switched.Trigger.Drop();
+	Switched.Rifle.Select(Switched.Pose, FieldWeapon::Kestrel, 1.01);
+	Switched.Step(2., .02);
+	TestEqual(TEXT("No burst round from the next weapon"), Switched.Shots.Num(), 1);
+	Last.Rifle.Ammo[Heron] = 2;
+	Begin(Last);
+	for (int32 I = 1; I < 60; ++I) Last.Step(1. + I / 60., 1. / 60.);
+	TestTrue(TEXT("An empty magazine cuts the burst"), Last.Shots.Num() == 2 && Last.Rifle.Ammo[Heron] == 0);
+	Last.Rifle.Ammo[Heron] = Spec.Capacity;
+	Last.Step(3., 0.);
+	TestEqual(TEXT("A new magazine does not finish it"), Last.Shots.Num(), 2);
 	return !HasAnyErrors();
 }
 

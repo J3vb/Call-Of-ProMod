@@ -6,9 +6,9 @@ The [Lockyard front end](../ui/artwork.md) sets the lighting reference. Look for
 
 ![Marine in light desert camouflage beside a militia fighter in dark cloth with a red and white head wrap](Field.png)
 
-Field is one rig with two wardrobes and paired world and first-person motions. Each wardrobe is a faction. `FieldModern` is a Marine in pale digital camouflage with a covered round helmet. `FieldHeritage` is a militia fighter in charcoal and dark brown with a red and white head wrap. The asset names predate the factions and stay, so levels and code keep their references. Light against dark, and helmet against red wrap, must separate the teams in shade and at the size of a distant player. The designs are original and avoid real emblems.
+Field is one rig with two wardrobes and paired world and first-person motions. Each wardrobe is a faction. `FieldModern` is a Marine in pale digital camouflage with a bare face, a covered round helmet with stowed goggles and a high-collared vest. `FieldHeritage` is a militia fighter in a charcoal shirt with rolled sleeves and bare forearms, dark brown trousers and a red and white head wrap that leaves only the eyes free. The asset names predate the factions and stay, so levels and code keep their references. Light against dark, and helmet against red wrap, must separate the teams in shade and at the size of a distant player. The designs are original and avoid real emblems.
 
-Colours come from [wardrobe.py](../../tools/art/wardrobe.py). It dyes the pale woven atlas tiles through the FieldWear vertex colours, so another faction needs no extra textures. Add a faction as `tools/art/factions/Field<Name>.py` with a `build(g)` function. The build, checks and Unreal update find it by file name. The earlier wool coat and brimmed helmet remain there as the `HERITAGE` kit. The portrait, movies and pose stills on this page still show that earlier wardrobe.
+Both outfits are modelled in [soldiers.py](../../tools/art/soldiers.py), with the head in [anatomy.py](../../tools/art/anatomy.py). Each carries its own 2048 texture set, `T_<Outfit>_BC/N/ORM`, baked from the finishes in [outfit_skin.py](../../tools/art/outfit_skin.py). A faction file opts in with `SKIN = True` and `finishes.baked(g)`. Without that line it shares the atlas and dyes it through the FieldWear vertex colours, see [wardrobe.py](../../tools/art/wardrobe.py). Add a faction as `tools/art/factions/Field<Name>.py` with a `build(g)` function. The build, checks and Unreal update find it by file name. The earlier wool coat and brimmed helmet remain there as the `HERITAGE` kit. The portrait, movies and pose stills on this page still show that earlier wardrobe.
 
 [Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
 
@@ -54,15 +54,28 @@ Open the file at frame 29 and press F12 to render the lit portrait. The solid vi
 | [FieldModern](../../ArtSource/Characters/FieldModern.blend) and [FieldHeritage](../../ArtSource/Characters/FieldHeritage.blend) | Five meshes per outfit, one common 55-bone hierarchy, 14 world actions and 14 corresponding owner actions |
 | [Alder](../../ArtSource/Weapons/Alder.blend) and [Kestrel](../../ArtSource/Weapons/Kestrel.blend) | Seven bones each, grip origin and staggered mechanical motion |
 | [Characters](../../ArtSource/Characters/) and [Weapons](../../ArtSource/Weapons/) | One skeletal FBX per module or weapon and one FBX per clip in each Animations folder |
-| World [LOD1](../../ArtSource/Characters/LOD1/), [LOD2](../../ArtSource/Characters/LOD2/) and [LOD3](../../ArtSource/Characters/LOD3/) | Ten lighter FBXs per level matching the operator meshes and shared bind pose |
+| World [LOD1](../../ArtSource/Characters/LOD1/), [LOD2](../../ArtSource/Characters/LOD2/) and [LOD3](../../ArtSource/Characters/LOD3/) | Fifteen lighter FBXs per level matching the operator meshes and shared bind pose |
 | [Materials](../../ArtSource/Materials/) | Three shared 4096² RGB sources with no dependencies on external libraries of artwork |
 | [Tools](../../tools/art/) | Procedural sources, Blender export and review, editor helper and validation |
 
-Use `SKM_Field{Modern,Heritage}_{Body,Arms,Helmet,Vest,Gear}`. Body includes the masked head, trousers and boots. Arms includes both sleeves and articulated gloves, so the owner can render only this module. The game always loads the five modules of one outfit, and the triangle budget only covers complete outfits. If you mix modules, test the combinations at the neck, shoulder, belt and pouch interfaces. Matching skeletons permit the swap. They do not guarantee clearance for every combination in motion.
+Use `SKM_Field{Modern,Heritage}_{Body,Arms,Helmet,Vest,Gear}`. Body includes the head, trousers and boots. Arms includes both sleeves and articulated hands, so the owner can render only this module. The game always loads the five modules of one outfit, and the triangle budget only covers complete outfits. The helmet is the exception, see [class headgear](#class-headgear). If you mix modules, test the combinations at the neck, shoulder, belt and pouch interfaces. Matching skeletons permit the swap. They do not guarantee clearance for every combination in motion.
 
 The authoring frame is centimetres with +X forward, +Y to the operator's left and +Z up. Soles rest on Z 0. Both rigs use the same parent order, joint names and bind transforms. The bent-arm reference pose and reduced hierarchy require retargeting for mannequin animations. Keep the fixed horizontal `root` separate from `pelvis` so importers preserve its vertical travel. Never bake a camera or movement displacement into the root.
 
 The attachment on `weapon_r` follows a corrected hand transform. The socket can move independently while the firing hand works the Alder bolt. Blender review uses the posed bone matrix times its inverse rest matrix, applied to the grip translation. Keep `support_l`, `sight`, `muzzle` and `kit_back` even if they have no vertex weights. See [assembly and acceptance](Import.md#assembly-and-acceptance) for the corresponding Unreal sockets and visibility.
+
+## Class headgear
+
+The body, vest and arms stay the same per team. The head tells the classes apart. `HEADS` in [factions](../../tools/art/factions/__init__.py) lists the extra modules, `soldiers.py` models them and `UFieldView::Headgear` picks one.
+
+| Class | Marine | Militia |
+| --- | --- | --- |
+| Assault | `Helmet`, goggles pushed up | `HelmetAssault`, olive helmet, moustache and red neck scarf |
+| Spec Ops | `HelmetSpecOps`, dark face cover and worn goggles | `Helmet`, red and white head wrap |
+| Demolitions | `HelmetDemolitions`, balaclava and ear defenders | `HelmetBeret`, dark red beret |
+| Sniper | `HelmetSniper`, eight-pointed cap | `HelmetBeret` |
+
+Every extra module has its own scene, `FieldModern_SpecOps.blend` for example, a 1024 texture set `T_<Outfit>_<Name>` and all four detail levels. It uses the same skeleton. Outside the class modes everybody wears the plain `Helmet`.
 
 ## Motion contract
 
@@ -94,7 +107,9 @@ The movement reference, now included in main, is [aad5672](https://github.com/J3
 
 ## Materials
 
-UV0 uses a shared trim atlas. Rows start at the top of the PNG. Curved textile panels follow the measured arc lengths around and along each garment. Caps, small parts and rigid fittings use planar projections. Keep each triangle inside one tile with a 2% inset on each side. Stacking is deliberate. A unique texture bake would require a separate unwrap.
+This section covers outfits on the shared atlas. A baked outfit has a unique UV0 without stacking and white FieldWear, because its maps already hold colour, folds and dirt.
+
+UV0 uses a shared trim atlas. Rows start at the top of the PNG. Curved textile panels follow the measured arc lengths around and along each garment. Caps, small parts and rigid fittings use planar projections. Keep each triangle inside one tile with a 2% inset on each side. Stacking is deliberate.
 
 Use the linear RGB vertex attribute `FieldWear` as a multiplier on the operator base color. It carries the faction dye, local shading under folds, lighter edges and warm dirt on boots, without adding a unique texture per player. Cavity rays only see geometry in the same module, so swapping a helmet leaves no permanent shadow on the mask. Keep weapon base color unmodified. Inspect the direction of the weave, rubbed corners and beads of water in grazing light.
 

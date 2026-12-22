@@ -100,24 +100,42 @@ void UFieldHealthComponent::ReceiveGrenadeDamage(AActor* Source, APawn* Shooter,
 	auto* Victim = GetOwner();
 	const auto* Grenade = Cast<AFieldGrenade>(Source);
 	if (!IsValid(Victim) || !Victim->HasAuthority() || GetNetMode() == NM_Client || !Victim->CanBeDamaged() ||
-		!IsAlive() || !IsValid(Shooter) || Shooter == Victim || !Shooter->HasAuthority() ||
-		!IsValid(Grenade) || !Grenade->IsFrag() || !Grenade->IsDetonating() ||
-		Grenade->GetOwner() != Shooter || Grenade->GetInstigator() != Shooter || Origin.ContainsNaN() ||
+		!IsAlive() || !IsValid(Grenade) || !Grenade->IsFrag() || !Grenade->IsDetonating() || Origin.ContainsNaN() ||
 		!Origin.Equals(Grenade->GetActorLocation(), .1) || !FMath::IsFinite(Damage) || Damage <= 0.f) return;
 	auto* World = GetWorld();
 	auto* Mode = World->GetAuthGameMode<ASearchDestroyGameMode>();
-	if (Mode)
+	const auto* State = World->GetGameState<ASearchDestroyGameState>();
+	const bool bProMod = Mode && State && State->bProMod;
+	// In ProMod the thrower can be the victim or already gone. The mode checks the seat instead.
+	if (!bProMod && (!IsValid(Shooter) || Shooter == Victim || !Shooter->HasAuthority() ||
+		Grenade->GetOwner() != Shooter || Grenade->GetInstigator() != Shooter)) return;
+	if (bProMod)
 	{
-		const auto* State = World->GetGameState<ASearchDestroyGameState>();
+		if (!Mode->CanBlast(Grenade->GetThrower(), Grenade->GetThrowRound(), Cast<APawn>(Victim))) return;
+	}
+	else if (Mode)
+	{
 		if (!State || Grenade->GetThrowRound() != State->Snapshot().Round ||
 			!Mode->CanDamage(Shooter, Cast<APawn>(Victim))) return;
 	}
 	else if (GetNetMode() != NM_Standalone || !Victim->ActorHasTag(TEXT("FieldTarget"))) return;
 
 	const FVector Center = Victim->GetActorLocation() + (Mode ? FVector::ZeroVector : FVector(0, 0, 89));
-	if (Damage != FieldGrenadeTuning::Damage(float(FVector::Dist(Origin, Center)))) return;
+	if (Damage != FieldGrenadeTuning::Damage(float(FVector::Dist(Origin, Center)), bProMod)) return;
 	if (!FieldGrenadeTuning::HasBlastPath(*World, Origin, Center)) return;
 	ApplyWound(Shooter, Source, Damage, Center, Origin);
+}
+
+void UFieldHealthComponent::ReceiveFall(double Drop)
+{
+	auto* Victim = GetOwner();
+	const float Damage = FieldTuning::FallDamage(Drop);
+	if (!IsValid(Victim) || !Victim->HasAuthority() || GetNetMode() == NM_Client || !Victim->CanBeDamaged() ||
+		!IsAlive() || Damage <= 0.f) return;
+	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
+	if (!State || !State->bProMod || !Mode || !Mode->HasLivePawn(Cast<APawn>(Victim), State->Snapshot().Round)) return;
+	ApplyWound(nullptr, Victim, Damage, Victim->GetActorLocation(), Victim->GetActorLocation());
 }
 
 void UFieldHealthComponent::ApplyWound(APawn* Shooter, AActor* Causer, float Damage, FVector Point, FVector Origin)
@@ -128,7 +146,8 @@ void UFieldHealthComponent::ApplyWound(APawn* Shooter, AActor* Causer, float Dam
 	auto& Timers = GetWorld()->GetTimerManager();
 	if (IsAlive())
 	{
-		if (const auto* State = GetWorld()->GetGameState())
+		// A fall has no direction to point at.
+		if (const auto* State = GetWorld()->GetGameState(); State && Causer != Victim)
 		{
 			LastInjury = State->GetServerWorldTimeSeconds();
 			DamageBearing = FRotator::CompressAxisToByte((Origin - Victim->GetActorLocation()).Rotation().Yaw);
@@ -143,6 +162,6 @@ void UFieldHealthComponent::ApplyWound(APawn* Shooter, AActor* Causer, float Dam
 	else
 	{
 		Timers.ClearTimer(RecoveryTimer);
-		OnEliminated.Broadcast(Victim, Shooter->GetController(), Causer);
+		OnEliminated.Broadcast(Victim, IsValid(Shooter) ? Shooter->GetController() : nullptr, Causer);
 	}
 }

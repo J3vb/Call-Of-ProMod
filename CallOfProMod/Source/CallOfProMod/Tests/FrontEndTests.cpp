@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/FieldArsenal.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -299,7 +300,7 @@ namespace
 				{
 					Key(EKeys::RightMouseButton, false);
 					Tap(EKeys::Gamepad_DPad_Left);
-					CheckEquipment(0);
+					CheckEquipment(FieldArsenal::Next(FieldWeapon::AlderScoped, 1));
 					Tap(EKeys::One);
 					break;
 				}

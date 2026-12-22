@@ -10,6 +10,44 @@ bool UClassicMovementComponent::IsHeldInPlace() const
 	return State && State->IsFrozen();
 }
 
+bool UClassicMovementComponent::UsesMatchMotion() const
+{
+	const auto* State = bUseClassicMovement && GetWorld() ? GetWorld()->GetGameState<ASearchDestroyGameState>() : nullptr;
+	return State && State->bProMod;
+}
+
+MatchMotion::EStance UClassicMovementComponent::MatchStance() const
+{
+	return IsProne() ? MatchMotion::EStance::Prone : IsCrouching() ? MatchMotion::EStance::Crouch : MatchMotion::EStance::Stand;
+}
+
+double UClassicMovementComponent::GetWalkSpeed() const
+{
+	return UsesMatchMotion() ? MatchMotion::WalkSpeed * ClassPace : Motion.WalkSpeed;
+}
+
+double UClassicMovementComponent::GetDrop() const
+{
+	return FMath::Max(0., FallTop - UpdatedComponent->GetComponentLocation().Z);
+}
+
+void UClassicMovementComponent::OnMovementModeChanged(EMovementMode PreviousMode, uint8 PreviousCustomMode)
+{
+	Super::OnMovementModeChanged(PreviousMode, PreviousCustomMode);
+	// A jump right after landing leaves the ground before the next update measures the height.
+	if (IsFalling() && UpdatedComponent) FallTop = UpdatedComponent->GetComponentLocation().Z;
+}
+
+float UClassicMovementComponent::GetGravityZ() const
+{
+	return UsesMatchMotion() ? -float(MatchMotion::Gravity) * GravityScale : Super::GetGravityZ();
+}
+
+FVector UClassicMovementComponent::ScaleInputAcceleration(const FVector& InputAcceleration) const
+{
+	return Super::ScaleInputAcceleration(InputAcceleration) * (UsesMatchMotion() ? AimPace : 1.f);
+}
+
 FVector UClassicMovementComponent::MoveFacing() const
 {
 	// During correction the actor may already have turned since this move was sent.
@@ -31,6 +69,7 @@ bool UClassicMovementComponent::IsSprinting() const
 		// Simulated proxies receive the resolved sprint state instead of input.
 		return WantsSprint();
 	}
+	if (UsesMatchMotion()) return IsMovingOnGround() && !IsHeldInPlace() && Stamina.bSprinting;
 	return IsMovingOnGround() && !IsHeldInPlace() && Motion.CanSprint(Acceleration, MoveFacing(),
 		WantsSprint(), IsCrouching(), IsProne());
 }
@@ -42,6 +81,12 @@ float UClassicMovementComponent::GetMaxSpeed() const
 		return Super::GetMaxSpeed();
 	}
 	if (IsHeldInPlace()) return 0.f;
+	if (UsesMatchMotion() && (IsFalling() || IsMovingOnGround()))
+	{
+		const FVector Forward = MoveFacing();
+		const bool bProxy = CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy;
+		return float(MatchMotion::Speed(bProxy ? Forward : Acceleration, Forward, MatchStance(), IsSprinting()) * ClassPace);
+	}
 	if (MovementMode == MOVE_Falling)
 	{
 		return FMath::Max(0.f, Motion.AirSpeedCap);
@@ -71,6 +116,13 @@ void UClassicMovementComponent::CalcVelocity(float DeltaTime, float Friction, bo
 	// Use the same acceleration that CMC saves and replays, including partial stick input.
 	const float FullInput = GetMaxAcceleration();
 	const FVector Input = FullInput > UE_SMALL_NUMBER && !IsHeldInPlace() ? Acceleration / FullInput : FVector::ZeroVector;
+	if (UsesMatchMotion())
+	{
+		const FVector Wish = Input.GetClampedToMaxSize2D(1.) * GetMaxSpeed();
+		Velocity = IsFalling() ? MatchMotion::AirStep(Velocity, Wish, DeltaTime)
+			: MatchMotion::GroundStep(Velocity, Wish, MatchStance(), Stamina.Heavy, DeltaTime);
+		return;
+	}
 	Velocity = IsFalling() ? Motion.AirStep(Velocity, Input, DeltaTime)
 		: Motion.GroundStep(Velocity, Input, GetMaxSpeed(), DeltaTime);
 }
@@ -96,8 +148,15 @@ bool UClassicMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 		return false;
 	}
 	// Leave jump count, plane constraints, base velocity and movement mode changes to CMC.
-	TGuardValue<float> JumpOverride(JumpZVelocity, Motion.JumpSpeed);
-	return Super::DoJump(bReplayingMoves, DeltaTime);
+	const bool bMatch = UsesMatchMotion();
+	TGuardValue<float> JumpOverride(JumpZVelocity, bMatch ? float(MatchMotion::JumpSpeed(Stamina.Heavy)) : Motion.JumpSpeed);
+	if (!Super::DoJump(bReplayingMoves, DeltaTime)) return false;
+	if (bMatch)
+	{
+		Stamina.bJumped = true;
+		EndSprint();
+	}
+	return true;
 }
 
 float UClassicMovementComponent::GetMaxJumpHeight() const
@@ -107,7 +166,8 @@ float UClassicMovementComponent::GetMaxJumpHeight() const
 		return Super::GetMaxJumpHeight();
 	}
 	const float Gravity = GetGravityZ();
-	return Gravity < -UE_KINDA_SMALL_NUMBER ? FMath::Square(FMath::Max(0.f, Motion.JumpSpeed)) / (-2.f * Gravity) : 0.f;
+	const float Speed = UsesMatchMotion() ? float(MatchMotion::JumpSpeed(Stamina.Heavy)) : FMath::Max(0.f, Motion.JumpSpeed);
+	return Gravity < -UE_KINDA_SMALL_NUMBER ? FMath::Square(Speed) / (-2.f * Gravity) : 0.f;
 }
 
 void UClassicMovementComponent::SetPostLandedPhysics(const FHitResult& Hit)
@@ -116,6 +176,6 @@ void UClassicMovementComponent::SetPostLandedPhysics(const FHitResult& Hit)
 	// Charge the landing once, after impact and before the remaining walking substep.
 	if (bUseClassicMovement && IsMovingOnGround() && !HasCustomGravity())
 	{
-		Velocity = Motion.Land(Velocity);
+		Velocity = UsesMatchMotion() ? MatchMotion::Land(Stamina, Velocity) : Motion.Land(Velocity);
 	}
 }
