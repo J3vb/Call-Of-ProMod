@@ -14,47 +14,72 @@ def build(g):
     # Upper receiver with a rounded back and a flat top.
     upper = g.plate(L((372, 90, .2), (396, 78, .3), (662, 74, .1), (666, 82, .1), (666, 132), (540, 132), (372, 126, .2)), 8)
     g.meet(upper, g.extrude([(-1.5, 4), (-1.55, 7.4, .5), (-1.2, 9.3, .4), (1.2, 9.3, .4), (1.55, 7.4, .5), (1.5, 4)], -30, 60, "x"))
-    g.cut(upper, g.box(((X(524) + X(642)) / 2, RIGHT * 1.6, 7.25), (X(642) - X(524), 1.0, 1.55)))
+    g.cut(upper, g.plate(L((526, 96, .3), (642, 96, .3), (642, 119, .1), (526, 119, .1)), 1.6, RIGHT * 1.5))
     g.add(upper, "alloy", bevel=.07)
-    g.add(g.lathe([(X(500), .95), (X(650), .95)], (0, 0, 7.2), 28), "worn", "bolt", bevel=0)
-    cover = g.plate(L((526, 126, .1), (640, 126, .1), (640, 147, .1), (526, 147, .1)), .16, RIGHT * 1.68)
-    g.cut(cover, g.plate(L((548, 131), (572, 131), (572, 143), (548, 143)), .1, RIGHT * 1.78),
-          g.plate(L((598, 131), (622, 131), (622, 143), (598, 143)), .1, RIGHT * 1.78))
-    g.add(cover, "black", bevel=.03)
-    g.add(g.rod((X(522), RIGHT * 1.62, Z(124)), (X(646), RIGHT * 1.62, Z(124)), .12, 10), "black", bevel=0)
-    g.add(g.plate(L((500, 84, .1), (524, 88, .1), (524, 120, .1), (508, 118, .3)), .7, RIGHT * 1.6), "alloy", bevel=.1)
-    # Forward assist and charging handle.
-    g.add(g.rod((X(384), RIGHT * 2.0, Z(103)), (X(470), RIGHT * 1.45, Z(99)), .52, 20), "alloy", bevel=.06)
-    knob = g.lathe([(0, .5), (.08, .62), (.75, .62), (.85, .52)], n=20)
-    g.cut(knob, *[g.box((.45, y * .62, 0), (.5, .1, 2)) for y in (-1, 1)])
-    g.add(g.move(knob, (X(372), RIGHT * 2.08, Z(103.5)), (0, 0, 6)), "black", bevel=0)
-    g.add(g.extrude([(X(366), -1.9, .2), (X(378), -1.9, .2), (X(384), -.75, .2), (X(420), -.6), (X(420), .6), (X(384), .75, .2),
-                     (X(378), 1.9, .2), (X(366), 1.9, .2)], Z(88), Z(78), "z"), "black", bevel=.06)
+    # Bolt carrier in the port, with the gas vents.
+    carrier = g.lathe([(X(500), 1.12), (X(650), 1.12)], (0, 0, 7.1), 32)
+    g.cut(carrier, g.box((X(610), RIGHT * 1.15, 7.3), (1.3, .25, .7)), g.lathe([(X(583), 1.02), (X(586), 1.02), (X(586), 2), (X(583), 2)], (0, 0, 7.1), 32))
+    g.add(carrier, "satin", "bolt", bevel=.02)
+    for z in (7.5, 6.9):
+        g.add(g.lathe([(0, .13), (.05, .13)], (X(596), RIGHT * 1.09, z), 12, (0, 0, -90)), "void", "bolt", bevel=0)
+    # Dust cover, hanging open on its hinge.
+    cover = g.plate(L((524, 125, .1), (643, 125, .1), (643, 144, .3), (636, 150, .3), (531, 150, .3), (524, 144, .3)), .2, RIGHT * 1.7)
+    for a, b in ((530, 571), (597, 638)):
+        g.cut(cover, g.plate(L((a, 127, .15), (b, 127, .15), (b, 145, .3), (a, 145, .3)), .12, RIGHT * 1.82))
+    g.add(cover, "alloy", bevel=.04)
+    latch = g.plate(L((577, 130, .1), (590, 130, .1), (590, 146, .1), (585, 149, .1), (577, 146, .1)), .34, RIGHT * 1.74)
+    g.cut(latch, *[g.box((X(583.5), RIGHT * 1.95, Z(133 + i * 4)), (2, .14, .09)) for i in range(4)])
+    g.add(latch, "black", bevel=.04)
+    g.add(g.rod((X(521), RIGHT * 1.66, Z(121)), (X(664), RIGHT * 1.66, Z(121)), .15, 12), "black", bevel=0)
+    for u in (524, 646):
+        g.add(g.rod((X(u), RIGHT * 1.6, Z(121)), (X(u + 7), RIGHT * 1.6, Z(121)), .27, 14), "alloy", bevel=.04)
+    # Case deflector: a faceted wedge behind the port.
+    wedge = g.extrude([(X(488), RIGHT * 1.3), (X(503), RIGHT * 2.15, .15), (X(516), RIGHT * 2.2, .15), (X(527), RIGHT * 1.55), (X(527), RIGHT * 1.2), (X(488), RIGHT * 1.2)],
+                      Z(108), Z(79), "z")
+    g.meet(wedge, g.plate(L((497, 79, .2), (527, 79, .1), (527, 94, .1), (515, 109, .2), (490, 104, .2)), 8))
+    g.add(wedge, "alloy", bevel=.12, segments=3)
+    # Forward assist: fat housing, sliced at the front, with a ribbed button.
+    tube = g.lathe([(0, .92), (X(474) - X(396), .92)], n=28)
+    g.cut(tube, g.box((X(474) - X(396) + .15, -1.05, 0), (3.2, 1.2, 4), (0, 0, 28)))
+    g.add(g.move(tube, (X(396), RIGHT * 1.22, Z(102)), (0, 2, 5)), "alloy", bevel=.08)
+    knob = g.lathe([(-.95, .5), (-.9, .72), (-.2, .74), (-.12, .6), (.2, .6)], n=24)
+    g.cut(knob, *[g.box((-.55, .74 * a, .74 * b), (.5, .1, .1)) for a, b in ring(14, 1)])
+    g.add(g.move(knob, (X(396), RIGHT * 1.22, Z(102)), (0, 2, 5)), "black", bevel=0)
+    # Charging handle.
+    g.add(g.extrude([(X(376), -2.0, .25), (X(389), -2.0, .3), (X(394), -.75, .2), (X(424), -.6), (X(424), .6), (X(394), .75, .2),
+                     (X(389), 2.0, .3), (X(376), 2.0, .25)], Z(87), Z(77), "z"), "black", bevel=.07)
     # Lower receiver, magazine well, fence.
-    g.add(g.plate(L((366, 122, .2), (560, 124), (560, 190), (458, 190, .2), (400, 182, .3), (368, 152, .4)), 2.35), "alloy", bevel=.12)
-    well = g.plate(L((536, 126), (664, 126, .1), (664, 150, .1), (652, 160, .2), (650, 212, .1), (655, 224, .1), (544, 224, .1),
+    g.add(g.plate(L((366, 122, .2), (560, 124), (560, 190), (458, 190, .2), (404, 188, .8), (394, 172, 1), (368, 160, .5)), 2.35), "alloy", bevel=.12)
+    well = g.plate(L((536, 126), (664, 126, .1), (664, 150, .1), (652, 160, .2), (650, 204, .1), (654, 212, .1), (546, 229, .1),
                      (547, 212, .2)), 2.95)
     for s in (-1, 1):
-        g.cut(well, g.plate(L((560, 168, .15), (640, 168, .15), (638, 208, .15), (562, 208, .15)), .12, 1.475 * s))
+        g.cut(well, g.plate(L((560, 168, .15), (640, 168, .15), (638, 198, .15), (562, 208, .15)), .12, 1.475 * s))
     g.add(well, "alloy", bevel=.13)
     g.add(g.plate(L((526, 152, .2), (558, 152, .2), (558, 186, .3), (530, 186, .3)), .5, RIGHT * 1.35), "alloy", bevel=.08)
     g.add(g.box((X(543), RIGHT * 1.62, Z(168)), (.85, .2, .85)), "black", bevel=.05)
-    for u, v, r in ((455, 158, .25), (505, 160, .25), (400, 136, .36), (648, 140, .36)):
+    for u, v, r in ((443, 161, .4), (488, 168, .14), (521, 157, .16), (412, 143, .42), (655, 143, .4)):
         for s in (-1, 1):
-            g.pin(X(u), Z(v), s, 1.18 if u < 600 else 1.47, r, "black")
+            g.pin(X(u), Z(v), s, 1.18 if u < 600 else 1.4, r, "black")
     # Selector and bolt catch on the left.
     g.add(g.lathe([(-.1, .5), (.28, .5), (.32, .42)], (X(455), 1.2, Z(150)), 20, (0, 0, 90)), "black", bevel=0)
     g.add(g.plate(L((452, 145, .1), (486, 147, .1), (486, 154, .1), (452, 156, .1)), .24, 1.56), "black", bevel=.04)
     g.add(g.plate(L((528, 134, .1), (548, 134, .1), (544, 176, .1), (531, 176, .1)), .35, 1.5), "black", bevel=.06)
     # Carry handle with the rear sight. Everything stays under the sight line.
-    handle = g.plate(L((420, 74), (430, 36, .2), (478, 33, .2), (626, 35, .5), (656, 48, .4), (664, 74)), 1.5)
-    g.cut(handle, g.plate(L((484, 47, .25), (616, 48, .3), (640, 58, .2), (644, 67, .1), (484, 67, .1)), 5))
-    g.cut(handle, g.box((X(560), 0, Z(33)), (X(640) - X(480), .7, .35)))
-    g.add(handle, "alloy", bevel=.14, segments=3)
+    handle = g.plate(L((405, 72), (414, 40, .2), (430, 25, .3), (478, 24, .3), (636, 37, .9), (656, 50, .4), (661, 72)), 1.7)
+    g.cut(handle, g.plate(L((481, 45, .7), (628, 47, .6), (643, 56, .5), (643, 67, .1), (481, 67, .1)), 5))
+    g.cut(handle, g.box((X(560), 0, Z(27)), (X(650) - X(480), .75, .9)))
+    g.add(handle, "alloy", bevel=.1)
     g.add(g.rail(X(404), X(664), 2.66, width=2.1, height=.7), "alloy", bevel=0)
     for u in (520, 612):
         g.add(g.lathe([(0, .62), (.55, .62), (.65, .5)], (X(u), 1.2, Z(69)), 20, (0, 0, 90)), "black", bevel=0)
-    base = g.plate(L((416, 60), (424, 40, .2), (480, 40, .2), (488, 60)), 2.6)
+    for a, b in ((458, 496), (622, 662)):
+        for s in (-1, 1):
+            g.add(g.plate(L((a, 57, .1), (b, 57, .1), (b, 73, .15), (a, 73, .15)), .45, 1.15 * s), "alloy", bevel=.1)
+    base = g.plate(L((407, 66), (416, 40, .2), (480, 40, .2), (490, 66)), 2.6)
+    for s in (-1, 1):
+        g.cut(base, g.plate(L((424, 40, .1), (462, 40, .1), (462, 52, .1), (424, 52, .1)), .9, 1.3 * s))
+    drum = g.lathe([(10.0, 1.12), (10.45, 1.12)], n=30, rot=(0, -90, 0), centre=(X(443), 0, 0))
+    g.add(drum, "black", bevel=.05)
     g.add(base, "alloy", bevel=.1)
     for s in (-1, 1):
         g.add(g.plate(L((424, 50), (430, 8, .35), (452, -4, .5), (466, 8, .35), (476, 50)), .38, 1.3 * s), "alloy", bevel=.07)
@@ -62,7 +87,9 @@ def build(g):
     g.join(sight, g.box((X(446) + .15, 0, 10.9), (.3, 1.5, 1.3)))
     g.cut(sight, g.lathe([(-1, .5), (1, .5)], (X(446), 0, 12), 32))
     g.add(sight, "black", bevel=.05)
-    g.add(g.lathe([(0, .72), (.5, .72), (.55, .62)], (X(450), -1.5, 11.3), 24, (0, 0, -90)), "black", bevel=0)
+    wind = g.lathe([(0, .62), (.1, .92), (.62, .92), (.7, .8), (.7, .45), (.55, .4), (.55, 0)], n=30)
+    g.cut(wind, *[g.box((.4, .92 * a, .92 * b), (.5, .09, .09)) for a, b in ring(18, 1)])
+    g.add(g.move(wind, (X(440), RIGHT * 1.48, 11.25), (0, 0, -90)), "black", bevel=0)
     # Buffer tube, castle nut, stock.
     g.add(g.lathe([(X(150), 1.45), (X(362), 1.45)], (0, 0, 7), 32), "alloy", bevel=0)
     nut = g.lathe([(X(350), 1.75), (X(366), 1.75)], (0, 0, 7), 32)
@@ -76,11 +103,16 @@ def build(g):
     for s in (-1, 1):
         g.cut(body, g.plate(L((92, 98, .2), (226, 98, .2), (226, 118, .2), (92, 118, .2)), .25, 1.95 * s))
     g.add(body, "polymer", bevel=.12)
-    toe = g.plate(L((4, 140), (188, 130), (188, 176, .25), (150, 180, .2), (140, 164, .4), (122, 158, .5), (104, 170, .4), (78, 212, .2),
-                    (70, 200, .3), (60, 204, .3), (16, 222, .3), (5, 222, .2)), 2.7)
-    g.cut(toe, g.plate(L((20, 158, .15), (92, 152, .3), (62, 186, .4), (20, 204, .2)), 1.5, 1.6),
-          g.plate(L((20, 158, .15), (92, 152, .3), (62, 186, .4), (20, 204, .2)), 1.5, -1.6))
+    # Slanted toe behind, hooked release lever in front of it.
+    g.cut(body, g.plate(L((20, 137, .15), (60, 137, .15), (60, 146, .15), (20, 146, .15)), 9))
+    toe = g.plate(L((3, 138), (110, 138), (104, 154, .3), (66, 157, .4), (16, 222, .3), (3, 222, .2)), 2.7)
+    for s in (-1, 1):
+        g.cut(toe, g.plate(L((20, 160, .2), (52, 158, .3), (20, 198, .3)), .5, 1.35 * s))
+    g.cut(toe, g.plate(L((18, 135, .15), (60, 135, .15), (60, 146, .15), (18, 146, .15)), 9))
     g.add(toe, "polymer", bevel=.12)
+    lever = g.plate(L((60, 140), (190, 138), (186, 170, .3), (118, 177, .4), (80, 213, .12), (76, 208, .12), (78, 186, .3), (102, 162, .4), (60, 156)), 1.7)
+    g.add(lever, "polymer", bevel=.14, segments=3)
+    g.add(g.lathe([(Z(186), .3), (Z(184), .42), (Z(170), .42)], (X(147), 0, 0), 20, (0, -90, 0)), "black", bevel=.03)
     pad = g.plate(L((-2, 72, .3), (8, 70, .1), (8, 222, .1), (-1, 222, .3)), 3.0)
     g.cut(pad, *[g.box((X(-2), 0, Z(86 + i * 12)), (.3, 5, .28)) for i in range(11)])
     g.add(pad, "rubber", bevel=.06)
@@ -89,25 +121,31 @@ def build(g):
                      (424, 312, .3), (412, 324, .3), (336, 306, .3), (333, 298, .2), (352, 262, 1), (372, 222, 1), (388, 194, .5)), 6)
     lean = [(168, 428, 3.0, 1.3), (215, 414, 2.75, 1.38), (262, 398, 2.9, 1.45), (326, 376, 3.2, 1.5)]
     g.meet(grip, g.loft([g.pill(Z(v), X(u), 0, a, b, 3, 36) for v, u, a, b in lean], "z"))
-    g.add(grip, "polymer", bevel=.07)
+    g.join(grip, g.rod((X(445), -1.0, Z(246)), (X(445), 1.0, Z(246)), .62, 20))
+    g.add(g.soften(grip, .3, 2200, .12), "polymer")
     for s in (-1, 1):
         field = g.plate(L((386, 212, .3), (438, 218, .3), (430, 262, .4), (412, 304, .3), (352, 290, .3), (366, 254, .5)), 2, 2.2 * s)
         g.meet(field, g.loft([g.pill(Z(v), X(u), 0, a + .04, b + .05, 3, 36) for v, u, a, b in lean], "z"))
         g.add(field, "pebble", bevel=.03)
-    g.add(g.bar(L((452, 184), (470, 214, .6), (482, 221, .5), (550, 221)), 1.25, .3), "alloy", bevel=.06)
-    g.add(g.bar(L((488, 178), (494, 192, .6), (488, 206, .5), (494, 214)), .8, .32), "black", "trigger", bevel=.07)
+    guard = g.plate(L((450, 184), (556, 184), (556, 230, .2), (530, 231, .2), (478, 231, .2), (458, 229, .3)), 1.3)
+    g.cut(guard, g.plate(L((468, 170), (542, 170), (542, 214, 1), (532, 227.5, .7), (480, 227.5, .7), (468, 214, 1)), 4))
+    g.add(guard, "alloy", bevel=.08)
+    for u in (474, 538):
+        for s in (-1, 1):
+            g.pin(X(u), Z(226), s, .64, .15, "worn")
+    g.add(g.plate(L((483, 180), (494, 180), (489, 198, .8), (497, 224, .1), (491, 220, .3), (482, 200, .8)), .75), "black", "trigger", bevel=.1)
     # Curved magazine with pressed ribs.
     def follow(a, b):
-        front = [(b, 206), (b + 3, 270), (b + 13, 320), (b + 26, 360)]
-        back = [(a + 28, 376), (a + 13, 330), (a + 3, 274), (a, 206)]
-        return [P(*p) for p in front], [P(*p) for p in back]
+        # Straight in the well, then an even curve forward.
+        run = lambda u, end: [P(u + 27 * max(0, (v - 218) / 146) ** 2, v) for v in range(206, end + 1, 11)]
+        return run(b, 360), run(a, 376)[::-1]
     f, b = follow(550, 640)
     mag = g.plate(f + b, 2.2)
     for s in (-1, 1):
         for a, c in ((566, 577), (590, 601), (614, 625)):
             f, b = follow(a, c)
-            g.cut(mag, g.plate(f + b, .14, 1.1 * s))
-    g.add(mag, "alloy", "magazine", bevel=.13)
+            g.cut(mag, g.plate(f + b, .18, 1.1 * s))
+    g.add(mag, "gunmetal", "magazine", bevel=.13)
     g.add(g.plate(L((572, 376, .1), (668, 356, .1), (671, 366, .1), (576, 386, .1)), 2.45), "black", "magazine", bevel=.07)
     # Barrel nut, railed fore-end, vertical grip.
     g.add(g.lathe([(X(664), 1.6), (X(672), 2.0), (X(690), 2.35), (X(697), 2.35)], (0, 0, 7), 40), "black", bevel=.06)

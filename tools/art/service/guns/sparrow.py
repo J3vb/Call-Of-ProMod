@@ -2,7 +2,7 @@
 
 from math import cos, radians, sin
 
-from solid import Sheet
+from solid import Sheet, curve
 
 S = Sheet([(0, -410 / 15), (1264, 854 / 15)], [(14, 12), (434, -16)])
 X, Z, P, L = S.X, S.Z, S.P, S.L
@@ -14,64 +14,73 @@ BONES = {"bolt": (0, 0, BORE), "magazine": (29.7, 0, 3), "muzzle": (56.93, 0, BO
 def build(g):
     # Tube receiver with a domed end cap; the port is on the right.
     tube = g.lathe([(X(400), 1.84), (X(962), 1.84)], (0, 0, BORE), 40)
-    g.cut(tube, g.box(((X(812) + X(892)) / 2, RIGHT * 1.3, BORE + .75), (X(892) - X(812), 1.9, 1.5)),
+    g.cut(tube, g.plate([(X(799), BORE + .75, .2), (X(876), BORE + .75, .2), (X(876), BORE + 1.75, .1), (X(799), BORE + 1.75, .1)], 1.9, RIGHT * 1.3),
           g.box(((X(470) + X(690)) / 2, 1.7, BORE + .1), (X(690) - X(470), 1.0, .5)))
-    g.add(tube, "blued", bevel=.04)
+    g.add(tube, "steel", bevel=.04)
     g.add(g.lathe([(X(470), 1.55), (X(935), 1.55)], (0, 0, BORE), 32), "worn", "bolt", bevel=0)
-    cap = g.lathe([(X(350), .8), (X(354), 1.25), (X(366), 1.6), (X(384), 1.86), (X(400), 1.95), (X(462), 1.95), (X(465), 1.88)], (0, 0, BORE), 40)
-    g.add(cap, "blued", bevel=.03)
-    for u in (440, 780, 808, 898, 930):
-        g.add(g.lathe([(X(u), 1.9), (X(u) + .08, 1.98), (X(u + 13), 1.98), (X(u + 13) + .08, 1.9)], (0, 0, BORE), 40), "blued", bevel=0)
-    # Back plate that carries the stock hinge.
-    g.add(g.plate(L((347, 92, .3), (352, 72, .4), (376, 52, .6), (420, 52), (420, 150), (392, 158, .3), (356, 140, .5)), 2.5), "blued", bevel=.15, segments=3)
+    cap = g.lathe([(X(392), 1.7), (X(396), 1.92), (X(462), 1.92), (X(465), 1.86)], (0, 0, BORE), 40)
+    g.add(cap, "steel", bevel=.03)
+    for a, b in ((428, 447), (775, 791), (892, 906), (940, 950)):
+        g.add(g.lathe([(X(a), 1.88), (X(a) + .08, 1.99), (X(b), 1.99), (X(b) + .08, 1.88)], (0, 0, BORE), 40), "blued", bevel=0)
+    # Rounded back plate with a slanted slot, and the stock hinge in it.
+    arc = [(411 + 60 * cos(radians(t)), 103 - 60 * sin(radians(t))) for t in range(96, 200, 8)]
+    back = g.plate(L((420, 42), *arc, (356, 140, .5), (392, 162, .3), (424, 162), (424, 80)), 3.0)
+    g.cut(back, g.plate(L((361, 92, .12), (375, 65, .12), (381, 68, .12), (367, 95, .12)), 5))
+    g.add(back, "black", bevel=.25, segments=4)
     for s in (-1, 1):
-        wheel = g.lathe([(0, 1.85), (.55, 1.85), (.7, 1.72), (.7, 1.2), (.62, 1.15), (.62, .5), (.8, .45), (.82, 0)], (X(381), 1.2 * s, Z(128)), 36, (0, 0, 90 * s))
-        g.add(wheel, "blued", bevel=.03)
+        wheel = g.lathe([(0, 1.8), (.4, 1.8), (.62, 1.6), (.72, 1.2), (.74, .4), (.84, .36), (.86, 0)], (X(389), 1.35 * s, Z(127)), 40, (0, 0, 90 * s))
+        g.add(wheel, "black", bevel=.03)
     # Cocking handle on the left.
     knob = g.lathe([(0, .33), (1.3, .33), (1.35, .5), (1.6, .58), (2.0, .5), (2.1, .3)], (X(676), 1.4, BORE + .1), 20, (0, 0, 90))
     g.add(knob, "worn", "bolt", bevel=0)
-    # Resin frame.
-    frame = g.plate(L((410, 78, .1), (772, 78, .1), (772, 128, .4), (752, 156, 1.0), (716, 164, .6), (560, 158, .4), (452, 160, .4), (396, 160, .5), (392, 120)), 3.7)
+    # Resin frame: a raised upper panel, fine grooves below it and a round nose.
+    frame = g.plate(L((410, 78, .1), (771, 78, .1), (772, 112, .8), (766, 138, 1.4), (740, 162, 1.2), (560, 158, .4), (548, 155, .3), (452, 160, .4), (396, 162, .5), (392, 120)), 3.5)
     for s in (-1, 1):
-        g.cut(frame, g.plate(L((416, 82), (680, 82), (690, 104, .1), (640, 122, .1), (416, 122)), .24, 1.85 * s))
-        for i in range(6):
-            g.cut(frame, g.plate(L((628 - i * 4, 126 + i * 5), (764, 126 + i * 5), (764, 127.8 + i * 5), (628 - i * 4, 127.8 + i * 5)), .14, 1.85 * s))
-    g.add(frame, "resin", bevel=.22, segments=3)
+        g.cut(frame, g.plate(L((428, 118.5), (640, 118.5), (640, 120), (428, 120)), .14, 1.75 * s))
+    g.add(frame, "resin", bevel=.3, segments=4)
     for s in (-1, 1):
-        g.add(g.plate(L((698, 104, .1), (764, 104, .1), (764, 118, .1), (690, 118, .1)), .2, 1.86 * s), "blued", bevel=.04)
-        for u, v in ((456, 106), (736, 111)):
-            g.pin(X(u), Z(v), s, 1.75 if u < 700 else 1.95, .34, "worn", slot=True)
-    g.add(g.lathe([(0, .95), (.45, .95), (.55, .8)], (X(718), 0, Z(158)), 24, (0, 90, 0)), "blued", bevel=0)
+        for i in range(8):
+            v = 123 + i * 2.7
+            rib = g.plate(L((640 - i * 2, v), (758 - i * 2.6, v), (757 - i * 2.6, v + 1.5), (639 - i * 2, v + 1.5)), .12, 1.76 * s)
+            g.add(rib, "resin", bevel=.03, segments=1)
+        g.add(g.plate(L((416, 78, .5), (770, 78, .1), (770, 109, .2), (742, 111, .3), (696, 106, .3), (684, 116, .3), (418, 115, .5)), .5, 1.72 * s), "resin", bevel=.14, segments=3)
+        g.add(g.plate(L((698, 110, .1), (764, 113, .1), (764, 119, .1), (694, 119, .1)), .24, 1.76 * s), "blued", bevel=.04)
+        g.pin(X(460), Z(106), s, 1.96, .32, "worn", slot=True)
+        g.pin(X(739), Z(114), s, 1.86, .26, "worn", slot=True)
+    boss = g.lathe([(0, .98), (.7, .98), (.8, .85), (.8, .5), (.3, .45), (.3, 0)], (X(722), 0, Z(152)), 28, (0, 90, 0))
+    g.add(boss, "resin", bevel=0)
     # Grip with horizontal ribs.
-    grip = g.plate(L((386, 150), (462, 150), (456, 184, .4), (440, 216, .8), (398, 292, .5), (380, 306, .4), (336, 290, .4), (331, 270, .4), (352, 226, 1), (378, 184, 1)), 6)
-    lean = [(150, 424, 2.9, 1.45), (200, 408, 2.7, 1.5), (250, 382, 2.7, 1.55), (310, 356, 2.9, 1.62)]
-    g.meet(grip, g.loft([g.pill(Z(v), X(u), 0, a, b, 3, 36) for v, u, a, b in lean], "z"))
-    g.add(grip, "resin", bevel=.08)
+    grip = g.plate(L((388, 150), (464, 150), (463, 200, .3), (449, 211, 1), (404, 280, 1), (399, 295, .5), (383, 301, .5), (351, 294, .5), (336, 281, .5),
+                     (337, 259, .8), (390, 178, 1), (389, 160)), 6)
+    lean = [(150, 426, 2.9, 1.45), (200, 412, 2.7, 1.5), (250, 380, 2.8, 1.58), (310, 352, 3.1, 1.68)]
+    g.meet(grip, g.loft([g.pill(Z(v), X(u), 0, a, b, 2.8, 36) for v, u, a, b in lean], "z"))
+    g.add(g.soften(grip, .22, 2600, .11), "resin")
     for s in (-1, 1):
-        field = g.plate(L((396, 178, .3), (438, 180, .3), (424, 214, .4), (386, 284, .3), (350, 272, .3), (366, 230, .5)), 2, 2.2 * s)
-        g.meet(field, g.loft([g.pill(Z(v), X(u), 0, a + .03, b + .07, 3, 36) for v, u, a, b in lean], "z"))
-        for i in range(13):
-            g.cut(field, g.box((X(394), 1.6 * s, Z(184 + i * 7.6)), (9, 1.0, .16)))
+        field = g.plate(L((398, 172, .3), (440, 172, .3), (438, 200, .6), (396, 272, .5), (386, 286, .3), (352, 280, .3), (354, 262, .5), (398, 200, .8)), 2, 2.2 * s)
+        g.meet(field, g.loft([g.pill(Z(v), X(u), 0, a + .02, b + .05, 2.8, 36) for v, u, a, b in lean], "z"))
+        for i in range(24):
+            g.cut(field, g.box((X(396), 1.62 * s, Z(176 + i * 4.5)), (9, .5, .13)))
         g.add(field, "resin", bevel=0)
-        g.pin(X(397), Z(226), s, 1.6, .42, "worn", slot=True)
-    g.add(g.bar(L((452, 160), (460, 206, 1.7), (546, 207, 1.7), (550, 156)), 1.5, .34), "resin", bevel=.1)
-    g.add(g.bar(L((490, 152), (496, 168, .5), (488, 182, .5), (500, 196)), .8, .36), "worn", "trigger", bevel=.08)
+        g.pin(X(400), Z(222), s, 1.6, .34, "worn")
+    guard = g.plate(L((446, 150), (556, 150), (549, 162, .4), (544, 192, 1), (528, 205, .9), (480, 205, .9), (456, 200, .6)), 1.5)
+    g.cut(guard, g.plate(L((467, 154, .8), (541, 154, .8), (541, 197, 1.3), (467, 197, 1.3)), 4))
+    g.add(g.soften(guard, .1, 1500, .07), "resin")
+    g.add(g.plate(L((486, 150), (500, 150), (497, 176, 1), (508, 196, .1), (500, 194, .5), (486, 176, 1)), .75), "steel", "trigger", bevel=.1)
     # Magazine housing with pressed ribs, and the magazine.
-    house = g.plate(L((776, 88, .1), (908, 88, .1), (906, 99, .2), (890, 104, .3), (884, 132), (892, 166, .1), (828, 170, .1), (824, 134, .3), (800, 126, .5), (780, 110, .4)), 3.0)
-    g.add(house, "blued", bevel=.12)
+    house = g.plate(L((776, 88, .1), (903, 88, .1), (889, 101, .5), (887, 135, .8), (892, 166, .1), (827, 166, .1), (831, 141, .4), (826, 129, .4), (797, 127, .8), (777, 111, .8)), 3.0)
+    g.add(house, "steel", bevel=.14, segments=3)
     for s in (-1, 1):
-        for v in (100, 113, 128, 142, 155):
-            w = 26 if v < 120 else 36
-            c = 862 if v < 120 else 857
-            g.add(g.plate(L((c - w / 2, v - 2.5, .14), (c + w / 2, v - 2.5, .14), (c + w / 2, v + 2.5, .14), (c - w / 2, v + 2.5, .14)), .16, 1.52 * s), "blued", bevel=.04)
-        g.pin(X(800), Z(110), s, 1.5, .24, "worn")
-    g.add(g.lathe([(0, .8), (.5, .8), (.62, .66)], (X(842), RIGHT * 1.45, Z(112)), 20, (0, 0, -90)), "blued", bevel=0)
+        for a, b, v in ((853, 876, 96), (853, 876, 112), (837, 877, 129), (837, 877, 147)):
+            g.add(g.plate(L((a, v - 3, .17), (b, v - 3, .17), (b, v + 3, .17), (a, v + 3, .17)), .2, 1.5 * s), "steel", bevel=.07)
+        g.add(g.plate(L((806, 97, .5), (844, 97, .5), (844, 114, .5), (806, 114, .5)), .14, 1.5 * s), "steel", bevel=.05)
+        g.pin(X(803), Z(107), s, 1.54, .2, "worn")
+        g.pin(X(819), Z(119), s, 1.48, .17, "worn")
     mag = g.plate(L((832, 120), (881, 120), (879, 428, .08), (830, 428, .08)), 2.25)
     for s in (-1, 1):
-        for u in (846, 864):
-            g.cut(mag, g.plate(L((u - 2.5, 182, .1), (u + 2.5, 182, .1), (u + 2.5, 392, .1), (u - 2.5, 392, .1)), .16, 1.12 * s))
-    g.add(mag, "blued", "magazine", bevel=.12)
-    g.add(g.plate(L((827, 425, .1), (882, 425, .1), (882, 434, .1), (827, 434, .1)), 2.5), "blued", "magazine", bevel=.07)
+        for u in (845, 861):
+            g.cut(mag, g.plate(L((u - 2, 182, .08), (u + 2, 182, .08), (u + 2, 386, .08), (u - 2, 386, .08)), .16, 1.12 * s))
+    g.add(mag, "steel", "magazine", bevel=.12)
+    g.add(g.plate(L((827, 425, .1), (882, 425, .1), (882, 434, .1), (827, 434, .1)), 2.5), "steel", "magazine", bevel=.07)
     # Barrel nut, barrel, resting bar.
     nut = g.extrude([(1.72 * cos(radians(a)), BORE + 1.72 * sin(radians(a)), .2) for a in range(0, 360, 60)], X(958), X(997), "x")
     g.add(nut, "blued", bevel=.1)
@@ -95,8 +104,8 @@ def build(g):
     g.add(g.rod((X(1222), 0, 10.4), (X(1222), 0, 12), .17, 12, .11), "black", bevel=0)
     # Stock, unfolded: two struts and a curved butt plate.
     for s in (-1, 1):
-        g.add(g.plate(L((372, 118, .4), (376, 138, .4), (46, 194, .2), (42, 180, .2)), .5, 1.45 * s), "blued", bevel=.14, segments=3)
+        g.add(g.plate(L((372, 118, .4), (376, 138, .4), (46, 194, .2), (42, 180, .2)), .75, 1.35 * s), "steel", bevel=.25, segments=4)
     g.add(g.rod((X(48), -1.5, Z(187)), (X(48), 1.5, Z(187)), .55, 20), "blued", bevel=.08)
-    g.add(g.bar(L((16, 110), (26, 150, 2), (42, 190, 2.5), (41, 236, 3), (33, 284)), 3.9, .36), "blued", bevel=.12)
+    g.add(g.bar(L((16, 110), (26, 150, 2), (42, 190, 2.5), (41, 236, 3), (33, 284)), 3.9, .36), "steel", bevel=.12)
     for s in (-1, 1):
         g.add(g.bar(L((24, 128), (33, 152, 2), (48, 190, 2.5), (47, 230, 3), (41, 262)), .3, .5, 1.8 * s), "blued", bevel=.06)

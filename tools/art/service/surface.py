@@ -12,21 +12,24 @@ FINISH = {
     "satin": dict(base=(.42, .42, .43), rough=.36, metal=1, edge=(.72, .72, .73), wear=.35, bump="brush", depth=.03),
     "blued": dict(base=(.055, .058, .066), rough=.33, metal=1, edge=(.30, .30, .31), wear=.8, bump="fine", depth=.06),
     "black": dict(base=(.045, .045, .047), rough=.46, metal=.9, edge=(.24, .24, .25), wear=.8, bump="fine", depth=.12),
-    "alloy": dict(base=(.062, .064, .070), rough=.45, metal=.85, edge=(.32, .32, .33), wear=.7, bump="fine", depth=.14),
+    "alloy": dict(base=(.078, .083, .094), rough=.42, metal=.9, edge=(.46, .47, .49), wear=.95, bump="fine", depth=.14),
+    "steel": dict(base=(.060, .064, .072), rough=.40, metal=.95, edge=(.50, .51, .53), wear=1, bump="fine", depth=.12),
+    "gunmetal": dict(base=(.135, .140, .150), rough=.42, metal=.95, edge=(.5, .5, .52), wear=1, bump="fine", depth=.12),
     "worn": dict(base=(.22, .22, .23), rough=.34, metal=1, edge=(.5, .5, .5), wear=.5, bump="brush", depth=.04),
     "polymer": dict(base=(.017, .017, .018), rough=.58, metal=0, edge=(.055, .055, .057), wear=.6, bump="mould", depth=.16),
+    "composite": dict(base=(.025, .027, .029), rough=.68, metal=0, edge=(.09, .095, .10), wear=.7, bump="paint", depth=.3),
     "pebble": dict(base=(.013, .013, .014), rough=.62, metal=0, edge=(.05, .05, .05), wear=.5, bump="pebble", depth=.85),
     "rubber": dict(base=(.014, .014, .014), rough=.82, metal=0, edge=(.04, .04, .04), wear=.4, bump="mould", depth=.3),
-    "olive": dict(base=(.078, .100, .046), rough=.66, metal=0, edge=(.18, .20, .12), wear=.55, bump="paint", depth=.28),
-    "stipple": dict(base=(.070, .090, .042), rough=.72, metal=0, edge=(.16, .18, .11), wear=.5, bump="pebble", depth=.7),
-    "bakelite": dict(base=(.42, .115, .022), rough=.33, metal=0, edge=(.58, .24, .08), wear=.45, bump="swirl", depth=.05),
+    "olive": dict(base=(.080, .094, .061), rough=.70, metal=0, edge=(.20, .23, .15), wear=.55, bump="paint", depth=.28),
+    "stipple": dict(base=(.080, .094, .061), rough=.76, metal=0, edge=(.17, .19, .13), wear=.4, bump="pebble", depth=.4),
+    "bakelite": dict(base=(.31, .092, .028), rough=.38, metal=0, edge=(.58, .24, .08), wear=.45, bump="swirl", depth=.05),
     "umber": dict(base=(.050, .019, .010), rough=.40, metal=0, edge=(.16, .08, .045), wear=.5, bump="swirl", depth=.08),
-    "resin": dict(base=(.021, .015, .012), rough=.34, metal=0, edge=(.07, .045, .03), wear=.5, bump="swirl", depth=.06),
-    "walnut": dict(base=(.135, .052, .020), rough=.46, metal=0, edge=(.27, .14, .07), wear=.55, bump="wood", depth=.22),
+    "resin": dict(base=(.017, .018, .020), rough=.30, metal=0, edge=(.085, .088, .092), wear=.5, bump="swirl", depth=.06),
+    "walnut": dict(base=(.150, .056, .022), rough=.46, metal=0, edge=(.27, .14, .07), wear=.55, bump="wood", depth=.22),
     "birch": dict(base=(.30, .125, .040), rough=.42, metal=0, edge=(.44, .24, .11), wear=.5, bump="wood", depth=.22),
     "brass": dict(base=(.60, .38, .12), rough=.30, metal=1, edge=(.8, .6, .3), wear=.3, bump="brush", depth=.02),
     "white": dict(base=(.75, .75, .70), rough=.5, metal=0, edge=(.8, .8, .75), wear=0, bump=None, depth=0),
-    "glass": dict(base=(.010, .020, .034), rough=.06, metal=0, edge=(.02, .03, .05), wear=0, bump=None, depth=0),
+    "glass": dict(base=(.030, .085, .105), rough=.07, metal=.6, edge=(.02, .03, .05), wear=0, bump=None, depth=0),
     "void": dict(base=(.004, .004, .004), rough=.85, metal=0, edge=(.004, .004, .004), wear=0, bump=None, depth=0),
 }
 
@@ -112,9 +115,9 @@ def wear_graph(material, finish, edge_radius=.07):
     elif kind == "swirl":
         height = g.noise(place, 3.0, 3.0)
         base = g.blend(g.ramp(g.noise(stretch(.6, 1.6, .6), .9, 5.0, .65), .35, .7), base,
-                       (f["base"][0] * .52, f["base"][1] * .40, f["base"][2] * .35, 1))
+                       (f["base"][0] * .72, f["base"][1] * .62, f["base"][2] * .58, 1))
     elif kind == "pebble":
-        cell = g.node("TexVoronoi", feature='F1', inputs={"Vector": place, "Scale": 7.5, "Randomness": .9})
+        cell = g.node("TexVoronoi", feature='F1', inputs={"Vector": place, "Scale": 9.5, "Randomness": .9})
         height = g.ramp(cell.outputs["Distance"], .62, .12)
     elif kind == "wood":
         warp = g.noise(stretch(.10, 1, 1), .8, 3.0)
@@ -122,7 +125,7 @@ def wear_graph(material, finish, edge_radius=.07):
             "Vector": stretch(.05, .7, 1), "Scale": .3, "Distortion": g.math("MULTIPLY", warp, 16.0),
             "Detail": 3.0, "Detail Scale": 1.2}).outputs["Fac"]
         pore = g.noise(stretch(.22, 12, 12), 2.6, 3.0)
-        dark = g.math("MULTIPLY", g.ramp(pore, .55, .72), .55)
+        dark = g.math("MULTIPLY", g.ramp(pore, .54, .72), .5)
         base = g.blend(g.math("MULTIPLY", ring, .75), base, (f["base"][0] * .55, f["base"][1] * .48, f["base"][2] * .45, 1))
         base = g.blend(dark, base, (f["base"][0] * .28, f["base"][1] * .24, f["base"][2] * .25, 1))
         height = g.math("SUBTRACT", 1.0, g.ramp(pore, .52, .75))

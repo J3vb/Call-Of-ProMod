@@ -45,6 +45,18 @@ def rounded(points, step=.35):
     return out
 
 
+def curve(points, steps=6):
+    """A smooth line through the points, for magazines and stocks."""
+    out = []
+    for i in range(len(points) - 1):
+        a, b, c, d = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
+        for k in range(steps):
+            t = k / steps
+            out.append(tuple(.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - w) * t * t + (3 * q - p - 3 * r + w) * t ** 3)
+                             for p, q, r, w in zip(a, b, c, d)))
+    return out + [tuple(points[-1])]
+
+
 def ring(n, r, squash=1, turn=0):
     return [(r * cos(tau * (i + turn) / n), squash * r * sin(tau * (i + turn) / n)) for i in range(n)]
 
@@ -280,8 +292,30 @@ class Gun:
         obj.data = mesh
         bpy.data.meshes.remove(old)
 
+    def soften(self, obj, radius=.7, faces=5000, voxel=.16):
+        """Round every edge like a moulded stock. For shapes whose corners are too tight for a bevel.
+
+        Cut afterwards. add() brings the dense result back to about this many triangles.
+        """
+        mod = obj.modifiers.new("v", 'REMESH')
+        mod.mode = 'VOXEL'
+        mod.voxel_size = voxel
+        self._apply(obj)
+        mod = obj.modifiers.new("s", 'SMOOTH')
+        mod.factor = .5
+        mod.iterations = max(1, round(2 * (radius / voxel) ** 2))
+        self._apply(obj)
+        obj["faces"] = faces
+        return obj
+
     def add(self, obj, finish, bone="root", bevel=.05, segments=2, angle=28):
         """Round the edges and keep the part."""
+        if "faces" in obj:
+            mod = obj.modifiers.new("d", 'DECIMATE')
+            mod.ratio = min(1, obj["faces"] / sum(len(f.vertices) - 2 for f in obj.data.polygons))
+            self._apply(obj)
+            self.parts.append((obj, finish, bone))
+            return obj
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002)
