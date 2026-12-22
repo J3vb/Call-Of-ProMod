@@ -1,6 +1,14 @@
 #include "Movement/ClassicMovementComponent.h"
 
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "Match/SearchDestroyState.h"
+
+bool UClassicMovementComponent::IsHeldInPlace() const
+{
+	const auto* State = GetWorld() ? GetWorld()->GetGameState<ASearchDestroyGameState>() : nullptr;
+	return State && State->IsFrozen();
+}
 
 FVector UClassicMovementComponent::MoveFacing() const
 {
@@ -23,7 +31,7 @@ bool UClassicMovementComponent::IsSprinting() const
 		// Simulated proxies receive the resolved sprint state instead of input.
 		return WantsSprint();
 	}
-	return IsMovingOnGround() && Motion.CanSprint(Acceleration, MoveFacing(),
+	return IsMovingOnGround() && !IsHeldInPlace() && Motion.CanSprint(Acceleration, MoveFacing(),
 		WantsSprint(), IsCrouching(), IsProne());
 }
 
@@ -33,6 +41,7 @@ float UClassicMovementComponent::GetMaxSpeed() const
 	{
 		return Super::GetMaxSpeed();
 	}
+	if (IsHeldInPlace()) return 0.f;
 	if (MovementMode == MOVE_Falling)
 	{
 		return FMath::Max(0.f, Motion.AirSpeedCap);
@@ -61,7 +70,7 @@ void UClassicMovementComponent::CalcVelocity(float DeltaTime, float Friction, bo
 
 	// Use the same acceleration that CMC saves and replays, including partial stick input.
 	const float FullInput = GetMaxAcceleration();
-	const FVector Input = FullInput > UE_SMALL_NUMBER ? Acceleration / FullInput : FVector::ZeroVector;
+	const FVector Input = FullInput > UE_SMALL_NUMBER && !IsHeldInPlace() ? Acceleration / FullInput : FVector::ZeroVector;
 	Velocity = IsFalling() ? Motion.AirStep(Velocity, Input, DeltaTime)
 		: Motion.GroundStep(Velocity, Input, GetMaxSpeed(), DeltaTime);
 }
@@ -82,7 +91,7 @@ bool UClassicMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 	{
 		return Super::DoJump(bReplayingMoves, DeltaTime);
 	}
-	if (Motion.JumpSpeed <= 0.f || IsProne() || WantsProne() || WantsCrouch())
+	if (Motion.JumpSpeed <= 0.f || IsHeldInPlace() || IsProne() || WantsProne() || WantsCrouch())
 	{
 		return false;
 	}

@@ -45,7 +45,13 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	ProMod::FMatchSnapshot Snapshot() const;
 	static constexpr double IntermissionSeconds = 5.;
+	bool HasTeams() const { return Mode == EFieldMode::SearchDestroy || Mode == EFieldMode::TeamDeathmatch; }
 	bool IsBetweenRounds() const;
+	// Nobody moves or shoots before a competitive round goes live.
+	bool IsFrozen() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Strategy; }
+	int32 TimeoutSeconds() const;
+	// Whole seconds until the scheduled start or next match, or INDEX_NONE without a schedule.
+	int32 SecondsToStart() const;
 	bool IsCaseViewActive() const { return bCaseView; }
 	bool CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const;
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
@@ -61,6 +67,12 @@ public:
 	UPROPERTY(Replicated) TArray<int32> FinalDeaths;
 	UPROPERTY(Replicated) TArray<int32> FinalScores;
 	UPROPERTY(Replicated) TArray<int32> FinalAssists;
+	UPROPERTY(Replicated) double StartsAt = 0.;
+	// A competitive match waits for every player to ready up.
+	UPROPERTY(Replicated) bool bPaused = false;
+	UPROPERTY(Replicated) double TimeoutEnds = 0.;
+	UPROPERTY(Replicated) uint8 TimeoutTeam = 0; // The caller of the current or next timeout, 1 Blue or 2 Orange.
+	UPROPERTY(Replicated) uint8 Timeouts = 0; // Teams with a timeout left in this half, one bit each.
 	UPROPERTY(Replicated) bool bDropped = false;
 	UPROPERTY(Replicated) FVector CaseLocation = FVector::ZeroVector;
 
@@ -110,13 +122,23 @@ public:
 	bool CanSelectClass(uint8 Id) const;
 	UFUNCTION(Server, Reliable) void RequestClass(uint8 Id);
 	UFUNCTION(Server, Reliable) void RequestLoadout(uint8 Weapon, uint8 Outfit);
+	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
+	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
+	UFUNCTION(Server, Reliable) void RequestTimeout();
 
+	// Set in team modes until the first seat. Slot stays zero during that time.
+	UPROPERTY(Replicated) bool bPickTeam = false;
+	// The team without a free seat for the latest request, or zero.
+	UPROPERTY(Replicated) uint8 RefusedTeam = 0;
 	UPROPERTY(Replicated) uint8 SelectedClass = 255;
 	UPROPERTY(Replicated) bool bReadyForSpawn = false;
+	UPROPERTY(Replicated) bool bReadyUp = false; // Meaningful during a pause only.
 	UPROPERTY(Replicated) bool bClassRejected = false;
 	uint8 NextWeapon = 0;
 	uint8 NextOutfit = 0;
 	double LoadoutDeadline = 0.;
+	double NextTeamChange = 0.;
+	uint8 LifeClass = 255; // The class of the current pawn. SelectedClass can already name the next one.
 
 	UPROPERTY(Replicated) uint32 Slot = 0;
 	UPROPERTY(Replicated) int32 Kills = 0;
