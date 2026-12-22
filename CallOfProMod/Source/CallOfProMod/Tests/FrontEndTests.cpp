@@ -421,7 +421,24 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 				(Delta * Radar->Span).GetSafeNormal().Equals(ProMod::FFieldRadar::Heading(Yaw), 1.e-5));
 		}
 	}
+	// North is the top of the plate, which is +Y in Unreal. East is -X.
+	for (const TPair<double, double>& Case : { TPair<double, double>(90., 0.), TPair<double, double>(180., 90.),
+		TPair<double, double>(-90., 180.), TPair<double, double>(0., -90.) })
+	{
+		TestTrue(TEXT("Compass bearing"),
+			FMath::IsNearlyZero(FRotator::NormalizeAxis(ProMod::FFieldRadar::Bearing(Case.Key) - Case.Value), 1.e-4));
+	}
 	const auto* Streets = ProMod::RadarFor(1);
+	{
+		const FVector Viewer(500, 300, 100);
+		const ProMod::FRadarWindow Window(*Streets, Viewer, FVector2D(196, 176), 1.5);
+		TestTrue(TEXT("The player stands in the middle"), Window.At(Viewer).Equals(FVector2D(147, 132), 1.e-6));
+		TestTrue(TEXT("The window is full inside the map"), Window.Visible().GetSize().Equals(FVector2D(294, 264), 1.e-6));
+		TestTrue(TEXT("A far site waits at the edge"), !Window.Contains(Window.At(FVector(-9000, 300, 0))) &&
+			Window.Contains(Window.Clamp(Window.At(FVector(-9000, 300, 0)), 7.), 6.9));
+		TestFalse(TEXT("Nothing is drawn far outside the map"),
+			bool(ProMod::FRadarWindow(*Streets, FVector(90000, 0, 0), FVector2D(196, 176), 1.).Visible().bIsValid));
+	}
 	TestTrue(TEXT("Southwest start is left and below wreck"),
 		Streets->UV({3980,-2240,105}).X < .2 && Streets->UV({3980,-2240,105}).Y > .7);
 	TestTrue(TEXT("North site lies above street and altitude does not shift the marker"),

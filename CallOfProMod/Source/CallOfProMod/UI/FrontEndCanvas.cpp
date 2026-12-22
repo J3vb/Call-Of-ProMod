@@ -194,15 +194,62 @@ struct FHudPainter
 		Canvas.DrawItem(Gradient);
 	}
 
-	void Label(float X, float Y, float MaxWidth, float Height, unsigned Color, std::string_view Text,
+	// Darkens one corner of the screen. Negative radii point left and up.
+	void Shade(float X, float Y, float RadiusX, float RadiusY, unsigned Color) const
+	{
+		constexpr int32 Steps = 16;
+		const FLinearColor Solid = HudTint(Color);
+		const auto Tint = [&](float Weight) { return FLinearColor(Solid.R, Solid.G, Solid.B, Solid.A * Weight); };
+		// Two rings approximate a soft falloff. A single one leaves a visible cone.
+		const float Reach[] = { 0.f, .5f, 1.f }, Weights[] = { 1.f, .38f, 0.f };
+		const auto Point = [&](int32 I, int32 Ring)
+		{
+			const float Angle = I * (.5f * UE_PI / Steps);
+			return FVector2D(X + RadiusX * Reach[Ring] * FMath::Cos(Angle), Y + RadiusY * Reach[Ring] * FMath::Sin(Angle));
+		};
+		FCanvasUVTri Tri{};
+		FCanvasTriangleItem Corner(Tri, GWhiteTexture);
+		Corner.TriangleList.Reset(3 * Steps);
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			for (int32 Ring = 1; Ring < UE_ARRAY_COUNT(Reach); ++Ring)
+			{
+				Tri.V0_Pos = Point(I, Ring); Tri.V1_Pos = Point(I + 1, Ring); Tri.V2_Pos = Point(I, Ring - 1);
+				Tri.V0_Color = Tri.V1_Color = Tint(Weights[Ring]);
+				Tri.V2_Color = Tint(Weights[Ring - 1]);
+				Corner.TriangleList.Add(Tri);
+				if (Ring == 1) continue;
+				Tri.V0_Pos = Point(I + 1, Ring - 1);
+				Tri.V0_Color = Tint(Weights[Ring - 1]);
+				Corner.TriangleList.Add(Tri);
+			}
+		}
+		Corner.BlendMode = SE_BLEND_Translucent;
+		Canvas.DrawItem(Corner);
+	}
+
+	float Label(float X, float Y, float MaxWidth, float Height, unsigned Color, std::string_view Text,
 		bool bCenter = false, bool bBold = false, float Tracking = 0.f) const
 	{
-		if (Text.empty()) return;
+		return Write(X, Y, MaxWidth, Height, Color, Text, bCenter ? .5f : 0.f, bBold, Tracking);
+	}
+
+	float LabelRight(float X, float Y, float MaxWidth, float Height, unsigned Color, std::string_view Text) const
+	{
+		return Write(X, Y, MaxWidth, Height, Color, Text, 1.f, true, 0.f);
+	}
+
+private:
+	// Pivot is the share of the text to the left of X. Returns the drawn width.
+	float Write(float X, float Y, float MaxWidth, float Height, unsigned Color, std::string_view Text,
+		float Pivot, bool bBold, float Tracking) const
+	{
+		if (Text.empty()) return 0.f;
 		const FUTF8ToTCHAR Value(Text.data(), int32(Text.size()));
 		const float Dpi = Canvas.GetDPIScale();
 		// UE 5.9 Canvas requires a UFont even when a Slate typeface is specified.
 		const UFont* Face = UEngine::GetLargeFont();
-		if (!Face) return;
+		if (!Face) return 0.f;
 		const FSlateFontInfo Font(Face, FMath::Max(1.f, FMath::RoundToFloat(Height * 0.66f / Dpi)),
 			bBold ? TEXT("Bold") : TEXT("Medium"));
 		FDisplayText Item(FVector2D::ZeroVector, FStringView(Value.Get(), Value.Length()), Font, HudTint(Color));
@@ -211,31 +258,41 @@ struct FHudPainter
 		const float Fit = FMath::Min(1.f, MaxWidth / FMath::Max(1.f, Width));
 		Item.HorizSpacingAdjust = Tracking;
 		Item.Scale = FVector2D(Fit, Fit);
-		Item.Position = FVector2D(FMath::RoundToFloat(X - (bCenter ? Width * Fit * 0.5f : 0.f)),
+		Item.Position = FVector2D(FMath::RoundToFloat(X - Width * Fit * Pivot),
 			FMath::RoundToFloat(Y - float(Extent.Y) * Fit * 0.5f)) / Dpi;
 		Canvas.DrawItem(Item);
+		return Width * Fit;
 	}
 };
 
 void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D& Plate,
-	const APlayerController& PC, const APawn& Body, const ASearchDestroyGameState* Match,
-	float Scale, float MatchScale)
+	const APlayerController& PC, const APawn& Body, const ASearchDestroyGameState* Match, float Scale)
 {
-	const float Aspect = Projection.Span.X / Projection.Span.Y;
-	const float Width = FMath::Min(258.f, 158.f * Aspect) * Scale;
-	const float Height = Width / Aspect;
-	const float X = 18.f * Scale;
-	const float Y = Match && X + Width + 12.f*Scale > .5f*P.Canvas.ClipX - 330.f*MatchScale
-		? 94.f*MatchScale : 16.f*Scale;
-	const auto Position = [&](const FVector& World)
+	constexpr float Left = 24, Top = 42, Width = 196, Height = 176;
+	const FVector2D Corner(Left * Scale, Top * Scale);
+	const ProMod::THudInk<FHudPainter> Ink{P, Scale};
+	P.Shade(0, 0, 420*Scale, 330*Scale, C::Shade);
+	const ProMod::FRadarWindow Window(Projection, Body.GetActorLocation(), FVector2D(Width, Height), Scale);
+	if (const FBox2D Part = Window.Visible(); Part.bIsValid)
 	{
-		const FVector2D UV = Projection.UV(World);
-		return FVector2D(X + Width*FMath::Clamp(UV.X, 0., 1.), Y + Height*FMath::Clamp(UV.Y, 0., 1.));
-	};
-	P.Rect(X-2*Scale, Y-2*Scale, Width+4*Scale, Height+4*Scale, 0xC2060D13);
-	P.Hud.DrawTexture(&Plate, X, Y, Width, Height, 0, 0, 1, 1, FLinearColor(1,1,1,.92f));
-	P.Rect(X, Y, Width, Scale, 0x8097B2B6);
-	P.Label(X+Width/2, Y+5*Scale, 18*Scale, 10*Scale, 0xD4E1E0, "N", true, true);
+		const FVector2D UV = (Part.Min - Window.Origin) / Window.Plate, Span = Part.GetSize() / Window.Plate;
+		P.Hud.DrawTexture(&Plate, Corner.X + Part.Min.X, Corner.Y + Part.Min.Y, Part.GetSize().X, Part.GetSize().Y,
+			UV.X, UV.Y, Span.X, Span.Y, FLinearColor(1, 1, 1, .92f));
+	}
+
+	// The compass slides under a fixed mark. The view covers 140 degrees.
+	const double Yaw = PC.PlayerCameraManager ? PC.PlayerCameraManager->GetCameraRotation().Yaw : PC.GetControlRotation().Yaw;
+	const float Mid = Left + Width/2;
+	Ink.Box(Left, 38, Width, 1.5f, 0xC0F6F5EE);
+	const char* Points[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+	for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
+	{
+		const float Offset = float(FRotator::NormalizeAxis(I*45. - ProMod::FFieldRadar::Bearing(Yaw))) * 1.4f;
+		if (FMath::Abs(Offset) > Width/2 - 8) continue;
+		Ink.Center(Mid + Offset, 22, 30, 15, C::Ink, Points[I]);
+		Ink.Box(Mid + Offset - .75f, 34, 1.5f, 4, 0xC0F6F5EE);
+	}
+	Ink.Box(Mid - 1, 32, 2, 12, C::Signal);
 
 	FCanvasTriangleItem Icons(FCanvasUVTri{}, GWhiteTexture);
 	Icons.TriangleList.Reset(160);
@@ -268,7 +325,8 @@ void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D
 			{
 				if (View.Phase == ProMod::EMatchPhase::Planted &&
 					View.ActiveSite != (I ? ProMod::ESite::B : ProMod::ESite::A)) continue;
-				const FVector2D Site = Position(I ? Match->SiteB : Match->SiteA);
+				// A site beyond the window waits at its edge.
+				const FVector2D Site = Corner + Window.Clamp(Window.At(I ? Match->SiteB : Match->SiteA), 7.*Scale);
 				P.Rect(Site.X-7*Scale, Site.Y-7*Scale, 14*Scale, 14*Scale, 0xF5FFD077);
 				P.Label(Site.X, Site.Y, 12*Scale, 14*Scale, 0x121A20, I ? "B" : "A", true, true);
 			}
@@ -282,20 +340,24 @@ void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D
 					!View.Players[Ally->Slot-1].bAlive || Local->IsBlue() != Ally->IsBlue()) continue;
 				const auto* Pawn = Ally->GetPawn();
 				if (!IsValid(Pawn) || Pawn->IsHidden()) continue;
-				const FVector2D At = Position(Pawn->GetActorLocation());
-				Dot(At, 3.5f, 0x081C21);
-				Dot(At, 2.4f, 0x62F4D9);
+				const FVector2D At = Window.At(Pawn->GetActorLocation());
+				if (!Window.Contains(At, 5.*Scale)) continue;
+				Dot(Corner + At, 5.2f, 0x071014);
+				Dot(Corner + At, 3.8f, Local->IsBlue() ? C::Blue : C::Orange);
 			}
 		}
 	}
-	const FVector2D Here = Position(Body.GetActorLocation());
-	const FVector2D Forward = Projection.Heading(PC.PlayerCameraManager ?
-		PC.PlayerCameraManager->GetCameraRotation().Yaw : PC.GetControlRotation().Yaw) * Scale;
+	const FVector2D Here = Corner + Window.Size * .5;
+	const FVector2D Forward = ProMod::FFieldRadar::Heading(Yaw) * Scale;
 	const FVector2D Side(-Forward.Y, Forward.X);
-	Triangle(Here+Forward*16, Here+Forward*2+Side*7, Here+Forward*2-Side*7, 0x09161B);
-	Triangle(Here+Forward*13.8, Here+Forward*3+Side*5, Here+Forward*3-Side*5, 0xFFD05E);
-	Dot(Here, 5.2f, 0x09161B);
-	Dot(Here, 3.6f, 0xFFFFFF);
+	const auto Arrow = [&](double Grow, uint32 Tint)
+	{
+		const FVector2D Tip = Here + Forward*(8+Grow*1.8), Notch = Here - Forward*(3+Grow*.6);
+		for (const double Sign : {-1., 1.})
+			Triangle(Tip, Notch, Here - Forward*(6+Grow) + Side*Sign*(5.5+Grow*1.1), Tint);
+	};
+	Arrow(1.8, 0x071014);
+	Arrow(0., C::Signal);
 	Icons.BlendMode = SE_BLEND_Translucent;
 	P.Canvas.DrawItem(Icons);
 }
@@ -576,7 +638,7 @@ void AProModHUD::DrawHUD()
 				if (const auto* Radar = ProMod::RadarFor(CurrentLevel); Radar && RadarPlate && Radius <= 0 &&
 					!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
 				{
-					DrawRadar(P, *Radar, *RadarPlate, *PC, *Body, Match, S, S*Controls.Scale());
+					DrawRadar(P, *Radar, *RadarPlate, *PC, *Body, Match, S*Controls.Scale());
 				}
 				P.Injury(*Health, PC->GetControlRotation().Yaw, S);
 				if (Grenades)
@@ -587,22 +649,6 @@ void AProModHUD::DrawHUD()
 			}
 			if (!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
 			{
-				if (bActive && Grenades)
-				{
-					const auto& Keys = Preferences.Desktop;
-					const float Scale = Match ? S*Controls.Scale() : S;
-					const float Y = H - (Match ? 124.f : 110.f)*Scale;
-					const float Right = W - (Match ? 22.f : 28.f)*Scale;
-					const auto Slot = [&](float Left, FKey Key, const TCHAR* Name, int32 Count)
-					{
-						const FString Button = Keys.KeyLabel(Keys.KeyForAction(Key));
-						const FString Label = FString::Printf(TEXT("%s   %s   %d"), *Button, Name, Count);
-						P.Rect(Left,Y-13*Scale,106*Scale,26*Scale,0xDE101920);
-						P.Label(Left+53*Scale,Y,98*Scale,14*Scale,Count ? C::Ink : C::Muted,TCHAR_TO_UTF8(*Label),true,true);
-					};
-					Slot(Right-216*Scale,EKeys::Four,TEXT("FRAG"),Grenades->GetFragCount());
-					Slot(Right-106*Scale,EKeys::Five,Grenades->CarriesSmoke() ? TEXT("SMOKE") : TEXT("FLASH"),Grenades->GetFlashCount());
-				}
 				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())
 				{
 					float Alpha = 0.f;
@@ -612,8 +658,8 @@ void AProModHUD::DrawHUD()
 					{
 						const std::string Label = "+" + std::to_string(Value);
 						const float Y = H*.5f - (73.f-Alpha*15.f)*S;
-						P.Label(W*.5f+S,Y+2*S,148*S,32*S,(Opacity<<24)|0x231A09,Label,true,true);
-						P.Label(W*.5f,Y,148*S,32*S,(Opacity<<24)|0xFFDB6B,Label,true,true);
+						P.Label(W*.5f+S,Y+2*S,148*S,32*S,(Opacity<<24)|0x05080A,Label,true,true);
+						P.Label(W*.5f,Y,148*S,32*S,(Opacity<<24)|C::Signal,Label,true,true);
 					}
 				}
 			}
@@ -627,33 +673,29 @@ void AProModHUD::DrawHUD()
 		}
 		if (bMatch || IsBoardVisible())
 		{
-			const auto& Keys = Preferences.Desktop;
-			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible(),
-				bGamepad ? "VIEW" : TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(17))),
-				bGamepad ? "MENU" : TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.Key(18))));
+			ProMod::RenderHud(P, W, H, Model, Controls, IsBoardVisible());
 		}
 		if (IsBoardVisible()) return;
 		if (Match && !ProMod::RenderFieldMatch(P, *PC, *Match, Model, Preferences.Desktop, bGamepad, S*Controls.Scale(), W, H)) return;
-		if (!Match && Range && FieldTuning::IsWeapon(Range->GetEquippedIndex()))
+		const APawn* Shooter = !Match && Range ? PC->GetPawn() : nullptr;
+		if (Shooter)
 		{
+			const bool bArmed = FieldTuning::IsWeapon(Range->GetEquippedIndex());
 			const auto& Action = Range->GetCombat();
-			const float L = Layout.W - 230, Y = Layout.H - 89;
 			const unsigned Accent = Preferences.HighlightColor();
-			P.Rect(L*S,Y*S,202*S,62*S,0xCE121C23);
-			P.Rect(L*S,Y*S,3*S,62*S,Accent);
-			Text(L+15,Y+18,100,16,Accent,FieldTuning::Label(Range->GetEquippedIndex()),true,1.3f);
-			const FString Count = FString::Printf(TEXT("%02d"),Action.Ammo);
-			const FString Spare = FString::Printf(TEXT("/ %d"),Action.Reserve);
-			Text(L+116,Y+19,40,26,C::Ink,TCHAR_TO_UTF8(*Count),true);
-			Text(L+154,Y+20,44,15,C::Muted,TCHAR_TO_UTF8(*Spare));
-			const FString Hits = Action.Ammo == 0 && Action.Reserve ?
-				Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(12)) + TEXT("  RELOAD") :
-				FString::Printf(TEXT("%d HIT%s"), Action.HitCount, Action.HitCount == 1 ? TEXT("") : TEXT("S"));
-			Text(L+15,Y+44,100,14,C::Ink,Range->IsHeritage() ? "HERITAGE" : "MODERN",true,1);
-			Text(L+116,Y+44,82,14,C::Ink,Action.Reload>0 ? (Action.bCycling ? "CYCLING" : "RELOADING") :
-				(Action.Ammo == 0 && !Action.Reserve ? "EMPTY" : TCHAR_TO_UTF8(*Hits)));
-			if (Action.Reload > 0) P.Rect(L*S,(Y+60)*S,202*S*Action.Reload,2*S,Accent);
-			if (Action.HitFeedback > 0)
+			ProMod::FHudGear Gear;
+			if (bArmed) Gear.Weapon = FieldTuning::Label(Range->GetEquippedIndex());
+			Gear.Ammo = Action.Ammo;
+			Gear.Capacity = FieldTuning::Spec(Range->GetEquippedIndex()).Capacity;
+			Gear.Reserve = Action.Reserve;
+			Gear.bWarning = Action.Ammo == 0 && Action.Reload <= 0;
+			const FString Note = Action.Reload > 0 ? FString(Action.bCycling ? TEXT("CYCLING") : TEXT("RELOADING")) :
+				Action.Ammo ? FString::Printf(TEXT("%d HIT%s"), Action.HitCount, Action.HitCount == 1 ? TEXT("") : TEXT("S")) :
+				Action.Reserve ? Preferences.Desktop.KeyLabel(Preferences.Desktop.Key(12)) + TEXT("   RELOAD") : FString(TEXT("EMPTY"));
+			Gear.Note = TCHAR_TO_UTF8(*Note);
+			ProMod::AddGrenades(Gear, Shooter->FindComponentByClass<UFieldGrenadeComponent>(), Preferences.Desktop);
+			ProMod::RenderGear(P, W, H, S*Controls.Scale(), Gear);
+			if (bArmed && Action.HitFeedback > 0)
 			{
 				for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
 				{
@@ -724,6 +766,11 @@ void AProModHUD::DrawHUD()
 	const bool bHost = bSearch && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode;
 	const int32 Preview = bSearch ? ProMod::MatchDestinations[Selection == BackItem() ? 0 : Selection].Level :
 		Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
+	if (Page == EFrontPage::Classes)
+	{
+		DrawClasses();
+		return;
+	}
 	if (bLevels)
 	{
 		// The Training capture includes an ammo display below the usable area.
@@ -736,7 +783,7 @@ void AProModHUD::DrawHUD()
 	{
 		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 	}
-	if (Page == EFrontPage::Loadout || Page == EFrontPage::Classes)
+	if (Page == EFrontPage::Loadout)
 	{
 		DrawLoadouts();
 		return;
@@ -1189,7 +1236,6 @@ void AProModHUD::DrawLoadouts()
 	FHudPainter P{*this, *Canvas};
 	const L Layout(Canvas->ClipX, Canvas->ClipY);
 	const float S = Layout.Scale;
-	const bool bClasses = Page == EFrontPage::Classes;
 	const auto& Slots = Preferences.Loadouts;
 	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
 	{
@@ -1201,7 +1247,6 @@ void AProModHUD::DrawLoadouts()
 		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
 			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
 	};
-	const TCHAR* Classes[] = { TEXT("ASSAULT"), TEXT("SPEC OPS"), TEXT("DEMOLITIONS"), TEXT("SNIPER") };
 	const auto WeaponName = [](int32 Id) -> FString
 	{
 		return Id == FieldWeapon::AlderScoped ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
@@ -1217,18 +1262,13 @@ void AProModHUD::DrawLoadouts()
 	Box(82, 54, 1114, 612, 0xEA0C141C);
 	Box(82, 54, 1114, 2, C::Line);
 	Box(82, 54, 90, 3, C::Accent);
-	Text(106, 94, 530, 34, C::Ink, bClasses ? TEXT("CHOOSE CLASS") : TEXT("LOADOUTS"), true, 1.8f);
-	Text(1040, 94, 258, 16, C::Accent, bClasses ? TEXT("PROMOD   /   CLASS KITS") :
-		TEXT("STANDARD   /   LOCAL PROFILE"), true, 1.4f, true);
+	Text(106, 94, 530, 34, C::Ink, TEXT("LOADOUTS"), true, 1.8f);
+	Text(1040, 94, 258, 16, C::Accent, TEXT("STANDARD   /   LOCAL PROFILE"), true, 1.4f, true);
 	Box(106, 121, 1066, 1, C::Line);
-	Text(106, 144, 280, 15, C::Muted, bClasses ? TEXT("CLASS") : TEXT("SAVED PRESETS"), true, 1.5f);
-	Text(632, 144, 530, 15, C::Muted, bClasses ? TEXT("SERVER EQUIPMENT") :
-		FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
+	Text(106, 144, 280, 15, C::Muted, TEXT("SAVED PRESETS"), true, 1.5f);
+	Text(632, 144, 530, 15, C::Muted, FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
 
-	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : FMath::Max(0, ClassMenu.Confirmed)) : Slots.Active;
-	using ProMod::FClassMenu;
-	const int32 Weapon = bClasses ? FClassMenu::Weapon(Slots.Arms, Selection == FClassMenu::Sidearm ? Selection : Preview) :
-		GetActiveLoadout().Weapon;
+	const int32 Weapon = GetActiveLoadout().Weapon;
 	Box(632, 164, 540, 212, 0xF113212B);
 	for (int I = 1; I < 18; ++I) Box(632 + I*30, 164, 1, 212, 0x11497489);
 	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
@@ -1237,17 +1277,11 @@ void AProModHUD::DrawLoadouts()
 		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, FieldTuning::Weapon(Weapon).StandIn);
 		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
 		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), UTF8_TO_TCHAR(FieldTuning::Weapon(Weapon).Type),
-			FieldTuning::Spec(Weapon, bClasses).Capacity), true, 1, true);
-	}
-	if (bClasses)
-	{
-		Text(650, 408, 500, 26, C::Ink, Classes[Preview], true, 1.6f);
-		Text(650, 440, 500, 19, C::Muted, ClassMenu.bTeam ? TEXT("Class limits apply per team.") :
-			TEXT("No shared class limit in this match."), false);
+			FieldTuning::Spec(Weapon).Capacity), true, 1, true);
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
-		const auto R = L::Row(bClasses, I);
+		const auto R = L::Row(false, I);
 		const float X = R.Min.X, Y = R.GetCenter().Y;
 		const bool bFocus = Selection == I;
 		const unsigned Tint = bFocus ? C::Accent : C::Ink;
@@ -1260,44 +1294,6 @@ void AProModHUD::DrawLoadouts()
 		if (I == BackItem())
 		{
 			Text(X + 17, Y, 148, 18, Tint, TEXT("<   BACK"));
-		}
-		else if (bClasses && I == FClassMenu::Sidearm)
-		{
-			Text(X + 18, Y, 208, 18, Tint, TEXT("SIDEARM"));
-			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, WeaponName(FClassMenu::Weapon(Slots.Arms, I)), true, .7f, true);
-			if (FClassMenu::Choices(I).Num() > 1)
-			{
-				Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
-				Text(X + L::NextX, Y, 20, 19, Tint, TEXT(">"), true, .7f, true);
-			}
-		}
-		else if (bClasses && I == FClassMenu::Special)
-		{
-			Text(X + 18, Y, 208, 18, Tint, TEXT("SPECIAL GRENADE"));
-			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Slots.bSmoke ? TEXT("SMOKE") : TEXT("FLASH"), true, .7f, true);
-			Text(X + L::NextX, Y, 20, 19, Tint, TEXT(">"), true, .7f, true);
-			Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
-		}
-		else if (bClasses)
-		{
-			const bool bReady = ClassMenu.CanRequest(I);
-			const int32 Limit = ClassMenu.Limits[I];
-			const FString LimitText = ClassMenu.bTeam && Limit > 0 ?
-				FString::Printf(TEXT("%d / %d"), ClassMenu.Taken[I], Limit) : TEXT("OPEN");
-			const TCHAR* Status = I == PendingClass ? TEXT("PENDING") : I == ClassMenu.Confirmed ? TEXT("SELECTED") :
-				bReady ? TEXT("AVAILABLE") :
-				ClassMenu.bTeam && Limit > 0 && ClassMenu.Taken[I] >= Limit ? TEXT("FULL") : TEXT("UNAVAILABLE");
-			Text(X + 20, Y - 12, 267, 23, bReady ? Tint : C::Muted, Classes[I], true, 1.3f);
-			const FString Name = WeaponName(FClassMenu::Weapon(Slots.Arms, I));
-			if (FClassMenu::Choices(I).Num() > 1)
-			{
-				Text(X + L::ClassPreviousX, Y + 16, 20, 16, Tint, TEXT("<"), true, .6f, true);
-				Text(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 16, 140, 16, C::Muted, Name, true, .6f, true);
-				Text(X + L::ClassNextX, Y + 16, 20, 16, Tint, TEXT(">"), true, .6f, true);
-			}
-			else Text(X + 20, Y + 16, 265, 16, C::Muted, Name);
-			Text(X + 381, Y - 12, 162, 16, bReady ? C::Blue : C::Muted, Status, true, 1, true);
-			if (ClassMenu.bTeam) Text(X + 381, Y + 16, 156, 16, C::Muted, LimitText, true, .6f, true);
 		}
 		else if (I < L::Name)
 		{
@@ -1327,25 +1323,137 @@ void AProModHUD::DrawLoadouts()
 
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
 	FString Status;
-	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
-		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Another class or weapon applies from your next spawn.");
-	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
+	if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
 	else Status = bEnteredPlay ? TEXT("Saved for next spawn. Crash solo and team modes set uniforms.") :
 		TEXT("Preset applies at spawn. Crash solo and team modes set uniforms.");
 	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
 	Box(106, 619, 1066, 1, C::Line);
-	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select") : TEXT("ARROWS   Navigate       ENTER   Select");
-	if (bClasses) Help = BackItem() == INDEX_NONE ?
-		(bGamepad ? TEXT("D-PAD   Navigate       LEFT / RIGHT   Weapon       A   Select") :
-			TEXT("ARROWS   Navigate       LEFT / RIGHT   Weapon       ENTER   Select")) :
-		(bGamepad ? TEXT("D-PAD   Navigate       LEFT / RIGHT   Weapon       A   Select       B   Back") :
-			TEXT("ARROWS   Navigate       LEFT / RIGHT   Weapon       ENTER   Select       BACKSPACE   Back"));
-	else if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
-		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
-	else if (!bClasses) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
+	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
 		TEXT("ARROWS   Navigate       ENTER   Select       RIGHT   Edit preset       BACKSPACE   Back");
+	if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
+		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
 	Text(106, 641, 950, 16, C::Muted, Help);
+}
+
+void AProModHUD::DrawClasses()
+{
+	using L = ProMod::FLoadoutLayout;
+	using ProMod::FClassMenu;
+	FHudPainter P{*this, *Canvas};
+	const L Layout(Canvas->ClipX, Canvas->ClipY);
+	const float S = Layout.Scale;
+	const ProMod::THudInk<FHudPainter> Ink{P, S};
+	const float DX = Layout.Origin.X, DY = Layout.Origin.Y;
+	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value)
+	{
+		return Ink.Left(X + DX, Y + DY, W, Size, Color, TCHAR_TO_UTF8(*Value));
+	};
+	const auto Middle = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value)
+	{
+		Ink.Center(X + DX, Y + DY, W, Size, Color, TCHAR_TO_UTF8(*Value));
+	};
+	const TCHAR* Classes[] = { TEXT("Assault"), TEXT("Spec Ops"), TEXT("Demolitions"), TEXT("Sniper") };
+	const auto& Arms = Preferences.Loadouts.Arms;
+
+	// The world stays visible behind the page, as in play.
+	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0xDE070B0E);
+	Text(80, 82, 400, 32, C::Ink, TEXT("CHOOSE CLASS"));
+	FString Side = ClassMenu.bTeam ? TEXT("Limits count per team") : TEXT("Every class is open to everybody");
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	if (Match && Local && Local->Slot && Match->HasTeams())
+	{
+		const auto View = Match->Snapshot();
+		Side = Local->IsBlue() ? TEXT("Blue team") : TEXT("Orange team");
+		if (Match->Mode == EFieldMode::SearchDestroy && View.Round)
+		{
+			const bool bAttacking = Local->IsBlue() == (View.Attackers == ProMod::ETeam::Blue);
+			Side += FString::Printf(TEXT(", %s, round %d"), bAttacking ? TEXT("attacking") : TEXT("defending"), int32(View.Round));
+		}
+	}
+	Text(80, 117, 460, 19, C::Muted, Side);
+
+	for (int32 I = 0; I < FClassMenu::Count; ++I)
+	{
+		const auto R = L::Row(true, I);
+		const float X = R.Min.X, Y = R.Min.Y;
+		const bool bFocus = Selection == I;
+		const bool bReady = ClassMenu.CanRequest(I) || I == ClassMenu.Confirmed;
+		const unsigned Tint = bReady ? C::Ink : 0x9AA3A8;
+		const int32 Limit = ClassMenu.bTeam ? ClassMenu.Limits[I] : 0;
+		const int32 Taken = ClassMenu.Taken[I];
+		FString Status = I == PendingClass ? TEXT("Waiting for the server") : I == ClassMenu.Confirmed ? TEXT("Your class") :
+			!bReady ? TEXT("Not available") : !Limit ? TEXT("Open") : Taken ? FString::Printf(TEXT("%d of %d taken"), Taken, Limit) :
+			FString(TEXT("Free"));
+		if (Limit && Taken >= Limit && I != ClassMenu.Confirmed && I != PendingClass)
+		{
+			Status = ClassMenu.Holders[I].IsEmpty() ? FString(TEXT("Full")) : TEXT("Full: ") + ClassMenu.Holders[I];
+		}
+		Text(X, Y + 39, 46, bFocus ? 54.f : 40.f, bFocus ? C::Signal : Tint, FString::FromInt(I + 1));
+		Text(X + 56, Y + 28, 196, bFocus ? 36.f : 31.f, Tint, Classes[I]);
+		Text(X + 56, Y + 60, 196, 17, bReady ? C::Muted : Tint, Status);
+		const bool bChoice = FClassMenu::Choices(I).Num() > 1;
+		if (bChoice)
+		{
+			Middle(X + L::ClassPreviousX, Y + 41, 20, 22, bFocus ? C::Signal : C::Muted, TEXT("<"));
+			Middle(X + L::ClassNextX, Y + 41, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
+		}
+		Middle(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 41, 140, 19, bReady ? C::Ink : Tint,
+			UTF8_TO_TCHAR(FieldTuning::Label(FClassMenu::Weapon(Arms, I))));
+		if (bFocus) P.Rect((X + DX)*S, (R.Max.Y - 2 + DY)*S, R.GetSize().X*S, 2*S, C::Signal);
+	}
+
+	const int32 Preview = Selection < FClassMenu::Count ? Selection : FMath::Max(0, ClassMenu.Confirmed);
+	const int32 Weapon = FClassMenu::Weapon(Arms, Preview);
+	if (FieldTuning::IsWeapon(Weapon))
+	{
+		const auto& Row = FieldTuning::Weapon(Weapon);
+		ProMod::DrawLoadoutWeapon(P, (620 + DX)*S, (190 + DY)*S, 1.38f*S, Row.StandIn);
+		Text(620, 428, 560, 44, C::Ink, UTF8_TO_TCHAR(Row.Label));
+		Text(620, 466, 560, 20, C::Muted, FString::Printf(TEXT("%d rounds, %d spare"),
+			FieldTuning::Spec(Weapon, true).Capacity, FieldTuning::Reserve(Weapon, true)));
+	}
+
+	const auto Slide = L::Row(true, FClassMenu::Sidearm);
+	const int32 Sidearm = FClassMenu::Weapon(Arms, FClassMenu::Sidearm);
+	const bool bSidearm = Selection == FClassMenu::Sidearm;
+	const float SX = Slide.Min.X, SY = Slide.GetCenter().Y;
+	if (FieldTuning::IsWeapon(Sidearm))
+	{
+		ProMod::DrawLoadoutWeapon(P, (SX - 48 + DX)*S, (SY - 31 + DY)*S, .45f*S, FieldTuning::Weapon(Sidearm).StandIn);
+		Middle(SX + (L::SidearmPreviousX + L::SidearmNextX) / 2, SY, 126, 20, C::Ink, UTF8_TO_TCHAR(FieldTuning::Label(Sidearm)));
+	}
+	if (FClassMenu::Choices(FClassMenu::Sidearm).Num() > 1)
+	{
+		Middle(SX + L::SidearmPreviousX, SY, 20, 22, bSidearm ? C::Signal : C::Muted, TEXT("<"));
+		Middle(SX + L::SidearmNextX, SY, 20, 22, bSidearm ? C::Signal : C::Muted, TEXT(">"));
+	}
+	if (bSidearm) P.Rect((SX + DX)*S, (Slide.Max.Y - 2 + DY)*S, Slide.GetSize().X*S, 2*S, C::Signal);
+	ProMod::DrawGrenadeIcon(P, (968 + DX)*S, (SY + DY)*S, S, ProMod::EHudGrenade::Frag, C::Ink);
+	Text(988, SY, 80, 20, C::Ink, TEXT("1 frag"));
+	const auto Special = L::Row(true, FClassMenu::Special);
+	const bool bSmoke = Preferences.Loadouts.bSmoke;
+	const bool bSpecial = Selection == FClassMenu::Special;
+	const float PX = Special.Min.X;
+	ProMod::DrawGrenadeIcon(P, (PX + 18 + DX)*S, (SY + DY)*S, S, bSmoke ? ProMod::EHudGrenade::Smoke : ProMod::EHudGrenade::Flash, C::Ink);
+	Text(PX + 38, SY, 76, 20, C::Ink, bSmoke ? TEXT("1 smoke") : TEXT("1 flash"));
+	Middle(PX + 126, SY, 20, 22, bSpecial ? C::Signal : C::Muted, TEXT(">"));
+	if (bSpecial) P.Rect((PX + DX)*S, (Special.Max.Y - 2 + DY)*S, Special.GetSize().X*S, 2*S, C::Signal);
+
+	if (BackItem() != INDEX_NONE)
+	{
+		const auto R = L::Row(true, BackItem());
+		Text(R.Min.X, R.GetCenter().Y, 140, 20, Selection == BackItem() ? C::Signal : C::Muted, TEXT("<   Back"));
+	}
+	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+	Text(80, 634, 1100, 19, bNotice ? C::Warning : C::Muted, bNotice ? Notice :
+		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Choose a class to join the match.") :
+		TEXT("Another class or weapon counts from your next spawn."));
+	FString Help = bGamepad ? TEXT("A chooses and closes. D-pad left and right change the weapon.") :
+		TEXT("Press 1 to 4 to choose and close. Left and right change the weapon.");
+	if (BackItem() != INDEX_NONE) Help += bGamepad ? TEXT(" B goes back.") : TEXT(" Esc goes back.");
+	Text(80, 664, 1100, 19, C::Ink, Help);
 }
 
 void AProModHUD::DrawTeams()

@@ -418,6 +418,8 @@ public:
 			if (Attacker->Kills != 1 || Victim->Deaths != 1) return false;
 			Test.TestTrue(TEXT("One attack within reach kills and scores"), State->Snapshot().BlueScore == 1 &&
 				State->Snapshot().OrangeScore == 0);
+			Test.TestTrue(TEXT("The kill list names the knife"), State->Kills.Num() == 1 &&
+				State->Kills[0].Cause == FFieldKill::Knife && State->Kills[0].KillerSlot == Attacker->Slot);
 			Test.AddInfo(TEXT("Dedicated Wawa ProMod duel: smoke choice, shared cloud, reach, pace and kill of the knife"));
 			return true;
 		}

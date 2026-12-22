@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ProMod
 {
@@ -89,11 +90,49 @@ struct FHudPlayer
 struct FHudTeam
 {
 	std::string Score;
+	std::uint32_t Rounds = 0;
 	bool bAttacking = false;
 	int Alive = 0;
 	int Occupied = 0;
 	std::array<FHudPlayer, HudSlotsPerSide> Players{};
 };
+
+// One line of the kill list. Unassigned sides are drawn without a team color.
+struct FHudKill
+{
+	std::string Killer; // Empty after a fall or an own grenade.
+	std::string Victim;
+	EHudSide KillerSide = EHudSide::Unassigned;
+	EHudSide VictimSide = EHudSide::Unassigned;
+	bool bLocalKiller = false;
+	bool bLocalVictim = false;
+	int Drawing = -1; // A drawing of LoadoutsWeapon.h. Below zero shows the cause as text.
+	std::string Cause;
+	float Alpha = 1.f;
+};
+
+enum class EHudGrenade { Frag, Flash, Smoke };
+
+struct FHudGrenade
+{
+	EHudGrenade Kind = EHudGrenade::Frag;
+	std::string Key;
+	int Count = 0;
+};
+
+// The weapon corner, for a match and for practice.
+struct FHudGear
+{
+	std::string Weapon; // Empty hides everything except the grenades.
+	int Ammo = 0;
+	int Capacity = 0;
+	int Reserve = 0;
+	std::string Note;
+	bool bWarning = false;
+	std::vector<FHudGrenade> Grenades{};
+};
+
+enum class EHudHurry { Calm, Soon, Final };
 
 struct FHudModel
 {
@@ -102,6 +141,10 @@ struct FHudModel
 	EHudPhase Phase = EHudPhase::Waiting;
 	std::string Round;
 	std::string Clock = "--:--";
+	std::string PlayClock; // Shows tenths in the last 30 seconds. Empty while no clock runs.
+	EHudHurry Hurry = EHudHurry::Calm;
+	int Target = 0; // Rounds that win the match, drawn as one square each.
+	std::vector<FHudKill> Kills{}; // Oldest first.
 	std::string Objective;
 	std::string LocalLabel = "Spectating";
 	std::string LocalStatus = "OBSERVER";
@@ -191,6 +234,14 @@ inline FHudModel BuildHudModel(const FHudInput& Match, std::uint32_t LocalPlayer
 		const auto Seconds = Match.RemainingMs / 1000 + (Match.RemainingMs % 1000 != 0);
 		Hud.Clock = TwoDigits(Seconds / 60) + ":" + TwoDigits(Seconds % 60);
 		Hud.bUrgent = Match.RemainingMs <= 10000;
+		Hud.PlayClock = std::to_string(Seconds / 60) + ":" + TwoDigits(Seconds % 60);
+		if (Match.RemainingMs <= 30000)
+		{
+			const auto Tenths = (Match.RemainingMs + 99) / 100;
+			Hud.PlayClock = "0:" + TwoDigits(Tenths / 10) + "." + std::to_string(Tenths % 10);
+			Hud.Hurry = EHudHurry::Final;
+		}
+		else if (Match.RemainingMs <= 60000) Hud.Hurry = EHudHurry::Soon;
 	}
 
 	switch (Match.Phase)
@@ -217,6 +268,7 @@ inline FHudModel BuildHudModel(const FHudInput& Match, std::uint32_t LocalPlayer
 	const auto FillTeam = [&](const FHudColumn& Column, FHudTeam& Team, EHudSide Side, bool bAttacking)
 	{
 		Team.Score = Match.bPractice ? "-" : std::to_string(Column.Score);
+		Team.Rounds = Match.bPractice ? 0 : Column.Score;
 		Team.bAttacking = bAttacking;
 		for (int I = 0; I < HudSlotsPerSide; ++I)
 		{
