@@ -33,6 +33,7 @@ static partial class Program
             try
             {
                 await Suite(root);
+                await DeliverySuite(root);
                 await DiagnosticsSuite(root);
                 Console.WriteLine($"PASS  {checks} assertions. No network or game processes used.");
                 result = 0;
