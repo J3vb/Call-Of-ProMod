@@ -28,7 +28,7 @@ surface.FINISH.update({
     "redwood": dict(base=(.300, .105, .030), rough=.42, metal=0, edge=(.36, .18, .08), wear=.6, bump="grain", depth=.45),
     "checkered": dict(base=(.200, .080, .030), rough=.48, metal=0, edge=(.28, .15, .08), wear=.6, bump="checker", depth=.9),
     "soot": dict(base=(.074, .070, .070), rough=.44, metal=1, edge=(.40, .39, .38), wear=1, bump="fine", depth=.12),
-    "wrap": dict(base=(.150, .122, .086), rough=.92, metal=0, edge=(.24, .20, .15), wear=.6, bump="mould", depth=.5),
+    "wrap": dict(base=(.150, .122, .086), rough=.92, metal=0, edge=(.24, .20, .15), wear=.6, bump="checker", depth=.6),
     "sheet": dict(base=(.300, .185, .072), rough=.62, metal=0, edge=(.24, .20, .15), wear=.9, bump="paint", depth=.25,
                   patches=((.150, .040, .018), (.085, .090, .042))),
     "fieldgreen": dict(base=(.062, .078, .046), rough=.55, metal=.1, edge=(.26, .26, .23), wear=.8, bump="paint", depth=.22),
@@ -164,6 +164,33 @@ class Draft:
             self.g.add(self.g.lathe([(self.X(u - .5), .4), (self.X(u + 1.5), .4)], (0, 0, self.Z(v)), 14), "worn", bevel=.02)
         return wood
 
+    def cast(self, profile, levels, count, low, high, width=3.4, depth=2.4):
+        """Cast grenade shell: turned (height, radius) profile, grooves around it at levels and count grooves along it."""
+        half = width / 2
+        heights = sorted({round(h, 3) for h, _ in profile} | {round(h + k * half, 3) for h in levels for k in (-1, -.5, .5, 1)}
+                         | {low - half, low, high, high + half})
+        size = max(r for _, r in profile)
+        angles = []
+        for i in range(count):
+            for k in (-1, -.5, .5, 1):
+                angles.append(tau * i / count + k * half / size)
+            inner = tau / count - 2 * half / size
+            angles += [tau * i / count + half / size + inner * k for k in (.25, .5, .75)]
+        ease = lambda x: min(1, max(0, 2 * (1 - x / half)))
+        sections = []
+        for h in heights:
+            (a, p), (b, q) = next((s, t) for s, t in zip(profile, profile[1:]) if s[0] <= h <= t[0])
+            r = p + (q - p) * (h - a) / (b - a)
+            across = max(ease(abs(h - level)) for level in levels)
+            along = min(1, max(0, (h - low + half) / half, 0), max(0, (high + half - h) / half))
+            ring = []
+            for angle in angles:
+                gap = abs((angle * count / tau + .5) % 1 - .5) * tau / count * size
+                k = r - depth * max(across, along * ease(gap))
+                ring.append((k / 10 * cos(angle), k / 10 * sin(angle)))
+            sections.append((h / 10, ring))
+        return self.g.loft(sections, "z")
+
     def split_ring(self, u0, u1, v, inner, outer, finish, foot=None):
         """Scope ring with clamp screws. foot is a list of solids that hold it to the mount."""
         ring = self.turn([(u0, outer), (u1, outer)], v, 40)
@@ -178,14 +205,14 @@ class Draft:
         """Turn (height, radius) stations around the vertical. Used for grenades, in millimetres."""
         return self.g.lathe([(h / 10, r / 10) for h, r in profile], (u / 10, y / 10, 0), n, (0, -90, 0))
 
-    def fuse(self, h):
+    def fuse(self, h, reach=(27.5, 33.5, 33)):
         """Zinc grenade fuse at height h: head, lever, pull ring."""
         g, d = self.g, self
         g.add(d.stand([(h, 11), (h + 9, 11), (h + 10, 9.6), (h + 14, 9.6)], n=32), "satin", bevel=.05)
         head = g.extrude([(-1.15, (h + 8) / 10), (1.0, (h + 8) / 10), (1.25, (h + 13) / 10, .2), (1.7, (h + 20) / 10, .2), (1.6, (h + 25) / 10, .3), (-1.3, (h + 25) / 10, .3), (-1.7, (h + 20) / 10, .2)], -.75, .75)
         g.cut(head, g.box((.2, 0, (h + 24) / 10), (3.0, .7, .5)))
         g.add(head, "drab", bevel=.08, segments=3)
-        lever = g.bar([(1.3, (h + 26) / 10), (-1.7, (h + 26) / 10, .3), (-2.5, (h + 18) / 10, .8), (-2.75, (h - 6) / 10, 2), (-3.35, (h - 30) / 10, 4), (-3.3, (h - 68) / 10)], 1.3, .13)
+        lever = g.bar([(1.3, (h + 26) / 10), (-1.7, (h + 26) / 10, .3), (-2.5, (h + 18) / 10, .8), (-reach[0] / 10, (h - 6) / 10, 2), (-reach[1] / 10, (h - 30) / 10, 4), (-reach[2] / 10, (h - 68) / 10)], 1.3, .13)
         g.add(lever, "fieldgreen", bevel=.04)
         g.add(g.rod((.95, -1.15, (h + 18) / 10), (.95, 1.15, (h + 18) / 10), .13, 14), "worn", bevel=.03)
         ring = g.rod((0, -.1, 0), (0, .1, 0), 1.5, 40)

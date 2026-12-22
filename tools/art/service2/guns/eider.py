@@ -22,8 +22,8 @@ def build(g):
         g.cut(rim, d.stand([(h - 1, 29.8), (h + (.9 if h < 0 else -9), 29.8)], n=48) if h < 0 else d.stand([(h + 2.2, 29.8), (h + 9, 29.8)], n=48))
         g.add(rim, "smokegrey", bevel=0)
     # Pressed rings in the lid.
-    g.add(d.stand([(56, 27), (57.6, 26), (57.6, 17), (57, 16)], n=48), "smokegrey", bevel=.03)
+    g.add(d.stand([(56, 26.6), (58.3, 25.8)], n=48), "smokegrey", bevel=.03)
     for i in range(4):
-        g.add(g.move(g.rod((2.15, 0, 5.7), (2.15, 0, 5.82), .33, 18), (0, 0, 0), (0, 0, 45 + i * 90)), "drab", bevel=.03)
+        g.add(g.move(g.rod((2.15, 0, 5.75), (2.15, 0, 5.95), .33, 18), (0, 0, 0), (0, 0, 45 + i * 90)), "drab", bevel=.03)
     g.add(d.stand([(56, 14), (61, 14), (62, 13)], n=36), "drab", bevel=.04)
-    d.fuse(60)
+    d.fuse(60, (35.6, 36.8, 36.2))
