@@ -987,6 +987,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 			Body->SetFall(FieldStride::Fall(LastGait.Mode, Pose.WoundYaw, Pace.X));
 			if (Flash) Flash->DestroyComponent();
 			Flash = nullptr;
+			bOwnFall = Arms != nullptr;
 			if (Arms) Arms->Clear();
 			Arms = nullptr;
 			if (Driver) Driver->SetBoundsScale(2.f);
@@ -1009,6 +1010,13 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
 		Feet->SetRelativeLocation(Smoothing + FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
+		if (Driver && bOwnFall)
+		{
+			// Without a pawn the view stays where the eyes were, inside the falling head. The shadow remains.
+			const auto* Viewer = GetWorld()->GetFirstPlayerController();
+			const bool bInside = Viewer && !Cast<APawn>(Viewer->GetViewTarget());
+			if (Driver->bHiddenInGame != bInside) Driver->SetHiddenInGame(bInside, true);
+		}
 		return;
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
