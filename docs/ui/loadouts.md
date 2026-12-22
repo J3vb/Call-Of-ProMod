@@ -23,9 +23,9 @@ The first **Play** equips the active choice. During play it applies on a new spa
 
 ## ProMod
 
-ProMod is a server rule for a match. With it enabled, **Choose Class** replaces the preset editor. Joining opens this screen automatically. Select a class and wait for confirmation. A rejection or timeout allows another request. Choose another class later from the same page. It applies from your next spawn while your team has room for it. Class selection never writes personal presets.
+ProMod is a server rule for a match. With it enabled, **Choose Class** replaces the preset editor. Joining opens this screen automatically. Press **1** to **4** to choose a class at once, or use the arrows and Enter, the mouse or a controller. The page closes when the server agrees. A full class shows who holds it. A rejection or timeout allows another request. Choose another class later from the same page. It applies from your next spawn while your team has room for it. Class selection never writes personal presets.
 
-Each class has its own weapons. Change the weapon with Left / Right on the class row, D-pad Left / Right or the arrows under its name. The **Sidearm** row below works the same way and counts for all classes. The game saves both choices. A change during strat time applies at once, any other change from the next spawn.
+Each class has its own weapons. Change the weapon with Left / Right on the class row, D-pad Left / Right or the arrows beside its name. The **sidearm** on the right works the same way and counts for all classes. The game saves both choices. A change during strat time applies at once, any other change from the next spawn.
 
 | Class | Team limit | Weapons, default first |
 | --- | --- | --- |
@@ -35,9 +35,9 @@ Each class has its own weapons. Change the weapon with Left / Right on the class
 | Sniper | 1 | Merlin, Linnet |
 | Sidearm for every class | — | Harrier, Wren, Martin, Dove |
 
-A default is always there. The other weapons appear once their model is in the game. Press **1** for your primary and **2** or **6** for your sidearm. Free-for-all and duel have no shared quota. Team counts are a preview. The server checks availability, membership and limits at request time. There are no perks or skills in either profile.
+A default is always there. The other weapons appear once their model is in the game. During play press **1** for your primary and **2** or **6** for your sidearm. Free-for-all and duel have no shared quota. Team counts are a preview. The server checks availability, membership and limits at request time. There are no perks or skills in either profile.
 
-Every class carries one frag and one special grenade. Set **Special Grenade** on the class page to **Flash** or **Smoke** with a click, Enter or Left / Right. The choice applies to every class, stays saved on your PC and starts with your next life, or at once during strat time.
+Every class carries one frag and one special grenade. Switch it between **flash** and **smoke** at the bottom right of the class page with a click, Enter or Left / Right. The choice applies to every class, stays saved on your PC and starts with your next life, or at once during strat time.
 
 ## Choose team
 

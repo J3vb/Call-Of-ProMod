@@ -2,12 +2,14 @@
 from collections import defaultdict, deque
 from math import ceil, cos, floor, radians, sin
 from pathlib import Path
+import re
 import sys
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "Wawa"))
 import district
 import town
 
+MODE = Path(__file__).resolve().parents[3] / "CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp"
 RADIUS, HEIGHT, STEP = .42, 1.92, .21
 SCALE = 5  # Cells per metre, finer than each stair tread.
 
@@ -59,6 +61,41 @@ def reachable(cells, start):
     return {(x, y, round(z, 2)) for x, y, z in seen}
 
 
+def sites(source):
+    """Crash objectives in Unreal centimetres, with the yaw of the operator view."""
+    found = re.findall(r"State\(\)->Site([AB]) = FVector\(([-\d.]+), *([-\d.]+), *([-\d.]+)\);", source)
+    if [name for name, *_ in found] != ["A", "B"]:
+        raise ValueError(f"Expected one Crash site A and B in {MODE.name}, found {found}")
+    return [(name, (float(x), float(y), float(z)), 90 if name == "B" else 0) for name, x, y, z in found]
+
+
+def case_blockers(kit, floor, yaw):
+    """Parts in the space of the open case and the operator view, collision or not.
+
+    The space covers the case and the camera of SearchDestroyPresentation.cpp.
+    It starts 2 cm above the floor to leave out the ground itself.
+    """
+    low, high = (-60, -30, 2), (25, 30, 55)
+    reach, blockers = max(map(abs, low + high)), set()
+    for key, (x, y, z), angle in kit.layout:
+        if key in ("Sky", "Hills"):
+            continue
+        part = kit.parts[key]
+        points = []
+        for u, v, h in part["verts"]:
+            px, py = transform(x, y, angle, u, v)
+            points.append((-100*px-floor[0], 100*py-floor[1], 100*(z+h)-floor[2]))
+        if any(min(p[i] for p in points) > reach or max(p[i] for p in points) < -reach for i in range(3)):
+            continue
+        points = [(*transform(0, 0, -yaw, px, py), pz) for px, py, pz in points]
+        for face in part["faces"]:
+            spans = [(min(axis), max(axis)) for axis in zip(*(points[i] for i in face))]
+            if all(lo < top and hi > bottom for (lo, hi), bottom, top in zip(spans, low, high)):
+                blockers.add(key)
+                break
+    return sorted(blockers)
+
+
 def verify(kit):
     cells = columns(kit)
 
@@ -87,6 +124,10 @@ def verify(kit):
             u, v = transform(0, 0, -angle, x-cx, y-cy)
             if max(0, abs(u)-w)**2 + max(0, abs(v)-d)**2 < RADIUS**2:
                 errors.append(f"Start {n} overlaps {kit.layout[index][0]}")
+
+    for name, floor, yaw in sites(MODE.read_text(encoding="utf-8")):
+        if blockers := case_blockers(kit, floor, yaw):
+            errors.append(f"Site {name} case stands inside {', '.join(blockers)}")
 
     for pixel in ((276, 307), (300, 308), (315, 306)):
         check(f"Plaza {pixel}", town.xy(*pixel))
@@ -143,7 +184,7 @@ def verify(kit):
             break
     if errors:
         raise ValueError("\n".join(errors))
-    print(f"{len(seen)} reachable samples, 10 starts, plaza, tail, gates, shops, "
+    print(f"{len(seen)} reachable samples, 10 starts, 2 clear sites, plaza, tail, gates, shops, "
           "stairs, kitchen terrace and balconies connected, two interiors sealed, perimeter contained")
 
 
