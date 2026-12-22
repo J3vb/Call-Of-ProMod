@@ -181,7 +181,7 @@ void CheckLayout()
 		}
 	}
 	using namespace HudColor;
-	for (unsigned Light : {Muted, Ink, Blue, Orange, Accent, Warning})
+	for (unsigned Light : {Muted, Ink, Blue, Orange, Accent, Warning, Friend, Enemy})
 	{
 		Require((Luminance(Light) + 0.05) / (Luminance(Tile) + 0.05) >= 4.5, "text contrast");
 	}

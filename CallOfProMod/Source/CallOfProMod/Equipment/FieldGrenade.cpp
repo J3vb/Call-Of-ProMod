@@ -70,7 +70,7 @@ namespace FieldGrenadeFX
 		Spatial->Attenuation.AttenuationShapeExtents = FVector(350.);
 		Spatial->Attenuation.FalloffDistance = 2700.f;
 		if (auto* Player = UGameplayStatics::SpawnSoundAtLocation(&Source, Wave, Source.GetActorLocation(),
-			FRotator::ZeroRotator, .65f, 1.f, 0.f, Spatial))
+			FRotator::ZeroRotator, .25f, 1.f, 0.f, Spatial))
 		{
 			Player->StopDelayed(Wave->Duration + .02f);
 #if WITH_DEV_AUTOMATION_TESTS

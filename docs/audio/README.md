@@ -91,13 +91,13 @@ Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) v
 
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
-| Weapons | Fire 3–120, handling 1–12 | 4 | 0.115 | 3 |
+| Weapons | Fire 3–120, handling 1–12 | 10 | 0.115 | 3 |
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 2 | 0.070 | 5 |
 | Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
 | Interface | Local 2D | 2 | 0.036 | 2 |
 
-At unity input the sum of all voice caps times their gains is 0.964, before engine effects or unrelated voices. Full buses retire the oldest one-shot and retain loops. Verify masking and actual peaks with the real device and imported assets.
+No bank sample peaks above 0.57 of full scale. At that level the sum of all full-gain voices is 0.943, before engine effects or unrelated voices. The mix tests check both numbers. Full buses retire the oldest one-shot of the same stream, then the oldest one-shot of the bus, and retain loops. Verify masking and actual peaks with the real device and imported assets.
 
 ## Required live verification after gameplay integration
 

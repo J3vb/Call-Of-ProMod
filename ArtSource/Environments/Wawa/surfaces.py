@@ -21,7 +21,7 @@ def create(folder, name, spec):
     suffix = "T_"+name
     path = folder / (suffix+".png")
     normal = folder / (suffix+"_N.png")
-    bump = kind in ("ground","brick","wood","tarp","plaster","metal")
+    bump = kind in ("ground","brick","wood","tarp","plaster","metal","paint")
     size = {"ground": 2048,"sky": 1024,"brick":1024,"plain":128,"glass":128,
             "cloth":256,"tarp":1024}.get(kind, 512)
     v = np.arange(size,dtype="f")/size
@@ -106,9 +106,17 @@ def create(folder, name, spec):
         height = fibers*.34 + knots*.13 + grit*.12
     elif kind == "tarp":
         pleat = noise(6,72)*.51 + noise(18,166)*.28 + noise(20,34)*.28
-        value = pleat*16 + clouds*4.7 + grit*3.2
-        height = pleat + grain*.076
+        value = pleat*7 + clouds*6.5 + grit*3.2
+        height = pleat*.62 + grain*.076
         strength = .62
+    elif kind == "paint":
+        # Sun-bleached enamel under dust. Fine hairlines break the sheen.
+        dust = clip(clouds*.34+noise(31)*.22-.12)
+        hair = clip((noise(9,410)*noise(23)-1.35)*1.3)
+        chips = clip((noise(170)+grain*.2-2.35)*3)
+        value = clouds*2.1 + grit*.9 + hair*9 - chips*34
+        tint = dust[...,None]*np.array([19,15,8])
+        height = grit*.018 - chips*.4
     elif kind == "metal":
         patina = clip((clouds+grain*.38-1.8)*1.8)
         value = grit*4.5 + clouds*4 + noise(82,6)*3.1 - patina*14

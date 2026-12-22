@@ -1,6 +1,7 @@
 #include "Diagnostics/SupportConsole.h"
 
 #include "Diagnostics/ProModDiagnostics.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -89,7 +90,8 @@ void FSupportConsole::Run(APlayerController& Player)
 	}
 	else if (Draft == TEXT("logs"))
 	{
-		Reply = TEXT("%LOCALAPPDATA%\\CallOfProMod\\Saved\\Diagnostics\\Game-YYYY-MM-DD.log");
+		UProModMatchLog::OpenFolder();
+		Reply = TEXT("%LOCALAPPDATA%\\CallOfProMod\\Saved\\Diagnostics\\Match-*.log");
 	}
 	else Reply = TEXT("Unknown command. Type help or use the arrow keys.");
 }
