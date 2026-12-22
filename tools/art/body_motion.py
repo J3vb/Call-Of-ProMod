@@ -349,7 +349,7 @@ LYING = {
         hands={1: ((86, 34, 7), (1, .25, -.04), (-.25, 1, 0)), -1: ((28, -48, 7), (-.3, -1, -.04), (1, -.3, 0))},
         gun=((74, -20, 5), (-88, 0, -34))),
     "FallLeft": dict(
-        pelvis=(2, 26, 23), hip=(-80, 8, -10), chest=(-76, 16, -22), head=(-88, 14, -12),
+        pelvis=(2, 26, 24.6), hip=(-80, 8, -10), chest=(-76, 16, -22), head=(-88, 14, -12),
         feet={1: ((26, -38, 9), (-78, 24, -18)), -1: ((-3, -48, 17), (-72, 34, -6))},
         poles={1: (1, .1, -.1), -1: (1, .2, .4)},
         hands={1: ((52, 86, 7), (1, .5, 0), (.4, -1, 0)), -1: ((44, 48, 8), (1, .1, -.12), (-.1, -1, 0))},
@@ -368,13 +368,13 @@ def lying(name):
         return LYING[name]
     # Mirror the left side. Roll and yaw change sign, pitch does not.
     def side(v):
-        return v[0], -v[1], v[2]
+        return Vector((v[0], -v[1], v[2]))
 
     def turn(a):
         return -a[0], a[1], -a[2]
     end = LYING["FallLeft"]
     return dict(
-        pelvis=side(end["pelvis"]), hip=turn(end["hip"]), chest=turn(end["chest"]), head=turn(end["head"]),
+        pelvis=side(end["pelvis"]) - Vector((0, 0, 1.6)), hip=turn(end["hip"]), chest=turn(end["chest"]), head=turn(end["head"]),
         feet={s: (side(end["feet"][-s][0]), turn(end["feet"][-s][1])) for s in (1, -1)},
         poles={s: side(end["poles"][-s]) for s in (1, -1)},
         hands={s: tuple(map(side, end["hands"][-s])) for s in (1, -1)},
