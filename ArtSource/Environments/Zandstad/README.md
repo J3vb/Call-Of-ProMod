@@ -36,6 +36,6 @@ Copy-Item ArtSource/Environments/Zandstad/unreal_import.py -Destination $script
 & $editor $project "-ExecutePythonScript=$script" -EnablePlugins=PythonScriptPlugin -unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
-Check for `ZANDSTAD READY`. The script needs an empty `/Game/ProMod/Environments/Zandstad` and checks size, materials and collision boxes before it saves.
+Check for `ZANDSTAD READY`. To import the set again, first empty the folder in a disposable project copy. The script needs an empty `/Game/ProMod/Environments/Zandstad` and checks size, materials and collision boxes before it saves.
 
-The import, walking in the game, LODs and performance are not tested yet.
+The set was imported this way on Windows with Unreal 5.9. The 94 packages are in `CallOfProMod/Content/ProMod/Environments/Zandstad`, and every mesh has its materials and collision boxes. Walking through the pieces in the game and the frame rate are not tested yet.

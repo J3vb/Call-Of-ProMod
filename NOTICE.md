@@ -38,7 +38,7 @@ The three `Radar*.png` HUD plates in `CallOfProMod/Resources/FrontEnd/` are gene
 
 ## Zandstad set
 
-The project team generated the [Zandstad](ArtSource/Environments/Zandstad/README.md) desert town models, textures and preview procedurally in Blender, with its own scripts and no external images or models. The [MIT license](LICENSE) covers these original works.
+The project team generated the [Zandstad](ArtSource/Environments/Zandstad/README.md) desert town models, textures and preview procedurally in Blender, with its own scripts and no external images or models. The 94 packages in `CallOfProMod/Content/ProMod/Environments/Zandstad` contain the same works, converted for Unreal Engine 5.9. The [MIT license](LICENSE) covers these original works. Epic terms still apply to the engine.
 
 ## Further imports
 
