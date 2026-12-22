@@ -7,13 +7,14 @@ from pathlib import Path
 import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from kit import Plan, across, cartridge, rivet, smooth, wire
+from kit import Plan, across, cartridge, lever, rivet, smooth, wire
 
 D = Plan(1433, 453, 43.35, bore=11.9)
 X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = Z(110)
 EYE = -14
-BONES = dict(bolt=(0, 0, 11.9), magazine=(4, 8, 6), trigger=(5, 0, 4), sight=(0, 0, SIGHT), support_l=(24, 0, 7), muzzle=(79.8, 0, 11.9))
+BONES = dict(bolt=(0, 0, 11.9), magazine=(4, 8, 6), trigger=(5, 0, 4), sight=(0, 0, SIGHT), support_l=(24, 0, 7), muzzle=(79.8, 0, 11.9),
+             cover=(X(1829), 0, Z(301)))
 FAR = 100
 
 
@@ -58,7 +59,11 @@ def receiver(g):
     for s in (-1, 1):
         g.cut(body, g.plate(L((940, 556, .3), (952, 556, .3), (952, 614, .3), (940, 614, .3)), .2, 2.3 * s))
         g.cut(body, *[g.rod((X(u), 1.6 * s, Z(463)), (X(u), 3 * s, Z(463)), .17, 10) for u in (1303, 1345)])
+    # Bolt track, open when the cover is up.
+    g.cut(body, g.plate(L((1000, 400), (1800, 400), (1800, 478), (1000, 478)), 2.0))
     g.add(body, "earth", bevel=.07, segments=1)
+    g.add(g.rod((X(1010), 0, 11.5), (X(1440), 0, 11.5), .85, 20), "steel", bevel=.08)
+    g.add(g.box((X(1130), 0, 12.3), (3.2, .95, .8)), "worn", bevel=.1)
     g.add(g.rod((X(1425), -1.55, Z(466)), (X(1800), -1.55, Z(466)), .55, 18), "steel", "bolt", bevel=0)
     for s in (-1, 1):
         for u in (915, 1265, 1625):
@@ -78,22 +83,31 @@ def receiver(g):
 
 
 def cover(g):
-    side = g.plate(L((424, 308, .6), (930, 298, .3), (960, 300, .3), (1130, 276, 3), (1220, 260, 2), (1400, 252, .8), (1500, 240, .6), (1630, 240, .6), (1680, 256, .6), (1868, 268, .3), (1868, 426), (424, 426)), 8)
-    shape = g.loft([(X(u), across([(w * .72, Z(t)), (w * .9, Z(t + 14)), (w, Z(t + 42)), (w, Z(430))])) for u, t, w in ((420, 296, 2.1), (900, 294, 2.15), (1000, 292, 2.25), (1230, 250, 2.65), (1640, 236, 2.7), (1875, 262, 2.5))])
-    lid = g.meet(side, shape)
+    side = lambda: g.plate(L((424, 308, .6), (930, 298, .3), (960, 300, .3), (1130, 276, 3), (1220, 260, 2), (1400, 252, .8), (1500, 240, .6), (1630, 240, .6), (1680, 256, .6), (1868, 268, .3), (1868, 426), (424, 426)), 8)
+    shape = lambda: g.loft([(X(u), across([(w * .72, Z(t)), (w * .9, Z(t + 14)), (w, Z(t + 42)), (w, Z(430))])) for u, t, w in ((420, 296, 2.1), (900, 294, 2.15), (1000, 292, 2.25), (1230, 250, 2.65), (1640, 236, 2.7), (1875, 262, 2.5))])
+    # The rear third is fixed. The rest swings up around the pin in the trunnion.
+    fixed = g.meet(side(), shape(), g.plate(L((400, 200), (955, 200), (955, 440), (400, 440)), 8))
+    g.add(fixed, "earth", bevel=.12)
+    lid = g.meet(side(), shape(), g.plate(L((958, 200), (1900, 200), (1900, 440), (958, 440)), 8))
+    g.cut(lid, g.plate(L((985, 335), (1130, 318), (1240, 300), (1250, 445), (985, 445)), 3.5), g.plate(L((1238, 296), (1480, 277), (1700, 277), (1850, 305), (1850, 445), (1238, 445)), 4.5),
+          g.plate(L((1478, 288), (1816, 288), (1816, 445), (1478, 445)), 1.6, 2.7))
+    lever(g, X(1060), X(1640), Z(318))
     for s in (-1, 1):
         g.cut(lid, g.plate(L((1280, 345, .3), (1395, 345, .3), (1405, 418, .1), (1272, 418, .1)), .22, 2.62 * s))
-    g.add(lid, "earth", bevel=.12)
+    g.add(lid, "earth", "cover", bevel=.12)
     # Raised pads on top, worn bright at the edges.
     for a, b, v in ((1020, 1230, 281), (1470, 1690, 240)):
         pad = g.plate(L((a, v + 12, .3), (a + 40, v - 6 if a > 1300 else v + 8, .4), (b - 40, v - 6 if a > 1300 else v - 22, .4), (b, v + 14 if a > 1300 else v - 14, .3), (b, v + 40), (a, v + 40)), 2.5)
-        g.add(pad, "bare", bevel=.14)
+        g.add(pad, "bare", "cover", bevel=.14)
     for s in (-1, 1):
-        g.add(g.plate(L((935, 298, .2), (985, 300, .2), (985, 415, .2), (935, 415, .2)), .3, 2.2 * s), "earth", bevel=.08)
+        g.add(g.plate(L((935, 298, .2), (985, 300, .2), (985, 415, .2), (935, 415, .2)), .3, 2.2 * s), "earth", "cover", bevel=.08)
         for u, v in ((625, 392), (905, 385), (975, 392)):
-            rivet(g, X(u), Z(v), s, 2.16 if u < 930 else 2.32, .22, "steel")
-        rivet(g, X(1457), Z(402), s, 2.5, .2, "steel")
-    # Tray under the lid.
+            rivet(g, X(u), Z(v), s, 2.16 if u < 930 else 2.32, .22, "steel", "root" if u < 930 else "cover")
+        rivet(g, X(1457), Z(402), s, 2.5, .2, "steel", "cover")
+    # Raised tray that carries the belt under the lid.
+    tray = g.plate(L((1474, 342, .1), (1812, 342, .1), (1812, 424), (1474, 424)), 4.4, .1)
+    g.cut(tray, g.plate(L((1560, 330), (1830, 330), (1830, 356), (1560, 356)), .9), g.plate(L((1460, 372), (1830, 372), (1830, 430), (1460, 430)), 1.8))
+    g.add(tray, "steel", bevel=.06)
     g.add(g.plate(L((1470, 405, .1), (1810, 405, .1), (1810, 424, .1), (1470, 424, .1)), 5.8, .2), "steel", bevel=.06)
 
 
@@ -216,5 +230,5 @@ def box(g):
         g.add(g.box((x, 15.95, z1 - 2.2), (1.1, .3, 2.6)), "canvas", "magazine", bevel=.1)
         g.add(g.box((x, 16.05, z1 - 2.7), (1.4, .3, .5)), "steel", "magazine", bevel=.08)
     g.add(g.plate([(x0 + .3, z1 - 7), (x1 - .3, z1 - 7), (x1 - .3, z1 + 1, .2), (x0 + .3, z1 + 1, .2)], .3, 2.7), "earth", bevel=.07)
-    for y, z in ((6.0, z1 + .75), (5.0, z1 + 1.25), (4.0, z1 + 1.8), (3.0, z1 + 2.15), (2.0, z1 + 2.2)):
+    for y, z in ((6.0, z1 + .75), (5.0, z1 + 1.25), (4.0, z1 + 1.8), (3.0, z1 + 2.15), (2.0, z1 + 2.2), (.95, z1 + 2.2), (-.1, z1 + 2.2)):
         cartridge(g, (x1 + .45, y, z), 7.0, .56, "magazine")

@@ -46,6 +46,27 @@ surface.FINISH.update({
 })
 
 
+def bake_apart(obj, *args, _bake=surface.bake, **options):
+    """Bake loose parts away from the gun. Inside it they, and what they hide, would come out black."""
+    names = {group.index: group.name for group in obj.vertex_groups}
+    loose = {"cover": 60, "round": 120}
+    if "round" in names.values():
+        loose["bolt"] = 180
+    lift = [(v, loose.get(names[v.groups[0].group], 0)) for v in obj.data.vertices]
+    for v, up in lift:
+        v.co.z += up
+    try:
+        return _bake(obj, *args, **options)
+    finally:
+        for v, up in lift:
+            v.co.z -= up
+
+
+if not getattr(surface.bake, "apart", False):
+    bake_apart.apart = True
+    surface.bake = bake_apart
+
+
 class Plan:
     """Maps a side drawing to gun space: u0, v0 lie at X 0 and bore height."""
 
@@ -188,6 +209,14 @@ def cartridge(g, tip, length, r, bone="root", link=True):
     g.add(turn([(.71, .56), (.85, .46), (.95, .24), (1, .06)]), "copper", bone, bevel=0)
     if link:
         g.add(turn([(.24, 1.16), (.5, 1.14)]), "phosphate", bone, bevel=0)
+
+
+def lever(g, rear, front, z):
+    """Feed arm and claw on the underside of a top cover, seen when it swings open."""
+    g.add(g.extrude([(rear, -.45, .3), (front - 1.6, .1), (front - .6, 1.1, .3), (front, .7, .3), (front - .8, -.6, .5), (rear, -1.0, .3)], z - .22, z + .1, "z"), "steel", "cover", bevel=.05)
+    g.add(g.box((front - 1.6, 0, z - .1), (1.5, 2.7, .55)), "worn", "cover", bevel=.08)
+    for y in (-.75, .75):
+        g.add(g.box((front - 1.6, y, z - .42), (.9, .5, .5), (0, 18, 0)), "steel", "cover", bevel=.06)
 
 
 def wire(g, path, r, n=12):

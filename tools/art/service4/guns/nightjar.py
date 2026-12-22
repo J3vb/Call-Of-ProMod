@@ -13,7 +13,8 @@ D = Plan(815, 100, 26.6, bore=9.8)
 X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = Z(18)
 EYE = -14
-BONES = dict(bolt=(0, 0, 9.8), magazine=(18, 0, 6), trigger=(5.6, 0, 4), sight=(0, 0, SIGHT), support_l=(34, 0, 6), muzzle=(70.1, 0, 9.8))
+BONES = dict(bolt=(0, 0, 9.8), magazine=(18, 0, 6), trigger=(5.6, 0, 4), sight=(0, 0, SIGHT), support_l=(34, 0, 6), muzzle=(70.1, 0, 9.8),
+             round=(19.5, 0, Z(178)))
 FAR = 90
 
 
@@ -129,5 +130,11 @@ def shells(g):
     g.add(band, "polymer", bevel=.05, segments=1)
     for u in places:
         at = (X(u), 2.98, Z(224))
-        g.add(g.lathe([(.0, .72), (.08, .86), (.2, .86), (.24, .79), (1.5, .79)], at, 18, (0, -90, 0)), "brass", bevel=0)
-        g.add(g.lathe([(1.45, .78), (5.6, .78), (5.75, .68), (5.75, .3), (5.62, .2)], at, 18, (0, -90, 0)), "hull", bevel=0)
+        shell(g, at, (0, -90, 0))
+    # Loose shell behind the loading gate, for the reload.
+    shell(g, (19.5 - 2.87, 0, Z(178)), bone="round")
+
+
+def shell(g, base, turn=(0, 0, 0), bone="root"):
+    g.add(g.lathe([(.0, .72), (.08, .86), (.2, .86), (.24, .79), (1.5, .79)], base, 18, turn), "brass", bone, bevel=0)
+    g.add(g.lathe([(1.45, .78), (5.6, .78), (5.75, .68), (5.75, .3), (5.62, .2)], base, 18, turn), "hull", bone, bevel=0)

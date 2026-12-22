@@ -7,13 +7,14 @@ from pathlib import Path
 import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from kit import Plan, across, cartridge, knob, rivet, smooth, wire
+from kit import Plan, across, cartridge, knob, lever, rivet, smooth, wire
 
 D = Plan(408, 21, 5.78, bore=11.5, muzzle=-1)
 X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = Z(-8)
 EYE = -12
-BONES = dict(bolt=(0, 0, 11.5), magazine=(12.5, 1.2, 3), trigger=(4, 0, 4), sight=(0, 0, SIGHT), support_l=(27, 0, 5), muzzle=(68.5, 0, 11.5))
+BONES = dict(bolt=(0, 0, 11.5), magazine=(12.5, 1.2, 3), trigger=(4, 0, 4), sight=(0, 0, SIGHT), support_l=(27, 0, 5), muzzle=(68.5, 0, 11.5),
+             cover=(18.7, 0, 14.6))
 FAR = 90
 
 
@@ -49,22 +50,30 @@ def receiver(g):
     body = g.meet(g.plate(L((276, 9), (446, 9), (446, 51), (355, 51), (353, 47), (276, 47)), 7), g.extrude(shape, -FAR, FAR, "x"))
     g.cut(body, g.plate(L((306, 5), (351, 5), (351, 32, .3), (306, 32, .3)), 1.3, 1.75))
     g.cut(body, g.plate(L((308, 22, .2), (348, 22, .2), (348, 38, .3), (308, 38, .3)), 1.0, -1.85))
+    # Open top under the lid: feed tray in front, bolt track behind it.
+    g.cut(body, g.plate(L((302, 5), (352, 5), (352, 14), (302, 14)), 6), g.plate(L((350, 5), (440, 5), (440, 22), (350, 22)), 2.1))
     for s in (-1, 1):
         g.cut(body, g.plate(L((358, 15, .1), (446, 15, .1), (446, 16, .1), (358, 16, .1)), .12, 1.95 * s))
     g.add(body, "graphite", bevel=.08)
     g.add(g.box(((X(310) + X(346)) / 2, -1.25, Z(30)), (6.2, .5, 2.4)), "steel", "bolt", bevel=.06)
     # Feed tray and lid with raised pressings.
-    g.add(g.plate(L((302, 12), (352, 12), (352, 15, .1), (302, 15, .1)), 4.6, .3), "steel", bevel=.06)
+    tray = g.plate(L((302, 12), (352, 12), (352, 15, .1), (302, 15, .1)), 4.6, .3)
+    g.cut(tray, g.plate(L((316, 10), (360, 10), (360, 13.6), (316, 13.6)), .8))
+    g.add(tray, "steel", bevel=.06)
+    g.add(g.rod((X(432), 0, 11.2), (X(353), 0, 11.2), .82, 20), "steel", bevel=.08)
+    g.add(g.box((X(420), 0, 12.0), (3.4, 1.0, .7)), "worn", bevel=.1)
     lid = g.meet(g.plate(L((300, 4, .3), (306, 1, .2), (374, 0, .1), (392, 1, .2), (442, 2, .4), (447, 12, .1), (300, 12, .1)), 8),
                  g.extrude(across([(1.7, Z(0)), (2.12, Z(3)), (2.16, Z(12))]), -FAR, FAR, "x"))
-    g.add(lid, "graphite", bevel=.1)
-    g.add(g.box((X(338), 0, Z(.4)), (13, 2.7, .5)), "graphite", bevel=.12)
+    g.cut(lid, g.plate(L((306, 4.4), (440, 5), (440, 20), (306, 20)), 3.3), g.plate(L((309, 5.2), (351, 5.2), (351, 20), (309, 20)), 1.6, 1.9))
+    lever(g, X(432), X(322), Z(5.6))
+    g.add(lid, "graphite", "cover", bevel=.1)
+    g.add(g.box((X(338), 0, Z(.4)), (13, 2.7, .5)), "graphite", "cover", bevel=.12)
     for u in (316, 326, 350, 360):
         for s in (-1, 1):
-            g.add(g.lathe([(0, .26), (.1, .26), (.14, .18)], (X(u), .8 * s, Z(-1)), 14, (0, -90, 0)), "worn", bevel=0)
-    g.add(g.plate(L((330, 0), (332, -3, .1), (342, -3, .1), (345, 0)), 1.2), "phosphate", bevel=.07)
+            g.add(g.lathe([(0, .26), (.1, .26), (.14, .18)], (X(u), .8 * s, Z(-1)), 14, (0, -90, 0)), "worn", "cover", bevel=0)
+    g.add(g.plate(L((330, 0), (332, -3, .1), (342, -3, .1), (345, 0)), 1.2), "phosphate", "cover", bevel=.07)
     for s in (-1, 1):
-        g.add(g.plate(L((352, 1), (377, 1), (377, 14, .2), (352, 14, .2)), .22, 2.17 * s), "phosphate", bevel=.05)
+        g.add(g.plate(L((352, 1), (377, 1), (377, 14, .2), (352, 14, .2)), .22, 2.17 * s), "phosphate", "cover", bevel=.05)
         for u, v in ((362, 23), (432, 23), (419, 42), (372, 44), (440, 44)):
             rivet(g, X(u), Z(v), s, 1.9 if v < 38 else 1.8, .17, "steel")
     # End block that takes the stock.
@@ -107,19 +116,19 @@ def lower(g):
 
 def sights(g):
     base = g.plate(L((392, 2), (393, -1, .1), (430, -1, .1), (431, 3)), 3.3)
-    g.add(base, "phosphate", bevel=.08)
+    g.add(base, "phosphate", "cover", bevel=.08)
     for s in (-1, 1):
         ear = g.plate(L((393, 1), (392.5, -7, .3), (402, -11.5, 1), (419, -16, 1), (427, -11, 1.4), (429, 1)), .3, 1.55 * s)
         g.cut(ear, g.rod((X(410), -4, Z(-7.5)), (X(410), 4, Z(-7.5)), .66, 22))
-        g.add(ear, "graphite", bevel=.07)
-        g.add(knob(g, (X(423), 1.7 * s, Z(-7)), .82, .62, (-90 * s, 0, 0), 18), "phosphate", bevel=0)
-        g.add(g.lathe([(0, .62), (.16, .5)], (X(423), 2.32 * s, Z(-7)), 18, (0, 0, 90 * s)), "steel", bevel=0)
-        g.add(knob(g, (X(400), 1.7 * s, Z(-4.5)), .58, .4, (-90 * s, 0, 0), 14), "phosphate", bevel=0)
-    g.add(g.rod((X(423), -1.6, Z(-7)), (X(423), 1.6, Z(-7)), .34, 16), "steel", bevel=0)
-    g.add(g.box((X(412), 0, Z(-2.6)), (1.4, 1.5, .8)), "graphite", bevel=.08)
+        g.add(ear, "graphite", "cover", bevel=.07)
+        g.add(knob(g, (X(423), 1.7 * s, Z(-7)), .82, .62, (-90 * s, 0, 0), 18), "phosphate", "cover", bevel=0)
+        g.add(g.lathe([(0, .62), (.16, .5)], (X(423), 2.32 * s, Z(-7)), 18, (0, 0, 90 * s)), "steel", "cover", bevel=0)
+        g.add(knob(g, (X(400), 1.7 * s, Z(-4.5)), .58, .4, (-90 * s, 0, 0), 14), "phosphate", "cover", bevel=0)
+    g.add(g.rod((X(423), -1.6, Z(-7)), (X(423), 1.6, Z(-7)), .34, 16), "steel", "cover", bevel=0)
+    g.add(g.box((X(412), 0, Z(-2.6)), (1.4, 1.5, .8)), "graphite", "cover", bevel=.08)
     drum = g.lathe([(X(415), .78), (X(409), .78)][::1], (0, 0, SIGHT), 24)
     g.cut(drum, g.lathe([(X(413), .2), (X(400), .2)], (0, 0, SIGHT), 14), g.lathe([(X(420), .62), (X(412.6), .3)], (0, 0, SIGHT), 20), g.lathe([(X(411), .3), (X(405), .62)], (0, 0, SIGHT), 20))
-    g.add(drum, "steel", bevel=0)
+    g.add(drum, "steel", "cover", bevel=0)
     # Front sight: pierced tower with a ring guard.
     tower = g.plate(L((126, 15), (127, 4, .4), (130, -2, .4), (138, -2, .4), (142, 6, .4), (143, 15)), .9)
     g.cut(tower, g.rod((X(134.5), -2, Z(5)), (X(134.5), 2, Z(5)), .42, 16))
@@ -219,7 +228,7 @@ def bipod(g):
 
 def belt(g):
     # Rounds climb out of the box on the left and turn into the feed tray.
-    path = [(1.0, 7.6), (2.0, 8.6), (2.75, 13), (3.0, 18.4), (3.05, 24), (3.05, 29.6), (3.05, 35.2), (3.05, 40.8), (3.05, 46.4), (3.05, 52), (3.05, 57.6)]
+    path = [(0, 7.6), (1.0, 7.6), (2.0, 8.6), (2.75, 13), (3.0, 18.4), (3.05, 24), (3.05, 29.6), (3.05, 35.2), (3.05, 40.8), (3.05, 46.4), (3.05, 52), (3.05, 57.6)]
     for y, v in path:
         cartridge(g, (X(314.5), y, Z(v)), 5.9, .47, "magazine")
     g.add(g.plate(L((345, 6, .2), (354, 6, .2), (354, 26, .3), (346, 26, .3)), .3, 2.2), "steel", bevel=.07)
