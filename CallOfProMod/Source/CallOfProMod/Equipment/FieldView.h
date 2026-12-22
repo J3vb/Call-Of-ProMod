@@ -133,7 +133,7 @@ public:
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
 	UStaticMeshComponent* GetScope() const { return Scope; }
-	USkeletalMeshComponent* GetDriver() const { return Driver; }
+	UFieldPoseDriver* GetDriver() const { return Driver; }
 
 private:
 	bool AddWeapon(int32 Slot);

@@ -192,9 +192,9 @@ void UFieldPoseDriver::ApplyReaction()
 		const int32 Hand = Bone(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
 		if (Arm != INDEX_NONE && Elbow != INDEX_NONE && Hand != INDEX_NONE)
 		{
-			const double Release = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
+			const double LetGo = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
 			const FVector Wrist = Local(bLeft ? -70. : -45., Side * (bLeft ? 60. : 42.), 8. + 4. * Rebound);
-			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), Release);
+			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), LetGo);
 		}
 	}
 

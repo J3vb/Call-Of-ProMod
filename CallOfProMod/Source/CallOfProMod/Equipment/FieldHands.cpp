@@ -1,6 +1,7 @@
 #include "Equipment/FieldHands.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/Skeleton.h"
 #include "CallOfProMod.h"
 #include "Engine/SkeletalMesh.h"
