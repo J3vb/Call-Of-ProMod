@@ -354,11 +354,33 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 
 	// Smooth relative to the feet so the jump arc remains immediate and capsule resizing never jolts the view.
 	const float Alpha = 1.f - FMath::Exp(-ViewResponse * FMath::Max(0.f, DeltaTime));
+	// A watching teammate looks through these eyes. The camera component only follows a local controller.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bStillWatched = WatchedAt >= 0. && Now - WatchedAt < .25;
+	const bool bWatched = !IsLocallyControlled() && (IsPlayerControlled() || bStillWatched);
+	if (bWatched)
+	{
+		if (IsPlayerControlled())
+		{
+			const FRotator Aim = GetBaseAimRotation().GetNormalized();
+			const FRotator Wanted(FMath::Clamp(Aim.Pitch, -89., 89.), Aim.Yaw, 0.);
+			WatchedView = bStillWatched ? WatchedView + (Wanted - WatchedView).GetNormalized() * Alpha : Wanted;
+		}
+		if (!bStillWatched)
+		{
+			CurrentEyeHeight = TargetEyeHeight();
+			CurrentLean = GetClassicMovement()->GetLeanDirection();
+		}
+		WatchedAt = Now;
+		OutResult.Rotation = WatchedView;
+	}
 	CurrentEyeHeight = FMath::Lerp(CurrentEyeHeight, TargetEyeHeight(), Alpha);
 	CurrentLean = FMath::Lerp(CurrentLean, float(GetClassicMovement()->GetLeanDirection()), Alpha);
 	float AllowedLean;
 	OutResult.Location = ResolveView(CurrentEyeHeight, CurrentLean, AllowedLean);
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
+	// The engine smooths remote pawns by moving their mesh inside the capsule.
+	if (bWatched) OutResult.Location += GetActorQuat().RotateVector(GetMesh()->GetRelativeLocation() - GetBaseTranslationOffset());
 	if (IsLocallyControlled())
 	{
 		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);
