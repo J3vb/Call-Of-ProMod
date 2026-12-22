@@ -27,6 +27,7 @@ namespace FieldPose
 	// All clips hold a weapon with its sight line and its fore-end where the Kestrel has them.
 	constexpr double ClipSight = 12.;
 	const FVector ClipSupport(21, 0, 3);
+	const FVector ClipMagazine(10.6, 0, -15.7);
 	const FVector PistolSupport(2, 0, -1);
 
 	bool HasOwnClip(int32 Slot)
@@ -426,9 +427,12 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 		const float Present = Pulse(Phase, 0.f, .2f, .75f, 1.f);
 		const float Drop = Pulse(Phase, .24f, .43f, .54f, .72f);
 		const FVector Heel(Rig.Support.X - PistolSupport.X, 0., Rig.Support.Z - PistolSupport.Z);
-		Bolt.X = -3.1 * Recoil;
-		Magazine = FVector(-2., 0., -13.) * Drop;
-		SupportDelta = FVector(-21., -1., -8.) + Heel + Magazine + FVector(0., -3., -2.) * Present;
+		const FVector Load = FVector(-2., 0., -13.) * Drop;
+		// A revolver has a hammer instead of a slide and keeps its cylinder.
+		const bool bCylinder = Row.Feed == FieldTuning::EFeed::Fixed;
+		Bolt.X = (bCylinder ? -.8 : -3.1) * Recoil;
+		if (!bCylinder) Magazine = Load;
+		SupportDelta = FVector(-21., -1., -8.) + Heel + Load + FVector(0., -3., -2.) * Present;
 		GripDelta = FVector(-3., 1., 5.) * Present;
 		if (!bViewArms) GripDelta.X += 6.;
 		break;
@@ -436,9 +440,10 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 	case FieldTuning::EAction::Magazine:
 	{
 		const float Grasp = Pulse(Phase, .06f, .24f, .73f, .95f);
+		const FVector Base = FVector(Row.MagazineX, Row.MagazineY, Row.MagazineZ) - ClipMagazine;
 		if (HasOwnClip(Rig.Weapon))
 		{
-			SupportDelta = Hold * (1.f - Grasp);
+			SupportDelta = FMath::Lerp(Hold, Base, Grasp);
 			break;
 		}
 		// Match the existing Kestrel hand keys without assigning its skeleton to another rig.
@@ -450,8 +455,6 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 		// Follow the base plate. The Kestrel palm keys roll outward during
 		// extraction while this magazine translates straight out. They always pull
 		// down, so add the difference for a magazine that leaves another way.
-		const auto& Kestrel = FieldTuning::Weapon(FieldWeapon::Kestrel);
-		const FVector Base(Row.MagazineX - Kestrel.MagazineX, Row.MagazineY, Row.MagazineZ - Kestrel.MagazineZ);
 		SupportDelta = FMath::Lerp(Hold, Base + Magazine - Down + FVector(-2.4, 1.5, -.3) * Drift, Grasp);
 		Bolt.X = -2. * Recoil;
 		break;
@@ -463,10 +466,11 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 		if (!FieldTuning::Cycles(Rig.Weapon)) Bolt.X -= 5. * Recoil;
 		break;
 	case FieldTuning::EAction::Pump:
+		SupportDelta = Hold;
 		if (bCycling)
 		{
 			Pump.X = -7. * Pulse(Phase, .13f, .41f, .50f, .84f);
-			SupportDelta = Pump;
+			SupportDelta += Pump;
 			Bolt = Pump;
 		}
 		else if (Phase > 0.f)
@@ -474,7 +478,7 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 			const float Present = Pulse(Phase, 0.f, .2f, .83f, 1.f);
 			const float Feed = Pulse(FMath::Frac(Phase * 5.f), .05f, .55f, .62f, 1.f);
 			GripDelta = FVector(1., 3., 3.) * Present;
-			SupportDelta = FVector(-12., -3., -10. + 6. * Feed) * Present;
+			SupportDelta = FMath::Lerp(Hold, FVector(-12., -3., -10. + 6. * Feed), Present);
 		}
 		if (!FieldTuning::Cycles(Rig.Weapon)) Bolt.X -= 5. * Recoil;
 		break;
