@@ -12,6 +12,7 @@ struct FClassicMantle
 	static constexpr uint8 Legs = 3;
 	FVector Path[Legs] = {};
 	uint8 Leg = Legs;
+	double Edge = 0.;
 	bool bOver = false;
 };
 
@@ -56,6 +57,9 @@ public:
 	bool IsClimbing() const;
 	/** Pulling up onto a ledge or swinging over a thin wall. Both hands are busy. */
 	bool IsMantling() const;
+	/** For display while mantling, on every machine: the world height of the edge and whether the wall is thin. */
+	double GetMantleEdge() const;
+	bool IsMantlingOver() const;
 	int8 GetLeanDirection() const;
 
 	virtual float GetMaxSpeed() const override;
@@ -108,6 +112,12 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 ProxyLean = 0;
+
+	UPROPERTY(Replicated)
+	float ProxyMantleEdge = 0.f;
+
+	UPROPERTY(Replicated)
+	bool bProxyMantleOver = false;
 
 	UFUNCTION()
 	void OnRep_Prone();

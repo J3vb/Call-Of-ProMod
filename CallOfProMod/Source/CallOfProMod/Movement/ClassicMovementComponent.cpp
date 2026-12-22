@@ -282,6 +282,8 @@ void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProneActive, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxySprinting, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyLean, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyMantleEdge, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxyMantleOver, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ClassPace, COND_OwnerOnly);
 }
 

@@ -30,6 +30,16 @@ bool UClassicMovementComponent::IsMantling() const
 	return bUseClassicMovement && MovementMode == MOVE_Custom && CustomMovementMode == ClassicMantle::Mode;
 }
 
+double UClassicMovementComponent::GetMantleEdge() const
+{
+	return CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy ? double(ProxyMantleEdge) : Mantle.Edge;
+}
+
+bool UClassicMovementComponent::IsMantlingOver() const
+{
+	return CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy ? bProxyMantleOver : Mantle.bOver;
+}
+
 bool UClassicMovementComponent::TryMantle()
 {
 	using namespace ClassicMantle;
@@ -132,6 +142,12 @@ bool UClassicMovementComponent::TryMantle()
 	Mantle.Path[2] = End;
 	Mantle.Leg = 0;
 	Mantle.bOver = bOver;
+	Mantle.Edge = Highest;
+	if (CharacterOwner->HasAuthority())
+	{
+		ProxyMantleEdge = float(Highest);
+		bProxyMantleOver = bOver;
+	}
 	Velocity = FVector::ZeroVector;
 	SetMovementMode(MOVE_Custom, Mode);
 	return true;

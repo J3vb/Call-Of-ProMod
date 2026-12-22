@@ -56,6 +56,8 @@ bool FMantleTest::RunTest(const FString& Parameters)
 	struct FResult
 	{
 		bool bClimbed = false;
+		bool bOver = false;
+		double Edge = 0.;
 		double Seconds = 0.;
 		double Top = 0.;
 		FVector At = FVector::ZeroVector;
@@ -79,6 +81,8 @@ bool FMantleTest::RunTest(const FString& Parameters)
 			Pawn->StopJumping();
 			if (Move->IsMantling())
 			{
+				Result.Edge = Move->GetMantleEdge();
+				Result.bOver = Move->IsMantlingOver();
 				Result.bClimbed = true;
 				Result.Seconds += Dt;
 				TestFalse(TEXT("No sprint, lean or ladder during a climb"),
@@ -99,6 +103,7 @@ bool FMantleTest::RunTest(const FString& Parameters)
 		const FResult Up = Try(Forward, Hz);
 		TestTrue(Rate + TEXT("climbs onto a deep block"), Up.bClimbed && Move->IsMovingOnGround());
 		TestEqual(Rate + TEXT("stands on top"), Up.At.Z, 122., 3.);
+		TestTrue(Rate + TEXT("reports the block"), !Up.bOver && FMath::IsNearlyEqual(Up.Edge, 120., .5));
 		TestTrue(Rate + TEXT("stays near the edge"), Up.At.X > 130. && Up.At.X < 220.);
 		TestTrue(Rate + TEXT("takes well under a second"), Up.Seconds > .5 && Up.Seconds < .95);
 		Remove(Block);
@@ -106,6 +111,7 @@ bool FMantleTest::RunTest(const FString& Parameters)
 		Block = AddBlock(FVector(112, 0, 55), FVector(24, 300, 110));
 		const FResult Over = Try(Forward, Hz);
 		TestTrue(Rate + TEXT("swings over a thin wall"), Over.bClimbed && Over.At.X > 150. && Over.At.Z < 5.);
+		TestTrue(Rate + TEXT("reports the wall"), Over.bOver && FMath::IsNearlyEqual(Over.Edge, 110., .5));
 		TestTrue(Rate + TEXT("passes just above it"), Over.Top > 109. && Over.Top < 120.);
 		Remove(Block);
 	}
@@ -205,7 +211,11 @@ public:
 		auto* Server = Cast<APlayerController>(Climber[0]->GetController());
 		auto* PC = Cast<APlayerController>(Climber[1]->GetController());
 		if (!Server || !PC || PC->IsMoveInputIgnored()) return false;
-		for (int32 I = 0; I < 3; ++I) bSeen[I] |= Climber[I]->GetClassicMovement()->IsMantling();
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const auto* Seen = Climber[I]->GetClassicMovement();
+			bSeen[I] |= Seen->IsMantling() && Seen->IsMantlingOver() && FMath::IsNearlyEqual(Seen->GetMantleEdge(), 142., 3.);
+		}
 		const double Now = Server->GetWorld()->GetTimeSeconds();
 		if (Now < Next) return false;
 		const auto Key = [&](FKey Button, bool bDown)
