@@ -14,6 +14,18 @@ The play area is approximately 24.5 by 26.8 m. A plan calibration of about 32 pi
 * In Unreal, browse `ProMod/Maps/Wawa/Meshes`, `Surfaces` and `Textures`. Drag a mesh from the Content Browser for reuse. Decorative meshes have no movement collision. The level uses dynamic lighting.
 * The generated FBX files, PNG textures and placement manifest are in `CallOfProMod/Saved/Wawa/Export`. This is a regenerable local export. Blender units are metres. The FBX files carry the centimetre transform. The importer negates Blender X and the yaw and verifies all transformed bounds, material slots and collision counts.
 
+## Update the included level
+
+`ArtSource/Environments/unreal_refresh.py` replaces the textures and meshes of Crash and Wawa at their existing paths. The levels, placements, material slots and Crash's close-up material layer stay as they are. Run both `studio.py` scripts first, close the editor and set `$editor` and `$project` as below.
+
+```powershell
+$refresh = Join-Path $env:TEMP ("Refresh_" + [guid]::NewGuid().ToString("N") + ".py")
+Copy-Item ArtSource/Environments/unreal_refresh.py -Destination $refresh
+& $editor $project -run=pythonscript "-script=$refresh" -EnablePlugins=PythonScriptPlugin -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+```
+
+Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
+
 ## Rebuild in a disposable copy
 
 Save any manual work separately. The generator replaces the exported files and the Blender scene. Run from the repository root with Blender 5.3 on PATH. Omit `render` to skip the five Cycles views.

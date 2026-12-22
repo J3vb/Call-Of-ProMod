@@ -4,7 +4,7 @@ The overhead view gives the roof of each prop. Projecting it back towards
 the optical centre by z / 31 gives a first estimate of its footprint. Heights
 are fitted to the tops and bases visible in the three oblique views.
 """
-from math import ceil, cos, pi, sin, tau
+from math import atan2, ceil, cos, exp, hypot, pi, sin, tau
 
 
 def _side(i, width, depth):
@@ -102,56 +102,82 @@ def _under_cover(size):
     return w, d, h-.055
 
 
-def _canopy(g, size, drop, seed):
-    """Draped vinyl with a tensioned top, slack corners and a rolled hem."""
-    w, d, h = size
-    w, d = w+.052, d+.052
-    count = 30
-
-    def top(x, y):
-        slack = (1-x*x)*(1-y*y)
-        z = h + .011*slack*(sin(x*15+y*6+seed) + sin(y*19-x*8)) - .015*slack
-        return x*w/2, y*d/2, z
-
-    # Exact sign symmetry welds the roof to the two reverse-wound sides.
-    steps = [(2*i-count)/count for i in range(count+1)]
-    for x, u in zip(steps, steps[1:]):
-        for y, v in zip(steps, steps[1:]):
-            g.face("tarp", [top(x, y), top(u, y), top(u, v), top(x, v)])
-
+def _outline(w, d, r):
+    """Walk a rounded rectangle. Yield position, normal, side station and corner weight."""
+    points = []
     for i in range(4):
         pt, span = _side(i, w, d)
-        phase = seed + i*1.76
+        nx, ny = ((0, -1), (1, 0), (0, 1), (-1, 0))[i]
+        half = span/2 - r
+        count = max(8, round(half/.075))
+        for j in range(count):
+            u = half*(2*j/count - 1)
+            x, y, _ = pt(u, 0, 0)
+            points.append((x, y, nx, ny, u/(span/2), exp(-(half-abs(u))/.21)))
+        cx, cy, _ = pt(half, -r, 0)
+        base = atan2(ny, nx)
+        for j in range(5):
+            a = base + j*pi/10
+            points.append((cx+r*cos(a), cy+r*sin(a), cos(a), sin(a), 1, 1))
+    return points
 
-        def cloth(u, t):
-            # Adjacent edges share their corner positions and hanging depth.
-            slack = 1-u*u
-            length = drop*(1-.184*slack+.024*slack*sin(phase+2*u))
-            z = h - t*length
-            sag = t*(1-t)*slack
-            crease = sin(27*t+1.6*u+2*u*u+phase) + .43*sin(48*t-4*u+phase)
-            pleat = sin(23*u + 3*t + phase) * u*u
-            offset = .053*sag*crease + .060*slack*t*pleat + .021*slack*sin(pi*t)
-            return pt(u*(span/2+.011*t), offset + .011*t, z)
 
-        rows = 24
-        for u, v in zip(steps, steps[1:]):
-            for k in range(rows):
-                t, b = k/rows, (k+1)/rows
-                coords = [cloth(u, t), cloth(u, b), cloth(v, b), cloth(v, t)]
-                # Use cloth space for the folds, even where the sheet turns.
-                g.face("tarp", coords, [((s+1)*span/5.4, 1-q*drop/2.7)
-                                        for s, q in ((u,t), (u,b), (v,b), (v,t))])
-            g.cyl("tarp", cloth(u, 1), cloth(v, 1), .011, 5)
-        g.cyl("tarp", cloth(-1, 0), cloth(1, 0), .008, 5)
-        for u in (-.91, 0, .91):
+def _canopy(g, size, drop, seed):
+    """Heavy sheet pulled over a crate, with soft edges and gathered corners."""
+    w, d, h = size
+    w, d = w+.052, d+.052
+    edge = .05
+    rim = _outline(w, d, .075)
+    n = len(rim)
+    run = [0]
+    for p, q in zip(rim, rim[1:] + rim[:1]):
+        run.append(run[-1] + hypot(q[0]-p[0], q[1]-p[1]))
+
+    def hang(k, t):
+        x, y, nx, ny, u, corner = rim[k % n]
+        s = run[k % n]
+        length = drop*(1 - .17*(1-u*u) + .018*sin(3.1*s+seed))
+        # Broad pleats open toward the hem. The corners fold over themselves.
+        pleat = .5+.5*sin(8.6*s + seed + .9*sin(2.3*s))
+        gather = .5+.5*sin(27*s + 1.7*seed)
+        fall = t**1.3*(.030*pleat*(1-corner) + .052*corner*gather)
+        sag = .007*sin(21*t + 3*s + seed)*t*(1-t)*4
+        out = .006 + fall + max(0, sag) + .012*t
+        return x+nx*out, y+ny*out, h-edge-t*(length-edge)
+
+    def roof(k, scale):
+        x, y, nx, ny, *_ = rim[k % n]
+        x, y = (x-nx*edge)*scale, (y-ny*edge)*scale
+        lie = 1-scale**6
+        z = h + lie*(.006*sin(7*x+3*y+seed)*sin(5*y-2*x) - .006)
+        return x, y, z
+
+    def shoulder(k, a):
+        x, y, nx, ny, *_ = rim[k % n]
+        out = .006*sin(a) - edge*(1-sin(a))
+        return x+nx*out, y+ny*out, h-edge*(1-cos(a))
+
+    rows = 11
+    side = [(lambda k, a=j*pi/8: shoulder(k, a)) for j in range(4)]
+    side += [(lambda k, t=j/rows: hang(k, t)) for j in range(rows+1)]
+    reach = [edge*j*pi/8 for j in range(4)] + [edge*pi/2 + drop*j/rows for j in range(rows+1)]
+    scales = (1, .93, .78, .58, .36, .15)
+    for k in range(n):
+        for upper, lower, v0, v1 in zip(side, side[1:], reach, reach[1:]):
+            coords = [upper(k), lower(k), lower(k+1), upper(k+1)]
+            g.face("tarp", coords, [(run[k+i]/2.7, 1-v/2.7) for i, v in
+                                    ((0, v0), (0, v1), (1, v1), (1, v0))])
+        for outer, inner in zip(scales, scales[1:]):
+            g.face("tarp", [roof(k, outer), roof(k+1, outer), roof(k+1, inner), roof(k, inner)])
+        g.face("tarp", [roof(k, scales[-1]), roof(k+1, scales[-1]), (0, 0, h-.006)])
+        g.cyl("tarp", hang(k, 1), hang(k+1, 1), .009, 5)
+        u = rim[k][4]
+        if k % 7 == 3 and abs(u) < .95:
             # Small punched eyelets in the lower seam.
-            x, y, z = cloth(u, 1)
-            normal = ((0,-1), (1,0), (0,1), (-1,0))[i]
-            def at(dist):
-                return (x+normal[0]*dist, y+normal[1]*dist, z+.03)
-            g.cyl("metal", at(-.012), at(.008), .018, 8)
-            g.cyl("wire", at(.008), at(.009), .010, 8)
+            x, y, z = hang(k, .965)
+            nx, ny = rim[k][2:4]
+            g.cyl("metal", (x-nx*.012, y-ny*.012, z), (x+nx*.008, y+ny*.008, z), .018, 8)
+            g.cyl("wire", (x+nx*.008, y+ny*.008, z), (x+nx*.009, y+ny*.009, z), .010, 8)
 
 
 def _stamp(g, pt, x, z, radius):
@@ -179,7 +205,7 @@ def _wood(g, size, *, framed=True, star=True, origin=(0, 0, 0)):
         for j in range(n):
             pos = space*((j+.5)/n-.5)
             mat = "pine" if (j+i)%5 != 0 else "wood"
-            g.box(mat, pt(pos, -.015, h/2), (space/n-.004, .03, h-2*edge), yaw)
+            g.box(mat, pt(pos, -.015, h/2), (space/n-.011, .03, h-2*edge), yaw)
         g.box("wood", pt(-(width-edge)/2, -edge/2, h/2), (edge, edge, h), yaw)
         for side in (-1, 1):
             u = side*(width-edge)/2
@@ -207,7 +233,7 @@ def _wood(g, size, *, framed=True, star=True, origin=(0, 0, 0)):
     span = (w-2*edge)/count
     for j in range(count):
         x = ox+span*(j-(count-1)/2)
-        g.box("pine", (x, oy, oz+h-(.055 if framed else .014)), (span-.004, d-2*edge, .028))
+        g.box("pine", (x, oy, oz+h-(.055 if framed else .014)), (span-.011, d-2*edge, .028))
 
 
 def _bundle(g):

@@ -4,9 +4,11 @@
 
 The [Lockyard front end](../ui/artwork.md) sets the lighting reference. Look for a cool sky reflection along the helmet, a narrow warm edge on the sleeve and a darker core in the overlapping cloth. The portrait uses the same game meshes and atlas as the neutral view below. The skyline, lights, depth of field and rain are a procedural Blender review set. They live only in [rainshot.py](../../tools/art/rainshot.py).
 
-![Heritage operator with Alder and Modern operator with Kestrel, rendered from the source meshes](Field.png)
+![Marine in light desert camouflage beside a militia fighter in dark cloth with a red and white head wrap](Field.png)
 
-Field is one masked operator with two wardrobes and paired world and first-person motions. The left silhouette reads through a flared steel brim, twin goggle cups, wool coat and belt pouches. The right uses a close helmet, continuous visor, high carrier and knee protection. Amber eye protection, a dark cuff and a small analog watch carry across eras. Keep the two kits recognizable in backlight and at the size of a distant player.
+Field is one rig with two wardrobes and paired world and first-person motions. Each wardrobe is a faction. `FieldModern` is a Marine in pale digital camouflage with a covered round helmet. `FieldHeritage` is a militia fighter in charcoal and dark brown with a red and white head wrap. The asset names predate the factions and stay, so levels and code keep their references. Light against dark, and helmet against red wrap, must separate the teams in shade and at the size of a distant player. The designs are original and avoid real emblems.
+
+Colours come from [wardrobe.py](../../tools/art/wardrobe.py). It dyes the pale woven atlas tiles through the FieldWear vertex colours, so another faction needs no extra textures. The earlier wool coat and brimmed helmet remain there as the `HERITAGE` kit. The portrait, movies and pose stills on this page still show that earlier wardrobe.
 
 [Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
 
@@ -52,7 +54,7 @@ Open the file at frame 29 and press F12 to render the lit portrait. The solid vi
 | [FieldModern](../../ArtSource/Characters/FieldModern.blend) and [FieldHeritage](../../ArtSource/Characters/FieldHeritage.blend) | Five meshes per outfit, one common 55-bone hierarchy, 14 world actions and 14 corresponding owner actions |
 | [Alder](../../ArtSource/Weapons/Alder.blend) and [Kestrel](../../ArtSource/Weapons/Kestrel.blend) | Seven bones each, grip origin and staggered mechanical motion |
 | [Characters](../../ArtSource/Characters/) and [Weapons](../../ArtSource/Weapons/) | One skeletal FBX per module or weapon and one FBX per clip in each Animations folder |
-| [World LOD1](../../ArtSource/Characters/LOD1/) | Ten lighter FBXs matching the operator meshes and shared bind pose |
+| World [LOD1](../../ArtSource/Characters/LOD1/), [LOD2](../../ArtSource/Characters/LOD2/) and [LOD3](../../ArtSource/Characters/LOD3/) | Ten lighter FBXs per level matching the operator meshes and shared bind pose |
 | [Materials](../../ArtSource/Materials/) | Three shared 4096² RGB sources with no dependencies on external libraries of artwork |
 | [Tools](../../tools/art/) | Procedural sources, Blender export and review, editor helper and validation |
 
@@ -94,13 +96,13 @@ The movement reference, now included in main, is [aad5672](https://github.com/J3
 
 UV0 uses a shared trim atlas. Rows start at the top of the PNG. Curved textile panels follow the measured arc lengths around and along each garment. Caps, small parts and rigid fittings use planar projections. Keep each triangle inside one tile with a 2% inset on each side. Stacking is deliberate. A unique texture bake would require a separate unwrap.
 
-Use the linear RGB vertex attribute `FieldWear` as a multiplier on the operator base color. It captures local shading under folds, lighter edges and warm dirt on boots without adding a unique texture per player. Cavity rays only see geometry in the same module, so swapping a helmet leaves no permanent shadow on the mask. Keep weapon base color unmodified. Inspect the direction of the weave, rubbed corners and beads of water in grazing light.
+Use the linear RGB vertex attribute `FieldWear` as a multiplier on the operator base color. It carries the faction dye, local shading under folds, lighter edges and warm dirt on boots, without adding a unique texture per player. Cavity rays only see geometry in the same module, so swapping a helmet leaves no permanent shadow on the mask. Keep weapon base color unmodified. Inspect the direction of the weave, rubbed corners and beads of water in grazing light.
 
 | Column 1 | Column 2 | Column 3 | Column 4 |
 | --- | --- | --- | --- |
-| Olive wool | Khaki twill | Webbing | Green canvas |
+| Digital camouflage | Pale twill | Pale webbing | Pale canvas |
 | Brown leather | Glove knit | Rubber | Amber lens |
-| Walnut | Checked scarf | Blued steel | Brushed edge |
+| Walnut | Red and white scarf | Blued steel | Brushed edge |
 | Graphite polymer | Earth polymer | Brass | Blackened steel |
 
 Base color uses sRGB. Normals use tangent-space +Y in Blender. Flip green once in Unreal. Linear ORM packs surface cavity, roughness and metallic in red, green and blue. Preserve mipmaps. Use the same three textures for kit and hardware instances. The 2K option filters individual tiles before packing and renormalizes the normals. Inspect narrow trim, grazing angles and distant mips for bleeding.
@@ -120,7 +122,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/art/verify.py
 blender -b --factory-startup --python-exit-code 1 -P tools/art/budget.py
 ```
 
-For a character-only rebuild, append `-- characters` to the build command. Use `-- distance` to refresh only the ten LOD1 files. Generate an optional lower-resolution copy with `python tools/art/textures.py --size 2048 --out <separate-directory>`. The rig and mesh checks read each source, reimport all FBXs and compare triangle connectivity, weights, trim coordinates, skeletons and sampled bone matrices. LOD1 checks include bounds, topology, color range, influences and rest matrices. The motion checks cover loop seams, return poses, foot plants, hand contact, stock proximity and both sight lines. They also sample the lowest deformed vertex of each module during Walk, Sprint and Prone. During a reload, compare the operating hand with the moving part over the grasp interval. Inspect soft surfaces, finger clearance and intermediate blends visually. Run [Unreal acceptance](Import.md) separately.
+For a character-only rebuild, append `-- characters` to the build command. Use `-- distance` to refresh only the three LOD folders. Generate an optional lower-resolution copy with `python tools/art/textures.py --size 2048 --out <separate-directory>`. The rig and mesh checks read each source, reimport all FBXs and compare triangle connectivity, weights, trim coordinates, skeletons and sampled bone matrices. LOD1 checks include bounds, topology, color range, influences and rest matrices. The motion checks cover loop seams, return poses, foot plants, hand contact, stock proximity and both sight lines. They also sample the lowest deformed vertex of each module during Walk, Sprint and Prone. During a reload, compare the operating hand with the moving part over the grasp interval. Inspect soft surfaces, finger clearance and intermediate blends visually. Run [Unreal acceptance](Import.md) separately.
 
 4. Rebuild stills and movies with the commands below. Add `-- quick pair hands` to the still command for a low-sample proof that replaces those views. Re-render final views before staging. Compare against the previous lighting, poses and FOV. Expect timestamps and binary serialization to vary between builds.
 
