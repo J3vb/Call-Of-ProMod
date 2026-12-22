@@ -608,6 +608,11 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const double Reach = Action == EAction::Pistol ? 7. - 9. * AimWeight : 0.;
 		// A sight beside the barrel comes to the middle while aiming.
 		const FVector& Sight = Rigs[Mounted].Sight;
+		// The hands work on a reload where they can be seen.
+		Carry = FMath::FInterpConstantTo(Carry, bWorks && !bCycling ? 0.f : 1.f, Dt, 1.f / .25f);
+		const double Low = FMath::SmoothStep(0.f, 1.f, Carry) * (1. - AimWeight) * (1. - FreeHand);
+		const auto& Row = FieldTuning::Weapon(Rigs[Mounted].Weapon);
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., Row.CarryRight, -Row.CarryDown) * Low));
 		// The edge of a climb has the same place for every weapon.
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * (1. - FreeHand)));
 		// Only the owner sees through the optic. Leave world shadows and the external

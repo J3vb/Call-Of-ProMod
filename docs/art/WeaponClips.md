@@ -43,6 +43,12 @@ The owner never sees the shoulders. Each one slides so that its arm keeps an eas
 stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
 and says so in the log. Meshes and clips from different versions of the hand do not mix.
 
+## Place on the screen
+
+The sight height of a model decides how high the owner holds it. `CarryRight` and `CarryDown` in the weapon table move a
+weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
+reload. The aimed view never changes.
+
 ## Climbing
 
 `AS_FieldFP_Mantle` belongs to all weapons. The left hand takes the edge, pushes down and returns, while the right hand

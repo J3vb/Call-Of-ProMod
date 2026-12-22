@@ -183,6 +183,7 @@ private:
 	float MantleTime = 0.f;
 	float MantleLeft = 0.f;
 	float FreeHand = 0.f;
+	float Carry = 1.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;
 	bool bViewArms = false;
