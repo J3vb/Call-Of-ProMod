@@ -51,6 +51,7 @@ private:
 	float Cooldown = 0.f;
 	float RecoilPitch = 0.f;
 	float PulseTime = 0.f;
+	int32 Burst = 0;
 	bool bTriggerDown = false;
 	bool bPressed = false;
 	bool bAimDown = false;

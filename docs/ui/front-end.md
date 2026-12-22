@@ -10,8 +10,8 @@ Launch the default map in standalone desktop play. The title menu appears on top
 | Open menu during play / resume from Home | M | Menu / Start |
 | View the roster while playing | Hold Tab | Hold View / Select |
 | Kestrel / Alder / unarmed (solo Training, Crash and Wawa) | 1 / 2 / 3 | D-pad Up / Right / Down |
-| Harrier / Shrike / Osprey / scoped Alder (solo and Standard) | 6 / 7 / 8 / 9 | D-pad Left cycles all six |
-| Class primary / Harrier (ProMod) | 1 / 2 | D-pad Up / Right |
+| Harrier / Shrike / Osprey / scoped Alder (solo and Standard) | 6 / 7 / 8 / 9 | D-pad Left cycles all weapons |
+| Class primary / sidearm (ProMod) | 1 / 2 | D-pad Up / Right |
 | Cycle a setting | Click, Enter or Left / Right | Bottom face button or D-pad Left / Right |
 
 Esc ends Play in Editor using the editor shortcut. In a standalone game it opens the menu or goes back. The game continues while the menu is open. Network clients skip the title screen. Shared split-screen play skips this modal menu to avoid changing viewport capture for another player.

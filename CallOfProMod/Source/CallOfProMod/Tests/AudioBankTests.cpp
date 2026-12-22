@@ -65,7 +65,8 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("All takes before refill"), Heard.Num(), 6);
 	}
 	TestNotNull(TEXT("Weapon group"), Bank.Draw(TEXT("Weapons.Kestrel.ShotWorld"), EProfile::Fire).Wave);
-	for (const float Duration : {FieldTuning::Kestrel.Reload, FieldTuning::Kestrel.EmptyReload})
+	const auto& Kestrel = FieldTuning::Spec(FieldWeapon::Kestrel);
+	for (const float Duration : {Kestrel.Reload, Kestrel.EmptyReload})
 	{
 		const FClip Clip = Bank.Draw(TEXT("Weapons.Kestrel.Reload"), EProfile::Handling, Duration);
 		if (!TestNotNull(TEXT("Timed reload"), Clip.Wave)) return false;

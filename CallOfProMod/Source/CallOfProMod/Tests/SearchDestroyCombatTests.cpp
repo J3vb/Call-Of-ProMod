@@ -17,8 +17,8 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Specialist limits"), PS::TeamLimit(1) == 2 && PS::TeamLimit(2) == 1 && PS::TeamLimit(3) == 1);
 	TestTrue(TEXT("Specialists have distinct primaries including a scoped sniper"),
 		PS::ClassAvailable(1) && PS::ClassAvailable(2) && PS::ClassAvailable(3) &&
-		FieldTuning::ClassWeapon(0) == 0 && FieldTuning::ClassWeapon(1) == 3 &&
-		FieldTuning::ClassWeapon(2) == 4 && FieldTuning::ClassWeapon(3) == 5);
+		FieldTuning::ClassWeapon(0) == FieldWeapon::Falcon && FieldTuning::ClassWeapon(1) == FieldWeapon::Shrike &&
+		FieldTuning::ClassWeapon(2) == FieldWeapon::Osprey && FieldTuning::ClassWeapon(3) == FieldWeapon::Merlin);
 	TestTrue(TEXT("Unrecognized classes cannot spawn"), !PS::ClassAvailable(4) && !PS::ClassAvailable(255));
 	FSearchDestroyRifle Rifle;
 	FSearchDestroyGunPose Pose;
@@ -77,25 +77,28 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 
 	FSearchDestroyRifle Rack;
 	FSearchDestroyGunPose Draw;
-	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5};
+	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5, 5, 30, 30, 30, 15, 30, 32, 8, 20, 71, 8};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount);
+	const TArray<int32> Automatic = { FieldWeapon::Kestrel, FieldWeapon::Shrike, FieldWeapon::Falcon, FieldWeapon::Swift,
+		FieldWeapon::Raven, FieldWeapon::Sparrow, FieldWeapon::Rook, FieldWeapon::Bittern };
+	const TArray<int32> Cycling = { FieldWeapon::Alder, FieldWeapon::Osprey, FieldWeapon::AlderScoped, FieldWeapon::Merlin };
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
 		const double Now = 1. + Slot;
 		Rack.Select(Draw, Slot, Now - .5);
 		TestEqual(TEXT("Each slot can be equipped"), Draw.Slot, Slot);
 		TestEqual(TEXT("Independent full magazine"), Rack.Ammo[Slot], Capacities[Slot]);
-		TestEqual(TEXT("Fire mode"), Draw.Spec().bAutomatic, Slot == 0 || Slot == 3);
+		TestEqual(TEXT("Fire mode"), Draw.Spec().bAutomatic, Automatic.Contains(Slot));
 		TestTrue(TEXT("Each weapon can shoot after the draw"), Rack.TryShot(Draw, Now));
 		TestFalse(TEXT("No duplicate shots"), Rack.TryShot(Draw, Now));
 		TestEqual(TEXT("One round even with multiple pellets"), Rack.Ammo[Slot], Capacities[Slot] - 1);
-		TestEqual(TEXT("Bolts and pump begin cycling"), Draw.bCycling, Slot == 1 || Slot == 4 || Slot == 5);
+		TestEqual(TEXT("Bolts and pump begin cycling"), Draw.bCycling, Cycling.Contains(Slot));
 	}
-	// All three mechanisms were interrupted. Finishing one must never prime the others.
+	// Every mechanism was interrupted. Finishing one must never prime the others.
 	Rack.Interrupt(Draw);
-	for (int32 Slot : {1, 4, 5})
+	for (const int32 Slot : Cycling)
 	{
-		const double Now = 10. + Slot * 10.;
+		const double Now = 30. + Slot * 10.;
 		Rack.Select(Draw, Slot, Now - .5);
 		TestTrue(TEXT("Interrupted action survives switch"), Rack.NeedsCycle(Slot));
 		TestFalse(TEXT("Waiting with another weapon does not chamber a round"), Rack.TryShot(Draw, Now));
@@ -122,8 +125,8 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 	FSearchDestroyGunPose Pose;
 	Pose.bProMod = true;
 	Rifle.Fill(true);
-	constexpr int32 Capacities[] = {30, 5, 7, 30, 7, 5};
-	constexpr int32 Reserves[] = {180, 30, 42, 180, 56, 40};
+	constexpr int32 Capacities[] = {30, 5, 7, 30, 7, 5, 5, 30, 30, 30, 15, 30, 32, 8, 20, 71, 8};
+	constexpr int32 Reserves[] = {180, 30, 42, 180, 56, 30, 40, 180, 180, 180, 90, 180, 128, 64, 120, 284, 48};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount && UE_ARRAY_COUNT(Reserves) == FieldTuning::WeaponCount);
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
@@ -132,24 +135,26 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 	}
 
 	// A magazine counts once it is in. The rest of the reload can then be cut short for free.
-	TestTrue(TEXT("Kestrel shot"), Rifle.TryShot(Pose, 0.));
+	constexpr int32 Falcon = FieldWeapon::Falcon;
+	Rifle.Select(Pose, Falcon, 0.);
+	TestTrue(TEXT("Falcon shot"), Rifle.TryShot(Pose, .5));
 	Rifle.StartReload(Pose, 1.);
-	TestEqual(TEXT("Kestrel reload"), Pose.ActionEnd, 3.5);
+	TestEqual(TEXT("Falcon reload"), Pose.ActionEnd, 3.5);
 	Rifle.Update(Pose, 2.4);
-	TestEqual(TEXT("Magazine still out"), Rifle.Ammo[0], 29);
+	TestEqual(TEXT("Magazine still out"), Rifle.Ammo[Falcon], 29);
 	Rifle.Update(Pose, 2.51);
 	Rifle.Update(Pose, 2.6);
-	TestTrue(TEXT("Magazine in, once"), Rifle.Ammo[0] == 30 && Rifle.Reserve[0] == 179);
+	TestTrue(TEXT("Magazine in, once"), Rifle.Ammo[Falcon] == 30 && Rifle.Reserve[Falcon] == 179);
 	TestFalse(TEXT("The bolt still blocks firing"), Rifle.TryShot(Pose, 2.6));
 	Rifle.Interrupt(Pose);
-	TestTrue(TEXT("Cut short after the magazine"), Rifle.TryShot(Pose, 2.7) && Rifle.Ammo[0] == 29);
+	TestTrue(TEXT("Cut short after the magazine"), Rifle.TryShot(Pose, 2.7) && Rifle.Ammo[Falcon] == 29);
 	Rifle.StartReload(Pose, 3.);
 	Rifle.Interrupt(Pose);
 	Rifle.Update(Pose, 9.);
-	TestTrue(TEXT("Cut short before the magazine"), Rifle.Ammo[0] == 29 && Rifle.Reserve[0] == 179);
+	TestTrue(TEXT("Cut short before the magazine"), Rifle.Ammo[Falcon] == 29 && Rifle.Reserve[Falcon] == 179);
 
 	// The pump gun and the sniper rifle load one round at a time.
-	for (const int32 Slot : {4, 5})
+	for (const int32 Slot : {FieldWeapon::Osprey, FieldWeapon::Merlin})
 	{
 		const auto& Rounds = FieldTuning::Spec(Slot, true).Rounds;
 		const double Base = Slot * 20.;
@@ -179,9 +184,9 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Ready to fire"), Rifle.TryShot(Pose, Ready));
 	}
 
-	Rifle.Select(Pose, 2, 200.);
+	Rifle.Select(Pose, FieldWeapon::Harrier, 200.);
 	TestTrue(TEXT("Harrier shot"), Rifle.TryShot(Pose, 201.));
-	Rifle.Reserve[2] = 0;
+	Rifle.Reserve[FieldWeapon::Harrier] = 0;
 	Rifle.StartReload(Pose, 202.);
 	TestEqual(TEXT("No reserve"), Pose.ActionEnd, 0.);
 	return !HasAnyErrors();
@@ -203,14 +208,11 @@ bool FSearchDestroyDamageTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Alder lethal zone"), BulletDamage(1, 7000.f, Zone), 441);
 	}
 	TestEqual(TEXT("Alder limb"), BulletDamage(1, 0.f, EZone::Limb), 98);
-	for (int32 Slot : {2, 3, 4, 5})
-	{
-		TestTrue(TEXT("Every new slot can damage a target"), BulletDamage(Slot, 100.f, EZone::Torso) > 0);
-	}
 	TestEqual(TEXT("Reject unknown slot"), BulletDamage(WeaponCount, 0.f, EZone::Torso), 0);
 	TestEqual(TEXT("Reject negative distance"), BulletDamage(0, -1.f, EZone::Torso), 0);
 	for (int32 Slot = 0; Slot < WeaponCount; ++Slot)
 	{
+		TestTrue(TEXT("Every weapon can damage a target"), BulletDamage(Slot, 100.f, EZone::Torso) > 0);
 		TestEqual(TEXT("Standard rules treat the stomach like the chest"),
 			BulletDamage(Slot, 500.f, EZone::Stomach), BulletDamage(Slot, 500.f, EZone::Torso));
 	}
@@ -218,12 +220,20 @@ bool FSearchDestroyDamageTest::RunTest(const FString& Parameters)
 	// ProMod 2.20 values, including the bullet bonus.
 	struct FCase { int32 Slot; float Distance; EZone Zone; int32 Damage; };
 	constexpr FCase Cases[] = {
-		{ 0, 3810.f, EZone::Torso, 56 }, { 0, 6000.f, EZone::Limb, 42 }, { 0, 0.f, EZone::Head, 78 },
-		{ 2, 500.f, EZone::Torso, 70 }, { 2, 4000.f, EZone::Torso, 42 }, { 2, 500.f, EZone::Head, 98 },
-		{ 3, 0.f, EZone::Neck, 98 }, { 3, 0.f, EZone::Torso, 98 }, { 3, 0.f, EZone::Stomach, 84 },
-		{ 3, 0.f, EZone::Limb, 70 }, { 3, 3810.f, EZone::Limb, 7 },
-		{ 4, 700.f, EZone::Head, 56 }, { 4, 1269.f, EZone::Torso, 14 }, { 4, 1271.f, EZone::Torso, 0 },
-		{ 5, 9000.f, EZone::Stomach, 441 }, { 5, 9000.f, EZone::Limb, 98 }
+		{ FieldWeapon::Falcon, 3810.f, EZone::Torso, 56 }, { FieldWeapon::Falcon, 6000.f, EZone::Limb, 42 },
+		{ FieldWeapon::Falcon, 0.f, EZone::Head, 78 },
+		{ FieldWeapon::Heron, 3810.f, EZone::Torso, 56 }, { FieldWeapon::Raven, 6000.f, EZone::Head, 58 },
+		{ FieldWeapon::Kestrel, 3810.f, EZone::Torso, 42 }, { FieldWeapon::Kestrel, 6000.f, EZone::Limb, 28 },
+		{ FieldWeapon::Kestrel, 0.f, EZone::Head, 58 },
+		{ FieldWeapon::Harrier, 500.f, EZone::Torso, 70 }, { FieldWeapon::Harrier, 4000.f, EZone::Torso, 42 },
+		{ FieldWeapon::Harrier, 500.f, EZone::Head, 98 },
+		{ FieldWeapon::Wren, 600.f, EZone::Torso, 56 }, { FieldWeapon::Wren, 1300.f, EZone::Limb, 28 },
+		{ FieldWeapon::Shrike, 0.f, EZone::Neck, 98 }, { FieldWeapon::Shrike, 0.f, EZone::Torso, 98 },
+		{ FieldWeapon::Shrike, 0.f, EZone::Stomach, 84 }, { FieldWeapon::Shrike, 0.f, EZone::Limb, 70 },
+		{ FieldWeapon::Shrike, 3810.f, EZone::Limb, 7 }, { FieldWeapon::Swift, 0.f, EZone::Torso, 98 },
+		{ FieldWeapon::Osprey, 700.f, EZone::Head, 56 }, { FieldWeapon::Osprey, 1269.f, EZone::Torso, 14 },
+		{ FieldWeapon::Osprey, 1271.f, EZone::Torso, 0 },
+		{ FieldWeapon::Merlin, 9000.f, EZone::Stomach, 441 }, { FieldWeapon::Merlin, 9000.f, EZone::Limb, 98 }
 	};
 	for (const FCase& Case : Cases)
 	{

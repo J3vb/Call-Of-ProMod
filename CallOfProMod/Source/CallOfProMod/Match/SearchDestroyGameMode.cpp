@@ -257,12 +257,27 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 		Current().Phase == EMatchPhase::MatchOver) return false;
 	PS->SelectedClass = Id;
 	UProModMatchLog::Note(this, TEXT("class"), UProModMatchLog::Describe(PS) + TEXT(" picks ") + UProModMatchLog::ClassLabel(Id));
-	PS->NextWeapon = uint8(FieldTuning::ClassWeapon(Id));
+	PS->NextWeapon = PS->ClassArm(Id);
 	PS->NextOutfit = PS->IsBlue() ? 0 : 1;
-	// Nobody has used a weapon before the round goes live. Later choices wait for the next life.
-	const APawn* Pawn = PS->GetPawn();
-	if (Pawn && Current().Phase == EMatchPhase::Strategy) Equip(*PS, *Pawn);
+	EquipEarly(*PS);
 	return true;
+}
+
+void ASearchDestroyGameMode::SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm)
+{
+	if (!State()->bProMod || !FieldTuning::IsClassWeapon(Id, Weapon) || !FieldTuning::IsClassSidearm(Sidearm)) return;
+	PS.ClassArms[Id] = Weapon;
+	PS.NextSidearm = Sidearm;
+	if (PS.SelectedClass != Id) return;
+	PS.NextWeapon = Weapon;
+	EquipEarly(PS);
+}
+
+void ASearchDestroyGameMode::EquipEarly(ASearchDestroyPlayerState& PS)
+{
+	// Nobody has used a weapon before the round goes live. Later choices wait for the next life.
+	const APawn* Pawn = PS.GetPawn();
+	if (Pawn && Current().Phase == EMatchPhase::Strategy) Equip(PS, *Pawn);
 }
 
 bool ASearchDestroyGameMode::CallTimeout(ASearchDestroyPlayerState* PS)
@@ -568,7 +583,7 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 	PS.LifeClass = PS.SelectedClass;
 	// Each team is one faction with one look, the same for every viewer.
 	const uint8 Outfit = State()->HasTeams() ? uint8(!PS.IsBlue()) : PS.NextOutfit;
-	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon, Outfit);
+	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon, Outfit, PS.NextSidearm);
 }
 
 void ASearchDestroyGameMode::Tick(float DeltaSeconds)

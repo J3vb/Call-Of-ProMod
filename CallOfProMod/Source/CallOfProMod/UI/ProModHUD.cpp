@@ -362,7 +362,7 @@ int32 AProModHUD::ItemCount() const
 		if (GetNetMode() != NM_Standalone) return 2 + LobbyItems();
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
-	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
+	case EFrontPage::Classes: return ProMod::FClassMenu::Items + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Team: return ProMod::FTeamMenu::Count;
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
@@ -756,7 +756,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const FKey Key = Input.Key;
 	// A quick second click arrives as a double click. Count it where clicks step through values,
 	// but not on a page that the first click only just opened.
-	const bool bSteps = Page == EFrontPage::Loadout || Page == EFrontPage::Profile || Page == EFrontPage::SearchDestroy;
+	const bool bSteps = Page == EFrontPage::Loadout || Page == EFrontPage::Classes || Page == EFrontPage::Profile ||
+		Page == EFrontPage::SearchDestroy;
 	const bool bSecondClick = Input.Event == IE_DoubleClick && Key == EKeys::LeftMouseButton &&
 		bSteps && Page == ClickPage && !bEditing;
 	const bool bPress = Input.Event == IE_Pressed || bSecondClick;
@@ -800,7 +801,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 					if (auto* Gear = GetOwningPlayerController()->FindComponentByClass<UPracticeEquipment>())
 					{
 						const int32 Current = Gear->GetEquippedIndex();
-						Equip(FieldTuning::IsWeapon(Current) ? (Current + 1) % FieldTuning::WeaponCount : 0);
+						Equip(FieldTuning::IsWeapon(Current) ? FieldArsenal::Next(Current, 1) : FieldWeapon::Kestrel);
 					}
 					return true;
 				}
@@ -821,6 +822,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const bool bClickBack = bPress && Key == EKeys::LeftMouseButton && BackItem() != INDEX_NONE && PointerItem() == BackItem();
 	const int32 Preset = Preferences.Loadouts.Active;
 	const auto Choice = GetActiveLoadout();
+	const auto Arms = Preferences.Loadouts.Arms;
 	const int32 Volume = Preferences.Volume;
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
@@ -839,7 +841,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
 		else if (bRule != Preferences.bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
-			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit) Audio->Menu(EMenu::Select);
+			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
+			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
 	};
 	if (ProMod::FSettingsLayout::IsSettings(Page) && HandleSettingInput(Input)) return true;
@@ -862,6 +865,15 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (Page == EFrontPage::Home && CanChooseLevel() && (bRight || Click == ProMod::MatchShortcut))
 	{
 		OpenLevelMenu(EFrontPage::SearchDestroy);
+	}
+	else if (Page == EFrontPage::Classes && Click == INDEX_NONE && (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
+	{
+		ChangeArms(bRight ? 1 : -1);
+	}
+	else if (Page == EFrontPage::Classes && Click != INDEX_NONE && Direction)
+	{
+		Selection = Click;
+		ChangeArms(Direction);
 	}
 	else if (Key == EKeys::LeftMouseButton)
 	{

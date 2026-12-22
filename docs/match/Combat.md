@@ -6,7 +6,7 @@ Use the same compiled version on every machine. Version `0.1.0.2` added replicat
 
 1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training, Crash or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
 2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Nearby players facing it get a brief pale wash. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
-3. Fire a single close Kestrel headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
+3. Fire a single close Falcon headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
 4. Stop firing. After five uninterrupted seconds, health above 55 returns to 100. At 55 or less, recovery adds 10 every 50 ms starting at that same deadline. Another hit restarts the delay. Breathing stops at 35 HP, death or loss of the pawn. Death requires a new life.
 5. On the next exchange finish the kill. The shooter sees **+5**. **Tab** shows the lasting score, kills, assists and deaths. Try a **frag** with **4** after respawn. Both throw keys can be reassigned in Controls. **F** and **G** remain available for the case.
 
@@ -32,7 +32,7 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 These rules apply to every network match. The solo range keeps exact hip shots, its own view kick and the capsule bands of its targets.
 
 - **Fire rate.** A held automatic weapon carries the rest of each frame into the next shot. The magazine empties equally fast on a 30 or a 144 fps host. A click up to 100 ms early still counts. A trigger held during sprint fires 100 ms after the sprint ends. In ProMod fire, aim, reload and a throw end the sprint themselves, and the weapon is up after 300 ms. An empty weapon clicks for its owner.
-- **Spread.** [Field handling](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHandling.cpp) lists the hip cone per weapon and stance. Shots and walking widen it, waiting narrows it. Fully raised sights are exact, except for the Osprey in ProMod. ProMod matches use the reference numbers. Standard matches use milder ones, and the Osprey keeps its fixed ring. The server rolls every pellet.
+- **Spread.** The [weapon table](Weapons.md) lists the hip cone per weapon and stance. Shots and walking widen it, waiting narrows it. Fully raised sights are exact, except for the Osprey in ProMod. ProMod matches use the reference numbers. Standard matches use milder ones, and the Osprey keeps its fixed ring. The server rolls every pellet.
 - **View kick.** ProMod matches push the view up or down and to either side by the reference speeds and let it drift back. Standard matches lift it by the weapon's rise. Only the kick itself is given back, so mouse movement stays with the player.
 - **Body shapes.** The server hits a head, neck, chest, stomach, two arms and two legs that follow standing, walking, sprinting, crouching, prone, both leans and the vertical aim. A line through an arm into the chest counts as the chest. The capsule only handles movement and blasts.
 - **Delay.** The server keeps 300 ms of body poses per player. It tests a shot against the moment the shooter saw, based on ping, and never blends across a teleport. A player who just reached cover can therefore still be hit for up to 200 ms.
@@ -44,18 +44,24 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 
 | Weapon | Magazine and reserve | Damage to the chest | Full until, lowest from | Seconds per shot | Reload |
 | --- | --- | --- | --- | ---: | --- |
-| Kestrel | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.085 | 2.5 s, empty 3.25 s |
-| Harrier | 7 + 42 | 70 to 42, head 98 | 8.9 m, 30.5 m | 0.1 | 1.96 s, empty 2.1 s |
+| Falcon | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.085 | 2.5 s, empty 3.25 s |
+| Kestrel | 30 + 180 | 42 to 28, head 58 | 38.1 m, 50.8 m | 0.07 | 2.03 s, empty 2.36 s |
+| Heron, bursts of three | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.065 | 2 s, empty 2.37 s |
+| Raven | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.1 | 2.75 s, empty 3.5 s |
 | Shrike | 30 + 180 | 98 to 9, stomach 84, limbs 70 | 0 m, 38.1 m | 0.078 | 2.5 s, empty 3.25 s |
+| Swift | 30 + 180 | 98 to 9, stomach 84, limbs 70 | 0 m, 38.1 m | 0.075 | 2.33 s, empty 3.3 s |
 | Osprey, 8 pellets | 7 + 56 | 56 to 14 per pellet, none beyond | 7.6 m, 12.7 m | 0.75 | 0.57 s per shell |
-| Alder S | 5 + 40 | 441, limbs 98 | any distance | 1.05 | 0.43 s per round |
+| Merlin | 5 + 40 | 441, limbs 98 | any distance | 1.05 | 0.43 s per round |
+| Harrier | 7 + 42 | 70 to 42, head 98 | 8.9 m, 30.5 m | 0.1 | 1.96 s, empty 2.1 s |
+| Wren | 15 + 90 | 56 to 28, head 78 | 6.4 m, 12.7 m | 0.1 | 1.63 s, empty 1.92 s |
 
-- **Reload.** A magazine counts at 1.5 s, or 1.43 s for the Harrier. Switching weapons after that moment keeps it. The Osprey and the Alder S load one round at a time after a short opening. Fire stops the loading after the round in hand.
+- **Choice.** Each class keeps to its own weapons, and every class can carry either sidearm. See [the classes](../ui/loadouts.md#promod) and [all weapons](Weapons.md).
+- **Reload.** A magazine counts at 1.5 s, or 1.77 s for the Swift, 1.43 s for the Harrier and 1.2 s for the Wren. Switching weapons after that moment keeps it. The Osprey and the Merlin load one round at a time after a short opening. Fire stops the loading after the round in hand.
 - **Frag.** Bursts after 3.5 s. Damage runs from 270 to 67.5 over 6.5 m.
 - **Flash.** Bursts after 1.5 s and reaches 20.3 m. Up to 5 m it lasts six seconds when you look at it and three when you look away.
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
-These parts are estimates because the settings do not describe them: the flash formula between those limits, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce and the weapon switch time. Silencers, melee and smoke are not in the game yet.
+These parts are estimates because the settings do not describe them: the flash formula between those limits, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce and the weapon switch time. Silencers, melee and smoke are not in the game yet.
 
 ## Automated checks
 

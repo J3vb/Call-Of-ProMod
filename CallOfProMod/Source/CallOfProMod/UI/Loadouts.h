@@ -21,6 +21,16 @@ struct FLoadoutPreset
 	FLoadoutChoice Choice;
 };
 
+/** ProMod only: the weapon of each class and one sidearm for all of them. */
+struct FClassArms
+{
+	uint8 Weapons[FieldTuning::ClassCount] = { uint8(FieldTuning::ClassWeapon(0)), uint8(FieldTuning::ClassWeapon(1)),
+		uint8(FieldTuning::ClassWeapon(2)), uint8(FieldTuning::ClassWeapon(3)) };
+	uint8 Sidearm = uint8(FieldTuning::ClassSidearms[0]);
+
+	bool operator==(const FClassArms&) const = default;
+};
+
 struct FLoadouts
 {
 	static constexpr int32 Count = 6;
@@ -35,6 +45,7 @@ struct FLoadouts
 		{ TEXT("RANGER"),    { 5, 1 } }
 	};
 	int32 Active = 0;
+	FClassArms Arms;
 
 	const FLoadoutPreset& Current() const { return Presets[Active >= 0 && Active < Count ? Active : 0]; }
 	static bool IsValidName(const FString& Value);
