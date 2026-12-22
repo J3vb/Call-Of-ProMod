@@ -37,6 +37,18 @@
       "loop": false
     },
     {
+      "id": "Movement.Concrete.Walk07",
+      "file": "Concrete/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Concrete.Walk08",
+      "file": "Concrete/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Concrete.Sprint01",
       "file": "Concrete/Sprint01.wav",
       "spatial": true,
@@ -69,6 +81,18 @@
     {
       "id": "Movement.Concrete.Sprint06",
       "file": "Concrete/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Concrete.Sprint07",
+      "file": "Concrete/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Concrete.Sprint08",
+      "file": "Concrete/Sprint08.wav",
       "spatial": true,
       "loop": false
     },
@@ -205,6 +229,18 @@
       "loop": false
     },
     {
+      "id": "Movement.Wood.Walk07",
+      "file": "Wood/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Wood.Walk08",
+      "file": "Wood/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Wood.Sprint01",
       "file": "Wood/Sprint01.wav",
       "spatial": true,
@@ -237,6 +273,18 @@
     {
       "id": "Movement.Wood.Sprint06",
       "file": "Wood/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Wood.Sprint07",
+      "file": "Wood/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Wood.Sprint08",
+      "file": "Wood/Sprint08.wav",
       "spatial": true,
       "loop": false
     },
@@ -373,6 +421,18 @@
       "loop": false
     },
     {
+      "id": "Movement.Metal.Walk07",
+      "file": "Metal/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Metal.Walk08",
+      "file": "Metal/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Metal.Sprint01",
       "file": "Metal/Sprint01.wav",
       "spatial": true,
@@ -405,6 +465,18 @@
     {
       "id": "Movement.Metal.Sprint06",
       "file": "Metal/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Metal.Sprint07",
+      "file": "Metal/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Metal.Sprint08",
+      "file": "Metal/Sprint08.wav",
       "spatial": true,
       "loop": false
     },
@@ -541,6 +613,18 @@
       "loop": false
     },
     {
+      "id": "Movement.Gravel.Walk07",
+      "file": "Gravel/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Gravel.Walk08",
+      "file": "Gravel/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Gravel.Sprint01",
       "file": "Gravel/Sprint01.wav",
       "spatial": true,
@@ -573,6 +657,18 @@
     {
       "id": "Movement.Gravel.Sprint06",
       "file": "Gravel/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Gravel.Sprint07",
+      "file": "Gravel/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Gravel.Sprint08",
+      "file": "Gravel/Sprint08.wav",
       "spatial": true,
       "loop": false
     },
@@ -673,6 +769,582 @@
       "loop": false
     },
     {
+      "id": "Movement.Sand.Walk01",
+      "file": "Sand/Walk01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk02",
+      "file": "Sand/Walk02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk03",
+      "file": "Sand/Walk03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk04",
+      "file": "Sand/Walk04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk05",
+      "file": "Sand/Walk05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk06",
+      "file": "Sand/Walk06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk07",
+      "file": "Sand/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Walk08",
+      "file": "Sand/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint01",
+      "file": "Sand/Sprint01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint02",
+      "file": "Sand/Sprint02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint03",
+      "file": "Sand/Sprint03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint04",
+      "file": "Sand/Sprint04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint05",
+      "file": "Sand/Sprint05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint06",
+      "file": "Sand/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint07",
+      "file": "Sand/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Sprint08",
+      "file": "Sand/Sprint08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft01",
+      "file": "Sand/Soft01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft02",
+      "file": "Sand/Soft02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft03",
+      "file": "Sand/Soft03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft04",
+      "file": "Sand/Soft04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft05",
+      "file": "Sand/Soft05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Soft06",
+      "file": "Sand/Soft06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Stop01",
+      "file": "Sand/Stop01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Stop02",
+      "file": "Sand/Stop02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Stop03",
+      "file": "Sand/Stop03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Jump01",
+      "file": "Sand/Jump01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Jump02",
+      "file": "Sand/Jump02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Jump03",
+      "file": "Sand/Jump03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Land01",
+      "file": "Sand/Land01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Land02",
+      "file": "Sand/Land02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Land03",
+      "file": "Sand/Land03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Sand.Land04",
+      "file": "Sand/Land04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk01",
+      "file": "Dirt/Walk01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk02",
+      "file": "Dirt/Walk02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk03",
+      "file": "Dirt/Walk03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk04",
+      "file": "Dirt/Walk04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk05",
+      "file": "Dirt/Walk05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk06",
+      "file": "Dirt/Walk06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk07",
+      "file": "Dirt/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Walk08",
+      "file": "Dirt/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint01",
+      "file": "Dirt/Sprint01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint02",
+      "file": "Dirt/Sprint02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint03",
+      "file": "Dirt/Sprint03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint04",
+      "file": "Dirt/Sprint04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint05",
+      "file": "Dirt/Sprint05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint06",
+      "file": "Dirt/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint07",
+      "file": "Dirt/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Sprint08",
+      "file": "Dirt/Sprint08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft01",
+      "file": "Dirt/Soft01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft02",
+      "file": "Dirt/Soft02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft03",
+      "file": "Dirt/Soft03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft04",
+      "file": "Dirt/Soft04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft05",
+      "file": "Dirt/Soft05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Soft06",
+      "file": "Dirt/Soft06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Stop01",
+      "file": "Dirt/Stop01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Stop02",
+      "file": "Dirt/Stop02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Stop03",
+      "file": "Dirt/Stop03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Jump01",
+      "file": "Dirt/Jump01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Jump02",
+      "file": "Dirt/Jump02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Jump03",
+      "file": "Dirt/Jump03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Land01",
+      "file": "Dirt/Land01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Land02",
+      "file": "Dirt/Land02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Land03",
+      "file": "Dirt/Land03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Dirt.Land04",
+      "file": "Dirt/Land04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk01",
+      "file": "Snow/Walk01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk02",
+      "file": "Snow/Walk02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk03",
+      "file": "Snow/Walk03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk04",
+      "file": "Snow/Walk04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk05",
+      "file": "Snow/Walk05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk06",
+      "file": "Snow/Walk06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk07",
+      "file": "Snow/Walk07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Walk08",
+      "file": "Snow/Walk08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint01",
+      "file": "Snow/Sprint01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint02",
+      "file": "Snow/Sprint02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint03",
+      "file": "Snow/Sprint03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint04",
+      "file": "Snow/Sprint04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint05",
+      "file": "Snow/Sprint05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint06",
+      "file": "Snow/Sprint06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint07",
+      "file": "Snow/Sprint07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Sprint08",
+      "file": "Snow/Sprint08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft01",
+      "file": "Snow/Soft01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft02",
+      "file": "Snow/Soft02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft03",
+      "file": "Snow/Soft03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft04",
+      "file": "Snow/Soft04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft05",
+      "file": "Snow/Soft05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Soft06",
+      "file": "Snow/Soft06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Stop01",
+      "file": "Snow/Stop01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Stop02",
+      "file": "Snow/Stop02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Stop03",
+      "file": "Snow/Stop03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Jump01",
+      "file": "Snow/Jump01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Jump02",
+      "file": "Snow/Jump02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Jump03",
+      "file": "Snow/Jump03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Land01",
+      "file": "Snow/Land01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Land02",
+      "file": "Snow/Land02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Land03",
+      "file": "Snow/Land03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Snow.Land04",
+      "file": "Snow/Land04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Gear.Shift01",
       "file": "Gear/Shift01.wav",
       "spatial": true,
@@ -697,6 +1369,18 @@
       "loop": false
     },
     {
+      "id": "Movement.Gear.Shift05",
+      "file": "Gear/Shift05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Gear.Shift06",
+      "file": "Gear/Shift06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Stance.Crouch01",
       "file": "Stance/Crouch01.wav",
       "spatial": true,
@@ -711,6 +1395,12 @@
     {
       "id": "Movement.Stance.Crouch03",
       "file": "Stance/Crouch03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Stance.Crouch04",
+      "file": "Stance/Crouch04.wav",
       "spatial": true,
       "loop": false
     },
@@ -733,6 +1423,12 @@
       "loop": false
     },
     {
+      "id": "Movement.Stance.Prone04",
+      "file": "Stance/Prone04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
       "id": "Movement.Stance.Rise01",
       "file": "Stance/Rise01.wav",
       "spatial": true,
@@ -747,6 +1443,12 @@
     {
       "id": "Movement.Stance.Rise03",
       "file": "Stance/Rise03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Stance.Rise04",
+      "file": "Stance/Rise04.wav",
       "spatial": true,
       "loop": false
     },
@@ -783,6 +1485,204 @@
     {
       "id": "Movement.Stance.Crawl06",
       "file": "Stance/Crawl06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung01",
+      "file": "Ladder/Rung01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung02",
+      "file": "Ladder/Rung02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung03",
+      "file": "Ladder/Rung03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung04",
+      "file": "Ladder/Rung04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung05",
+      "file": "Ladder/Rung05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung06",
+      "file": "Ladder/Rung06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung07",
+      "file": "Ladder/Rung07.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Rung08",
+      "file": "Ladder/Rung08.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Mount01",
+      "file": "Ladder/Mount01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Mount02",
+      "file": "Ladder/Mount02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Ladder.Mount03",
+      "file": "Ladder/Mount03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Grab01",
+      "file": "Climb/Grab01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Grab02",
+      "file": "Climb/Grab02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Grab03",
+      "file": "Climb/Grab03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Grab04",
+      "file": "Climb/Grab04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Over01",
+      "file": "Climb/Over01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Over02",
+      "file": "Climb/Over02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Over03",
+      "file": "Climb/Over03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Climb.Over04",
+      "file": "Climb/Over04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit01",
+      "file": "Body/Hit01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit02",
+      "file": "Body/Hit02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit03",
+      "file": "Body/Hit03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit04",
+      "file": "Body/Hit04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit05",
+      "file": "Body/Hit05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Hit06",
+      "file": "Body/Hit06.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Fall01",
+      "file": "Body/Fall01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Fall02",
+      "file": "Body/Fall02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Fall03",
+      "file": "Body/Fall03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Fall04",
+      "file": "Body/Fall04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.Fall05",
+      "file": "Body/Fall05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.HardLand01",
+      "file": "Body/HardLand01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.HardLand02",
+      "file": "Body/HardLand02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Movement.Body.HardLand03",
+      "file": "Body/HardLand03.wav",
       "spatial": true,
       "loop": false
     }

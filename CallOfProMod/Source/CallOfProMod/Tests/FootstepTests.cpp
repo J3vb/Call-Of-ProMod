@@ -47,12 +47,12 @@ bool FAudioFootstepTest::RunTest(const FString& Parameters)
 		if (Asset->GetFName() == TEXT("SM_Court"))
 		{
 			Hit.ImpactNormal = FVector::ForwardVector;
-			TestEqual(TEXT("Court wall is not loose gravel"), FString(StepSurface(Hit)), FString(TEXT("Concrete")));
+			TestEqual(TEXT("Court wall is not loose sand"), FString(StepSurface(Hit)), FString(TEXT("Concrete")));
 		}
 	};
 	Surface(TEXT("Crash"), TEXT("SM_Roads"), TEXT("Concrete"));
 	Surface(TEXT("Crash"), TEXT("SM_Tail"), TEXT("Metal"));
-	Surface(TEXT("Wawa"), TEXT("SM_Court"), TEXT("Gravel"));
+	Surface(TEXT("Wawa"), TEXT("SM_Court"), TEXT("Sand"));
 	Surface(TEXT("Wawa"), TEXT("SM_PineStep"), TEXT("Wood"));
 	Surface(TEXT("Wawa"), TEXT("SM_PineCrate"), TEXT("Wood"));
 	Surface(TEXT("Crash"), TEXT("SM_Pallets"), TEXT("Wood"));

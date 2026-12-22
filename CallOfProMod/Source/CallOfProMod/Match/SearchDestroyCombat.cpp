@@ -689,6 +689,12 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
+		Audio->BulletPath(Shooter, ShotSlot, Impact.Surface ? FVector(Impact.Point) :
+			Shooter.GetPawnViewLocation() + Shooter.GetBaseAimRotation().Vector() * 12000.);
+	}
 	if (Shooter.IsLocallyControlled() && !Shooter.HasAuthority())
 	{
 		if (Predicted.Report()) return;
@@ -776,8 +782,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		{
 			auto* PC = Cast<APlayerController>(Character->GetController());
 			if (PC) Recoil.Tick(*PC, Dt);
-			UpdateHandlingAudio(*Character);
 		}
+		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) UpdateView(*Character, Dt);
@@ -819,7 +825,7 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)
 {
-	// Drive private handling from the same authoritative pose for hosts and owners.
+	// Drive the handling from the same authoritative pose for hosts, owners and players close by.
 	// Repeated replication of the same action (e.g. on injury) never starts it twice.
 	if (LastAudioSlot == Pose.Slot && LastActionEnd == Pose.ActionEnd) return;
 	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
@@ -838,7 +844,7 @@ void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character
 	{
 		Audio->Weapon(Character, Pose.Slot, LastAudioSlot == INDEX_NONE ? EWeapon::Equip : EWeapon::Switch);
 	}
-	else if (LastActionEnd > 0.) Audio->CancelHandling();
+	else if (LastActionEnd > 0.) Audio->CancelHandling(&Character);
 	LastAudioSlot = Pose.Slot;
 	LastActionStart = Pose.ActionStart;
 	LastActionEnd = Pose.ActionEnd;

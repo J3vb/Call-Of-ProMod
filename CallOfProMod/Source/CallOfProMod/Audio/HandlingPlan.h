@@ -10,7 +10,7 @@ class FCueBank;
 enum class EContact : uint8
 {
 	MagazineOut, MagazineIn, BoltOpen, BoltClosed, ClipIn, ClipOut, RoundIn, RoundsIn, BoxOut, BoxIn, CoverOpen, CoverShut,
-	BarrelOpen, CasesOut, BarrelShut, Count
+	BarrelOpen, CasesOut, BarrelShut, Draw, Holster, Count
 };
 
 struct FContact
@@ -36,9 +36,12 @@ inline constexpr float ContactLead = .2f;
 /** The contacts in the order in which they sound. They follow the weapon clip, whatever time the action takes. */
 TArray<FContact> PlanHandling(const FHandling& Action);
 
+/** Raising a weapon. On a switch the last one goes down first. */
+TArray<FContact> PlanDraw(bool bSwitch);
+
 /** Whether the empty clip jumps out after the last round. */
 bool ThrowsClip(int32 Slot);
 
-/** The bank family of a contact: from the weapon that lends this one its sounds, or else the one all weapons share. */
+/** The bank family of a contact: from the weapon itself, or else from its stand-in, or else the one all weapons share. */
 FString ContactFamily(const FCueBank& Bank, int32 Slot, EContact Sound);
 }

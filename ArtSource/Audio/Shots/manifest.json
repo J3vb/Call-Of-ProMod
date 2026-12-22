@@ -1,0 +1,3880 @@
+{
+  "cues": [
+    {
+      "id": "Shots.Alder.World01",
+      "file": "Alder/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.World02",
+      "file": "Alder/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.World03",
+      "file": "Alder/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.World04",
+      "file": "Alder/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.World05",
+      "file": "Alder/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Local01",
+      "file": "Alder/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Local02",
+      "file": "Alder/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Local03",
+      "file": "Alder/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Far01",
+      "file": "Alder/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Far02",
+      "file": "Alder/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Far03",
+      "file": "Alder/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Dry01",
+      "file": "Alder/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Alder.Dry02",
+      "file": "Alder/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.World01",
+      "file": "Bittern/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.World02",
+      "file": "Bittern/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.World03",
+      "file": "Bittern/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.World04",
+      "file": "Bittern/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.World05",
+      "file": "Bittern/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Local01",
+      "file": "Bittern/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Local02",
+      "file": "Bittern/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Local03",
+      "file": "Bittern/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Far01",
+      "file": "Bittern/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Far02",
+      "file": "Bittern/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Far03",
+      "file": "Bittern/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Dry01",
+      "file": "Bittern/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bittern.Dry02",
+      "file": "Bittern/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.World01",
+      "file": "Bustard/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.World02",
+      "file": "Bustard/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.World03",
+      "file": "Bustard/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.World04",
+      "file": "Bustard/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.World05",
+      "file": "Bustard/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Local01",
+      "file": "Bustard/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Local02",
+      "file": "Bustard/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Local03",
+      "file": "Bustard/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Far01",
+      "file": "Bustard/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Far02",
+      "file": "Bustard/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Far03",
+      "file": "Bustard/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Dry01",
+      "file": "Bustard/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Bustard.Dry02",
+      "file": "Bustard/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.World01",
+      "file": "Buzzard/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.World02",
+      "file": "Buzzard/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.World03",
+      "file": "Buzzard/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.World04",
+      "file": "Buzzard/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.World05",
+      "file": "Buzzard/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Local01",
+      "file": "Buzzard/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Local02",
+      "file": "Buzzard/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Local03",
+      "file": "Buzzard/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Far01",
+      "file": "Buzzard/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Far02",
+      "file": "Buzzard/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Far03",
+      "file": "Buzzard/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Dry01",
+      "file": "Buzzard/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Buzzard.Dry02",
+      "file": "Buzzard/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.World01",
+      "file": "Condor/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.World02",
+      "file": "Condor/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.World03",
+      "file": "Condor/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.World04",
+      "file": "Condor/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.World05",
+      "file": "Condor/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Local01",
+      "file": "Condor/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Local02",
+      "file": "Condor/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Local03",
+      "file": "Condor/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Far01",
+      "file": "Condor/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Far02",
+      "file": "Condor/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Far03",
+      "file": "Condor/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Dry01",
+      "file": "Condor/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Condor.Dry02",
+      "file": "Condor/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.World01",
+      "file": "Cormorant/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.World02",
+      "file": "Cormorant/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.World03",
+      "file": "Cormorant/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.World04",
+      "file": "Cormorant/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.World05",
+      "file": "Cormorant/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Local01",
+      "file": "Cormorant/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Local02",
+      "file": "Cormorant/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Local03",
+      "file": "Cormorant/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Far01",
+      "file": "Cormorant/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Far02",
+      "file": "Cormorant/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Far03",
+      "file": "Cormorant/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Dry01",
+      "file": "Cormorant/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Cormorant.Dry02",
+      "file": "Cormorant/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.World01",
+      "file": "Crane/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.World02",
+      "file": "Crane/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.World03",
+      "file": "Crane/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.World04",
+      "file": "Crane/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.World05",
+      "file": "Crane/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Local01",
+      "file": "Crane/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Local02",
+      "file": "Crane/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Local03",
+      "file": "Crane/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Far01",
+      "file": "Crane/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Far02",
+      "file": "Crane/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Far03",
+      "file": "Crane/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Dry01",
+      "file": "Crane/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Crane.Dry02",
+      "file": "Crane/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.World01",
+      "file": "Curlew/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.World02",
+      "file": "Curlew/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.World03",
+      "file": "Curlew/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.World04",
+      "file": "Curlew/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.World05",
+      "file": "Curlew/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Local01",
+      "file": "Curlew/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Local02",
+      "file": "Curlew/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Local03",
+      "file": "Curlew/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Far01",
+      "file": "Curlew/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Far02",
+      "file": "Curlew/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Far03",
+      "file": "Curlew/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Dry01",
+      "file": "Curlew/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Curlew.Dry02",
+      "file": "Curlew/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.World01",
+      "file": "Dipper/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.World02",
+      "file": "Dipper/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.World03",
+      "file": "Dipper/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.World04",
+      "file": "Dipper/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.World05",
+      "file": "Dipper/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Local01",
+      "file": "Dipper/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Local02",
+      "file": "Dipper/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Local03",
+      "file": "Dipper/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Far01",
+      "file": "Dipper/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Far02",
+      "file": "Dipper/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Far03",
+      "file": "Dipper/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Dry01",
+      "file": "Dipper/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dipper.Dry02",
+      "file": "Dipper/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.World01",
+      "file": "Dove/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.World02",
+      "file": "Dove/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.World03",
+      "file": "Dove/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.World04",
+      "file": "Dove/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.World05",
+      "file": "Dove/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Local01",
+      "file": "Dove/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Local02",
+      "file": "Dove/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Local03",
+      "file": "Dove/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Far01",
+      "file": "Dove/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Far02",
+      "file": "Dove/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Far03",
+      "file": "Dove/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Dry01",
+      "file": "Dove/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dove.Dry02",
+      "file": "Dove/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.World01",
+      "file": "Dunlin/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.World02",
+      "file": "Dunlin/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.World03",
+      "file": "Dunlin/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.World04",
+      "file": "Dunlin/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.World05",
+      "file": "Dunlin/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Local01",
+      "file": "Dunlin/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Local02",
+      "file": "Dunlin/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Local03",
+      "file": "Dunlin/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Far01",
+      "file": "Dunlin/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Far02",
+      "file": "Dunlin/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Far03",
+      "file": "Dunlin/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Dry01",
+      "file": "Dunlin/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Dunlin.Dry02",
+      "file": "Dunlin/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.World01",
+      "file": "Egret/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.World02",
+      "file": "Egret/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.World03",
+      "file": "Egret/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.World04",
+      "file": "Egret/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.World05",
+      "file": "Egret/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Local01",
+      "file": "Egret/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Local02",
+      "file": "Egret/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Local03",
+      "file": "Egret/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Far01",
+      "file": "Egret/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Far02",
+      "file": "Egret/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Far03",
+      "file": "Egret/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Dry01",
+      "file": "Egret/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Egret.Dry02",
+      "file": "Egret/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.World01",
+      "file": "Falcon/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.World02",
+      "file": "Falcon/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.World03",
+      "file": "Falcon/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.World04",
+      "file": "Falcon/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.World05",
+      "file": "Falcon/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Local01",
+      "file": "Falcon/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Local02",
+      "file": "Falcon/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Local03",
+      "file": "Falcon/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Far01",
+      "file": "Falcon/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Far02",
+      "file": "Falcon/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Far03",
+      "file": "Falcon/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Dry01",
+      "file": "Falcon/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Falcon.Dry02",
+      "file": "Falcon/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.World01",
+      "file": "Finch/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.World02",
+      "file": "Finch/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.World03",
+      "file": "Finch/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.World04",
+      "file": "Finch/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.World05",
+      "file": "Finch/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Local01",
+      "file": "Finch/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Local02",
+      "file": "Finch/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Local03",
+      "file": "Finch/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Far01",
+      "file": "Finch/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Far02",
+      "file": "Finch/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Far03",
+      "file": "Finch/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Dry01",
+      "file": "Finch/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Finch.Dry02",
+      "file": "Finch/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.World01",
+      "file": "Gannet/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.World02",
+      "file": "Gannet/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.World03",
+      "file": "Gannet/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.World04",
+      "file": "Gannet/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.World05",
+      "file": "Gannet/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Local01",
+      "file": "Gannet/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Local02",
+      "file": "Gannet/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Local03",
+      "file": "Gannet/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Far01",
+      "file": "Gannet/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Far02",
+      "file": "Gannet/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Far03",
+      "file": "Gannet/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Dry01",
+      "file": "Gannet/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Gannet.Dry02",
+      "file": "Gannet/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.World01",
+      "file": "Goshawk/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.World02",
+      "file": "Goshawk/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.World03",
+      "file": "Goshawk/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.World04",
+      "file": "Goshawk/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.World05",
+      "file": "Goshawk/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Local01",
+      "file": "Goshawk/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Local02",
+      "file": "Goshawk/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Local03",
+      "file": "Goshawk/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Far01",
+      "file": "Goshawk/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Far02",
+      "file": "Goshawk/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Far03",
+      "file": "Goshawk/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Dry01",
+      "file": "Goshawk/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Goshawk.Dry02",
+      "file": "Goshawk/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.World01",
+      "file": "Grouse/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.World02",
+      "file": "Grouse/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.World03",
+      "file": "Grouse/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.World04",
+      "file": "Grouse/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.World05",
+      "file": "Grouse/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Local01",
+      "file": "Grouse/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Local02",
+      "file": "Grouse/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Local03",
+      "file": "Grouse/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Far01",
+      "file": "Grouse/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Far02",
+      "file": "Grouse/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Far03",
+      "file": "Grouse/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Dry01",
+      "file": "Grouse/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Grouse.Dry02",
+      "file": "Grouse/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.World01",
+      "file": "Harrier/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.World02",
+      "file": "Harrier/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.World03",
+      "file": "Harrier/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.World04",
+      "file": "Harrier/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.World05",
+      "file": "Harrier/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Local01",
+      "file": "Harrier/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Local02",
+      "file": "Harrier/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Local03",
+      "file": "Harrier/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Far01",
+      "file": "Harrier/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Far02",
+      "file": "Harrier/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Far03",
+      "file": "Harrier/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Dry01",
+      "file": "Harrier/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Harrier.Dry02",
+      "file": "Harrier/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.World01",
+      "file": "Heron/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.World02",
+      "file": "Heron/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.World03",
+      "file": "Heron/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.World04",
+      "file": "Heron/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.World05",
+      "file": "Heron/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Local01",
+      "file": "Heron/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Local02",
+      "file": "Heron/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Local03",
+      "file": "Heron/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Far01",
+      "file": "Heron/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Far02",
+      "file": "Heron/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Far03",
+      "file": "Heron/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Dry01",
+      "file": "Heron/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Heron.Dry02",
+      "file": "Heron/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.World01",
+      "file": "Ibis/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.World02",
+      "file": "Ibis/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.World03",
+      "file": "Ibis/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.World04",
+      "file": "Ibis/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.World05",
+      "file": "Ibis/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Local01",
+      "file": "Ibis/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Local02",
+      "file": "Ibis/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Local03",
+      "file": "Ibis/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Far01",
+      "file": "Ibis/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Far02",
+      "file": "Ibis/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Far03",
+      "file": "Ibis/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Dry01",
+      "file": "Ibis/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ibis.Dry02",
+      "file": "Ibis/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.World01",
+      "file": "Jay/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.World02",
+      "file": "Jay/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.World03",
+      "file": "Jay/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.World04",
+      "file": "Jay/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.World05",
+      "file": "Jay/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Local01",
+      "file": "Jay/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Local02",
+      "file": "Jay/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Local03",
+      "file": "Jay/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Far01",
+      "file": "Jay/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Far02",
+      "file": "Jay/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Far03",
+      "file": "Jay/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Dry01",
+      "file": "Jay/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Jay.Dry02",
+      "file": "Jay/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.World01",
+      "file": "Kestrel/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.World02",
+      "file": "Kestrel/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.World03",
+      "file": "Kestrel/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.World04",
+      "file": "Kestrel/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.World05",
+      "file": "Kestrel/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Local01",
+      "file": "Kestrel/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Local02",
+      "file": "Kestrel/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Local03",
+      "file": "Kestrel/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Far01",
+      "file": "Kestrel/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Far02",
+      "file": "Kestrel/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Far03",
+      "file": "Kestrel/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Dry01",
+      "file": "Kestrel/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Kestrel.Dry02",
+      "file": "Kestrel/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.World01",
+      "file": "Lapwing/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.World02",
+      "file": "Lapwing/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.World03",
+      "file": "Lapwing/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.World04",
+      "file": "Lapwing/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.World05",
+      "file": "Lapwing/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Local01",
+      "file": "Lapwing/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Local02",
+      "file": "Lapwing/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Local03",
+      "file": "Lapwing/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Far01",
+      "file": "Lapwing/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Far02",
+      "file": "Lapwing/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Far03",
+      "file": "Lapwing/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Dry01",
+      "file": "Lapwing/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lapwing.Dry02",
+      "file": "Lapwing/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.World01",
+      "file": "Lark/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.World02",
+      "file": "Lark/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.World03",
+      "file": "Lark/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.World04",
+      "file": "Lark/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.World05",
+      "file": "Lark/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Local01",
+      "file": "Lark/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Local02",
+      "file": "Lark/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Local03",
+      "file": "Lark/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Far01",
+      "file": "Lark/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Far02",
+      "file": "Lark/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Far03",
+      "file": "Lark/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Dry01",
+      "file": "Lark/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Lark.Dry02",
+      "file": "Lark/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.World01",
+      "file": "Linnet/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.World02",
+      "file": "Linnet/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.World03",
+      "file": "Linnet/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.World04",
+      "file": "Linnet/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.World05",
+      "file": "Linnet/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Local01",
+      "file": "Linnet/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Local02",
+      "file": "Linnet/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Local03",
+      "file": "Linnet/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Far01",
+      "file": "Linnet/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Far02",
+      "file": "Linnet/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Far03",
+      "file": "Linnet/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Dry01",
+      "file": "Linnet/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Linnet.Dry02",
+      "file": "Linnet/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.World01",
+      "file": "Magpie/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.World02",
+      "file": "Magpie/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.World03",
+      "file": "Magpie/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.World04",
+      "file": "Magpie/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.World05",
+      "file": "Magpie/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Local01",
+      "file": "Magpie/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Local02",
+      "file": "Magpie/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Local03",
+      "file": "Magpie/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Far01",
+      "file": "Magpie/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Far02",
+      "file": "Magpie/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Far03",
+      "file": "Magpie/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Dry01",
+      "file": "Magpie/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Magpie.Dry02",
+      "file": "Magpie/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.World01",
+      "file": "Martin/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.World02",
+      "file": "Martin/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.World03",
+      "file": "Martin/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.World04",
+      "file": "Martin/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.World05",
+      "file": "Martin/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Local01",
+      "file": "Martin/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Local02",
+      "file": "Martin/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Local03",
+      "file": "Martin/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Far01",
+      "file": "Martin/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Far02",
+      "file": "Martin/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Far03",
+      "file": "Martin/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Dry01",
+      "file": "Martin/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Martin.Dry02",
+      "file": "Martin/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.World01",
+      "file": "Merlin/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.World02",
+      "file": "Merlin/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.World03",
+      "file": "Merlin/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.World04",
+      "file": "Merlin/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.World05",
+      "file": "Merlin/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Local01",
+      "file": "Merlin/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Local02",
+      "file": "Merlin/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Local03",
+      "file": "Merlin/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Far01",
+      "file": "Merlin/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Far02",
+      "file": "Merlin/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Far03",
+      "file": "Merlin/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Dry01",
+      "file": "Merlin/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Merlin.Dry02",
+      "file": "Merlin/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.World01",
+      "file": "Nightjar/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.World02",
+      "file": "Nightjar/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.World03",
+      "file": "Nightjar/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.World04",
+      "file": "Nightjar/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.World05",
+      "file": "Nightjar/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Local01",
+      "file": "Nightjar/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Local02",
+      "file": "Nightjar/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Local03",
+      "file": "Nightjar/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Far01",
+      "file": "Nightjar/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Far02",
+      "file": "Nightjar/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Far03",
+      "file": "Nightjar/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Dry01",
+      "file": "Nightjar/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Nightjar.Dry02",
+      "file": "Nightjar/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.World01",
+      "file": "Osprey/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.World02",
+      "file": "Osprey/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.World03",
+      "file": "Osprey/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.World04",
+      "file": "Osprey/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.World05",
+      "file": "Osprey/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Local01",
+      "file": "Osprey/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Local02",
+      "file": "Osprey/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Local03",
+      "file": "Osprey/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Far01",
+      "file": "Osprey/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Far02",
+      "file": "Osprey/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Far03",
+      "file": "Osprey/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Dry01",
+      "file": "Osprey/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Osprey.Dry02",
+      "file": "Osprey/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.World01",
+      "file": "Petrel/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.World02",
+      "file": "Petrel/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.World03",
+      "file": "Petrel/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.World04",
+      "file": "Petrel/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.World05",
+      "file": "Petrel/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Local01",
+      "file": "Petrel/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Local02",
+      "file": "Petrel/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Local03",
+      "file": "Petrel/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Far01",
+      "file": "Petrel/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Far02",
+      "file": "Petrel/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Far03",
+      "file": "Petrel/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Dry01",
+      "file": "Petrel/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Petrel.Dry02",
+      "file": "Petrel/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.World01",
+      "file": "Pipit/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.World02",
+      "file": "Pipit/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.World03",
+      "file": "Pipit/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.World04",
+      "file": "Pipit/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.World05",
+      "file": "Pipit/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Local01",
+      "file": "Pipit/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Local02",
+      "file": "Pipit/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Local03",
+      "file": "Pipit/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Far01",
+      "file": "Pipit/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Far02",
+      "file": "Pipit/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Far03",
+      "file": "Pipit/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Dry01",
+      "file": "Pipit/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Pipit.Dry02",
+      "file": "Pipit/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.World01",
+      "file": "Plover/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.World02",
+      "file": "Plover/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.World03",
+      "file": "Plover/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.World04",
+      "file": "Plover/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.World05",
+      "file": "Plover/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Local01",
+      "file": "Plover/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Local02",
+      "file": "Plover/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Local03",
+      "file": "Plover/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Far01",
+      "file": "Plover/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Far02",
+      "file": "Plover/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Far03",
+      "file": "Plover/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Dry01",
+      "file": "Plover/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Plover.Dry02",
+      "file": "Plover/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.World01",
+      "file": "Ptarmigan/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.World02",
+      "file": "Ptarmigan/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.World03",
+      "file": "Ptarmigan/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.World04",
+      "file": "Ptarmigan/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.World05",
+      "file": "Ptarmigan/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Local01",
+      "file": "Ptarmigan/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Local02",
+      "file": "Ptarmigan/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Local03",
+      "file": "Ptarmigan/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Far01",
+      "file": "Ptarmigan/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Far02",
+      "file": "Ptarmigan/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Far03",
+      "file": "Ptarmigan/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Dry01",
+      "file": "Ptarmigan/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Ptarmigan.Dry02",
+      "file": "Ptarmigan/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.World01",
+      "file": "Puffin/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.World02",
+      "file": "Puffin/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.World03",
+      "file": "Puffin/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.World04",
+      "file": "Puffin/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.World05",
+      "file": "Puffin/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Local01",
+      "file": "Puffin/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Local02",
+      "file": "Puffin/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Local03",
+      "file": "Puffin/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Far01",
+      "file": "Puffin/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Far02",
+      "file": "Puffin/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Far03",
+      "file": "Puffin/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Dry01",
+      "file": "Puffin/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Puffin.Dry02",
+      "file": "Puffin/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.World01",
+      "file": "Raven/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.World02",
+      "file": "Raven/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.World03",
+      "file": "Raven/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.World04",
+      "file": "Raven/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.World05",
+      "file": "Raven/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Local01",
+      "file": "Raven/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Local02",
+      "file": "Raven/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Local03",
+      "file": "Raven/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Far01",
+      "file": "Raven/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Far02",
+      "file": "Raven/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Far03",
+      "file": "Raven/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Dry01",
+      "file": "Raven/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Raven.Dry02",
+      "file": "Raven/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.World01",
+      "file": "Rook/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.World02",
+      "file": "Rook/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.World03",
+      "file": "Rook/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.World04",
+      "file": "Rook/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.World05",
+      "file": "Rook/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Local01",
+      "file": "Rook/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Local02",
+      "file": "Rook/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Local03",
+      "file": "Rook/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Far01",
+      "file": "Rook/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Far02",
+      "file": "Rook/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Far03",
+      "file": "Rook/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Dry01",
+      "file": "Rook/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Rook.Dry02",
+      "file": "Rook/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.World01",
+      "file": "Shrike/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.World02",
+      "file": "Shrike/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.World03",
+      "file": "Shrike/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.World04",
+      "file": "Shrike/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.World05",
+      "file": "Shrike/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Local01",
+      "file": "Shrike/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Local02",
+      "file": "Shrike/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Local03",
+      "file": "Shrike/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Far01",
+      "file": "Shrike/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Far02",
+      "file": "Shrike/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Far03",
+      "file": "Shrike/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Dry01",
+      "file": "Shrike/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Shrike.Dry02",
+      "file": "Shrike/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.World01",
+      "file": "Siskin/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.World02",
+      "file": "Siskin/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.World03",
+      "file": "Siskin/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.World04",
+      "file": "Siskin/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.World05",
+      "file": "Siskin/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Local01",
+      "file": "Siskin/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Local02",
+      "file": "Siskin/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Local03",
+      "file": "Siskin/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Far01",
+      "file": "Siskin/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Far02",
+      "file": "Siskin/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Far03",
+      "file": "Siskin/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Dry01",
+      "file": "Siskin/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Siskin.Dry02",
+      "file": "Siskin/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.World01",
+      "file": "Sparrow/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.World02",
+      "file": "Sparrow/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.World03",
+      "file": "Sparrow/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.World04",
+      "file": "Sparrow/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.World05",
+      "file": "Sparrow/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Local01",
+      "file": "Sparrow/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Local02",
+      "file": "Sparrow/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Local03",
+      "file": "Sparrow/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Far01",
+      "file": "Sparrow/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Far02",
+      "file": "Sparrow/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Far03",
+      "file": "Sparrow/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Dry01",
+      "file": "Sparrow/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Sparrow.Dry02",
+      "file": "Sparrow/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.World01",
+      "file": "Starling/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.World02",
+      "file": "Starling/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.World03",
+      "file": "Starling/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.World04",
+      "file": "Starling/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.World05",
+      "file": "Starling/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Local01",
+      "file": "Starling/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Local02",
+      "file": "Starling/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Local03",
+      "file": "Starling/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Far01",
+      "file": "Starling/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Far02",
+      "file": "Starling/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Far03",
+      "file": "Starling/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Dry01",
+      "file": "Starling/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Starling.Dry02",
+      "file": "Starling/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.World01",
+      "file": "Stint/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.World02",
+      "file": "Stint/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.World03",
+      "file": "Stint/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.World04",
+      "file": "Stint/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.World05",
+      "file": "Stint/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Local01",
+      "file": "Stint/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Local02",
+      "file": "Stint/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Local03",
+      "file": "Stint/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Far01",
+      "file": "Stint/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Far02",
+      "file": "Stint/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Far03",
+      "file": "Stint/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Dry01",
+      "file": "Stint/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Stint.Dry02",
+      "file": "Stint/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.World01",
+      "file": "Swift/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.World02",
+      "file": "Swift/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.World03",
+      "file": "Swift/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.World04",
+      "file": "Swift/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.World05",
+      "file": "Swift/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Local01",
+      "file": "Swift/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Local02",
+      "file": "Swift/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Local03",
+      "file": "Swift/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Far01",
+      "file": "Swift/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Far02",
+      "file": "Swift/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Far03",
+      "file": "Swift/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Dry01",
+      "file": "Swift/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Swift.Dry02",
+      "file": "Swift/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.World01",
+      "file": "Tern/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.World02",
+      "file": "Tern/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.World03",
+      "file": "Tern/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.World04",
+      "file": "Tern/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.World05",
+      "file": "Tern/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Local01",
+      "file": "Tern/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Local02",
+      "file": "Tern/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Local03",
+      "file": "Tern/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Far01",
+      "file": "Tern/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Far02",
+      "file": "Tern/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Far03",
+      "file": "Tern/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Dry01",
+      "file": "Tern/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Tern.Dry02",
+      "file": "Tern/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.World01",
+      "file": "Twite/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.World02",
+      "file": "Twite/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.World03",
+      "file": "Twite/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.World04",
+      "file": "Twite/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.World05",
+      "file": "Twite/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Local01",
+      "file": "Twite/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Local02",
+      "file": "Twite/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Local03",
+      "file": "Twite/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Far01",
+      "file": "Twite/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Far02",
+      "file": "Twite/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Far03",
+      "file": "Twite/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Dry01",
+      "file": "Twite/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Twite.Dry02",
+      "file": "Twite/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.World01",
+      "file": "Wren/World01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.World02",
+      "file": "Wren/World02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.World03",
+      "file": "Wren/World03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.World04",
+      "file": "Wren/World04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.World05",
+      "file": "Wren/World05.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Local01",
+      "file": "Wren/Local01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Local02",
+      "file": "Wren/Local02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Local03",
+      "file": "Wren/Local03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Far01",
+      "file": "Wren/Far01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Far02",
+      "file": "Wren/Far02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Far03",
+      "file": "Wren/Far03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Dry01",
+      "file": "Wren/Dry01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.Wren.Dry02",
+      "file": "Wren/Dry02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.Outdoor01",
+      "file": "TailPistol/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.OutdoorOwn01",
+      "file": "TailPistol/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.Outdoor02",
+      "file": "TailPistol/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.OutdoorOwn02",
+      "file": "TailPistol/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.Indoor01",
+      "file": "TailPistol/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.IndoorOwn01",
+      "file": "TailPistol/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.Indoor02",
+      "file": "TailPistol/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailPistol.IndoorOwn02",
+      "file": "TailPistol/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.Outdoor01",
+      "file": "TailSmg/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.OutdoorOwn01",
+      "file": "TailSmg/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.Outdoor02",
+      "file": "TailSmg/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.OutdoorOwn02",
+      "file": "TailSmg/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.Indoor01",
+      "file": "TailSmg/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.IndoorOwn01",
+      "file": "TailSmg/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.Indoor02",
+      "file": "TailSmg/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailSmg.IndoorOwn02",
+      "file": "TailSmg/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.Outdoor01",
+      "file": "TailCarbine/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.OutdoorOwn01",
+      "file": "TailCarbine/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.Outdoor02",
+      "file": "TailCarbine/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.OutdoorOwn02",
+      "file": "TailCarbine/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.Indoor01",
+      "file": "TailCarbine/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.IndoorOwn01",
+      "file": "TailCarbine/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.Indoor02",
+      "file": "TailCarbine/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailCarbine.IndoorOwn02",
+      "file": "TailCarbine/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.Outdoor01",
+      "file": "TailRifle/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.OutdoorOwn01",
+      "file": "TailRifle/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.Outdoor02",
+      "file": "TailRifle/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.OutdoorOwn02",
+      "file": "TailRifle/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.Indoor01",
+      "file": "TailRifle/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.IndoorOwn01",
+      "file": "TailRifle/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.Indoor02",
+      "file": "TailRifle/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailRifle.IndoorOwn02",
+      "file": "TailRifle/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.Outdoor01",
+      "file": "TailHeavy/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.OutdoorOwn01",
+      "file": "TailHeavy/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.Outdoor02",
+      "file": "TailHeavy/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.OutdoorOwn02",
+      "file": "TailHeavy/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.Indoor01",
+      "file": "TailHeavy/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.IndoorOwn01",
+      "file": "TailHeavy/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.Indoor02",
+      "file": "TailHeavy/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailHeavy.IndoorOwn02",
+      "file": "TailHeavy/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.Outdoor01",
+      "file": "TailShotgun/Outdoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.OutdoorOwn01",
+      "file": "TailShotgun/OutdoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.Outdoor02",
+      "file": "TailShotgun/Outdoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.OutdoorOwn02",
+      "file": "TailShotgun/OutdoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.Indoor01",
+      "file": "TailShotgun/Indoor01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.IndoorOwn01",
+      "file": "TailShotgun/IndoorOwn01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.Indoor02",
+      "file": "TailShotgun/Indoor02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Shots.TailShotgun.IndoorOwn02",
+      "file": "TailShotgun/IndoorOwn02.wav",
+      "spatial": false,
+      "loop": false
+    }
+  ]
+}

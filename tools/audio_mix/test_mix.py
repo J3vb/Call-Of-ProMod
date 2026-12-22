@@ -8,8 +8,6 @@ import tempfile
 import unittest
 import wave
 
-from audio_weapons.bank import catalog, make
-
 from .__main__ import import_plan
 from .bank import BANKS, Cue
 from .preview import RATE, ROOT, Scene, comparison, policy
@@ -70,10 +68,10 @@ class MixTests(unittest.TestCase):
 
     def test_overlapping_buses(self):
         scene = Scene(1, self.settings)
-        loudest = round(self.settings[0][-1] * 32767)
-        for profile in ("fire", "step", "objective", "ambience", "menu", "impact"):
-            voices = int(self.settings[1][profile][-1])
-            for _ in range(voices):
+        for profile in ("fire", "step", "objective", "ambience", "menu", "impact", "tail"):
+            *_, voices, peak = self.settings[1][profile]
+            loudest = round(peak * 32767)
+            for _ in range(int(voices)):
                 scene.add(0, [loudest, loudest], 2, profile)
         self.assertLess(max(scene.samples), 32767)
         with tempfile.TemporaryDirectory() as output:
@@ -83,13 +81,15 @@ class MixTests(unittest.TestCase):
             self.assertFalse(path.exists())
 
     def test_banks_stay_below_the_declared_peak(self):
-        declared = self.settings[0][-1]
-        # World shots are the loudest sources. Rendering them also covers a pointer-only checkout.
-        for cue in catalog():
-            if cue[1] == "ShotWorld":
-                self.assertLess(max(map(abs, make(*cue))), declared, cue)
+        profiles = {"Weapons": "fire", "Shots": "fire", "Movement": "step", "Match": "objective",
+                    "Environment": "ambience", "Interface": "menu"}
         for bank in BANKS:
             for path in sorted((ROOT / "ArtSource/Audio" / bank).rglob("*.wav")):
+                profile = "tail" if path.parent.name.startswith("Tail") else profiles[bank]
+                # Only the beds of the maps play as ambience, everything else in that bank is an impact.
+                if bank == "Environment" and path.stem not in ("Air", "Traffic", "Room"):
+                    profile = "impact"
+                declared = self.settings[1][profile][-1]
                 with path.open("rb") as source:
                     if source.read(12) == b"version http":
                         continue

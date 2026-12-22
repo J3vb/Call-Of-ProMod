@@ -140,8 +140,8 @@ bool FCueBank::Load()
 	if (!Catalog)
 	{
 		auto Data = MakeShared<FCatalog>();
-		int64 RemainingBytes = 64 * 1024 * 1024;
-		for (const TCHAR* Name : {TEXT("Movement"), TEXT("Weapons"), TEXT("Match"), TEXT("Environment"), TEXT("Interface")})
+		int64 RemainingBytes = 128 * 1024 * 1024;
+		for (const TCHAR* Name : {TEXT("Movement"), TEXT("Weapons"), TEXT("Shots"), TEXT("Match"), TEXT("Environment"), TEXT("Interface")})
 		{
 			if (!ReadBank(Name, *Data, RemainingBytes)) bComplete = false;
 		}

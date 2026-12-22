@@ -1,78 +1,10 @@
-# Weapon listening guide
+# Reloads, bolts and drawing
 
-[Sources and provenance](../../../ArtSource/Audio/Weapons/README.md) ·
-[Manifest](../../../ArtSource/Audio/Weapons/manifest.json) ·
-[Authoring tools](../../../tools/audio_weapons/)
+[Sources and licence](../../../ArtSource/Audio/Weapons/README.md) ·
+[Authoring tools](../../../tools/audio_weapons/reloads/) ·
+[Shots](../Shots/README.md)
 
-The game plays these sources through its [runtime mixer](../Runtime.md). The
-commands below only check and preview the files. They change no map, loadout,
-mix setting or runtime trigger.
-
-## Audition
-
-From a hydrated Git LFS checkout at the repository root, use Python 3.11+
-with its standard library. The commands never play audio.
-
-```powershell
-python -m tools.audio_weapons check
-python -m tools.audio_weapons preview
-python -m unittest tools.audio_weapons.test_bank -v
-```
-
-The first command measures the actual source WAVs and writes
-`Weapons_Measurements.csv` in the ignored `CallOfProMod/Saved/AudioPreview/`
-folder. It checks format, inventory, the strike of every contact,
-DC offset, silent spans at −60 dBFS, levels, endpoints and absolute
-zero-lag correlation within each group. It bounds sample peaks for all
-choices of world and owner takes, including overlapping tails at the
-listed cadence. That bound excludes other players, separate mechanisms,
-effects, codec changes and unscheduled bursts. The last command also works
-with LFS pointers in place of hydrated WAVs.
-
-The preview command renders stereo listening copies with matching text
-cue sheets in the same folder. Start at a low monitoring level. Each file
-uses one constant gain for a −7.33 dBFS sample peak. The spaces use synthetic
-delayed, filtered returns and illustrative panning. Training has short
-returns, Wawa a more distinct courtyard reflection and Crash a later return.
-These are listening hypotheses. Crash still needs a Field playback route on
-the source revision used here.
-
-| File | Listening points in seconds |
-| --- | --- |
-| `Weapons_Field.wav` | 0.25 Kestrel and 1.70 Alder, dry vs owner. 3.92 switch and Training burst. 5.58 dry trigger and reload. 7.46 Wawa left and right. 9.78 Alder handling. 13.30 Crash exchange. |
-| `Weapons_Studies.wav` | 0.25 Harrier. 3.55 Shrike. 8.42 Osprey. 10.80 shells, then the pump. 13.12 Crash exchange. |
-| `Weapons_Handling.wav` | 0.25 and 2.33 Magpie. 5.06 Merlin round by round. 8.27 Kestrel from empty. 10.80 Grouse with cover and box. |
-| `Weapons_AB.wav` | Two owner shots each without spatial effects. 0.25 Kestrel, 2.40 Alder, 4.55 Harrier, 6.70 Shrike, 8.85 Osprey. |
-
-Use `python -m tools.audio_weapons build` only when intentionally replacing
-all generated WAVs and the manifest. Each take uses a stable seed from the
-weapon, action and variant. The original renders used CPython 3.12.10.
-Run the checks again after editing, inspect `git lfs status`, then validate
-staged payloads with `python tools/check.py --hydrated`. Keep previews local.
-
-## Routing and timing
-
-The mono WAVs are non-looping PCM16 at 48 kHz. Select a take by
-`Weapons.<weapon>.<action><two digits>`. Shuffle within each group and
-avoid repeating the last choice at the boundary. Keep the original gain
-relationships. Use a single dry `ShotWorld` for every listener and add one
-`ShotLocal` only for the shooter. The latter supplies close mechanical
-movement and stock or grip vibration. Keep it centered and out of the
-world reverb send. The world layer contains no listener, room or impact.
-Use one `Dry` on a new empty press for the owner only.
-
-| Weapon | World takes | Character | Shot spacing |
-| --- | ---: | --- | ---: |
-| Kestrel | 8 | Sharp vented crack and brisk return | 100 ms |
-| Alder | 5 | Low report, bright edge and a separate bolt | 1,033⅓ ms |
-| Harrier study | 5 | Short heavy report and exposed slide | 310 ms |
-| Shrike study | 8 | High, tight rasp with little sustain | 75 ms |
-| Osprey study | 5 | Ragged attack, rolling bass and separate pump | 960 ms |
-
-Each weapon adds four `ShotLocal`, three `Dry`, two `Switch` and two
-`Equip` takes. All handling except the empty press is spatial. Use `Equip`
-for a 9-frame raise or the incoming weapon's `Switch` for a 14-frame swap
-at 30 Hz. The handover falls at frame 7.
+Every weapon has its own reload, made from recordings of magazines, bolts, slides and cartridges of real guns.
 
 ## Reloads, bolts and pumps
 
@@ -87,15 +19,15 @@ A reload is not one recording. It is a row of contacts, each a short clip:
 | `RoundIn` | One cartridge or shell goes in |
 | `CoverOpen`, `BoxOut`, `BoxIn`, `CoverShut` | The belt of a machine gun is changed |
 | `BarrelOpen`, `CasesOut`, `BarrelShut` | A revolver tips open, drops its empty cases and shuts |
+| `Draw` | The weapon comes up: sleeves, and something on the gun that rattles |
+| `Weapons.Common.Holster` | The last weapon goes away on a switch, 7/30 s before `Draw` |
 
-The Kestrel, Alder, Harrier and Shrike have their own magazine and bolt
-contacts, the Osprey its own shell and pump. `Weapons.Common` holds the rest
-for every weapon. There are three takes of each and four of `RoundIn`.
+Clips are named `Weapons.<Gun>.<Contact><two digits>`. There are two takes of most contacts and four of bolts,
+pumps and single rounds, because those repeat quickly.
 
-Every clip strikes 200 ms after its first sample. The game starts it that much
-early, so the slide before a contact is heard as well.
-[HandlingPlan.h](../../../CallOfProMod/Source/CallOfProMod/Audio/HandlingPlan.h)
-holds the same number and a test compares them.
+Every clip strikes 200 ms after its first sample. The game starts it that much early, so the slide before a
+contact is heard as well. [HandlingPlan.h](../../../CallOfProMod/Source/CallOfProMod/Audio/HandlingPlan.h) holds
+the same number and a test compares them.
 
 The moments come from the weapon clips. Each file in `tools/art/handling/guns`
 names them with `event`, in seconds of its clip:
@@ -110,15 +42,33 @@ sounds along, without a change of pitch. Run it after a change of the clips.
 The repository checks fail when the table is behind. Weapons without clips of
 their own follow the first Kestrel and Alder animations.
 
-To add a contact, give it a name in `CONTACTS` and a recipe in
-[bank.py](../../../tools/audio_weapons/bank.py), add it to `EContact` in
-`HandlingPlan` and run `build`.
+A weapon that needs a contact without having it, because it still moves like its stand-in, borrows the one of the
+stand-in.
 
-Before enabling playback, check owner and remote listeners in a rendered
-session. Compare unoccluded, covered and distant shots, test cancellation
-and full magazines, and listen for masking of footsteps and objectives.
-Exercise a host and two clients under delay, including switch and respawn.
-Deduplicate predicted and confirmed events by shot or action identity and
-retire the corresponding procedural cues when connected. The preview
-cannot establish listener routing, attenuation, network behavior or final
-headroom in Unreal.
+You hear your own weapon in both ears. Others hear it softly at the shooter, up to 12 m and muffled behind a wall.
+Drawing and empty clicks are only for yourself.
+
+## Change or add a gun
+
+The guns are rows in [modern.py](../../../tools/audio_weapons/reloads/modern.py) and
+[older.py](../../../tools/audio_weapons/reloads/older.py).
+[recipe.py](../../../tools/audio_weapons/reloads/recipe.py) explains every field. A place is a recording and the
+milliseconds of the contact in it: `D_4:1288`. A lower pitch makes a bigger, heavier part. Then:
+
+```powershell
+python -m pip install numpy
+python -m tools.audio_weapons.reloads build Falcon
+python -m tools.audio_weapons.reloads check
+python -m tools.audio_weapons.reloads preview Falcon
+```
+
+`build` needs ffmpeg and hydrated Git LFS files. It fetches only the recordings that the guns name, into the ignored
+`CallOfProMod/Saved` folder, and renders what is missing and the guns you name. `All` renders everything. The
+committed WAVs are leading: another machine may differ in the last bit, so do not render guns you did not change.
+
+`check` measures the clips. It fails on a wrong level, on a contact that is not at its moment, on two takes that are
+nearly the same and on two guns that sound the same. `preview` writes a WAV for each gun in
+`CallOfProMod/Saved/AudioPreview` with all its contacts in the order of a reload.
+
+A new kind of contact needs a name in `CONTACTS` in `recipe.py` and in `EContact` in `HandlingPlan`, and a row for
+every gun that uses it.
