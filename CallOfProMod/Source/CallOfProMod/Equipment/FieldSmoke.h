@@ -17,6 +17,11 @@ namespace FieldSmoke
 	constexpr float Extinction = 8.f;
 	/** Optical depth that hides names and markers. About half of the light is gone. */
 	constexpr float HiddenDepth = .7f;
+	/** The unlit material that draws Depth for every pixel, from tools/art/field_smoke.py. */
+	inline constexpr const TCHAR* MaterialPackage = TEXT("/Game/ProMod/Weapons/Field/Smoke/M_FieldSmoke");
+	/** A cube of one metre at this scale, around this point, holds the whole cloud. */
+	constexpr double CubeScale = 8.8;
+	inline const FVector Middle(0, 0, 130);
 
 	struct FPuff
 	{

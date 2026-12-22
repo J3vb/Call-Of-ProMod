@@ -10,7 +10,8 @@ class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
-class ULocalFogVolumeComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 /** Everything a client needs to draw the same cloud as everybody else. */
 USTRUCT()
@@ -76,9 +77,10 @@ private:
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	UPROPERTY(Replicated) bool bSmoke = false;
 	UPROPERTY(ReplicatedUsing=OnRep_Cloud) FFieldCloud Cloud;
-	UPROPERTY(Transient) TArray<TObjectPtr<ULocalFogVolumeComponent>> Puffs;
-	float ShownSize = -1.f;
-	float ShownDensity = -1.f;
+	UPROPERTY() TObjectPtr<UStaticMesh> Cube;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SmokeMaterial;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Haze;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HazeLook;
 	uint32 ThrowRound = 0;
 	uint32 Thrower = 0;
 	bool bProMod = false;

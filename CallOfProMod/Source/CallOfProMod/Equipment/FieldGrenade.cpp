@@ -5,7 +5,6 @@
 
 #include "CallOfProModCharacter.h"
 #include "Components/AudioComponent.h"
-#include "Components/LocalFogVolumeComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -147,6 +146,13 @@ AFieldGrenade::AFieldGrenade()
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_Eider.SM_Eider"));
 		SmokeModel = Prop.Object;
 	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Cube = Box.Object;
+	if (FPackageName::DoesPackageExist(FieldSmoke::MaterialPackage))
+	{
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(FieldSmoke::MaterialPackage);
+		SmokeMaterial = Look.Object;
+	}
 	Visual = CreateDefaultSubobject<USceneComponent>(TEXT("Visual"));
 	Visual->SetupAttachment(Collision);
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
@@ -196,6 +202,10 @@ void AFieldGrenade::Dress()
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
+#if WITH_EDITOR
+	// In PIE an unfinished shader would draw an opaque fallback.
+	if (bSmoke && SmokeMaterial) SmokeMaterial->EnsureIsComplete();
+#endif
 	if (UStaticMesh* Model = bFrag ? FragModel : bSmoke ? SmokeModel : FlashModel)
 	{
 		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
@@ -393,23 +403,35 @@ void AFieldGrenade::OnRep_Cloud()
 	FVector Origin;
 	double Age;
 	if (GetCloud(Origin, Age) && Age < 1.) FieldSmoke::PlayRelease(*this);
-	if (!FApp::CanEverRender() || !Puffs.IsEmpty()) return;
+	if (!FApp::CanEverRender() || Haze) return;
+	if (!SmokeMaterial)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Smoke cannot be drawn without %s"), FieldSmoke::MaterialPackage);
+		return;
+	}
+	Haze = NewObject<UStaticMeshComponent>(this);
+	Haze->SetStaticMesh(Cube);
+	Haze->SetUsingAbsoluteLocation(true);
+	Haze->SetUsingAbsoluteRotation(true);
+	Haze->SetUsingAbsoluteScale(true);
+	Haze->SetupAttachment(Collision);
+	Haze->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Haze->SetGenerateOverlapEvents(false);
+	Haze->SetCanEverAffectNavigation(false);
+	Haze->SetCastShadow(false);
+	Haze->SetReceivesDecals(false);
+	Haze->SetVisibleInRayTracing(false);
+	Haze->SetTranslucentSortPriority(100);
+	Haze->SetVisibility(false);
+	HazeLook = Haze->CreateDynamicMaterialInstance(0, SmokeMaterial);
 	for (int32 I = 0; I < FieldSmoke::PuffCount; ++I)
 	{
-		auto* Puff = NewObject<ULocalFogVolumeComponent>(this);
-		Puff->SetMobility(EComponentMobility::Movable);
-		Puff->SetUsingAbsoluteLocation(true);
-		Puff->SetUsingAbsoluteRotation(true);
-		Puff->SetUsingAbsoluteScale(true);
-		Puff->SetupAttachment(Collision);
-		Puff->SetHeightFogExtinction(0.f);
-		Puff->SetRadialFogExtinction(0.f);
-		Puff->SetFogAlbedo(FLinearColor(.62f, .64f, .66f));
-		Puff->SetFogPhaseG(0.f);
-		Puff->SetVisibility(false);
-		Puff->RegisterComponent();
-		Puffs.Add(Puff);
+		const auto& Puff = FieldSmoke::Puff(I);
+		const FVector At = (Puff.Offset - FieldSmoke::Middle) / FieldSmoke::CubeScale;
+		HazeLook->SetVectorParameterValue(*FString::Printf(TEXT("Puff%d"), I),
+			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
 	}
+	Haze->RegisterComponent();
 	UpdateCloud();
 }
 
@@ -426,28 +448,19 @@ void AFieldGrenade::UpdateCloud()
 			return;
 		}
 	}
-	if (Puffs.IsEmpty()) return;
+	if (!Haze) return;
 	FVector Origin;
 	double Age;
 	const bool bOpen = GetCloud(Origin, Age);
-	const float Size = bOpen ? FieldSmoke::Growth(Age) : 0.f;
+	const double Size = bOpen ? FieldSmoke::Growth(Age) : 0.;
 	const float Density = bOpen ? FieldSmoke::Density(Age) : 0.f;
-	if (Size == ShownSize && Density == ShownDensity) return;
-	ShownSize = Size;
-	ShownDensity = Density;
-	// The engine sphere has a radius of 5 m at scale one.
-	constexpr double FogRadius = 500.;
-	const bool bVisible = Size > 0.f && Density > 0.f;
-	for (int32 I = 0; I < Puffs.Num(); ++I)
+	const bool bVisible = Size > 0. && Density > 0.f;
+	if (bVisible)
 	{
-		auto* Puff = Puffs[I].Get();
-		const auto& Shape = FieldSmoke::Puff(I);
-		if (bVisible)
-		{
-			Puff->SetWorldLocation(Origin + Shape.Offset * Size);
-			Puff->SetWorldScale3D(FVector(Shape.Radius * Size / FogRadius));
-			Puff->SetRadialFogExtinction(FieldSmoke::Extinction * Density);
-		}
-		Puff->SetVisibility(bVisible);
+		Haze->SetWorldLocation(Origin + FieldSmoke::Middle * Size);
+		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
+		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
+		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
 	}
+	Haze->SetVisibility(bVisible);
 }

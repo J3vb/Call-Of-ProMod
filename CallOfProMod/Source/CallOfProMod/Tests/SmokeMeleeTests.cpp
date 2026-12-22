@@ -2,7 +2,7 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
-#include "Components/LocalFogVolumeComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -18,6 +18,7 @@
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "PlayInEditorDataTypes.h"
 #include "Scalability.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -47,6 +48,42 @@ const AFieldGrenade* Smoke(UWorld* World)
 	return Found;
 }
 
+/** The strip where the opponent stands, beside the crosshair, the weapon and the HUD. */
+struct FPatch
+{
+	double Mean[3] = {};
+	double Contrast = 0.;
+
+	void Read(const TArray<FColor>& Pixels, FIntPoint Size)
+	{
+		*this = {};
+		double Light = 0., Square = 0.;
+		int32 Count = 0;
+		for (int32 Y = Size.Y * 56 / 100; Y < Size.Y * 72 / 100; ++Y)
+		{
+			for (int32 X = Size.X * 44 / 100; X < Size.X * 54 / 100; ++X, ++Count)
+			{
+				const FColor& Pixel = Pixels[Y * Size.X + X];
+				Mean[0] += Pixel.R;
+				Mean[1] += Pixel.G;
+				Mean[2] += Pixel.B;
+				const double Value = (Pixel.R + Pixel.G + Pixel.B) / 3.;
+				Light += Value;
+				Square += Value * Value;
+			}
+		}
+		if (!Count) return;
+		for (double& Value : Mean) Value /= Count;
+		Contrast = FMath::Sqrt(FMath::Max(0., Square / Count - FMath::Square(Light / Count)));
+	}
+	double Difference(const FPatch& Other) const
+	{
+		double Largest = 0.;
+		for (int32 I = 0; I < 3; ++I) Largest = FMath::Max(Largest, FMath::Abs(Mean[I] - Other.Mean[I]));
+		return Largest;
+	}
+};
+
 class FSession final : public IAutomationLatentCommand
 {
 	FAutomationTestBase& Test;
@@ -57,6 +94,12 @@ class FSession final : public IAutomationLatentCommand
 	int32 Step = 0;
 	int32 Level = 0;
 	bool bLevelSet = false;
+	bool bMeleeSeen = false;
+	bool bMeleeShown = false;
+	FPatch Clear;
+	FPatch Low;
+	FPatch Seen;
+	bool bSeen = false;
 	FString Pending;
 	FDateTime Previous;
 
@@ -70,12 +113,27 @@ class FSession final : public IAutomationLatentCommand
 		auto& Files = IFileManager::Get();
 		Files.MakeDirectory(*FPaths::GetPath(Pending), true);
 		Previous = Files.GetTimeStamp(*Pending);
+		bSeen = false;
 		const FDelegateHandle Handle = UGameViewportClient::OnViewportRendered().AddLambda([this, Game](FViewport* Viewport)
 		{
-			if (Viewport == Game->Viewport) FScreenshotRequest::RequestScreenshot(Pending, false, false);
+			if (Viewport != Game->Viewport) return;
+			TArray<FColor> Pixels;
+			const FIntPoint Size = Viewport->GetSizeXY();
+			bSeen = Viewport->ReadPixels(Pixels) && Size.X > 0 && Pixels.Num() == Size.X * Size.Y;
+			if (bSeen) Seen.Read(Pixels, Size);
+			FScreenshotRequest::RequestScreenshot(Pending, false, false);
 		});
 		Game->Viewport->Draw(false);
 		UGameViewportClient::OnViewportRendered().Remove(Handle);
+		Test.TestTrue(TEXT("Read the picture"), bSeen);
+	}
+
+	/** The picture decides, not the state of a component. */
+	void CheckHidden(const TCHAR* Name)
+	{
+		Test.AddInfo(FString::Printf(TEXT("%s: contrast %.1f, clear %.1f, colour %.0f %.0f %.0f"), Name, Seen.Contrast,
+			Clear.Contrast, Seen.Mean[0], Seen.Mean[1], Seen.Mean[2]));
+		Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), Name), Seen.Contrast < Clear.Contrast * .35);
 	}
 
 public:
@@ -169,7 +227,12 @@ public:
 			const auto* Other = Part<UFieldGrenadeComponent>(Client[1]);
 			Test.TestTrue(TEXT("The choice reaches the new life"), Mine->CarriesSmoke() && !Other->CarriesSmoke() &&
 				Mine->GetFlashCount() == 1 && Other->GetFlashCount() == 1 && Mine->GetFragCount() == 1);
-			if (bScreens) Capture(Client[1], TEXT("Clear.png"));
+			if (bScreens)
+			{
+				Capture(Client[1], TEXT("Clear.png"));
+				Clear = Seen;
+				Test.TestTrue(TEXT("The opponent stands out without smoke"), Clear.Contrast > 10.);
+			}
 			Tap(Client[0], EKeys::Five);
 			Tap(Client[0], EKeys::Five);
 			break;
@@ -181,7 +244,7 @@ public:
 			for (int32 I = 0; I < 3; ++I)
 			{
 				const auto* Can = Smoke(Worlds[I]);
-				if (!Can || !Can->GetCloud(Origin[I], Age[I]) || Age[I] < FieldSmoke::GrowSeconds) return false;
+				if (!Can || !Can->GetCloud(Origin[I], Age[I]) || Age[I] < FieldSmoke::GrowSeconds + .2) return false;
 			}
 			int32 Count = 0;
 			for (TActorIterator<AFieldGrenade> It(Server); It; ++It) ++Count;
@@ -200,15 +263,16 @@ public:
 			{
 				for (int32 I = 1; I < 3; ++I)
 				{
-					TArray<ULocalFogVolumeComponent*> Puffs;
-					Smoke(Worlds[I])->GetComponents(Puffs);
-					Test.TestEqual(TEXT("Every client draws the full cloud"), Puffs.Num(), FieldSmoke::PuffCount);
-					for (const auto* Puff : Puffs)
+					TArray<UStaticMeshComponent*> Meshes;
+					Smoke(Worlds[I])->GetComponents(Meshes);
+					const UStaticMeshComponent* Haze = nullptr;
+					for (const auto* Mesh : Meshes)
 					{
-						Test.TestTrue(TEXT("Visible fog"), Puff->IsRegistered() && Puff->IsVisible());
-						if (I == 1) Test.AddInfo(FString::Printf(TEXT("Fog scale %.3f bounds radius %.1f"),
-							Puff->GetComponentScale().X, Puff->Bounds.SphereRadius));
+						const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage) Haze = Mesh;
 					}
+					Test.TestTrue(TEXT("Every client draws the full cloud"), Haze && Haze->IsRegistered() && Haze->IsVisible() &&
+						Haze->GetComponentScale().Equals(FVector(FieldSmoke::CubeScale), .01) && Haze->Bounds.SphereRadius > 400.);
 				}
 			}
 			Test.AddInfo(FString::Printf(TEXT("Cloud opened at %s"), *Origin[0].ToCompactString()));
@@ -219,6 +283,11 @@ public:
 		case 5:
 			if (bScreens && Level < 4)
 			{
+				FVector Origin;
+				double Age;
+				const auto* Can = Smoke(Client[1]->GetWorld());
+				if (!Test.TestTrue(TEXT("The cloud lasts for all pictures"), Can && Can->GetCloud(Origin, Age) &&
+					Age < FieldSmoke::Seconds - FieldSmoke::FadeSeconds)) return true;
 				// The same view and moment range on Low, Medium, High and Epic.
 				if (!bLevelSet)
 				{
@@ -229,10 +298,24 @@ public:
 					Next = Now + .5;
 					return false;
 				}
-				Capture(Client[1], FString::Printf(TEXT("Smoke%d.png"), Level));
-				++Level;
+				const FString Name = FString::Printf(TEXT("Smoke%d.png"), Level);
+				Capture(Client[1], Name);
+				CheckHidden(*Name);
+				if (Level == 0) Low = Seen;
+				else Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *Name), Seen.Difference(Low) < 12.);
+				if (++Level == 4)
+				{
+					// The last picture is from within the cloud.
+					Place(1, FVector(Origin.X + 150, Origin.Y, 105), FRotator(0, 180, 0));
+					Next = Now + .4;
+				}
 				bLevelSet = false;
 				return Test.HasAnyErrors();
+			}
+			if (bScreens)
+			{
+				Capture(Client[1], TEXT("Inside.png"));
+				CheckHidden(TEXT("Inside.png"));
 			}
 			break;
 		case 6:
@@ -243,7 +326,7 @@ public:
 			break;
 		case 7:
 			Tap(Client[0], EKeys::V);
-			Next = Now + .25;
+			Next = Now + .12;
 			break;
 		case 8:
 			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
@@ -253,6 +336,13 @@ public:
 			{
 				const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
 				if (Combat && !It->IsLocallyControlled()) Test.TestTrue(TEXT("Replicated attack"), Combat->IsStriking());
+			}
+			if (bScreens && !bMeleeSeen)
+			{
+				// The opponent sees the thrust.
+				bMeleeSeen = true;
+				Capture(Client[1], TEXT("MeleeSeen.png"));
+				return Test.HasAnyErrors();
 			}
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
@@ -266,8 +356,15 @@ public:
 			break;
 		case 10:
 			Tap(Client[0], EKeys::V);
+			Next = Now + .1;
 			break;
 		default:
+			if (bScreens && !bMeleeShown)
+			{
+				bMeleeShown = true;
+				Capture(Client[0], TEXT("Melee.png"));
+				return Test.HasAnyErrors();
+			}
 			if (Attacker->Kills != 1 || Victim->Deaths != 1) return false;
 			Test.TestTrue(TEXT("One attack within reach kills and scores"), State->Snapshot().BlueScore == 1 &&
 				State->Snapshot().OrangeScore == 0);
@@ -299,6 +396,10 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 		Depth(Origin, 5., Left, Left + FVector(0, 200, 0)) == 0.f && Depth(Origin, 5., Left, Left) == 0.f);
 	TestTrue(TEXT("The cloud grows, stays and fades"), Growth(.3) < Growth(1.) && Growth(GrowSeconds) == 1.f && Density(5.) == 1.f &&
 		Density(Seconds - 1.) < 1.f && Density(Seconds - 1.) > 0.f && Density(Seconds) == 0.f);
+
+	bool bFits = true;
+	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius < 50. * CubeScale;
+	TestTrue(TEXT("The drawn cube holds the whole cloud"), bFits);
 
 	FVector Rays[5];
 	FieldMelee::Directions(FVector::ForwardVector, Rays);
