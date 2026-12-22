@@ -101,6 +101,9 @@ builds. It cannot verify the integrity of a deliberately modified client.
 
 ## Verification
 
+For a whole match with several players on one PC, run the
+[automatic play test](playtest.md).
+
 Run `python tools/check.py` and `python tools/unreal.py`. Check the fresh report
 for `CallOfProMod.Servers.Browser` and `CallOfProMod.Servers.Lobby`. For rendered
 PIE use the [front-end capture procedure](../ui/front-end.md#capture-the-interface)
