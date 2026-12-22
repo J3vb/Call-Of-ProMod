@@ -38,9 +38,9 @@ public:
 		FNetworkPredictionData_Client_Character& ClientData) override
 	{
 		FSavedMove_Character::SetMoveFor(Character, MoveDelta, NewAccel, ClientData);
+		if (Movement(Character).IsHeldInPlace()) bPressedJump = false;
 		Requests = Movement(Character).RequestFlags;
 		Stamina = Movement(Character).Stamina;
-		if (Movement(Character).IsHeldInPlace()) bPressedJump = false;
 	}
 
 	virtual void PrepMoveFor(ACharacter* Character) override
