@@ -24,9 +24,11 @@ Kestrel, Shrike, Osprey, Harrier and Merlin follow a modern service look. Alder 
 | SKM_Osprey | 28,052 | 12,622 | 4,208 |
 | SKM_Harrier | 21,372 | 9,616 | 3,206 |
 | SKM_Merlin | 18,490 | 8,320 | 2,774 |
-| SM_MerlinScope | 23,396 | 10,528 | 3,508 |
+| SM_MerlinScope | 20,730 | 10,528 | 3,508 |
 | SKM_Alder | 23,594 | 10,616 | 3,538 |
 | SKM_Sparrow | 32,625 | 14,681 | 4,893 |
+
+The scope FBX has 23,396 near triangles. Unreal drops 2,666 of them on import, because they have almost no area.
 
 Before this change each weapon used its near mesh at every distance. The first-person weapon stays on the near mesh.
 
@@ -51,7 +53,7 @@ The check covers triangle counts, outline, bones, rigid weights, UV range, map s
 
 ## Import in Unreal
 
-Close the editor, hydrate the LFS files and set `UE_ROOT`. This has not been run yet.
+Close the editor, hydrate the LFS files and set `UE_ROOT`.
 
 ```powershell
 $project = (Resolve-Path CallOfProMod/CallOfProMod.uproject).Path
