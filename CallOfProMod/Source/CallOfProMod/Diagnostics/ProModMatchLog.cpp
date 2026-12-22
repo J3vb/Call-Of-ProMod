@@ -89,7 +89,8 @@ TArray<FString> LogNames(const FString& Folder)
 	TArray<FString> Names;
 	IFileManager::Get().FindFiles(Names, *(Folder / TEXT("Match-*.log")), true, false);
 	Names.RemoveAll([](const FString& Name) { return !UProModMatchLog::IsLogName(Name); });
-	Names.Sort();
+	// Without the extension, the first log of a second comes before its numbered followers.
+	Names.Sort([](const FString& A, const FString& B) { return FPaths::GetBaseFilename(A) < FPaths::GetBaseFilename(B); });
 	return Names;
 }
 }
