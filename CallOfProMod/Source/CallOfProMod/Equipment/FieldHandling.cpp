@@ -1,50 +1,10 @@
 #include "Equipment/FieldHandling.h"
 
 #include "Camera/PlayerCameraManager.h"
-#include "Equipment/FieldTuning.h"
 #include "GameFramework/PlayerController.h"
 
 namespace FieldTuning
 {
-	const FSpread& Spread(int32 Slot, bool bProMod)
-	{
-		static constexpr FSpread Standard[] = {
-			{ {2.6f, 2.2f, 1.8f}, {5.5f, 4.8f, 4.2f}, .35f, 4.5f, 4.f, 0.f },
-			{ {3.6f, 3.2f, 2.8f}, {7.f, 6.2f, 5.6f}, 1.f, 4.5f, 4.f, 0.f },
-			{ {1.9f, 1.5f, 1.1f}, {5.f, 4.f, 3.f}, .35f, 4.5f, 4.f, 0.f },
-			{ {2.3f, 2.f, 1.7f}, {5.f, 4.4f, 3.9f}, .35f, 4.5f, 4.f, 0.f },
-			// The Osprey keeps its fixed ring of pellets.
-			{ {0.f, 0.f, 0.f}, {0.f, 0.f, 0.f}, 0.f, 0.f, 4.f, 0.f },
-			{ {5.f, 4.6f, 4.2f}, {8.f, 7.2f, 6.6f}, 1.f, 4.5f, 4.f, 0.f }
-		};
-		static constexpr FSpread Match[] = {
-			{ {3.f, 2.5f, 2.f}, {7.f, 6.f, 5.f}, .6f, 5.f, 4.f, 0.f },
-			{ {3.8f, 3.4f, 3.f}, {8.f, 7.f, 6.5f}, 1.f, 5.f, 5.f, 0.f },
-			{ {2.f, 1.5f, 1.f}, {4.f, 3.f, 2.f}, 1.f, 4.5f, 4.f, 0.f },
-			{ {2.f, 1.75f, 1.5f}, {5.f, 4.5f, 4.f}, .6f, 5.f, 4.f, 0.f },
-			{ {4.f, 4.f, 4.f}, {4.f, 4.f, 4.f}, 0.f, .1f, 5.f, 5.5f },
-			{ {3.8f, 3.4f, 3.f}, {8.f, 7.f, 6.5f}, 1.f, 5.f, 5.f, 0.f }
-		};
-		static_assert(UE_ARRAY_COUNT(Standard) == WeaponCount && UE_ARRAY_COUNT(Match) == WeaponCount);
-		return (bProMod ? Match : Standard)[IsWeapon(Slot) ? Slot : 0];
-	}
-
-	const FKick& Kick(int32 Slot, bool bAimed)
-	{
-		static constexpr FKick Hip[] = {
-			{ -30.f, 60.f, -60.f, 60.f, 1500.f },
-			{ 80.f, 100.f, -50.f, 55.f, 500.f },
-			{ 60.f, 80.f, 40.f, 50.f, 1500.f },
-			{ -20.f, 65.f, -65.f, 65.f, 1600.f },
-			{ 95.f, 100.f, 75.f, 85.f, 500.f },
-			{ 80.f, 100.f, -50.f, 55.f, 500.f }
-		};
-		static_assert(UE_ARRAY_COUNT(Hip) == WeaponCount);
-		static constexpr FKick AimedBolt{ 10.f, 65.f, -50.f, 55.f, 500.f };
-		if (bAimed && (Slot == 1 || Slot == 5)) return AimedBolt;
-		return Hip[IsWeapon(Slot) ? Slot : 0];
-	}
-
 	FVector Scatter(const FVector& Direction, double ConeDegrees, double Turn, double Reach)
 	{
 		if (ConeDegrees <= 0.) return Direction;
@@ -109,9 +69,9 @@ void FFieldRecoil::Turn(APlayerController& PC, FVector2D Change)
 
 void FFieldRecoil::Fire(APlayerController& PC, int32 Slot, float Aim, bool bProMod)
 {
-	if (bProMod)
+	const auto& Kick = FieldTuning::Kick(Slot, Aim > .5f);
+	if (bProMod && Kick.Brake > 0.f)
 	{
-		const auto& Kick = FieldTuning::Kick(Slot, Aim > .5f);
 		Speed = FVector2D(FMath::FRandRange(Kick.UpMin, Kick.UpMax), FMath::FRandRange(Kick.RightMin, Kick.RightMax));
 		Brake = Kick.Brake;
 		return;

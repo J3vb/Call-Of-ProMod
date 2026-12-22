@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldArsenal.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
@@ -55,7 +56,7 @@ namespace LoadoutTests
 	void CheckSlots(FAutomationTestBase& Test, const FLoadouts& Slots)
 	{
 		const FLoadouts Defaults;
-		const int32 Weapons[] = { 5, 0, 3, 2, 1, 4 };
+		const int32 Weapons[] = { FieldArsenal::Next(0, -1), 0, 3, 2, 1, 4 };
 		for (int32 I = 0; I < Slots.Count; ++I)
 		{
 			const auto& Slot = Slots.Presets[I];
@@ -174,7 +175,7 @@ namespace LoadoutTests
 					}
 					if (I == 0)
 					{
-						Test.TestEqual(TEXT("Previous wraps to scope"), int32(Slots.Current().Choice.Weapon), 5);
+						Test.TestEqual(TEXT("Previous wraps to the last model"), int32(Slots.Current().Choice.Weapon), FieldArsenal::Next(0, -1));
 						Press(EKeys::Right);
 						Test.TestEqual(TEXT("Next wraps to Kestrel"), int32(Slots.Current().Choice.Weapon), 0);
 						Press(EKeys::Left);
@@ -338,6 +339,15 @@ namespace LoadoutTests
 				ClassState.bRejected = false;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Sidearm);
+				{
+					const auto Sidearms = FClassMenu::Choices(FClassMenu::Sidearm);
+					Press(EKeys::Right);
+					Test.TestEqual(TEXT("Next sidearm"), FClassMenu::Weapon(Slots.Arms, FClassMenu::Sidearm), Sidearms[1 % Sidearms.Num()]);
+					Press(EKeys::Left);
+					Test.TestEqual(TEXT("Previous sidearm"), FClassMenu::Weapon(Slots.Arms, FClassMenu::Sidearm), FieldWeapon::Harrier);
+				}
+				Press(EKeys::Down);
 				Check(EPage::Classes, FClassMenu::Special);
 				Test.TestFalse(TEXT("Flash is the default"), Slots.bSmoke);
 				Press(EKeys::Enter);
@@ -346,7 +356,15 @@ namespace LoadoutTests
 				Press(EKeys::Left);
 				Test.TestFalse(TEXT("Left returns to flash"), Slots.bSmoke);
 				Press(EKeys::Down);
+				Check(EPage::Classes, 0);
+				Press(EKeys::Gamepad_DPad_Right);
+				Test.TestEqual(TEXT("Assault takes the Kestrel"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Kestrel);
+				Press(EKeys::Left);
+				Test.TestEqual(TEXT("Back to the default"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Falcon);
+				Test.TestEqual(TEXT("A weapon choice requests no class"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
 				Press(EKeys::Enter);
+				Press(EKeys::Right);
+				Test.TestEqual(TEXT("No change while a request is open"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Falcon);
 				Press(EKeys::M);
 				Check(EPage::Classes, 0);
 				Test.TestEqual(TEXT("Wait for server"), FLoadoutTestAccess::Pending(*HUD), 0);
@@ -541,8 +559,19 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	{
 		TestFalse(TEXT("Reject unsafe or oversized name"), FLoadouts::IsValidName(Name));
 	}
-	for (uint8 I = 0; I < 6; ++I) TestTrue(TEXT("Valid standard weapon"), FLoadoutChoice{ I, 0 }.IsValid());
-	TestFalse(TEXT("Unarmed is not a starting weapon"), FLoadoutChoice{ 6, 0 }.IsValid());
+	for (uint8 I = 0; I < FieldTuning::WeaponCount; ++I) TestTrue(TEXT("Valid standard weapon"), FLoadoutChoice{ I, 0 }.IsValid());
+	TestFalse(TEXT("Unarmed is not a starting weapon"), FLoadoutChoice{ uint8(FieldTuning::Unarmed), 0 }.IsValid());
+	using Layout = FLoadoutLayout;
+	const FVector2D Assault = Layout::Row(true, 0).Min;
+	const FVector2D Sidearm = Layout::Row(true, FClassMenu::Sidearm).Min;
+	TestTrue(TEXT("Arrows beside a class weapon and the sidearm"),
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 70)) == -1 &&
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassNextX, 70)) == 1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::PreviousX, 24)) == -1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::NextX, 24)) == 1);
+	TestTrue(TEXT("The rest of a class row chooses the class"), !Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 10)) &&
+		!Layout::ArmsStep(0, Assault + FVector2D(400, 70)) && !Layout::ArmsStep(FClassMenu::Special, FVector2D(658, 545)) &&
+		!Layout::ArmsStep(FClassMenu::Items, FVector2D(110, 580)));
 	TestFalse(TEXT("Invalid class cannot index the roster"), FClassMenu::HasWeapon(-1) || FClassMenu::HasWeapon(4));
 	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
 
@@ -586,14 +615,25 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		GConfig->SetString(Section, TEXT("Outfit0"), TEXT("-1"), Ini);
 		GConfig->SetString(Section, TEXT("Name0"), TEXT("BAD=NAME"), Ini);
 		GConfig->SetString(Section, TEXT("Name1"), TEXT("OTHER"), Ini);
+		GConfig->SetString(Section, TEXT("Class0"), TEXT("6"), Ini);
+		GConfig->SetString(Section, TEXT("Class1"), TEXT("9"), Ini);
+		GConfig->SetString(Section, TEXT("Sidearm"), TEXT("3"), Ini);
 		Preferences.Load();
 		const auto& Slots = Preferences.Loadouts;
 		TestTrue(TEXT("Corrupt fields recover independently"), Slots.Active == 0 &&
 			Slots.Current().Name == TEXT("VANGUARD") && Slots.Current().Choice.Weapon == 0 &&
 			Slots.Current().Choice.Outfit == 0 && Slots.Presets[1].Name == TEXT("OTHER"));
+		TestTrue(TEXT("A class keeps to its own weapons"), Slots.Arms.Weapons[0] == FieldWeapon::Falcon &&
+			Slots.Arms.Weapons[1] == FieldWeapon::Swift && Slots.Arms.Sidearm == FieldWeapon::Harrier);
+		FClassArms Arms;
+		Arms.Weapons[0] = FieldWeapon::Kestrel;
+		Arms.Sidearm = FieldWeapon::Wren;
+		Preferences.Loadouts.Arms = Arms;
 		Preferences.Loadouts.bSmoke = true;
 		Preferences.SaveLoadouts();
+		Preferences.Loadouts = {};
 		Preferences.Load();
+		TestTrue(TEXT("Class weapons and sidearm saved"), Preferences.Loadouts.Arms == Arms);
 		TestTrue(TEXT("Smoke is remembered"), Preferences.Loadouts.bSmoke);
 		Preferences.Loadouts = {};
 		Preferences.SaveLoadouts();

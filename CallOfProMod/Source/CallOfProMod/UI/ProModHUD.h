@@ -69,6 +69,8 @@ private:
 	void ToggleSpecial();
 	void RequestSpecial();
 	void RequestLoadout();
+	void ChangeArms(int32 Step);
+	void RequestArms(int32 Id);
 	bool RefreshTeam(const class ASearchDestroyGameState& Rules, const class ASearchDestroyPlayerState* Player);
 	void UpdateTeamMenu(const ProMod::FTeamMenu& State);
 	void ChooseTeam();
@@ -146,6 +148,7 @@ private:
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
 	TWeakObjectPtr<APlayerState> SpecialOwner;
+	TWeakObjectPtr<APlayerState> ArmsOwner;
 	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;
 	FString Draft;

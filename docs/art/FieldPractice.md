@@ -41,7 +41,8 @@ Changing kit preserves magazines. Switching
 weapons during a reload cancels the refill. Cycling the Alder bolt never
 adds ammunition. Open **Settings** to choose a dot, cross or no reticle.
 
-The six options have independent ammunition in practice and Standard matches.
+Pick one of the [newer weapons](../match/Weapons.md) in **Loadout** once its model
+is imported. All weapons have independent ammunition in practice and Standard matches.
 Each Osprey shot casts a central ray and seven spread rays. The pump cycles
 before the next shot. Reload transfers the missing shells together at the end
 of a single action. The scope uses a zoomed camera and a centered mask.
@@ -57,7 +58,7 @@ at its original detail level and synthesized audio cues.
 
 ## Tuning and hit zones
 
-The original implementation in [FieldTuning.h](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldTuning.h)
+The original implementation in [FieldWeapons.h](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldWeapons.h)
 uses the requested numerical references from the [automatic rifle](https://github.com/cod4mw/promod/blob/master/weapons/mp/ak47_mp),
 [bolt-action rifle](https://github.com/cod4mw/promod/blob/master/weapons/mp/m40a3_mp),
 [bullet scaling](https://github.com/cod4mw/promod/blob/master/maps/mp/gametypes/_globallogic.gsc)
@@ -92,7 +93,7 @@ const int32 Damage = FieldTuning::BulletDamage(Slot, Hit.Distance, Zone);
 UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Damage, Direction, Hit, Controller, ShooterPawn, nullptr);
 ```
 
-Slots 0 and 1 select Kestrel and Alder. Distances are in centimetres.
+The [weapon table](../match/Weapons.md) lists the slots. Distances are in centimetres.
 For bone-specific traces supply an explicit `FieldTuning::EZone`. The receiver
 requires a living shooter, a matching damage causer and a clear server sight
 line. It accepts point damage only. Read replicated `GetHealth()` and `IsAlive()`

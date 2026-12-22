@@ -480,7 +480,11 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		{
 			const auto Row = L::Row(Page == EFrontPage::Classes, I);
 			if (!Row.IsInside(Local)) continue;
-			if (LoadoutDirection && (I == L::Weapon || I == L::Outfit) &&
+			if (LoadoutDirection && Page == EFrontPage::Classes)
+			{
+				*LoadoutDirection = ProMod::FClassMenu::Choices(I).Num() > 1 ? L::ArmsStep(I, Local) : 0;
+			}
+			else if (LoadoutDirection && (I == L::Weapon || I == L::Outfit) &&
 				FMath::Abs(Local.X - Row.Min.X - L::PreviousX) <= 23) *LoadoutDirection = -1;
 			return I;
 		}
@@ -1186,11 +1190,8 @@ void AProModHUD::DrawLoadouts()
 	const TCHAR* Classes[] = { TEXT("ASSAULT"), TEXT("SPEC OPS"), TEXT("DEMOLITIONS"), TEXT("SNIPER") };
 	const auto WeaponName = [](int32 Id) -> FString
 	{
-		return Id == 5 ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
+		return Id == FieldWeapon::AlderScoped ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
 	};
-	const TCHAR* Types[] = { TEXT("AUTOMATIC"), TEXT("IRON SIGHTS"), TEXT("PISTOL"),
-		TEXT("SMG"), TEXT("PUMP ACTION"), TEXT("SCOPED BOLT") };
-	static_assert(UE_ARRAY_COUNT(Types) == FieldTuning::WeaponCount);
 	const TCHAR* Outfits[] = { TEXT("MODERN"), TEXT("HERITAGE") };
 
 	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
@@ -1198,7 +1199,7 @@ void AProModHUD::DrawLoadouts()
 	Box(82, 54, 1114, 2, C::Line);
 	Box(82, 54, 90, 3, C::Accent);
 	Text(106, 94, 530, 34, C::Ink, bClasses ? TEXT("CHOOSE CLASS") : TEXT("LOADOUTS"), true, 1.8f);
-	Text(1040, 94, 258, 16, C::Accent, bClasses ? TEXT("PROMOD   /   FIXED KITS") :
+	Text(1040, 94, 258, 16, C::Accent, bClasses ? TEXT("PROMOD   /   CLASS KITS") :
 		TEXT("STANDARD   /   LOCAL PROFILE"), true, 1.4f, true);
 	Box(106, 121, 1066, 1, C::Line);
 	Text(106, 144, 280, 15, C::Muted, bClasses ? TEXT("CLASS") : TEXT("SAVED PRESETS"), true, 1.5f);
@@ -1206,22 +1207,23 @@ void AProModHUD::DrawLoadouts()
 		FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
 
 	const int32 Preview = bClasses ? (Selection < ClassMenu.Count ? Selection : FMath::Max(0, ClassMenu.Confirmed)) : Slots.Active;
-	const int32 Weapon = bClasses ? FieldTuning::ClassWeapon(Preview) : GetActiveLoadout().Weapon;
+	using ProMod::FClassMenu;
+	const int32 Weapon = bClasses ? FClassMenu::Weapon(Slots.Arms, Selection == FClassMenu::Sidearm ? Selection : Preview) :
+		GetActiveLoadout().Weapon;
 	Box(632, 164, 540, 212, 0xF113212B);
 	for (int I = 1; I < 18; ++I) Box(632 + I*30, 164, 1, 212, 0x11497489);
 	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
 	if (FieldTuning::IsWeapon(Weapon))
 	{
-		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, Weapon);
+		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, FieldTuning::Weapon(Weapon).StandIn);
 		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
-		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), Types[Weapon],
+		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), UTF8_TO_TCHAR(FieldTuning::Weapon(Weapon).Type),
 			FieldTuning::Spec(Weapon, bClasses).Capacity), true, 1, true);
 	}
 	if (bClasses)
 	{
-		Text(650, 422, 500, 26, C::Ink, Classes[Preview], true, 1.6f);
-		Text(650, 460, 500, 19, C::Muted, TEXT("Every class carries a Harrier sidearm."), false);
-		Text(650, 493, 500, 19, C::Muted, ClassMenu.bTeam ? TEXT("Class limits apply per team.") :
+		Text(650, 408, 500, 26, C::Ink, Classes[Preview], true, 1.6f);
+		Text(650, 440, 500, 19, C::Muted, ClassMenu.bTeam ? TEXT("Class limits apply per team.") :
 			TEXT("No shared class limit in this match."), false);
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
@@ -1240,11 +1242,21 @@ void AProModHUD::DrawLoadouts()
 		{
 			Text(X + 17, Y, 148, 18, Tint, TEXT("<   BACK"));
 		}
-		else if (bClasses && I == ClassMenu.Special)
+		else if (bClasses && I == FClassMenu::Sidearm)
+		{
+			Text(X + 18, Y, 208, 18, Tint, TEXT("SIDEARM"));
+			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, WeaponName(FClassMenu::Weapon(Slots.Arms, I)), true, .7f, true);
+			if (FClassMenu::Choices(I).Num() > 1)
+			{
+				Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
+				Text(X + L::NextX, Y, 20, 19, Tint, TEXT(">"), true, .7f, true);
+			}
+		}
+		else if (bClasses && I == FClassMenu::Special)
 		{
 			Text(X + 18, Y, 208, 18, Tint, TEXT("SPECIAL GRENADE"));
 			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Slots.bSmoke ? TEXT("SMOKE") : TEXT("FLASH"), true, .7f, true);
-			Text(X + 510, Y, 20, 19, Tint, TEXT(">"));
+			Text(X + L::NextX, Y, 20, 19, Tint, TEXT(">"), true, .7f, true);
 			Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
 		}
 		else if (bClasses)
@@ -1257,7 +1269,14 @@ void AProModHUD::DrawLoadouts()
 				bReady ? TEXT("AVAILABLE") :
 				ClassMenu.bTeam && Limit > 0 && ClassMenu.Taken[I] >= Limit ? TEXT("FULL") : TEXT("UNAVAILABLE");
 			Text(X + 20, Y - 12, 267, 23, bReady ? Tint : C::Muted, Classes[I], true, 1.3f);
-			Text(X + 20, Y + 16, 265, 16, C::Muted, WeaponName(FieldTuning::ClassWeapon(I)));
+			const FString Name = WeaponName(FClassMenu::Weapon(Slots.Arms, I));
+			if (FClassMenu::Choices(I).Num() > 1)
+			{
+				Text(X + L::ClassPreviousX, Y + 16, 20, 16, Tint, TEXT("<"), true, .6f, true);
+				Text(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 16, 140, 16, C::Muted, Name, true, .6f, true);
+				Text(X + L::ClassNextX, Y + 16, 20, 16, Tint, TEXT(">"), true, .6f, true);
+			}
+			else Text(X + 20, Y + 16, 265, 16, C::Muted, Name);
 			Text(X + 381, Y - 12, 162, 16, bReady ? C::Blue : C::Muted, Status, true, 1, true);
 			if (ClassMenu.bTeam) Text(X + 381, Y + 16, 156, 16, C::Muted, LimitText, true, .6f, true);
 		}
@@ -1290,7 +1309,7 @@ void AProModHUD::DrawLoadouts()
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
 	FString Status;
 	if (bClasses) Status = PendingClass != INDEX_NONE ? TEXT("Waiting for server confirmation...") :
-		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Another class applies from your next spawn.");
+		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Select a class to join the match.") : TEXT("Another class or weapon applies from your next spawn.");
 	else if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
 	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
 	else Status = bEnteredPlay ? TEXT("Saved for next spawn. Crash solo and team modes set uniforms.") :
@@ -1298,8 +1317,11 @@ void AProModHUD::DrawLoadouts()
 	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
 	Box(106, 619, 1066, 1, C::Line);
 	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select") : TEXT("ARROWS   Navigate       ENTER   Select");
-	if (bClasses && BackItem() != INDEX_NONE) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       B   Back") :
-		TEXT("ARROWS   Navigate       ENTER   Select       BACKSPACE   Back");
+	if (bClasses) Help = BackItem() == INDEX_NONE ?
+		(bGamepad ? TEXT("D-PAD   Navigate       LEFT / RIGHT   Weapon       A   Select") :
+			TEXT("ARROWS   Navigate       LEFT / RIGHT   Weapon       ENTER   Select")) :
+		(bGamepad ? TEXT("D-PAD   Navigate       LEFT / RIGHT   Weapon       A   Select       B   Back") :
+			TEXT("ARROWS   Navigate       LEFT / RIGHT   Weapon       ENTER   Select       BACKSPACE   Back"));
 	else if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
 		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
 	else if (!bClasses) Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :

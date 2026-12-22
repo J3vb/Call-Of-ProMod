@@ -287,6 +287,12 @@ bool ASearchDestroyPlayerState::CanSelectClass(uint8 Id) const
 	return !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
 }
 
+uint8 ASearchDestroyPlayerState::ClassArm(uint8 Id) const
+{
+	if (Id >= FieldTuning::ClassCount) return 0;
+	return FieldTuning::IsClassWeapon(Id, ClassArms[Id]) ? ClassArms[Id] : uint8(FieldTuning::ClassWeapon(Id));
+}
+
 void ASearchDestroyPlayerState::RequestClass_Implementation(uint8 Id)
 {
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
@@ -299,6 +305,11 @@ void ASearchDestroyPlayerState::RequestClass_Implementation(uint8 Id)
 		}
 		ForceNetUpdate();
 	}
+}
+
+void ASearchDestroyPlayerState::RequestArms_Implementation(uint8 Id, uint8 Weapon, uint8 Sidearm)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->SelectArms(*this, Id, Weapon, Sidearm);
 }
 
 void ASearchDestroyPlayerState::RequestLoadout_Implementation(uint8 Weapon, uint8 Outfit)

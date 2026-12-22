@@ -66,7 +66,7 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 	else if (Selection == L::Weapon)
 	{
 		auto& Weapon = Slots.Presets[Slots.Active].Choice.Weapon;
-		Weapon = uint8((Weapon + Direction + FieldTuning::WeaponCount) % FieldTuning::WeaponCount);
+		Weapon = uint8(FieldArsenal::Next(Weapon, Direction));
 	}
 	else if (Selection == L::Outfit) Slots.Presets[Slots.Active].Choice.Outfit ^= 1;
 	else return;
@@ -138,6 +138,42 @@ void AProModHUD::RefreshLoadoutRules()
 		}
 	}
 	UpdateClassMenu(State);
+	if (Player && Player->Slot != 0 && ArmsOwner.Get() != Player)
+	{
+		// The server needs every class once, also for a class that it hands out itself.
+		for (int32 I = 0; I < ProMod::FClassMenu::Count; ++I) RequestArms(I);
+		ArmsOwner = Player;
+	}
+#endif
+}
+
+void AProModHUD::ChangeArms(int32 Step)
+{
+	using ProMod::FClassMenu;
+	if (Selection == FClassMenu::Special)
+	{
+		ToggleSpecial();
+		return;
+	}
+	const auto Choices = FClassMenu::Choices(Selection);
+	if (PendingClass != INDEX_NONE || Choices.Num() < 2) return;
+	auto& Arms = Preferences.Loadouts.Arms;
+	const int32 Index = Choices.Find(FClassMenu::Weapon(Arms, Selection));
+	const uint8 Next = uint8(Choices[(Index + Step + Choices.Num()) % Choices.Num()]);
+	(Selection == FClassMenu::Sidearm ? Arms.Sidearm : Arms.Weapons[Selection]) = Next;
+	Preferences.SaveLoadouts();
+	RequestArms(Selection == FClassMenu::Sidearm ? FMath::Max(0, ClassMenu.Confirmed) : Selection);
+}
+
+void AProModHUD::RequestArms(int32 Id)
+{
+#if __has_include("Match/SearchDestroyState.h")
+	using ProMod::FClassMenu;
+	const auto& Arms = Preferences.Loadouts.Arms;
+	if (auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>())
+	{
+		Player->RequestArms(uint8(Id), uint8(FClassMenu::Weapon(Arms, Id)), uint8(FClassMenu::Weapon(Arms, FClassMenu::Sidearm)));
+	}
 #endif
 }
 
@@ -200,6 +236,11 @@ void AProModHUD::ChooseClass()
 	if (Selection == BackItem())
 	{
 		Back();
+		return;
+	}
+	if (Selection == ProMod::FClassMenu::Sidearm)
+	{
+		ChangeArms(1);
 		return;
 	}
 	if (Selection == ClassMenu.Confirmed)

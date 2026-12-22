@@ -617,14 +617,15 @@ namespace FieldPracticeTests
 			auto Tap = [&](FKey Button) { Key(Button, true); Key(Button, false); };
 			const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 			const TCHAR* Names[] = { TEXT("Kestrel"), TEXT("Alder"), TEXT("Harrier"), TEXT("Shrike"), TEXT("Osprey"), TEXT("Alder") };
-			const int32 Slot = Start % FieldTuning::WeaponCount;
+			constexpr int32 KeyCount = UE_ARRAY_COUNT(Keys);
+			const int32 Slot = Start % KeyCount;
 			const auto& Spec = FieldTuning::Spec(Slot);
 			const auto& C = Kit->GetCombat();
 			const FString Tag = FString::Printf(TEXT("Quarter%d"), Start + 1);
 			const FString Prefix = FString(TEXT("Weapons.")) + Names[Slot];
 			const auto Capture = [&](const TCHAR* Pose)
 			{
-				if (Start < FieldTuning::WeaponCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
+				if (Start < KeyCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
 					Shot.Request(FString::Printf(TEXT("Crash/Kit%d_%s.png"), Slot, Pose));
 			};
 			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".ShotLocal")); };
@@ -843,6 +844,8 @@ bool FFieldTuningTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Osprey close pellet"), BulletDamage(4, 500, EZone::Torso), 16);
 	TestEqual(TEXT("Osprey distant pellet"), BulletDamage(4, 2500, EZone::Torso), 0);
 	TestEqual(TEXT("Scoped Alder limb"), BulletDamage(5, 6000, EZone::Limb), 98);
+	const auto& Kestrel = Spec(FieldWeapon::Kestrel);
+	const auto& Alder = Spec(FieldWeapon::Alder);
 	TestTrue(TEXT("Kestrel timing"), Kestrel.Interval == .085f && Kestrel.AimIn == .25f &&
 		Kestrel.Reload == 2.5f && Kestrel.EmptyReload == 3.25f);
 	TestTrue(TEXT("Alder timing"), Alder.AimIn == .25f && Alder.AimOut == .4f && Alder.Interval == 31.f / 30.f);

@@ -17,7 +17,7 @@ namespace ProMod
 // Screen pixels, independent of the player's HUD scale and aspect ratio.
 inline float ScopeRadius(int32 Slot, float Aim, float Width, float Height)
 {
-	return Slot == 5 && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
+	return FieldTuning::HasScope(Slot) && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
 }
 
 // Only show the synchronized clock and a server-confirmed hold near the
