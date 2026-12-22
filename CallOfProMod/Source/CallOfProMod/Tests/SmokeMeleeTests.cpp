@@ -12,6 +12,7 @@
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldSmoke.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
@@ -48,20 +49,20 @@ const AFieldGrenade* Smoke(UWorld* World)
 	return Found;
 }
 
-/** The strip where the opponent stands, beside the crosshair, the weapon and the HUD. */
 struct FPatch
 {
 	double Mean[3] = {};
 	double Contrast = 0.;
 
-	void Read(const TArray<FColor>& Pixels, FIntPoint Size)
+	/** Area in percent of the picture. */
+	void Read(const TArray<FColor>& Pixels, FIntPoint Size, FIntRect Area)
 	{
 		*this = {};
 		double Light = 0., Square = 0.;
 		int32 Count = 0;
-		for (int32 Y = Size.Y * 56 / 100; Y < Size.Y * 72 / 100; ++Y)
+		for (int32 Y = Size.Y * Area.Min.Y / 100; Y < Size.Y * Area.Max.Y / 100; ++Y)
 		{
-			for (int32 X = Size.X * 44 / 100; X < Size.X * 54 / 100; ++X, ++Count)
+			for (int32 X = Size.X * Area.Min.X / 100; X < Size.X * Area.Max.X / 100; ++X, ++Count)
 			{
 				const FColor& Pixel = Pixels[Y * Size.X + X];
 				Mean[0] += Pixel.R;
@@ -84,6 +85,29 @@ struct FPatch
 	}
 };
 
+struct FPicture
+{
+	FString Name;
+	// The strip where the opponent stands, beside the crosshair, and the player's own weapon.
+	FPatch Opponent;
+	FPatch Weapon;
+};
+
+/** The hand with the weapon of the other player, as this client sees it. */
+bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
+{
+	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
+	{
+		const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
+		if (!Combat || It->IsLocallyControlled() || !It->GetPlayerState()) continue;
+		Swing = Combat->GetSwing();
+		const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
+		return Body || !FApp::CanEverRender();
+	}
+	return false;
+}
+
 class FSession final : public IAutomationLatentCommand
 {
 	FAutomationTestBase& Test;
@@ -94,12 +118,13 @@ class FSession final : public IAutomationLatentCommand
 	int32 Step = 0;
 	int32 Level = 0;
 	bool bLevelSet = false;
-	bool bMeleeSeen = false;
+	bool bPlaced = false;
 	bool bMeleeShown = false;
-	FPatch Clear;
-	FPatch Low;
-	FPatch Seen;
+	TArray<FPicture> Views;
+	FPicture Seen;
 	bool bSeen = false;
+	FVector Spot = FVector::ZeroVector;
+	FVector RestHand = FVector::ZeroVector;
 	FString Pending;
 	FDateTime Previous;
 
@@ -114,13 +139,18 @@ class FSession final : public IAutomationLatentCommand
 		Files.MakeDirectory(*FPaths::GetPath(Pending), true);
 		Previous = Files.GetTimeStamp(*Pending);
 		bSeen = false;
+		Seen.Name = Name;
 		const FDelegateHandle Handle = UGameViewportClient::OnViewportRendered().AddLambda([this, Game](FViewport* Viewport)
 		{
 			if (Viewport != Game->Viewport) return;
 			TArray<FColor> Pixels;
 			const FIntPoint Size = Viewport->GetSizeXY();
 			bSeen = Viewport->ReadPixels(Pixels) && Size.X > 0 && Pixels.Num() == Size.X * Size.Y;
-			if (bSeen) Seen.Read(Pixels, Size);
+			if (bSeen)
+			{
+				Seen.Opponent.Read(Pixels, Size, FIntRect(44, 56, 54, 72));
+				Seen.Weapon.Read(Pixels, Size, FIntRect(70, 68, 84, 80));
+			}
 			FScreenshotRequest::RequestScreenshot(Pending, false, false);
 		});
 		Game->Viewport->Draw(false);
@@ -128,12 +158,22 @@ class FSession final : public IAutomationLatentCommand
 		Test.TestTrue(TEXT("Read the picture"), bSeen);
 	}
 
-	/** The picture decides, not the state of a component. */
-	void CheckHidden(const TCHAR* Name)
+	/** The pictures decide, not the state of a component. */
+	void CompareViews(const FPicture& Clear)
 	{
-		Test.AddInfo(FString::Printf(TEXT("%s: contrast %.1f, clear %.1f, colour %.0f %.0f %.0f"), Name, Seen.Contrast,
-			Clear.Contrast, Seen.Mean[0], Seen.Mean[1], Seen.Mean[2]));
-		Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), Name), Seen.Contrast < Clear.Contrast * .35);
+		Test.TestTrue(TEXT("The opponent stands out without smoke"), Clear.Opponent.Contrast > 10.);
+		for (const FPicture& View : Views)
+		{
+			const bool bInside = View.Name == TEXT("Inside.png");
+			Test.AddInfo(FString::Printf(TEXT("%s: opponent contrast %.1f, clear %.1f, colour %.0f %.0f %.0f, weapon contrast %.1f, clear %.1f"),
+				*View.Name, View.Opponent.Contrast, Clear.Opponent.Contrast, View.Opponent.Mean[0], View.Opponent.Mean[1],
+				View.Opponent.Mean[2], View.Weapon.Contrast, Clear.Weapon.Contrast));
+			Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), *View.Name), View.Opponent.Contrast < Clear.Opponent.Contrast * .35);
+			if (bInside) continue;
+			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 12.);
+			Test.TestTrue(FString::Printf(TEXT("%s keeps the own weapon clear"), *View.Name),
+				View.Weapon.Contrast > Clear.Weapon.Contrast * .5);
+		}
 	}
 
 public:
@@ -217,7 +257,8 @@ public:
 				if (!Owner[I]->GetPawn() || !Part<UFieldGrenadeComponent>(Client[I]) || !HUD || HUD->GetPage() != ProMod::EFrontPage::Play ||
 					Client[I]->GetWorld()->GetGameState<ASearchDestroyGameState>()->Snapshot().Phase != ProMod::EMatchPhase::Live) return false;
 			}
-			Place(0, FVector(-300, -345, 105), FRotator(-80, 0, 0));
+			// This line is free of cover over the whole yard.
+			Place(0, FVector(-700, -345, 105), FRotator(-80, 0, 0));
 			Place(1, FVector(300, -345, 105), FRotator(0, 180, 0));
 			Next = Now + (bScreens ? 2. : .8);
 			break;
@@ -227,12 +268,6 @@ public:
 			const auto* Other = Part<UFieldGrenadeComponent>(Client[1]);
 			Test.TestTrue(TEXT("The choice reaches the new life"), Mine->CarriesSmoke() && !Other->CarriesSmoke() &&
 				Mine->GetFlashCount() == 1 && Other->GetFlashCount() == 1 && Mine->GetFragCount() == 1);
-			if (bScreens)
-			{
-				Capture(Client[1], TEXT("Clear.png"));
-				Clear = Seen;
-				Test.TestTrue(TEXT("The opponent stands out without smoke"), Clear.Contrast > 10.);
-			}
 			Tap(Client[0], EKeys::Five);
 			Tap(Client[0], EKeys::Five);
 			break;
@@ -278,77 +313,92 @@ public:
 			Test.AddInfo(FString::Printf(TEXT("Cloud opened at %s"), *Origin[0].ToCompactString()));
 			Level = 0;
 			bLevelSet = false;
+			if (bScreens)
+			{
+				// Look from outside at an opponent in the middle of the cloud.
+				Spot = Origin[0];
+				Place(0, FVector(Spot.X - 50, -345, 105), FRotator::ZeroRotator);
+				Place(1, FVector(Spot.X + 650, -345, 105), FRotator(0, 180, 0));
+			}
 			break;
 		}
 		case 5:
-			if (bScreens && Level < 4)
+			if (bScreens && Level < 6)
 			{
 				FVector Origin;
 				double Age;
 				const auto* Can = Smoke(Client[1]->GetWorld());
 				if (!Test.TestTrue(TEXT("The cloud lasts for all pictures"), Can && Can->GetCloud(Origin, Age) &&
 					Age < FieldSmoke::Seconds - FieldSmoke::FadeSeconds)) return true;
-				// The same view and moment range on Low, Medium, High and Epic.
 				if (!bLevelSet)
 				{
-					Scalability::FQualityLevels Levels;
-					Levels.SetFromSingleQualityLevel(Level);
-					Scalability::SetQualityLevels(Levels, true);
 					bLevelSet = true;
 					Next = Now + .5;
+					if (Level < 4)
+					{
+						// The same view on Low, Medium, High and Epic.
+						Scalability::FQualityLevels Levels;
+						Levels.SetFromSingleQualityLevel(Level);
+						Scalability::SetQualityLevels(Levels, true);
+					}
+					// Then the whole cloud from 15 m, and the view from within.
+					else Place(1, FVector(Spot.X + (Level == 4 ? FMath::Min(1500., 1150. - Spot.X) : 150.), -345, 105), FRotator(0, 180, 0));
 					return false;
 				}
-				const FString Name = FString::Printf(TEXT("Smoke%d.png"), Level);
+				const FString Name = Level < 4 ? FString::Printf(TEXT("Smoke%d.png"), Level) : Level == 4 ? TEXT("Wide.png") : TEXT("Inside.png");
 				Capture(Client[1], Name);
-				CheckHidden(*Name);
-				if (Level == 0) Low = Seen;
-				else Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *Name), Seen.Difference(Low) < 12.);
-				if (++Level == 4)
-				{
-					// The last picture is from within the cloud.
-					Place(1, FVector(Origin.X + 150, Origin.Y, 105), FRotator(0, 180, 0));
-					Next = Now + .4;
-				}
+				if (Level != 4) Views.Add(Seen);
+				else Test.AddInfo(FString::Printf(TEXT("Wide.png from %.1f m"), (Client[1]->GetPawn()->GetActorLocation() - Spot).Size2D() / 100.));
+				++Level;
 				bLevelSet = false;
 				return Test.HasAnyErrors();
-			}
-			if (bScreens)
-			{
-				Capture(Client[1], TEXT("Inside.png"));
-				CheckHidden(TEXT("Inside.png"));
 			}
 			break;
 		case 6:
 			for (auto* World : Worlds) if (Smoke(World)) return false;
+			if (bScreens && !bPlaced)
+			{
+				// The first view again, now without smoke.
+				bPlaced = true;
+				Place(1, FVector(Spot.X + 650, -345, 105), FRotator(0, 180, 0));
+				Next = Now + .6;
+				return false;
+			}
+			if (bScreens)
+			{
+				Capture(Client[1], TEXT("Clear.png"));
+				CompareViews(Seen);
+			}
 			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
 			Place(1, FVector(-50, -345, 105), FRotator(0, 180, 0));
 			Next = Now + .6;
 			break;
 		case 7:
+		{
+			float Swing = 0.f;
+			if (!FindHand(Client[1], RestHand, Swing)) return false;
+			Test.TestEqual(TEXT("At rest before the attack"), Swing, 0.f);
 			Tap(Client[0], EKeys::V);
-			Next = Now + .12;
 			break;
+		}
 		case 8:
+		{
+			// Wait for the full stretch on the screen of the opponent.
+			FVector Hand = RestHand;
+			float Swing = 0.f;
+			if (!FindHand(Client[1], Hand, Swing) || Swing < .85f) return false;
+			const double Travel = FVector::Dist(Hand, RestHand);
+			if (FApp::CanEverRender() && Travel < 20.) return false;
+			Test.AddInfo(FString::Printf(TEXT("The opponent sees the weapon hand move %.0f cm"), Travel));
 			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
-			Test.TestTrue(TEXT("Everybody sees the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking() &&
-				Client[1]->GetWorld()->GetGameState<ASearchDestroyGameState>()->Snapshot().Phase == ProMod::EMatchPhase::Live);
-			for (TActorIterator<APawn> It(Client[1]->GetWorld()); It; ++It)
-			{
-				const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
-				if (Combat && !It->IsLocallyControlled()) Test.TestTrue(TEXT("Replicated attack"), Combat->IsStriking());
-			}
-			if (bScreens && !bMeleeSeen)
-			{
-				// The opponent sees the thrust.
-				bMeleeSeen = true;
-				Capture(Client[1], TEXT("MeleeSeen.png"));
-				return Test.HasAnyErrors();
-			}
+			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
+			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
 			Tap(Client[0], EKeys::LeftMouseButton);
 			Next = Now + .25;
 			break;
+		}
 		case 9:
 			Test.TestEqual(TEXT("No second attack or shot before the first is over"),
 				Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);

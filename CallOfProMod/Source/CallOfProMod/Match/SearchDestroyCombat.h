@@ -168,6 +168,8 @@ public:
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
 	bool IsStriking() const;
+	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
+	float GetSwing() const;
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */

@@ -162,7 +162,7 @@ void UFieldPoseDriver::FitArms()
 	const int32 Grip = Rig.FindBoneIndex(FieldPose::Grip);
 	if (!Pose.IsValidIndex(Grip)) return;
 	const FQuat Barrel = Pose[Grip].GetRotation() * GripBasis;
-	const FVector Shift = Barrel.RotateVector(GripOffset);
+	const FVector Shift = Barrel.RotateVector(GripOffset + FVector(10., 0., 6.) * Strike);
 	Pose[Grip].AddToTranslation(Shift);
 	for (const bool bLeft : {true, false})
 	{
@@ -221,7 +221,7 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 	if (bNeedToFlipSpaceBaseBuffers && IsInGameThread())
 	{
 		auto& Pose = GetEditableComponentSpaceTransforms();
-		if (!GripOffset.IsZero() || !SupportOffset.IsZero()) FitArms();
+		if (!GripOffset.IsZero() || !SupportOffset.IsZero() || Strike > 0.f) FitArms();
 		const bool bAdjust = !Compensation.Equals(FTransform::Identity);
 		const bool bBlend = Blend < 1.f && PreviousPose.Num() == Pose.Num();
 		if (bAdjust || bBlend)
@@ -241,10 +241,11 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 		LevelPose.Reset();
 		// A falling body lets go of its aim.
 		const double Weight = 1. - FMath::SmoothStep(0.f, .2f, FallTime);
-		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f))
+		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f || Strike > 0.f))
 		{
 			LevelPose.Append(Pose);
 			ApplyAim(Weight);
+			if (Strike > 0.f) ApplyStrike();
 		}
 		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}

@@ -598,6 +598,11 @@ bool USearchDestroyCombat::IsStriking() const
 	return Game && Pose.MeleeAt >= 0. && Game->GetServerWorldTimeSeconds() < Pose.MeleeAt + FieldMelee::Seconds;
 }
 
+float USearchDestroyCombat::GetSwing() const
+{
+	return SwingAt < 0. ? 0.f : FieldMelee::Swing(GetWorld()->GetTimeSeconds() - SwingAt);
+}
+
 void USearchDestroyCombat::StartSwing(ACallOfProModCharacter& Attacker)
 {
 	SwingAt = GetWorld()->GetTimeSeconds();
@@ -980,13 +985,16 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		return;
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
-	const float Swing = SwingAt < 0. ? 0.f : FieldMelee::Swing(GetWorld()->GetTimeSeconds() - SwingAt);
+	const float Swing = GetSwing();
 	const FQuat Twist = FRotator(0, -18.f * Swing, 0).Quaternion();
-	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(0, 0, -HalfHeight), Turn * Twist);
+	// A short step into the attack. The capsule stays where it is.
+	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 		Driver->SetAim(SearchDestroyHandling::AimPitch(Character), CrouchLean, ProneLean);
+		// Someone lying down has no room to turn the chest.
+		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
 	}
 	auto* PC = Cast<APlayerController>(Character.GetController());
 	auto* Camera = Character.GetFirstPersonCameraComponent();
