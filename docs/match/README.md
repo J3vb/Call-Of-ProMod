@@ -76,6 +76,8 @@ Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn en
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once both teams have a player. A replacement cannot revive an eliminated seat mid-round. The server assigns seats within the chosen team and provides no persistent player identity across reconnects.
 
+A player who is out watches a living teammate in first person: the same aim, weapon, reload, shots and scope. Only on that screen the teammate's body makes way for the first-person arms. The server picks the teammate and moves on when that one dies. The magazine, and the keypad while the teammate plants or defuses, stay private to the teammate and are not shown.
+
 ### ProMod rules
 
 With ProMod on, Search & Destroy follows the match flow of [ProMod LIVE 2.20](https://github.com/promod/promod4/tree/d22de10be2625674f252be29448530220db48228). The rules are written from its settings. The project contains none of its code or files.
