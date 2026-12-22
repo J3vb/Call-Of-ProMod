@@ -15,9 +15,11 @@
 #include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldTuning.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -214,6 +216,12 @@ public:
 			Press(Key, true);
 			Press(Key, false);
 		};
+		// The class hands out the rifle, so ask the shooter which one it is.
+		auto Model = [&]()
+		{
+			const auto* Rifle = Client[0]->GetPawn()->FindComponentByClass<USearchDestroyCombat>();
+			return FieldTuning::Weapon(Rifle->GetWeaponIndex()).Model;
+		};
 		switch (Step)
 		{
 		case 10:
@@ -266,12 +274,13 @@ public:
 		case 14:
 			if (bAudio)
 			{
+				const FString Report = FString(TEXT("Shots.")) + Model();
 				for (int32 I = 0; I < 2; ++I)
 				{
 					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
-					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(TEXT("Weapons.Kestrel.ShotWorld")), 1);
+					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(Report + TEXT(".World")), 1);
 					Test.TestEqual(TEXT("One audible public wood impact"), Started.FindRef(TEXT("Environment.Wood.Impact")), 1);
-					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(TEXT("Weapons.Kestrel.ShotLocal")), int32(I == 0));
+					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(Report + TEXT(".Local")), int32(I == 0));
 					Test.TestEqual(TEXT("No audible ProMod hit through wood"), Started.FindRef(TEXT("Match.Combat.Hit")), 0);
 					Test.TestEqual(TEXT("Only victim receives injury cue"), Started.FindRef(TEXT("Match.Combat.Damage")), I);
 				}
@@ -305,7 +314,24 @@ public:
 			CheckLabels(Client[0], true, true);
 			CheckLabels(Client[1], true, false);
 			Capture(Client[0], TEXT("01_Ready.png"));
+			if (bAudio)
+			{
+				Tap(EKeys::R);
+				Next = Now + 2.8;
+				Step = 16;
+				return Test.HasAnyErrors();
+			}
 			break;
+		case 16:
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
+				const FString Rifle = FString(TEXT("Weapons.")) + Model();
+				Test.TestEqual(TEXT("Both hear the magazine come out"), Started.FindRef(Rifle + TEXT(".MagazineOut")), 1);
+				Test.TestEqual(TEXT("Both hear the magazine go in"), Started.FindRef(Rifle + TEXT(".MagazineIn")), 1);
+			}
+			Step = 3;
+			return Test.HasAnyErrors();
 		case 3:
 			Client[0]->SetControlRotation(FRotator(-69, 0, 0));
 			Next = Now + .25;

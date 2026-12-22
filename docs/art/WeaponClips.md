@@ -30,6 +30,9 @@ Clips are in place. The weapon always returns to the hold. Its movement is read 
 The clips themselves are written in [tools/art/handling](../../tools/art/handling/README.md), one file per weapon. After a change
 in `holds.json`, export the clips of that weapon again.
 
+The reload sounds follow the moments in those files. After a change of an `event` or of the length of a clip, run
+`python -m tools.audio_weapons moments`, see [Reloads, bolts and drawing](../audio/Weapons/README.md).
+
 ## Hands
 
 `tools/art/holds.json` holds the grip of both hands for every weapon: the wrist and the curl of each finger.
