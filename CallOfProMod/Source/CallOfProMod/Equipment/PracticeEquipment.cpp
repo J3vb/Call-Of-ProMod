@@ -295,7 +295,7 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		Params.ObjectFlags |= RF_Transient;
 		auto* Target = GetWorld()->SpawnActor<AFieldPracticeTarget>(Floor, Facing, Params);
 		if (!Target) return;
-		if (!Target->Setup(!bAlly && (bCrashRange || I == 1), I % 2, bAlly))
+		if (!Target->Setup(!bAlly && (bCrashRange || I == 1), I % 2, bAlly, I % 4))
 		{
 			Target->Destroy();
 			return;
