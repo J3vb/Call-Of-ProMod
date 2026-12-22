@@ -33,6 +33,7 @@ static partial class Program
             try
             {
                 await Suite(root);
+                await DeliverySuite(root);
                 await DiagnosticsSuite(root);
                 Console.WriteLine($"PASS  {checks} assertions. No network or game processes used.");
                 result = 0;
@@ -343,6 +344,13 @@ static partial class Program
         foreach (var value in new[] { "../game.txt", "C:/game.txt", @"..\game.txt", "/game.txt", "a.txt:foo",
             "Engine/AUX.txt", "Engine/a./b.txt", "CallOfProMod/Saved/profile.ini", "run.ps1", "extra.exe", "game.uproject" })
             Reject(() => Package.ValidatePath(value), "Unsafe path rejected: " + value);
+        Reject(() => Package.ValidatePath("CallOfProMod/Binaries/extra.ttf"), "Engine file types are refused outside Engine/Content");
+        foreach (var value in new[] { "CallOfProMod/Binaries/ProModAudio/Weapons/shot_1.wav", "Engine/Content/SlateDebug/Fonts/LastResort.ttf",
+            "Engine/Content/SlateDebug/Fonts/LastResort.tps", "Engine/Content/Slate/Cursor/invisible.cur" })
+        {
+            Package.ValidatePath(value);
+            Expect(true, "Staged Shipping file accepted: " + value);
+        }
 
         var parts = new List<MemoryStream>();
         var digest = Builder.WriteParts(new MemoryStream(next.Zip), _ =>

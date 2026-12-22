@@ -42,6 +42,10 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	int32 GetHostTeams() const { return Preferences.HostTeams; }
+
+	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
+	static FString WeaponArtFile(int32 Weapon);
 
 protected:
 	virtual void BeginPlay() override;
@@ -66,12 +70,17 @@ private:
 	void RefreshLoadoutRules();
 	void UpdateClassMenu(const ProMod::FClassMenu& State);
 	void ChooseClass();
+	void ToggleSpecial();
+	void RequestSpecial();
 	void RequestLoadout();
+	void ChangeArms(int32 Step);
+	void RequestArms(int32 Id);
 	bool RefreshTeam(const class ASearchDestroyGameState& Rules, const class ASearchDestroyPlayerState* Player);
 	void UpdateTeamMenu(const ProMod::FTeamMenu& State);
 	void ChooseTeam();
 	void DrawTeams();
 	void DrawLoadouts();
+	void DrawClasses();
 	UFUNCTION()
 	void OnLoadoutPawnChanged(APawn* Previous, APawn* Current);
 	void SavePreferences();
@@ -110,6 +119,20 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> LevelPreviews;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponMarks;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponSmall;
+
+	// Only the drawing on screen stays in memory.
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponArt;
+
+	int32 WeaponArtId = INDEX_NONE;
+	void DrawWeapon(int32 Weapon, const FBox2D& Area);
+	void DrawSmallWeapon(int32 Weapon, FVector2D Middle, float Scale);
+
 	int32 CurrentLevel = INDEX_NONE;
 	ProMod::FHudModel Model;
 	ProMod::FSupportConsole Support;
@@ -143,6 +166,8 @@ private:
 	double TeamDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	TWeakObjectPtr<APlayerState> SpecialOwner;
+	TWeakObjectPtr<APlayerState> ArmsOwner;
 	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;
 	FString Draft;

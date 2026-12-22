@@ -17,7 +17,10 @@ SURFACES = (
     "leather", "glove", "rubber", "lens",
     "walnut", "scarf", "steel", "edge",
     "polymer", "tan", "brass", "black",
+    # Painted per outfit. The shared atlas has no tile for these.
+    "skin", "hair", "eye",
 )
+STAND_IN = SURFACES.index("tan")
 
 
 def place(vertices, center, rot):
@@ -45,6 +48,15 @@ class Geometry:
         self.reduced = reduced
         self.kit = kit
         self.dye = {}
+        # A painter returns a colour per vertex and wins over the dye.
+        self.paint = None
+        # Surface and painter for bare hands. Gloves are the default.
+        self.hands = self.skin = None
+        self.rolled = False
+        # Name of an alternative headgear, see factions.HEADS.
+        self.headgear = None
+        # Extra width of the trousers, as a share of the fitted cut.
+        self.loose = 0
         self.parts = defaultdict(list)
 
     def part(self, group, bone):
@@ -56,7 +68,7 @@ class Geometry:
         if self.reduced:
             verts, faces, ring_size = reduce_panels(verts, faces, smooth, ring_size)
         self.parts[self.group].append((verts, faces, self.bone, SURFACES.index(mat), smooth, ring_size,
-                                       self.dye.get(mat, wardrobe.UNDYED)))
+                                       self.paint or self.dye.get(mat, wardrobe.UNDYED)))
 
     def loft(self, mat, axis, sections, n=16, power=1.0):
         vertices = []
@@ -134,7 +146,7 @@ class Geometry:
                 layout = cloth.unwrap(vertices, ring, offset)
             patch = surface, bounds(vertices), smooth, layout
             patches.extend([patch] * len(vertices))
-            dyes.extend([dye] * len(vertices))
+            dyes.extend(dye(*v)[:3] if callable(dye) else dye for v in vertices)
             faces.extend([tuple(i + offset for i in f) for f in polygons])
             weights.extend(bind(*v) if callable(bind) else {bind: 1.0} for v in vertices)
 
@@ -170,8 +182,9 @@ class Geometry:
                     p = loop.vert.co
                     u = (p[a] - extents[a][0]) / width
                     v = (p[b] - extents[b][0]) / height
-                loop[uv].uv = ((surface % 4 + .02 + .96 * u) / 4,
-                               (3 - surface // 4 + .02 + .96 * v) / 4)
+                tile = surface if surface < 16 else STAND_IN
+                loop[uv].uv = ((tile % 4 + .02 + .96 * u) / 4,
+                               (3 - tile // 4 + .02 + .96 * v) / 4)
         bm.to_mesh(data)
         bm.free()
         data.update()

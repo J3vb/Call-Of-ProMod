@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldArsenal.h"
 #include "Objective/ObjectiveCase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -197,7 +198,7 @@ public:
 			struct FDraw { FKey Key; int32 Slot; };
 			const FDraw Order[] = {
 				{EKeys::One, 0}, {EKeys::Two, 1}, {EKeys::Six, 2}, {EKeys::Seven, 3},
-				{EKeys::Nine, 5}, {EKeys::Gamepad_DPad_Left, 0}, {EKeys::Eight, 4}
+				{EKeys::Nine, 5}, {EKeys::Gamepad_DPad_Left, FieldArsenal::Next(5, 1)}, {EKeys::Eight, 4}
 			};
 			const int32 Slot = Order[DrawIndex].Slot;
 			if (Step == 5)
@@ -239,7 +240,7 @@ public:
 			}
 			if (Slot == 4)
 			{
-				Test.AddInfo(TEXT("Six shortcuts and D-pad wrap agree on server, owner and opponent. Harrier fired once and reloaded privately."));
+				Test.AddInfo(TEXT("Six shortcuts and the D-pad agree on server, owner and opponent. Harrier fired once and reloaded privately."));
 				DownAt = Now;
 				Tap(EKeys::LeftMouseButton);
 				Step = 9;

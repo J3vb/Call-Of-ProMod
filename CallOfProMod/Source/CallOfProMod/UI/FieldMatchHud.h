@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldSmoke.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -16,7 +17,15 @@ namespace ProMod
 // Screen pixels, independent of the player's HUD scale and aspect ratio.
 inline float ScopeRadius(int32 Slot, float Aim, float Width, float Height)
 {
-	return Slot == 5 && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
+	return FieldTuning::HasScope(Slot) && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
+}
+
+inline void AddGrenades(FHudGear& Gear, const UFieldGrenadeComponent* Grenades, const FDesktopControls& Keys)
+{
+	if (!Grenades) return;
+	const auto Key = [&Keys](FKey Slot) { return std::string(TCHAR_TO_UTF8(*Keys.KeyLabel(Keys.KeyForAction(Slot)))); };
+	Gear.Grenades.push_back({EHudGrenade::Frag, Key(EKeys::Four), Grenades->GetFragCount()});
+	Gear.Grenades.push_back({Grenades->CarriesSmoke() ? EHudGrenade::Smoke : EHudGrenade::Flash, Key(EKeys::Five), Grenades->GetFlashCount()});
 }
 
 // Only show the synchronized clock and a server-confirmed hold near the
@@ -27,8 +36,8 @@ void RenderCaseView(TPainter& P, APlayerController& PC, const FHudModel& Model,
 {
 	namespace C = HudColor;
 	const float Mid = Width * .5f;
-	P.Rect(Mid-60*Scale, 16*Scale, 120*Scale, 42*Scale, 0xEA0C1218);
-	P.Label(Mid, 37*Scale, 104*Scale, 28*Scale, Model.bUrgent ? C::Warning : C::Ink, Model.Clock, true, true);
+	const THudInk<TPainter> Ink{P, Scale};
+	Ink.Center(Mid/Scale, 42, 200, 44, HurryColor(Model.Hurry), Model.PlayClock);
 
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!IsValid(Local) || !Local->bHolding) return;
@@ -37,10 +46,9 @@ void RenderCaseView(TPainter& P, APlayerController& PC, const FHudModel& Model,
 		Local->bCarrier ? TEXT("PLANTING") : TEXT("DEFUSING"), *Use);
 	const float Progress = Local->HoldProgress();
 	const float Top = Height - 73*Scale;
-	P.Rect(Mid-204*Scale, Top, 408*Scale, 43*Scale, 0xEA0C1218);
-	P.Label(Mid, Top+21*Scale, 382*Scale, 17*Scale, C::Ink, TCHAR_TO_UTF8(*Prompt), true, true);
-	P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale, 5*Scale, C::Line);
-	if (Progress > 0) P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale*Progress, 5*Scale, C::Accent);
+	Ink.Center(Mid/Scale, Top/Scale+21, 382, 18, C::Ink, TCHAR_TO_UTF8(*Prompt));
+	P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale, 5*Scale, 0xA0060A0D);
+	if (Progress > 0) P.Rect(Mid-204*Scale, Top+43*Scale, 408*Scale*Progress, 5*Scale, C::Signal);
 }
 
 // Supplement the shared score strip and roster. All timing, identities and
@@ -57,20 +65,19 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	{
 		P.Rect(X*Scale, Y*Scale, SizeX*Scale, SizeY*Scale, Color);
 	};
+	const THudInk<TPainter> Ink{P, Scale};
 	const auto Text = [&](float X, float Y, float Span, float Size, unsigned Color, std::string_view Label)
 	{
-		P.Label(X*Scale, Y*Scale, Span*Scale, Size*Scale, Color, Label, true, true);
+		return Ink.Center(X, Y, Span, Size, Color, Label);
 	};
 	const auto Banner = [&](std::string_view Label, unsigned Color = C::Ink)
 	{
-		Box(Mid-192, H-164, 384, 36, 0xEA0C1218);
-		Text(Mid, H-146, 354, 18, Color, Label);
+		Text(Mid, H-146, 460, 21, Color, Label);
 	};
 
 	if (State.bPractice)
 	{
-		Box(Mid-124, H-59, 204, 36, C::Panel);
-		Text(Mid-22, H-41, 186, 15, C::Accent, "DRILL   /   TEST SLOTS");
+		Text(Mid, H-24, 186, 15, C::Signal, "DRILL   /   TEST SLOTS");
 	}
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Model.Announcement.empty())
@@ -95,26 +102,24 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	}
 
 	const bool bAttacking = Local->IsBlue() == (View.Attackers == ETeam::Blue);
-	const unsigned TeamColor = bFree ? C::Accent : Local->IsBlue() ? C::Blue : C::Orange;
-	const std::string Team = bFree ? "FREE FOR ALL" : Local->IsBlue() ? "BLUE" : "ORANGE";
-	Box(22, H-102, 314, 36, 0xE50C1218);
-	Text(119, H-84, 175, 16, TeamColor, Team + (bSearch ? bAttacking ? "   /   ATTACK" : "   /   DEFEND" : ""));
-
+	const auto* Thrown = Pawn->FindComponentByClass<UFieldGrenadeComponent>();
 	const auto* Weapon = Pawn->FindComponentByClass<USearchDestroyCombat>();
 	if (Weapon)
 	{
-		const int32 HP = Weapon->GetHealth();
-		Text(276, H-84, 108, 18, HP <= 30 ? C::Warning : C::Ink, std::to_string(HP) + " HP");
-		Box(W-388, H-102, 366, 36, 0xE50C1218);
-		Text(W-326, H-84, 100, 16, TeamColor, FieldTuning::Label(Weapon->GetWeaponIndex()));
-		if (Weapon->IsReloading()) Text(W-211,H-84,116,15,C::Muted,"RELOADING");
-		else if (!Weapon->GetAmmo())
+		FHudGear Gear;
+		Gear.Weapon = FieldTuning::Label(Weapon->GetWeaponIndex());
+		Gear.Ammo = Weapon->GetAmmo();
+		Gear.Capacity = FieldTuning::Spec(Weapon->GetWeaponIndex(), State.bProMod).Capacity;
+		Gear.Reserve = Weapon->GetReserve();
+		if (Weapon->IsReloading()) Gear.Note = "RELOADING";
+		else if (!Gear.Ammo)
 		{
 			const FString Key = bGamepad ? TEXT("RB") : Keys.KeyLabel(Keys.KeyForAction(EKeys::R));
-			Text(W-211,H-84,116,15,C::Warning,Weapon->GetReserve() ?
-				TCHAR_TO_UTF8(*(Key + TEXT("   RELOAD"))) : "EMPTY");
+			Gear.Note = Gear.Reserve ? TCHAR_TO_UTF8(*(Key + TEXT("   RELOAD"))) : "EMPTY";
+			Gear.bWarning = true;
 		}
-		Text(W-92,H-84,124,21,C::Ink,std::to_string(Weapon->GetAmmo()) + " / " + std::to_string(Weapon->GetReserve()));
+		AddGrenades(Gear, Thrown, Keys);
+		RenderGear(P, Width, Height, Scale, Gear);
 		if (Weapon->GetHitFeedback() > 0)
 		{
 			for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
@@ -123,7 +128,6 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	}
 
 	// World-space labels would otherwise track opponents through the flash.
-	const auto* Thrown = Pawn->FindComponentByClass<UFieldGrenadeComponent>();
 	if (Thrown && Thrown->GetFlashAlpha() > .02f) return false;
 	FVector Eye;
 	FRotator Look;
@@ -141,7 +145,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	{
 		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldRecognition), true, Pawn);
 		if (Ignore) Query.AddIgnoredActor(Ignore);
-		return !State.GetWorld()->LineTraceTestByChannel(Eye, Point, ECC_Visibility, Query);
+		return !State.GetWorld()->LineTraceTestByChannel(Eye, Point, ECC_Visibility, Query) &&
+			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
 	if (bSearch)
@@ -167,8 +172,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			const float X = FMath::Clamp(float(Pos.X), 66.f, W-66);
 			float Y = FMath::Clamp(float(Pos.Y), 136.f, H-190);
 			if (FMath::Abs(X-Mid) < 70 && FMath::Abs(Y-H/2) < 35) Y = H/2 - 55;
-			Box(X-53,Y-15,106,30,0xDC0C1218);
-			Text(X,Y,96,17,bPlanted ? C::Warning : C::Accent,Label);
+			Text(X,Y,106,18,bPlanted ? C::Final : C::Signal,Label);
 		}
 		if (State.bDropped)
 		{
@@ -176,8 +180,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			FVector2D Pos;
 			if (Project(Anchor, Pos) && Visible(Anchor))
 			{
-				Box(Pos.X-32,Pos.Y-14,64,28,C::Panel);
-				Text(Pos.X,Pos.Y,58,16,C::Accent,"CASE");
+				Text(Pos.X,Pos.Y,58,17,C::Signal,"CASE");
 			}
 		}
 
@@ -188,8 +191,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			Prompt = FString::Printf(TEXT("%s    /    RELEASE  %s  TO CANCEL"),
 				Local->bCarrier ? TEXT("PLANTING") : TEXT("DEFUSING"), *Use);
 			const float Progress = Local->HoldProgress();
-			Box(Mid-192,H-128,384,5,C::Line);
-			if (Progress > 0) Box(Mid-192,H-128,384*Progress,5,C::Accent);
+			Box(Mid-192,H-128,384,5,0xA0060A0D);
+			if (Progress > 0) Box(Mid-192,H-128,384*Progress,5,C::Signal);
 		}
 		else if (bPlanted && !bAttacking && State.CanReach(Pawn, State.CaseLocation, 180.f))
 		{
@@ -212,7 +215,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		{
 			Prompt = Use + TEXT("   /   PICK UP CASE");
 		}
-		if (!Prompt.IsEmpty()) Banner(TCHAR_TO_UTF8(*Prompt), C::Accent);
+		if (!Prompt.IsEmpty()) Banner(TCHAR_TO_UTF8(*Prompt), C::Signal);
 	}
 
 	// Never cache a visibility result across frames. Both torso and head must
@@ -243,7 +246,6 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		const unsigned Tint = bAlly ? C::Friend : C::Enemy;
 		const float X = Pos.X, Y = Pos.Y - 27;
 		const auto Name = HudName(TCHAR_TO_UTF8(*Other->GetPlayerName()), Other->Slot);
-		Box(X-94,Y-13,188,26,0xEE0C1218);
 		const float Icon = X-80;
 		if (bAlly)
 		{

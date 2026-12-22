@@ -6,7 +6,7 @@ Use the same compiled version on every machine. Version `0.1.0.2` added replicat
 
 1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training, Crash or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
 2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Nearby players facing it get a brief pale wash. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
-3. Fire a single close Kestrel headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
+3. Fire a single close Falcon headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
 4. Stop firing. After five uninterrupted seconds, health above 55 returns to 100. At 55 or less, recovery adds 10 every 50 ms starting at that same deadline. Another hit restarts the delay. Breathing stops at 35 HP, death or loss of the pawn. Death requires a new life.
 5. On the next exchange finish the kill. The shooter sees **+5**. **Tab** shows the lasting score, kills, assists and deaths. Try a **frag** with **4** after respawn. Both throw keys can be reassigned in Controls. **F** and **G** remain available for the case.
 
@@ -23,20 +23,21 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 ## Server rules and tuning
 
 - [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
-- [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
+- [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s, or 6 s in ProMod. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
-- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes and burst sounds are original runtime placeholders. No hand animation, smoke option, stun, controller throw binding or dedicated result for blast hitmarkers is included.
+- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes and burst sounds are original runtime placeholders. No hand animation, stun, controller throw binding or dedicated result for blast hitmarkers is included.
 
 ## Shot handling
 
 These rules apply to every network match. The solo range keeps exact hip shots, its own view kick and the capsule bands of its targets.
 
 - **Fire rate.** A held automatic weapon carries the rest of each frame into the next shot. The magazine empties equally fast on a 30 or a 144 fps host. A click up to 100 ms early still counts. A trigger held during sprint fires 100 ms after the sprint ends. In ProMod fire, aim, reload and a throw end the sprint themselves, and the weapon is up after 300 ms. An empty weapon clicks for its owner.
-- **Spread.** [Field handling](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHandling.cpp) lists the hip cone per weapon and stance. Shots and walking widen it, waiting narrows it. Fully raised sights are exact, except for the Osprey in ProMod. ProMod matches use the reference numbers. Standard matches use milder ones, and the Osprey keeps its fixed ring. The server rolls every pellet.
+- **Spread.** The [weapon table](Weapons.md) lists the hip cone per weapon and stance. Shots and walking widen it, waiting narrows it. Fully raised sights are exact, except for the shotguns in ProMod. ProMod matches use the reference numbers. Standard matches use milder ones, and the shotguns keep a fixed ring. The server rolls every pellet.
 - **View kick.** ProMod matches push the view up or down and to either side by the reference speeds and let it drift back. Standard matches lift it by the weapon's rise. Only the kick itself is given back, so mouse movement stays with the player.
-- **Body shapes.** The server hits a head, neck, chest, stomach, two arms and two legs that follow standing, walking, sprinting, crouching, prone, both leans and the vertical aim. A line through an arm into the chest counts as the chest. The capsule only handles movement and blasts.
+- **Body shapes.** The server hits a head, neck, chest, stomach, two arms and two legs that follow standing, walking, sprinting, crouching, prone, climbing, both leans and the vertical aim. They change stance as fast as the [visible body](../art/Body.md). A line through an arm into the chest counts as the chest. The capsule only handles movement and blasts.
 - **Delay.** The server keeps 300 ms of body poses per player. It tests a shot against the moment the shooter saw, based on ping, and never blends across a teleport. A player who just reached cover can therefore still be hit for up to 200 ms.
 - **Own shots.** Clients play their own flash, sound and kick at once. Ammunition, hits and impacts wait for the server. Other players see raised sights, vertical aim and low leans on the body.
+- **Sent with a shot.** Before a shot or a throw the client first sends the step that it was still holding back, so the server uses the same position. Both carry the view of that moment. A confirmed hit is resent when its packet gets lost.
 
 ## ProMod values
 
@@ -44,22 +45,52 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 
 | Weapon | Magazine and reserve | Damage to the chest | Full until, lowest from | Seconds per shot | Reload |
 | --- | --- | --- | --- | ---: | --- |
-| Kestrel | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.085 | 2.5 s, empty 3.25 s |
-| Harrier | 7 + 42 | 70 to 42, head 98 | 8.9 m, 30.5 m | 0.1 | 1.96 s, empty 2.1 s |
+| Falcon | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.085 | 2.5 s, empty 3.25 s |
+| Kestrel | 30 + 180 | 42 to 28, head 58 | 38.1 m, 50.8 m | 0.07 | 2.03 s, empty 2.36 s |
+| Heron, bursts of three | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.065 | 2 s, empty 2.37 s |
+| Raven | 30 + 180 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.1 | 2.75 s, empty 3.5 s |
+| Egret | 20 + 120 | 56 to 42, head 78 | 38.1 m, 50.8 m | 0.1 | 2.75 s, empty 3.75 s |
+| Ibis | 30 + 180 | 42 to 28, head 58 | 38.1 m, 50.8 m | 0.08 | 2.1 s, empty 2.97 s |
+| Jay | 20 + 120 | 70 to 56, head and neck 105 | 38.1 m, 50.8 m | 0.1 | 2.5 s, empty 3.06 s |
 | Shrike | 30 + 180 | 98 to 9, stomach 84, limbs 70 | 0 m, 38.1 m | 0.078 | 2.5 s, empty 3.25 s |
+| Swift | 30 + 180 | 98 to 9, stomach 84, limbs 70 | 0 m, 38.1 m | 0.075 | 2.33 s, empty 3.3 s |
+| Dipper | 32 + 192 | 42 to 28, head 58 | 19.1 m, 25.4 m | 0.063 | 2.4 s, empty 3.5 s |
 | Osprey, 8 pellets | 7 + 56 | 56 to 14 per pellet, none beyond | 7.6 m, 12.7 m | 0.75 | 0.57 s per shell |
-| Alder S | 5 + 40 | 441, limbs 98 | any distance | 1.05 | 0.43 s per round |
+| Nightjar, 8 pellets | 4 + 40 | 42 to 14 per pellet, none beyond | 7.6 m, 15.2 m | 0.2 | 0.57 s per shell |
+| Merlin | 5 + 40 | 441, limbs 98 | any distance | 1.05 | 0.43 s per round |
+| Linnet | 4 + 32 | 441, limbs 98 | any distance | 1.05 | 0.43 s per round |
+| Harrier | 7 + 42 | 70 to 42, head 98 | 8.9 m, 30.5 m | 0.1 | 1.96 s, empty 2.1 s |
+| Wren | 15 + 90 | 56 to 28, head 78 | 6.4 m, 12.7 m | 0.1 | 1.63 s, empty 1.92 s |
+| Martin | 12 + 72 | 56 to 28, head 78 | 11.4 m, 25.4 m | 0.1 | 1.63 s, empty 1.92 s |
+| Dove | 8 + 64 | 56 to 28, head 78 | 8.9 m, 22.9 m | 0.1 | 1.63 s, empty 1.92 s |
 
-- **Reload.** A magazine counts at 1.5 s, or 1.43 s for the Harrier. Switching weapons after that moment keeps it. The Osprey and the Alder S load one round at a time after a short opening. Fire stops the loading after the round in hand.
+- **Choice.** Each class keeps to its own weapons, and every class can carry any of the sidearms. See [the classes](../ui/loadouts.md#promod) and [all weapons](Weapons.md).
+- **Reload.** A magazine counts at 1.5 s, or 1.77 s for the Swift, 2.2 s for the Dipper, 1.43 s for the Harrier and 1.2 s for the other sidearms. Switching weapons after that moment keeps it. The shotguns and the sniper rifles load one round at a time after a short opening. Fire stops the loading after the round in hand.
 - **Frag.** Bursts after 3.5 s. Damage runs from 270 to 67.5 over 6.5 m.
 - **Flash.** Bursts after 1.5 s and reaches 20.3 m. Up to 5 m it lasts six seconds when you look at it and three when you look away.
+- **Smoke.** Takes the place of the flash when a player [chooses it](../ui/loadouts.md#promod). It opens after one second, once the canister lies still, and after four seconds at the latest. See [smoke](#smoke).
+- **Melee.** 135 damage, so one attack kills. The next action waits 0.8 s. See [melee](#melee).
+- **Ladder.** Weapons stay down on a ladder: no shots, sights, reloads, weapon switches or knife attacks. Grenades still work. The settings do not describe this. It follows [a description of the game](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/LadderPhysics).
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
-These parts are estimates because the settings do not describe them: the flash formula between those limits, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce and the weapon switch time. Silencers, melee and smoke are not in the game yet.
+These parts are estimates because the settings do not describe them: the flash formula between those limits, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
+
+### Smoke
+
+- The server stores one origin and one start time per cloud and replicates both. [FieldSmoke](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldSmoke.cpp) derives size and thickness from them without randomness, so every player gets the same cloud, also after joining late. It reaches about 4 m from the canister and lasts 12 s, including 1.5 s to grow and 2.5 s to fade. The next round starts with clear air.
+- Each client draws the cloud with one cube and the unlit material `M_FieldSmoke`. It works out for every pixel how much smoke lies between the eye and the scenery, with the same formula as the rule for names, so the view from within is right too. Quality presets do not change it, and it divides by the exposure to show the same grey in every map. Local Fog Volumes drew nothing in the first test.
+- [field_smoke.py](../../tools/art/field_smoke.py) authors that material as the only package under `/Game/ProMod/Weapons/Field/Smoke`. Run it like the [impact generator](../impacts.md#artwork-and-regeneration) and add the package to Git LFS.
+- Names, the dropped case label and site labels disappear behind smoke by the same formula. The cloud has no collision. It passes through thin walls and never stops a bullet.
+
+### Melee
+
+- **V** or a press on the right stick asks the server for an attack. The server checks the round, the life, the case and the 0.8 s pause. It looks for a body within 1.63 m along five rays, with the same [delay correction](#shot-handling) as a shot, and stops at any cover. There is no lunge.
+- An attack ends a sprint and interrupts a reload or bolt. Friendly fire follows the ProMod rules. Standard matches and the solo range have no melee.
+- Other players see a step forward with the chest and weapon thrown into it. The arms and weapon make a plain thrust for now. [FieldMelee](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldMelee.cpp) holds that motion in one place for a later knife model and clip.
 
 ## Automated checks
 
-Run `python tools/check.py --hydrated` and `python tools/unreal.py`. In addition to the health, settings and 5v5 tests, run the editor command executable with the project, `-unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -CombatScreens -ExecCmds="Automation RunTests CallOfProMod.Match.CombatView;Quit"` to save the two-client Wawa sequence under `Saved/CombatView`. Do not commit the screenshots. The automated runs do not establish playback quality. Check breathing, attenuation, throw timing and readability during a live session.
+Run `python tools/check.py --hydrated` and `python tools/unreal.py`. In addition to the health, settings and 5v5 tests, run the editor command executable with the project, `-unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -CombatScreens -ExecCmds="Automation RunTests CallOfProMod.Match.CombatView;Quit"` to save the two-client Wawa sequence under `Saved/CombatView`. `-SmokeScreens` with `CallOfProMod.Field.SmokeMelee` saves pictures under `Saved/SmokeMelee`: the view without smoke, into the cloud on Low, Medium, High and Epic (`Smoke0.png` to `Smoke3.png`) the whole cloud from 15 m (`Wide.png`), the view from within, and an attack seen by both players. The test compares the pixels: the opponent must disappear, the own weapon must stay clear outside the cloud, and every level must look like Low. Do not commit the screenshots. The automated runs do not establish playback quality. Check breathing, attenuation, throw timing and readability during a live session.
 
 ## Behaviour references
 
