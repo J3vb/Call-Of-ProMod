@@ -11,8 +11,8 @@ from draft import Draft
 
 SIGHT = 10
 EYE = -14
-BONES = {"sight": (0, 0, SIGHT), "bolt": (17, -1, 7), "magazine": (13, 0, 6), "trigger": (4.8, 0, 2), "support_l": (34, 0, 3), "muzzle": (81.1, 0, 7), "round": (9.5, 0, 7.5)}
-LOOSE = {"round": (-32.5, 0, -9.15)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (17, -1, 7), "magazine": (13, 0, 6), "trigger": (4.8, 0, 2), "support_l": (34, 0, 3), "muzzle": (81.1, 0, 7), "round": (9.5, 0, 7.5), "clip": (13, 0, 6)}
+LOOSE = {"round": (-32.5, 0, -9.15), "clip": (-32.5, 0, -5.45)}
 
 
 def build(g):
@@ -111,11 +111,13 @@ def build(g):
     g.add(floor, "phosphate", bevel=.06)
     # The clip sits under the bolt and leaves the gun in the reload: eight rounds in two columns, held by a sheet-steel box.
     d.rounds("30-06", [(392, 67.4 + i * 10.3 + (5.1 if s > 0 else 0), 3.75 * s) for i in range(4) for s in (-1, 1)], "magazine", 16)
-    clip = d.body([(390.4, 60.4, 110.4, 10.4, 5), (426, 60.4, 110.4, 10.2, 5)], step=60, n=40)
-    g.cut(clip, d.body([(391.6, 61.3, 109.5, 9.6, 5), (430, 61.3, 109.5, 9.5, 5)], step=60, n=40), d.box(380, 440, 50, 63.4, -6.2, 6.2), d.box(380, 440, 107.4, 120, -6.2, 6.2))
-    for s in (-1, 1):
-        g.cut(clip, d.plate([(405, 70, 2), (432, 70), (432, 76), (405, 76, 2)], 6, 10 * s), d.plate([(405, 95, 2), (432, 95), (432, 101), (405, 101, 2)], 6, 10 * s))
-        g.add(d.box(398, 425.6, 83.6, 87.4, 9.9 * s - .5, 9.9 * s + .5), "gunblue", "magazine", bevel=.03)
-    g.cut(clip, d.turn([(380, 7), (395, 7)], 85.4, 28))
-    g.add(clip, "gunblue", "magazine", bevel=.02)
+    # The second one is the empty clip that jumps out after the last shot.
+    for bone in ("magazine", "clip"):
+        clip = d.body([(390.4, 60.4, 110.4, 10.4, 5), (426, 60.4, 110.4, 10.2, 5)], step=60, n=40)
+        g.cut(clip, d.body([(391.6, 61.3, 109.5, 9.6, 5), (430, 61.3, 109.5, 9.5, 5)], step=60, n=40), d.box(380, 440, 50, 63.4, -6.2, 6.2), d.box(380, 440, 107.4, 120, -6.2, 6.2))
+        for s in (-1, 1):
+            g.cut(clip, d.plate([(405, 70, 2), (432, 70), (432, 76), (405, 76, 2)], 6, 10 * s), d.plate([(405, 95, 2), (432, 95), (432, 101), (405, 101, 2)], 6, 10 * s))
+            g.add(d.box(398, 425.6, 83.6, 87.4, 9.9 * s - .5, 9.9 * s + .5), "gunblue", bone, bevel=.03)
+        g.cut(clip, d.turn([(380, 7), (395, 7)], 85.4, 28))
+        g.add(clip, "gunblue", bone, bevel=.02)
     d.single("30-06", 392, 52, empty=True)
