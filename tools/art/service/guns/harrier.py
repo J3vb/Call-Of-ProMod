@@ -5,6 +5,8 @@ Proportions follow public side views of the real Desert Eagle: 27 cm long, 15.8 
 
 SIGHT = 9
 EYE = -38
+BONES = {"bolt": (0, 0, 6), "magazine": (-2, 0, -5), "sight": (0, 0, 9), "support_l": (2, 2, -1),
+         "muzzle": (19.75, 0, 6.42)}
 SCALE = 45.5  # drawing units per centimetre
 
 
