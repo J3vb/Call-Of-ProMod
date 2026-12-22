@@ -181,7 +181,8 @@ def bake(rig, clip):
             rest = rig.rest[bone.name]
             pose[bone.name] = rest.inverted() @ relative @ rest
         arm_poses.append(pose)
-        moved = {"root": Matrix.Identity(4)}
+        # Every bone gets keys, or it would keep the pose of the clip before.
+        moved = {bone.name: Matrix.Identity(4) for bone in rig.gun.data.bones}
         for key, (delta, shown) in rig.parts(clip, t).items():
             rest = rig.gun.data.bones[key].matrix_local
             local = rest.inverted() @ delta @ rest
