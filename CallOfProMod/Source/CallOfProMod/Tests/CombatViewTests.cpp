@@ -49,6 +49,7 @@ class FSession final : public IAutomationLatentCommand
 	const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 	double Deadline = FPlatformTime::Seconds() + 150.;
 	double Next = 0.;
+	double ShootAt = 0.;
 	int32 Step = 0;
 	FString Pending;
 	FDateTime Previous;
@@ -129,6 +130,21 @@ public:
 		const double Now = Server->GetTimeSeconds();
 		auto* Shooter = Client[0]->GetPlayerState<ASearchDestroyPlayerState>();
 		auto* Target = Client[1]->GetPlayerState<ASearchDestroyPlayerState>();
+		auto Press = [&](FKey Key, bool bDown)
+		{
+			Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(Key);
+			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+		};
+		if (ShootAt > 0.)
+		{
+			if (Now < ShootAt) return false;
+			Press(EKeys::LeftMouseButton, true);
+			Press(EKeys::LeftMouseButton, false);
+			Press(EKeys::RightMouseButton, false);
+			ShootAt = 0.;
+			Next = Now + .15;
+			return false;
+		}
 		if (Step == 0)
 		{
 			if (!Shooter->CanSelectClass(0) || !Target->CanSelectClass(0)) return false;
@@ -186,15 +202,15 @@ public:
 		if (!Gear || !Exposed || !Health) return false;
 		auto Tap = [&](FKey Key)
 		{
-			Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(Key);
-			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
-			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
-		};
-		// Exact zones need the sights. A hip shot lands anywhere in its cone.
-		auto Sights = [&](bool bUp)
-		{
-			const FKey Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(EKeys::RightMouseButton);
-			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bUp ? IE_Pressed : IE_Released, bUp ? 1.f : 0.f));
+			if (Key == EKeys::LeftMouseButton)
+			{
+				// Exact zones need raised sights. A hip shot lands anywhere in its cone.
+				Press(EKeys::RightMouseButton, true);
+				ShootAt = Now + .45;
+				return;
+			}
+			Press(Key, true);
+			Press(Key, false);
 		};
 		switch (Step)
 		{
@@ -210,7 +226,6 @@ public:
 				Owner[I]->ClientSetLocation(Pawn->GetActorLocation(), Look);
 				Client[I]->SetControlRotation(Look);
 			}
-			Sights(true);
 			Next = Now + .9;
 			break;
 		case 11:
@@ -242,7 +257,6 @@ public:
 			}
 			Test.AddInfo(TEXT("Both clients received one pine impact. Victim has 72 HP without a ProMod marker."));
 			Capture(Client[0], TEXT("00_FirstContact.png"));
-			Sights(false);
 			Next = Now + .4;
 			Step = 14;
 			return false;
@@ -307,15 +321,9 @@ public:
 			if (Gear->GetFlashAlpha() > 0.f || Exposed->GetFlashAlpha() > 0.f ||
 				!Owner[0]->GetControlRotation().Equals(FRotator::ZeroRotator, .1)) return false;
 			CheckLabels(Client[1], true);
-			Sights(true);
-			Next = Now + .5;
-			Step = 16;
-			return false;
-		case 16:
 			Tap(EKeys::LeftMouseButton);
 			Next = Now + .15;
-			Step = 7;
-			return false;
+			break;
 		case 7:
 			if (Health->GetHealth() == 100.f || Health->GetDamageAge() == MAX_flt) return false;
 			Test.TestTrue(TEXT("One close Kestrel headshot triggers critical injury"), Health->GetHealth() == 22.f &&
@@ -335,7 +343,7 @@ public:
 				Test.AddInfo(TEXT("Direct hit tone only. Both clients started wood and flash audio. Only victim started breathing."));
 			}
 			Capture(Client[1], TEXT("03_Wounded.png"));
-			// The kick of the first shot may still be settling. Finish on the chest.
+			// The chest is a larger target than the head and enough at 22 HP.
 			Client[0]->SetControlRotation(FRotator(-4, 0, 0));
 			Tap(EKeys::LeftMouseButton);
 			break;
