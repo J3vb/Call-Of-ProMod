@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import hands
 import motion
+import style
 
 GRIP = motion.GRIP
 EYE = Vector((9, 0, 164))
@@ -55,7 +56,7 @@ class Rig:
         self.cache = {}
         self.base = motion.field_pose("Idle", 0, self.rest, True)
         pistol = getattr(spec, "PISTOL", False)
-        self.stance = Vector((40 + 7 * pistol, -11, 148 + 12 - spec.SIGHT))
+        self.stance = Vector((40 + 7 * pistol, -11, 148 + 12 - spec.SIGHT)) + Vector(style.PLACE)
 
     def shape(self, side, name):
         key = side, name

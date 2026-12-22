@@ -5,6 +5,7 @@ from math import radians
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 import hands
+import style
 from curves import Track, follow, ring
 
 
@@ -59,7 +60,7 @@ class Clip:
         return self
 
     def hand(self, side, *keys):
-        """(seconds, "hold") or (seconds, anchor bone, palm, fingers, facing[, "hit" | "go"]).
+        """(seconds, "hold"[, anchor bone]) or (seconds, anchor bone, palm, fingers, facing[, "hit" | "go"]).
 
         The place is written for the anchor at rest. The palm then follows the anchor.
         """
@@ -88,10 +89,10 @@ class Clip:
     # Evaluation
 
     def gun_at(self, t):
-        value = self.track.at(t)
+        value = self.track.at(t) * style.share(self.name, t)
         fade = min(1, max(0, (self.seconds - t) / .12))
         for start, amount, speed, damping in self.jolts:
-            value = value + amount * ring(t, start, speed, damping) * fade
+            value = value + style.KNOCK * amount * ring(t, start, speed, damping) * fade
         return move(self.pivot, value[:3], value[3:])
 
     def part_at(self, bone, t, rig):
@@ -99,7 +100,7 @@ class Clip:
             return Matrix.Identity(4)
         track, pivot = self.parts[bone]
         value = track.at(t)
-        return move(pivot or rig.bones[bone], value[:3], value[3:])
+        return move(pivot or rig.bones.get(bone, (0, 0, 0)), value[:3], value[3:])
 
     def shown(self, bone, t):
         return any(a <= t <= b for a, b in self.scales.get(bone, ((0, self.seconds),)))
@@ -110,6 +111,8 @@ class Clip:
         for key in keys:
             if key[1] == "hold":
                 world = rig.hold.palm(side)
+                if len(key) > 2:
+                    world = self.part_at(key[2], t, rig) @ world
             else:
                 spot = hands.place(*key[2:5])
                 if isinstance(key[2], hands.Tip):
