@@ -45,12 +45,12 @@ namespace
 	};
 
 	// One-based IDs are shared by discovery and the replicated lobby. Zero means no active lobby.
-	constexpr const TCHAR* Crash = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
+	constexpr const TCHAR* CrashPackage = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
 	constexpr FHostPreset Presets[] = {
 		{ TEXT("Wawa"), TEXT("DM"), TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), 2 },
-		{ TEXT("Crash"), TEXT("SD"), Crash, 10 },
-		{ TEXT("Crash"), TEXT("TDM"), Crash, 10 },
-		{ TEXT("Crash"), TEXT("DM"), Crash, 10 },
+		{ TEXT("Crash"), TEXT("SD"), CrashPackage, 10 },
+		{ TEXT("Crash"), TEXT("TDM"), CrashPackage, 10 },
+		{ TEXT("Crash"), TEXT("DM"), CrashPackage, 10 },
 	};
 
 	const FHostPreset* PresetById(uint32 Id)
