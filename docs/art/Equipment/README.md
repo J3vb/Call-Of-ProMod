@@ -38,6 +38,48 @@ Each weapon has one slot, `MI_<Name>`, with its own 2048 maps for colour, normal
 
 The files in `ArtSource/Weapons/Service` replace the older masters as the import source. Do not run `import_arsenal.py` after this import: its digests describe the older meshes and it will stop with a mismatch.
 
+## Older service weapons
+
+`ArtSource/Weapons/Heritage` holds the source files of twenty older-era weapons, four scopes and five grenades. Their 165 Unreal packages are included, so the weapons appear in the menus; see [Field weapons](../../match/Weapons.md). The grenades are not used by the game yet. Each has its own 2048 colour, normal and occlusion/roughness/metal maps, like the set above.
+
+| Triangles | Near | LOD1 | LOD2 |
+| --- | ---: | ---: | ---: |
+| SKM_Bittern | 25,994 | 11,696 | 3,898 |
+| SKM_Bustard | 28,586 | 12,864 | 4,288 |
+| SKM_Crane | 37,578 | 16,910 | 5,636 |
+| SKM_Curlew | 32,086 | 14,438 | 4,812 |
+| SKM_Dunlin | 34,496 | 15,522 | 5,174 |
+| SKM_Finch | 20,894 | 9,402 | 3,134 |
+| SKM_Gannet | 37,803 | 17,031 | 5,691 |
+| SKM_Goshawk | 24,278 | 10,924 | 3,642 |
+| SKM_Lapwing | 19,504 | 8,776 | 2,926 |
+| SKM_Lark | 28,452 | 12,793 | 4,258 |
+| SKM_Magpie | 33,148 | 14,916 | 4,972 |
+| SKM_Pelican | 30,210 | 13,594 | 4,532 |
+| SKM_Pipit | 22,808 | 10,264 | 3,420 |
+| SKM_Plover | 24,138 | 10,862 | 3,620 |
+| SKM_Puffin | 33,112 | 14,900 | 4,966 |
+| SKM_Raven | 34,055 | 15,325 | 5,107 |
+| SKM_Rook | 23,355 | 10,509 | 3,503 |
+| SKM_Starling | 22,668 | 10,200 | 3,400 |
+| SKM_Stint | 30,484 | 13,718 | 4,572 |
+| SKM_Tern | 17,732 | 7,978 | 2,660 |
+| SM_Avocet | 9,040 | 4,068 | 1,356 |
+| SM_Eider | 7,868 | 3,540 | 1,180 |
+| SM_GoshawkScope | 15,828 | 7,122 | 2,374 |
+| SM_Knot | 12,868 | 5,790 | 1,930 |
+| SM_LapwingScope | 13,208 | 5,944 | 1,980 |
+| SM_LarkScope | 13,992 | 6,296 | 2,098 |
+| SM_PloverScope | 18,736 | 8,430 | 2,810 |
+| SM_Quail | 8,416 | 3,786 | 1,262 |
+| SM_Snipe | 12,556 | 5,650 | 1,882 |
+
+The weapons use real proportions, so sight height, magazine and muzzle bones differ per weapon. Each module in `tools/art/service2/guns` holds them. Crane has its sights 2.6 cm left of the bore and Pelican 11.5 cm. Magpie, Lark, Plover, Lapwing and Gannet carry loose reload parts, parked inside the stock until an animation moves them. Puffin has six rounds and a speed loader in the cylinder. Puffin, Finch, Bustard and Pipit have extra bones for their moving parts.
+
+```sh
+python tools/art/service/pack.py tools/art/service2/guns ArtSource/Weapons/Heritage --verify
+```
+
 ## Rebuild in Blender
 
 Each weapon is one module in `tools/art/service/guns`. `solid.py` has the shape tools, `surface.py` the finishes and the bake. Run the scripts with a Python that has the `bpy` 5.x module, or with `blender -b -P <script> -- <arguments>`.
