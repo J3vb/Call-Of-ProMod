@@ -46,6 +46,15 @@ namespace FieldWeapon
 	inline constexpr int32 Plover = 38;
 	inline constexpr int32 Starling = 39;
 	inline constexpr int32 Tern = 40;
+	inline constexpr int32 Lapwing = 41;
+	inline constexpr int32 Pipit = 42;
+	inline constexpr int32 Gannet = 43;
+	inline constexpr int32 Dunlin = 44;
+	inline constexpr int32 Puffin = 45;
+	inline constexpr int32 Stint = 46;
+	inline constexpr int32 LarkScoped = 47;
+	inline constexpr int32 PloverScoped = 48;
+	inline constexpr int32 GoshawkScoped = 49;
 }
 
 /** One row per weapon. docs/match/Weapons.md explains how to add one and where the values come from. */
@@ -57,8 +66,8 @@ namespace FieldTuning
 	/** How the hands work the weapon. It decides the reload and which part moves. */
 	enum class EAction : uint8 { Magazine, Bolt, Pump, Pistol };
 
-	/** The side on which the magazine sits and comes out. */
-	enum class EFeed : uint8 { Below, Above, Left };
+	/** The side on which the magazine sits and comes out. Fixed is the cylinder of a revolver. */
+	enum class EFeed : uint8 { Below, Above, Left, Fixed };
 
 	/** A weapon loaded round by round: an opening with the first round, a turn for each next round and a closing part. */
 	struct FRounds
@@ -610,6 +619,82 @@ namespace FieldTuning
 			.Standard = {
 				.Spec = { 15, .14f, .2f, .22f, 2.f, 2.6f, .66f, 1.f, false }, .Reserve = 90,
 				.Bullet = { 38., 28., 3000., 4500., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
+			}
+		},
+		{
+			.Slot = FieldWeapon::Lapwing, .Label = "LAPWING", .Type = "SCOPED BOLT", .Model = TEXT("Lapwing"),
+			.StandIn = FieldWeapon::AlderScoped, .Action = EAction::Bolt,
+			.bScope = true, .ScopePart = TEXT("LapwingScope"), .ScopeAxis = 11.1f, .Cycle = 1.04f,
+			.Standard = {
+				.Spec = { 5, 1.04f, .33f, .28f, 2.2f, 2.2f, .22f, 2.7f, false }, .Reserve = 30,
+				.Bullet = Table::LongBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::Pipit, .Label = "PIPIT", .Type = "SMG", .Model = TEXT("Pipit"),
+			.StandIn = FieldWeapon::Shrike, .MagazineX = 23.8f, .MagazineZ = -18.9f,
+			.Standard = {
+				.Spec = { 30, .13f, .2f, .21f, 2.2f, 2.8f, .76f, .7f, true }, .Reserve = 120,
+				.Bullet = { 34., 21., 1200., 3200., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			}
+		},
+		{
+			.Slot = FieldWeapon::Gannet, .Label = "GANNET", .Type = "PUMP ACTION", .Model = TEXT("Gannet"),
+			.StandIn = FieldWeapon::Osprey, .Action = EAction::Pump, .Pellets = 8, .Cycle = .76f,
+			.Standard = {
+				.Spec = { 6, .86f, .24f, .25f, 3.4f, 3.4f, .8f, 2.75f, false }, .Reserve = 24,
+				.Bullet = { 13., 0., 650., 2200., { 1., 1., 1., 1., 1. } }, .Spread = Table::Ring
+			}
+		},
+		{
+			.Slot = FieldWeapon::Dunlin, .Label = "DUNLIN", .Type = "SMG", .Model = TEXT("Dunlin"),
+			.StandIn = FieldWeapon::Shrike, .MagazineX = 31.1f, .MagazineZ = -16.5f,
+			.Standard = {
+				.Spec = { 35, .092f, .18f, .2f, 2.2f, 2.8f, .76f, .64f, true }, .Reserve = 140,
+				.Bullet = { 27., 16., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			}
+		},
+		{
+			.Slot = FieldWeapon::Puffin, .Label = "PUFFIN", .Type = "REVOLVER", .Model = TEXT("Puffin"),
+			.StandIn = FieldWeapon::Harrier, .Action = EAction::Pistol, .Feed = EFeed::Fixed,
+			.Standard = {
+				.Spec = { 6, .22f, .15f, .17f, 2.3f, 2.3f, .83f, 1.4f, false }, .Reserve = 36,
+				.Bullet = { 42., 25., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Sidearm
+			}
+		},
+		{
+			.Slot = FieldWeapon::Stint, .Label = "STINT", .Type = "PISTOL", .Model = TEXT("Stint"),
+			.StandIn = FieldWeapon::Harrier, .Action = EAction::Pistol,
+			.Standard = {
+				.Spec = { 8, .135f, .13f, .15f, 1.4f, 1.7f, .83f, .88f, false }, .Reserve = 48,
+				.Bullet = { 27., 15., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Sidearm
+			}
+		},
+		{
+			.Slot = FieldWeapon::LarkScoped, .Label = "LARK S", .Type = "SCOPED BOLT", .Model = TEXT("Lark"),
+			.StandIn = FieldWeapon::AlderScoped, .Action = EAction::Bolt,
+			.bScope = true, .ScopePart = TEXT("LarkScope"), .ScopeAxis = 11.7f, .Cycle = .95f,
+			.Standard = {
+				.Spec = { 10, .95f, .34f, .28f, 2.6f, 2.6f, .22f, 2.5f, false }, .Reserve = 40,
+				.Bullet = Table::LongBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::PloverScoped, .Label = "PLOVER S", .Type = "SCOPED BOLT", .Model = TEXT("Plover"),
+			.StandIn = FieldWeapon::AlderScoped, .Action = EAction::Bolt,
+			.bScope = true, .ScopePart = TEXT("PloverScope"), .ScopeAxis = 12.1f, .Cycle = 1.1f,
+			.Standard = {
+				.Spec = { 5, 1.1f, .32f, .28f, 1.9f, 1.9f, .22f, 2.7f, false }, .Reserve = 30,
+				.Bullet = Table::LongBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::GoshawkScoped, .Label = "GOSHAWK S", .Type = "SCOPED SEMI", .Model = TEXT("Goshawk"),
+			.StandIn = FieldWeapon::AlderScoped,
+			.bScope = true, .ScopePart = TEXT("GoshawkScope"), .ScopeAxis = 13.05f, .MagazineX = 21.f, .MagazineZ = -2.6f,
+			.Standard = {
+				.Spec = { 10, .28f, .33f, .28f, 2.5f, 3.1f, .22f, 1.9f, false }, .Reserve = 40,
+				.Bullet = Table::MarksmanBullet, .Spread = Table::Scoped
 			}
 		}
 	};
