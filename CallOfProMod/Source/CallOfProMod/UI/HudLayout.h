@@ -299,6 +299,17 @@ void RenderGear(TPainter& Painter, float Width, float Height, float Scale, const
 	if (!Gear.Note.empty()) Ink.Right(W - 28, Y + 601, 260, 17, Gear.bWarning ? C::Warning : C::Muted, Gear.Note);
 }
 
+// Whose eyes a dead player looks through, and the weapon in those hands. Below the banner.
+template<class TPainter>
+void RenderWatched(TPainter& Painter, float Width, float Height, float Scale, std::string_view Name, std::string_view Weapon)
+{
+	namespace C = HudColor;
+	const THudInk<TPainter> Ink{Painter, Scale};
+	const float X = Width / Scale * .5f, Y = Height / Scale;
+	Ink.Outline(X, Y - 116, 340, 25, C::Friend, Name);
+	Ink.Outline(X, Y - 91, 300, 17, C::Ink, Weapon);
+}
+
 template<class TPainter>
 void RenderKills(TPainter& Painter, float Height, float Scale, const FHudModel& Model)
 {
