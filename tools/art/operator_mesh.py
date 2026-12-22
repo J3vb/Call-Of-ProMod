@@ -8,6 +8,9 @@ from headgear import _mask, _helmet
 import wardrobe
 
 
+SOLDIERS = ('marine', 'militia')
+
+
 def _curve(t, power):
     return copysign(abs(t) ** power, t)
 
@@ -68,6 +71,7 @@ def _boot(g, s, side, modern):
     y = 12 * s
     upper = 'webbing' if modern else 'leather'
     base = 'polymer' if modern else 'rubber'
+    trim = 'steel' if modern else 'black' if g.kit == 'militia' else 'brass'
     # Keep the sole rigid and let the leather shaft bend up into the trouser cuff.
     g.part('Body', lambda x, v, z: _transition(z, [(8, 'foot_' + side), (17, 'calf_' + side)]))
 
@@ -117,7 +121,7 @@ def _boot(g, s, side, modern):
                  (6.71, 14.51), (6.49, 16.3), (6.39, 18.1)):
         pair = [(x, y + s * x * .08 + k * 2.57, z) for k in (-1, 1)]
         for i, (a, v, h) in enumerate(pair):
-            g.rod('steel' if modern else 'brass', (a - 1.65, v, h - 1.3), (a, v, h), .39, n=6)
+            g.rod(trim, (a - 1.65, v, h - 1.3), (a, v, h), .39, n=6)
             if last:
                 start = last[1 - i]
                 mid = tuple((u + w) * .5 for u, w in zip(start, pair[i]))
@@ -128,14 +132,15 @@ def _boot(g, s, side, modern):
     g.loft('webbing' if modern else 'leather', 'z', [
         (17.95, 0, y, 7.57, 6.45), (20.3, 0, y, 7.57, 6.45)
     ], n=16, power=.81)
-    g.box(base if modern else 'brass', (6.34, y + s * 4, 19.1),
+    g.box(base if modern else trim, (6.34, y + s * 4, 19.1),
           (1.22, 3.28, 2.76), .28, rot=(0, 0, 38 * s))
 
 
 def _cargo(g, s, modern):
     """Shape the bellows and fastening around the outer quad."""
     flap = g.cloth
-    fabric = 'canvas' if modern else 'wool'
+    plain = g.kit in SOLDIERS
+    fabric = flap if plain else 'canvas' if modern else 'wool'
     strap = 'webbing' if modern else 'leather'
 
     def wrap(x, depth, z, angle):
@@ -155,9 +160,10 @@ def _cargo(g, s, modern):
         (78.6, 0, 11.6, 7.8, .83), (79.8, 0, 10.1, 7.2, 1.5)
     ], wrap, n=12, power=.42)
     for x in (-3.82, 3.82):
-        _shell(g, strap, [
-            (65, x, 12, .94, .51), (71, x, 11.84, .89, .6), (74, x, 11.7, .91, .54)
-        ], wrap, n=8, power=.37)
+        if not plain:
+            _shell(g, strap, [
+                (65, x, 12, .94, .51), (71, x, 11.84, .89, .6), (74, x, 11.7, .91, .54)
+            ], wrap, n=8, power=.37)
         g.rod('black' if modern else 'brass', wrap(x, 12, 75.1, 0),
               wrap(x, 13.42, 75.1, 0), .61, n=6)
     _welt(g, fabric, [wrap(i, 12.93, 73.96, 0) for i in (-6, -4, -2, 0, 2, 4, 6)], .14)
@@ -230,6 +236,16 @@ def _leg(g, s, side, modern):
         (93, -1.25, 11.56, 8.67), (97, -.5, 9.47, 7.35)
     ]
 
+    if g.loose:
+        # Loose cloth hangs from the thigh and blouses over the boot top.
+        profile = [(z, x - .5 * g.loose * exp(-((z - 27) / 7) ** 2),
+                    dx * (1 + g.loose * (.55 * exp(-((z - 58) / 20) ** 2) + .7 * exp(-((z - 27) / 6) ** 2))),
+                    dy * (1 + g.loose * (.4 * exp(-((z - 58) / 20) ** 2) + .7 * exp(-((z - 27) / 6) ** 2))))
+                   for z, x, dx, dy in profile]
+    if g.kit in SOLDIERS:
+        # Tuck the seat well inside the shirt tail when the hip bends.
+        profile = [(z, x + (1.4 if z > 86 else 0), dx - (2 if z > 86 else 0), dy) for z, x, dx, dy in profile]
+
     def center(z):
         return s * (12.44 - z * .029 - .93 * exp(-((z - 87) / 10.5) ** 2))
 
@@ -237,8 +253,7 @@ def _leg(g, s, side, modern):
            trouser, n=24, power=.92)
     _welt(g, cloth, [trouser(x, center(z) + s * dy, z, s * tau / 4)
                      for z, x, dx, dy in profile[2:]], .155)
-    # The militia wears a single pad on the forward knee.
-    if modern and (g.kit != 'militia' or s > 0):
+    if modern and g.kit != 'militia':
         for z, x in ((43, .9), (58.5, 1.2)):
             g.loft('canvas', 'z', [(z + h, x, y, 8.39, 7.48) for h in (-1.38, 1.38)], n=16)
             g.box('polymer', (3.5, y + s * 7.05, z), (4.1, 1.17, 3.53), .32, rot=(0, 0, -s * 16))
@@ -253,6 +268,11 @@ def _leg(g, s, side, modern):
             for h in (-1, 1):
                 g.rod('steel', (11, y + k * 3.7, 51 + 4.23 * h),
                       (12.5, y + k * 3.7, 51 + 4.23 * h), .41, n=6)
+    elif modern:
+        # A worn leather pad has slid below the knee on its strap.
+        g.loft('leather', 'x', [(5.4, y, 46, 4.6, 8.6), (8.6, y, 45.6, 5.2, 8.5), (10.6, y, 45, 4.9, 6.6),
+                                (11.5, y, 44.6, 3.6, 4.6)], n=18, power=.62)
+        g.loft('leather', 'z', [(z, .9, y, 8.5, 7.9) for z in (43.4, 45.4)], n=18)
     elif not modern:
         # The older cut gathers over a canvas gaiter with two leather keepers.
         g.loft('canvas', 'z', [(18.9, -.24, y, 7.16, 6.58), (22, -.24, y, 7.94, 7.31),
@@ -301,6 +321,9 @@ def _jacket(g, modern):
              [(77.3, -1.12, 14.14, 20.94), (78.1, -1.2, 14.57, 21.34),
               (80.4, -1.26, 14.47, 21.13), (83, -1.56, 14.19, 20.68),
               (85.6, -1.68, 13.96, 20.2), (88, -1.61, 13.59, 19.78)])
+    if g.kit in SOLDIERS:
+        # Loose trousers need a wider shirt tail.
+        skirt = [(z, x - 1.3, dx + 2.2, dy + 1) for z, x, dx, dy in skirt]
     profile = skirt + [
         (90, -1.34, 13.19, 19.19), (93, -1.12, 12.95, 18.58),
         (95, -.8, 12.67, 18), (98, -.2, 11.5, 16.8), (103, 0, 11.2, 16.1),
@@ -345,8 +368,9 @@ def _jacket(g, modern):
               rot=(0, 0, a * 360 / tau))
     g.box('steel' if modern else 'brass', (13.1, 0, 100), (1.2, 8, 5.4), .48)
     g.box('rubber' if modern else 'leather', (13.7, 0, 100), (.6, 5.9, 3.6), .22)
-    g.box('edge', (14, -1.5, 100), (.45, 3.3, 1))
-    if modern:
+    if g.kit not in SOLDIERS:
+        g.box('edge', (14, -1.5, 100), (.45, 3.3, 1))
+    if modern and g.kit not in SOLDIERS:
         for s in (-1, 1):
             _welt(g, 'webbing', [(12.78, s * 3, 98.1), (12, s * 9.39, 98.1),
                                  (7.7, s * 15.9, 98.1), (0, s * 18.09, 98.1)], .31)
@@ -355,7 +379,8 @@ def _jacket(g, modern):
             g.box('polymer', (.5, s * 21.76, 98.25), (3.4, 1.68, 4.36), .37)
             g.box('canvas', (.5, s * 22.34, 96.56), (2.37, .98, 3.72), .21)
 
-    _collar(g, modern)
+    if g.kit not in SOLDIERS:
+        _collar(g, modern)
 
 
 def _collar(g, modern):
@@ -386,8 +411,6 @@ def _collar(g, modern):
         return (x + bias * front - 3.2 * tuck, y + bias * side + 2.85 * tuck,
                 z + fall + .44 * cos(5 * a - z * .43))
 
-    if g.kit == 'marine':
-        return
     if modern:
         _shell(g, mat, [
             (144, -1.86, 1.18, 12.95, 13.61), (144.6, -1.47, 1.24, 15.33, 15.44),
@@ -582,64 +605,14 @@ def _gear(g, modern):
             ], n=8, power=.46)
 
 
-def _chest_rig(g):
-    """Low canvas magazine rig with crossed straps over the militia shirt."""
-    g.part('Vest', _backbone)
-    # The panel only covers the front. Two bands close it around the back.
-    g.loft('canvas', 'z', [(107.6, 6.2, 0, 6.9, 17), (108.8, 6.2, 0, 7.5, 18.3),
-                           (118, 6.3, 0, 7.6, 18.8), (124.6, 6.4, 0, 7.7, 18.9),
-                           (125.6, 6.2, 0, 7.1, 17.8)], n=24, power=.62)
-    for z in (111, 122.4):
-        g.loft('webbing', 'z', [(z - 1.3, -.1, 0, 13.9, 20.2), (z + 1.3, -.1, 0, 13.9, 20.2)],
-               n=24, power=.79)
-    for s in (-1, 1):
-        g.loft('webbing', 'z', [
-            (122, 13.2, s * 9.4, 1.15, 2.3), (130, 12.7, s * 9.7, 1.15, 2.35),
-            (137, 11.9, s * 10.3, 1.35, 2.45), (143, 9.7, s * 11.4, 1.6, 2.6),
-            (146.2, 6.4, s * 12, 2, 2.6), (148.2, 3.3, s * 12, 3.6, 2.5),
-            (148.9, 1, s * 12, 1.8, 2.3)
-        ], n=10, power=.47)
-        # The rear straps cross between the shoulder blades.
-        g.loft('webbing', 'z', [
-            (122, -13.4, -s * 6.2, 1.1, 2.6), (130, -13.5, -s * .8, 1.25 + .3 * s, 2.8),
-            (138, -12.7, s * 6, 1.3, 2.7), (143.6, -9.9, s * 10.4, 1.5, 2.6),
-            (147, -5.4, s * 12, 2.2, 2.5), (148.7, -1, s * 12, 2.5, 2.3)
-        ], n=10, power=.47)
-        g.box('black', (13.6, s * 9.8, 129), (1.5, 5.4, 3.6), .42, rot=(0, -4, 0))
-        g.box('webbing', (14.3, s * 9.8, 129), (.6, 3.9, 1.6), .2, rot=(0, -4, 0))
-
-
-def _militia_gear(g):
-    g.dye = wardrobe.MILITIA_GEAR
-    g.part('Gear', _backbone)
-    for i in (-1, 0, 1):
-        _pouch(g, 17.1 - .55 * abs(i), i * 9.1, 107.2, 8.5, 18.4, True)
-    for s in (-1, 1):
-        # Rounded grenade pouches fill the gap below the arms.
-        g.oval('canvas', (8.2, s * 19.8, 114.5), (3.8, 3.3, 5.2), n=12, rings=8)
-        g.box('webbing', (8.2, s * 22.2, 116.4), (2.4, 1.9, 5.6), .4)
-    g.part('Gear', 'pelvis')
-    _pouch(g, -15.1, 0, 92, 19.7, 15.2, True)
-
-
 def build(g, modern: bool):
-    g.kit = g.kit or ('marine' if modern else 'militia')
-    if g.kit == 'militia':
-        g.cloth, g.neck = 'wool', 'scarf'
-        g.dye = wardrobe.MILITIA_TROUSERS
-        for s, side in ((1, 'l'), (-1, 'r')):
-            _leg(g, s, side, True)
-        g.dye = wardrobe.MILITIA
-        _jacket(g, True)
-        _mask(g, True)
-        _helmet(g, True)
-        _chest_rig(g)
-        _militia_gear(g)
-        g.dye = wardrobe.MILITIA
-        return
+    if g.kit is None:
+        import soldiers
+        g.kit = SOLDIERS[0] if modern else SOLDIERS[1]
+        return soldiers.build(g)
     g.cloth = 'twill' if modern else 'wool'
     g.neck = 'twill' if modern else 'scarf'
-    g.dye = wardrobe.MARINE if modern else wardrobe.HERITAGE
+    g.dye = wardrobe.UNIFORM if modern else wardrobe.HERITAGE
     for s, side in ((1, 'l'), (-1, 'r')):
         _leg(g, s, side, modern)
     _jacket(g, modern)

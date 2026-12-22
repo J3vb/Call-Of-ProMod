@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "InputCoreTypes.h"
+#include "Match/SearchDestroyCombat.h"
 #include "FieldGrenadeComponent.generated.h"
 
 class AFieldGrenade;
@@ -26,7 +27,7 @@ private:
 	friend class AFieldGrenade;
 
 	UFUNCTION(Server, Reliable)
-	void ServerThrow(uint32 Round, bool bFrag);
+	void ServerThrow(uint32 Round, bool bFrag, FSearchDestroyView View);
 
 	bool CanFight(uint32 Round) const;
 	void Expose(float Strength);

@@ -45,6 +45,8 @@ float UClassicMovementComponent::GetGravityZ() const
 
 FVector UClassicMovementComponent::ScaleInputAcceleration(const FVector& InputAcceleration) const
 {
+	// The round starts earlier on the server. Keys held until then must not move the player there first.
+	if (IsHeldInPlace()) return FVector::ZeroVector;
 	return Super::ScaleInputAcceleration(InputAcceleration) * (UsesMatchMotion() ? AimPace : 1.f);
 }
 

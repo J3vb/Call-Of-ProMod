@@ -24,7 +24,8 @@ struct FSearchDestroyGunPose
 	GENERATED_BODY()
 
 	UPROPERTY() int32 Slot = 0;
-	UPROPERTY() bool bHeritage = false;
+	UPROPERTY() uint8 Faction = 0; // A row of FieldFaction.
+	UPROPERTY() uint8 Class = 0; // Headgear only.
 	UPROPERTY() double ReadyAt = 0.;
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
@@ -155,12 +156,13 @@ class USearchDestroyCombat : public UActorComponent
 public:
 	USearchDestroyCombat();
 	/** The number keys return to these two weapons where the rules hand out a class. */
-	void EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm = FieldWeapon::Harrier);
+	void EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidearm = FieldWeapon::Harrier);
 	bool HandleInput(FKey Key, EInputEvent Event);
 	void CancelInput();
 	void PlayElimination();
 	int32 GetHealth() const;
 	int32 GetWeaponIndex() const { return Pose.Slot; }
+	int32 GetClassId() const { return Pose.Class; }
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
@@ -188,7 +190,7 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientHit();
 
 	void Wounded(FVector Point);
@@ -255,6 +257,7 @@ private:
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
 	double FallDistance = 0.;
+	int32 ShownClass = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldView> Body;

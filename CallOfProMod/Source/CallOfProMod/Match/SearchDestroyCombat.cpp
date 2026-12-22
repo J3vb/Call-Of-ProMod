@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
@@ -284,18 +285,19 @@ USearchDestroyCombat::USearchDestroyCombat()
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
-void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm)
+void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidearm)
 {
-	if (!GetOwner()->HasAuthority() || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
+	if (!GetOwner()->HasAuthority() || !FieldTuning::IsWeapon(Weapon) || Faction >= FieldFaction::Count) return;
 	IssuedWeapon = Weapon;
 	IssuedSidearm = FieldTuning::IsSidearm(Sidearm) ? Sidearm : uint8(FieldWeapon::Harrier);
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	Pose.Slot = Weapon;
-	Pose.bHeritage = Outfit == 1;
+	Pose.Faction = Faction;
 	Pose.bProMod = State && State->bProMod;
 	Rifle.Fill(Pose.bProMod);
 	const auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Player = Character->GetPlayerState<ASearchDestroyPlayerState>();
+	Pose.Class = Player ? Player->LifeClass : 0;
 	Character->GetClassicMovement()->SetClassPace(Pose.bProMod && Player && Player->LifeClass == 0 ? .95f : 1.f);
 }
 
@@ -395,6 +397,8 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 void USearchDestroyCombat::SendInput(ESearchDestroyGunInput Input)
 {
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	// The server must stand where this input was given. A delayed move would arrive after it.
+	CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement()->FlushServerMoves();
 	ServerInput(State ? State->Snapshot().Round : 0, Input,
 		FSearchDestroyView::Pack(CastChecked<APawn>(GetOwner())->GetControlRotation()));
 }
@@ -857,7 +861,12 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		Feet->SetupAttachment(Character.GetCapsuleComponent());
 		Feet->RegisterComponent();
 		Body = NewObject<UFieldView>(this);
-		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
+	}
+	// Strat time can still change the class, and the headgear with it.
+	if (ShownClass != Pose.Class)
+	{
+		ShownClass = Pose.Class;
+		if (Body->Setup(&Character, Feet, false, Pose.Faction, Pose.Slot, Pose.Class)) Character.GetMesh()->SetVisibility(false);
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Smoothing = SearchDestroyHandling::SmoothingOffset(Character);
@@ -910,7 +919,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		BaseFov = Camera->FieldOfView;
 		Arms = NewObject<UFieldView>(this);
-		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.bHeritage, Pose.Slot))
+		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.Faction, Pose.Slot))
 		{
 			Character.GetFirstPersonMesh()->SetVisibility(false);
 		}
