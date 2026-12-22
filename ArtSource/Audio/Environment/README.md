@@ -1,7 +1,7 @@
 # Environment sounds and their sources
 
 These WAVs are layered from field and foley recordings: struck stone, metal, wood and glass, sand, fireworks and
-explosions, wind, a far road, fans and birds. Only the ringing after a flash is made of tones, because no microphone
+explosions, wind, a fan and birds. Only the ringing after a flash is made of tones, because no microphone
 hears it. Nothing comes from a game, a film or a video.
 
 [Sources.csv](Sources.csv) lists every recording in use with its maker, licence, original page and the cues that use it.
