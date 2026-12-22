@@ -121,7 +121,9 @@ def main():
                 new.set_editor_property(name, value)
             changed.append(new)
         for outfit in OUTFITS:
-            finish = None
+            # A faction without its own maps uses the shared atlas, not the Marine set.
+            finish = None if skinned(outfit) else EDITOR.load_asset(f"{SURFACE}/MI_Field_Kit")
+            require(skinned(outfit) or finish, "Missing MI_Field_Kit")
             if skinned(outfit):
                 own = skin(outfit)
                 finish = own[-1]
