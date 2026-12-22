@@ -29,7 +29,7 @@ It runs in Blender 4.3 or later, or in Python with the `bpy` package. `--weapons
 
 ## Writing a gun file
 
-[family.py](family.py) has complete sets for weapons that work alike: `rifle` with `catch`, `right_handle` or `left_handle` for the empty reload, `pistol`, `bolt_rifle` and `shells`. A new weapon then only needs the places of its magazine and handle. For anything else, build the clips by hand:
+[family.py](family.py) has complete sets for weapons that work alike: `rifle` with `catch`, `right_handle` or `left_handle` for the empty reload, `pistol`, `bolt_rifle` and `shells`. A new weapon then only needs the places of its magazine and handle. [families.py](families.py) does the same for the older weapons. For anything else, build the clips by hand:
 
 
 - Centimetres and degrees in gun space: grip at the origin, +X forward, +Y left, +Z up. Times are seconds.

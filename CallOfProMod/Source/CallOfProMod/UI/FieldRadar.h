@@ -22,6 +22,48 @@ struct FFieldRadar
 		const double Angle = FMath::DegreesToRadians(Yaw);
 		return FVector2D(-FMath::Cos(Angle), -FMath::Sin(Angle));
 	}
+
+	/** Degrees clockwise from north, the top of the plate. */
+	static double Bearing(double Yaw)
+	{
+		const FVector2D Way = Heading(Yaw);
+		return FMath::RadiansToDegrees(FMath::Atan2(Way.X, -Way.Y));
+	}
+};
+
+// A north-up window around the player. Positions are pixels from its top left corner.
+struct FRadarWindow
+{
+	const FFieldRadar& Radar;
+	FVector2D Size;
+	FVector2D Plate; // The whole plate at the size it has on screen.
+	FVector2D Origin; // Its top left corner, often outside the window.
+
+	FRadarWindow(const FFieldRadar& InRadar, const FVector& Viewer, FVector2D InSize, double Scale)
+		: Radar(InRadar), Size(InSize * Scale)
+	{
+		// Large maps show the same range. Small maps are enlarged until they fill the window.
+		const double Width = FMath::Max(640. * Radar.Span.X / 14400., 300.) * Scale;
+		Plate = FVector2D(Width, Width * Radar.Span.Y / Radar.Span.X);
+		Origin = Size * .5 - Radar.UV(Viewer) * Plate;
+	}
+
+	FVector2D At(const FVector& World) const { return Origin + Radar.UV(World) * Plate; }
+	bool Contains(FVector2D Point, double Margin = 0.) const
+	{
+		return Point.X >= Margin && Point.Y >= Margin && Point.X <= Size.X - Margin && Point.Y <= Size.Y - Margin;
+	}
+	FVector2D Clamp(FVector2D Point, double Margin) const
+	{
+		return FVector2D(FMath::Clamp(Point.X, Margin, Size.X - Margin), FMath::Clamp(Point.Y, Margin, Size.Y - Margin));
+	}
+	/** The part of the plate inside the window. Not valid when the player stands far off the map. */
+	FBox2D Visible() const
+	{
+		const FVector2D Min(FMath::Max(Origin.X, 0.), FMath::Max(Origin.Y, 0.));
+		const FVector2D Max(FMath::Min(Origin.X + Plate.X, Size.X), FMath::Min(Origin.Y + Plate.Y, Size.Y));
+		return Max.X > Min.X && Max.Y > Min.Y ? FBox2D(Min, Max) : FBox2D(ForceInit);
+	}
 };
 
 inline const FFieldRadar* RadarFor(int32 Level)

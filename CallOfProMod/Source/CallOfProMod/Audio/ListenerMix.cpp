@@ -84,7 +84,8 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		return false;
 	}
 	if (!CanHear(Recipient, Route) || !IsValid(Clip.Wave) ||
-		unsigned(Clip.Profile) >= Profiles.size() || Clip.Wave->bLooping != Clip.bLoop) return false;
+		unsigned(Clip.Profile) >= Profiles.size() || Clip.Wave->bLooping != Clip.bLoop ||
+		!FMath::IsFinite(Clip.Gain) || Clip.Gain <= 0.f || Clip.Gain > 1.f) return false;
 
 	const auto Profile = Profiles[int(Clip.Profile)];
 	const auto Bus = Profile.Bus;
@@ -98,7 +99,8 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	if (Clip.bLoop) StopStream(Event.Stream);
 	const auto Settings = Buses[int(Bus)];
 	if (Levels[int(Bus)] <= 0.f || !GEngine || !GEngine->UseSound() || !PC->GetWorld()->bAllowAudioPlayback) return false;
-	float Transmission = 1.f;
+	float Transmission = Clip.Gain;
+	bool bCovered = false;
 	if (bWorld && !Clip.bLoop)
 	{
 		FVector Ear, Front, Right;
@@ -110,12 +112,25 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Responses.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 		const FCollisionQueryParams Query(SCENE_QUERY_STAT(AudioCover), false, PC->GetPawn());
 		if (PC->GetWorld()->LineTraceTestByChannel(Origin, Ear, ECC_Visibility, Query, Responses))
-			Transmission = OccludedGain;
+		{
+			Transmission *= OccludedGain;
+			bCovered = true;
+		}
 	}
 
 	// Keep loops until an explicit stop or reset. On a full bus retire the oldest
 	// one-shot of the same stream, so gunfire cannot cut a reload or a round cue.
 	Voices.RemoveAll([](const FVoice& Voice) { return !Voice.Player.IsValid() || !Voice.Player->IsPlaying(); });
+	// A street answers a burst with one long roll, and not with a stack of them.
+	if (Clip.Tail)
+	{
+		Voices.RemoveAll([&Clip](const FVoice& Voice)
+		{
+			if (Voice.Tail != Clip.Tail) return false;
+			Voice.Player->FadeOut(.08f, 0.f);
+			return true;
+		});
+	}
 	int32 Used = 0;
 	int32 Oldest = INDEX_NONE;
 	int32 OldestSame = INDEX_NONE;
@@ -163,7 +178,7 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Attenuation.FalloffDistance = Profile.OuterCm - Profile.InnerCm;
 		Attenuation.NonSpatializedRadiusStart = DirectionalCm;
 		Attenuation.NonSpatializedRadiusEnd = OmniCm;
-		if (Transmission < 1.f)
+		if (bCovered)
 		{
 			// The setters update already playing voices only.
 			Player->bEnableLowPassFilter = true;
@@ -181,7 +196,7 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	}
 	// The procedural renderer supplies silence after the last sample.
 	if (!Clip.bLoop && Clip.Wave->IsA<USoundWaveProcedural>()) Player->StopDelayed(Clip.Wave->Duration + .04f);
-	Voices.Add(FVoice{Player, Bus, Event.Stream, Clip.bLoop, Transmission});
+	Voices.Add(FVoice{Player, Bus, Event.Stream, Clip.bLoop, Transmission, Clip.Tail});
 	return true;
 }
 }

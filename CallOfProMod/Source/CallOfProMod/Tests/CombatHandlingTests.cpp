@@ -254,8 +254,8 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	{
 		return Trace(Body, Eye, (Point - Eye).GetSafeNormal(), 30000., Out);
 	};
-	constexpr EStance Stances[] = { EStance::Stand, EStance::Walk, EStance::Sprint, EStance::Crouch,
-		EStance::Prone, EStance::LeanLeft, EStance::LeanRight };
+	constexpr EStance Stances[] = { EStance::Stand, EStance::Walk, EStance::WalkBack, EStance::Sprint,
+		EStance::Crouch, EStance::CrouchWalk, EStance::Prone, EStance::LeanLeft, EStance::LeanRight, EStance::Climb };
 	static_assert(UE_ARRAY_COUNT(Stances) == StanceCount);
 	for (const EStance Stance : Stances)
 	{
@@ -289,6 +289,10 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	const FVector Level = Low.Joints[Head];
 	Bend(Low, 0., 1., 0.);
 	TestTrue(TEXT("Low lean to the right"), Low.Joints[Head].Y > Level.Y + 15. && Low.Joints[Pelvis] == Rest(EStance::Crouch).Joints[Pelvis]);
+	FPose Strolling = Rest(EStance::Walk);
+	Bend(Strolling, 0., .8, 0.);
+	TestTrue(TEXT("A walking lean stays close to the standing one"),
+		FMath::Abs(Strolling.Joints[Head].Y - Rest(EStance::LeanRight).Joints[Head].Y) < 12.);
 	FPose High = Rest(EStance::Stand);
 	Bend(High, 40., 0., 0.);
 	TestTrue(TEXT("Looking up lifts the hands"), High.Joints[RightHand].Z > Upright.Joints[RightHand].Z + 10.);
@@ -301,6 +305,10 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Stance changes over time"), Middle < Upright.Joints[Head].Z - 10. && Middle > Level.Z + 10.);
 	Motion.Advance(EStance::Crouch, .2);
 	TestTrue(TEXT("Stance settles"), Motion.Get().Joints[Head].Equals(Level, 1.e-6));
+	Motion.Advance(EStance::Stand, .1);
+	TestTrue(TEXT("Rising takes as long as the visible body"), Motion.Get().Joints[Head].Z < Upright.Joints[Head].Z - 20.);
+	Motion.Advance(EStance::Stand, .11);
+	TestTrue(TEXT("Risen"), Motion.Get().Joints[Head].Equals(Upright.Joints[Head], 1.e-6));
 
 	// Eight centimetres per frame at 60 fps.
 	FHistory History;

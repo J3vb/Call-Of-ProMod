@@ -375,8 +375,14 @@ namespace LoadoutTests
 				ClassState.bTeam = false;
 				ClassState.bRejected = false;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
-				Press(EKeys::Gamepad_FaceButton_Bottom);
-				Check(EPage::Classes);
+				Press(EKeys::Nine);
+				Test.TestEqual(TEXT("Other digits request nothing"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				Press(EKeys::Down);
+				Press(EKeys::One);
+				Test.TestEqual(TEXT("One digit requests its class"), FLoadoutTestAccess::Pending(*HUD), 0);
+				Press(EKeys::Two);
+				Check(EPage::Classes, 0);
+				Test.TestEqual(TEXT("A second digit waits for the first answer"), FLoadoutTestAccess::Pending(*HUD), 0);
 				ClassState.Confirmed = 0;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Check(EPage::Play);
@@ -565,13 +571,20 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	const FVector2D Assault = Layout::Row(true, 0).Min;
 	const FVector2D Sidearm = Layout::Row(true, FClassMenu::Sidearm).Min;
 	TestTrue(TEXT("Arrows beside a class weapon and the sidearm"),
-		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 70)) == -1 &&
-		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassNextX, 70)) == 1 &&
-		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::PreviousX, 24)) == -1 &&
-		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::NextX, 24)) == 1);
-	TestTrue(TEXT("The rest of a class row chooses the class"), !Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 10)) &&
-		!Layout::ArmsStep(0, Assault + FVector2D(400, 70)) && !Layout::ArmsStep(FClassMenu::Special, FVector2D(658, 545)) &&
-		!Layout::ArmsStep(FClassMenu::Items, FVector2D(110, 580)));
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 40)) == -1 &&
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassNextX, 40)) == 1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::SidearmPreviousX, 24)) == -1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::SidearmNextX, 24)) == 1);
+	TestTrue(TEXT("The rest of a class row chooses the class"), !Layout::ArmsStep(0, Assault + FVector2D(120, 40)) &&
+		!Layout::ArmsStep(0, Assault + FVector2D(360, 40)) && !Layout::ArmsStep(FClassMenu::Items, FVector2D(110, 580)));
+	const auto Special = Layout::Row(true, FClassMenu::Special);
+	TestTrue(TEXT("The flash and smoke row has no arrows"), !Layout::ArmsStep(FClassMenu::Special, Special.Min + FVector2D(Layout::SidearmPreviousX, 24)));
+	TestTrue(TEXT("Digits follow the order of the classes"), FClassMenu::FromKey(EKeys::One) == 0 &&
+		FClassMenu::FromKey(EKeys::Four) == 3 && FClassMenu::FromKey(EKeys::Five) == INDEX_NONE);
+	for (int32 I = 0; I < FClassMenu::Items; ++I)
+	{
+		TestFalse(TEXT("Class rows stay clear of each other"), Layout::Row(true, I).Intersect(Layout::Row(true, I + 1)));
+	}
 	TestFalse(TEXT("Invalid class cannot index the roster"), FClassMenu::HasWeapon(-1) || FClassMenu::HasWeapon(4));
 	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
 

@@ -91,10 +91,7 @@ def hand():
     # Build just the visible, relaxed right hand from the project's Field kit.
     g = harrier.Geometry()
     arms._cuff(g, 'r', True)
-    arms._palm(g, 'r', True)
-    for key, path in arms._PATHS.items():
-        if key.endswith('_r'):
-            arms._digit(g, key, path, True)
+    arms._hand(g, 'r', True)
     operator = skeleton('FieldModern')
     material = bpy.data.materials.new("Kit")
     g.bind('Arms', 'SKM_FieldModern_Arms', operator, material)

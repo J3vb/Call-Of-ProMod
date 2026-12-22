@@ -53,11 +53,12 @@ public class CallOfProMod : ModuleRules
 			"SlateCore", "ApplicationCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore", "Json", "AudioExtensions"
 		});
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/*.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Weapons/*.png", StagedFileType.UFS);
 
 		// Copy only manifest entries into ignored build output. Both targets use
 		// the same UFS paths, without maintaining a second set of source assets.
 		string AudioRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../ArtSource/Audio"));
-		foreach (string Bank in new[] { "Movement", "Weapons", "Match", "Interface", "Environment" })
+		foreach (string Bank in new[] { "Movement", "Weapons", "Shots", "Match", "Interface", "Environment" })
 		{
 			string Manifest = Path.Combine(AudioRoot, Bank, "manifest.json");
 			string Output = "$(ProjectDir)/Binaries/ProModAudio/" + Bank + "/";
