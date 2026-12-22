@@ -13,6 +13,7 @@ struct FTeamMenu
 	bool bPick = false; // The server still waits for a choice.
 	uint8 Current = 0;
 	uint8 Refused = 0;
+	uint8 Pairing = 0;
 	TArray<FString> Names[2];
 
 	// Server values: 0 lets the server choose, 1 is Blue, 2 is Orange.

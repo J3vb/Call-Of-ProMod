@@ -16,12 +16,15 @@ from geometry import Geometry
 import kestrel
 import motion
 import operator_mesh
+import outfit_skin
 
 ART = HERE.parents[1] / "ArtSource"
 GUNS = {"Alder": alder, "Kestrel": kestrel}
 OUTFITS = factions.OUTFITS
 # Share of the LOD1 triangles kept at the two far levels.
 FAR = {2: .42, 3: .14}
+# Share of the near triangles kept at LOD1 of a baked outfit.
+NEAR = .72
 
 
 def clear():
@@ -83,7 +86,7 @@ def skeleton(name):
     return rig
 
 
-def shade(material, operator):
+def shade(material, operator, stem="T_Field"):
     material.use_nodes = True
     nodes = material.node_tree.nodes
     link = material.node_tree.links.new
@@ -91,7 +94,7 @@ def shade(material, operator):
     maps = {}
     for i, key in enumerate(("BC", "ORM", "N")):
         tex = nodes.new("ShaderNodeTexImage")
-        tex.image = bpy.data.images.load(str(ART / "Materials" / f"T_Field_{key}.png"), check_existing=True)
+        tex.image = bpy.data.images.load(str(ART / "Materials" / f"{stem}_{key}.png"), check_existing=True)
         if key != "BC":
             tex.image.colorspace_settings.name = 'Non-Color'
         tex.location = -850, 300 - i * 320
@@ -122,8 +125,9 @@ def shade(material, operator):
     link(normal.outputs[0], shader.inputs["Normal"])
 
 
-def assemble(name, material, reduced=False, kit=None):
+def assemble(name, material, reduced=False, kit=None, headgear=None):
     g = Geometry(reduced, kit)
+    g.headgear = headgear
     rig = skeleton(name)
     if name in GUNS:
         GUNS[name].build(g)
@@ -163,6 +167,11 @@ def build(name):
     folder = ART / ("Weapons" if name in GUNS else "Characters")
     material = bpy.data.materials.new("MI_Field")
     rig, meshes = assemble(name, material)
+    baked = factions.skinned(name)
+    if baked:
+        # A draft bakes small and quick, for looking at shapes.
+        draft = "draft" in sys.argv
+        outfit_skin.bake(name, meshes, *((1024, 4) if draft else ()))
     # Export an untextured slot. Resolve the common atlas once in the editor.
     for obj in meshes:
         export(folder / (obj.name + ".fbx"), [rig, obj])
@@ -174,7 +183,7 @@ def build(name):
             scene.frame_set(1)
             if name in GUNS or name == "FieldModern":  # Every outfit shares these tracks.
                 export(folder / "Animations" / f"AS_{kind}_{clip}.fbx", [rig], animated=True)
-    shade(material, name not in GUNS)
+    shade(material, name not in GUNS, f"T_{name}" if baked else "T_Field")
     default = "AN_" + name + "_Reload" + name if name in GUNS else "AN_Field_Idle"
     rig.animation_data.action = bpy.data.actions[default]
     scene.frame_end = int(rig.animation_data.action.frame_range[1])
@@ -196,6 +205,10 @@ def build(name):
                 view.view_location = (6, 0, 91)
                 view.view_distance = 225
                 view.view_rotation = Vector((-1, .6, -.1)).to_track_quat('-Z', 'Y')
+    save(folder / (name + ".blend"))
+
+
+def save(path):
     # The factory Shading workspace stores the current home folder in its
     # file browser independently of the external image paths.
     for screen in bpy.data.screens:
@@ -207,8 +220,24 @@ def build(name):
     for image in bpy.data.images:
         if image.source == 'FILE':
             image.filepath = "//../Materials/" + image.name
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / (name + ".blend")),
-                               relative_remap=False, compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(path), relative_remap=False, compress=True)
+
+
+def build_head(name, head):
+    """One extra headgear module with its own small texture set, baked on the full outfit."""
+    clear()
+    material = bpy.data.materials.new("MI_Field")
+    rig, meshes = assemble(name, material, headgear=head)
+    helmet, = [obj for obj in meshes if obj.name.endswith("_Helmet")]
+    others = [obj for obj in meshes if obj is not helmet]
+    draft = "draft" in sys.argv
+    outfit_skin.bake(f"{name}_{head}", [helmet], 512 if draft else 1024, 4 if draft else 12, beside=others)
+    for obj in others:
+        bpy.data.objects.remove(obj)
+    helmet.name = helmet.data.name = f"SKM_{name}_Helmet{head}"
+    export(ART / "Characters" / f"{helmet.name}.fbx", [rig, helmet])
+    shade(material, True, f"T_{name}_{head}")
+    save(ART / "Characters" / f"{name}_{head}.blend")
 
 
 def thin(source, mesh, name, share):
@@ -231,6 +260,8 @@ def thin(source, mesh, name, share):
 
 
 def build_distance(name):
+    if factions.skinned(name):
+        return thin_outfit(name)
     clear()
     rig, meshes = assemble(name, bpy.data.materials.new("MI_Field"), reduced=True)
     for obj in meshes:
@@ -244,6 +275,24 @@ def build_distance(name):
             bpy.data.objects.remove(far)
 
 
+def thin_outfit(name):
+    """Baked outfits thin the near mesh at every level, so one texture set fits all."""
+    bpy.ops.wm.open_mainfile(filepath=str(ART / "Characters" / (name + ".blend")), load_ui=False)
+    rig = next(ob for ob in bpy.context.scene.objects if ob.type == 'ARMATURE')
+    rig.animation_data.action = None
+    for bone in rig.pose.bones:
+        bone.matrix_basis.identity()
+    for source in [ob for ob in rig.children if ob.type == 'MESH']:
+        stem = source.name
+        near = source.data
+        source.name = near.name = "Source"
+        for level, share in ((1, NEAR), *((k, NEAR * v) for k, v in FAR.items())):
+            far = thin(source, near, f"{stem}_LOD{level}", share)
+            export(ART / "Characters" / f"LOD{level}" / (far.name + ".fbx"), [rig, far])
+            print(far.name, len(far.data.polygons), "triangles", flush=True)
+            bpy.data.objects.remove(far)
+
+
 if __name__ == "__main__":
     chosen = [name for name in OUTFITS if name in sys.argv] or OUTFITS
     if "distance" not in sys.argv:
@@ -251,4 +300,8 @@ if __name__ == "__main__":
         for asset in chosen if single else (*GUNS, *OUTFITS):
             build(asset)
     for asset in chosen:
-        build_distance(asset)
+        if "distance" not in sys.argv:
+            for head in factions.HEADS.get(asset, ()):
+                build_head(asset, head)
+        for stem in (asset, *(f"{asset}_{head}" for head in factions.HEADS.get(asset, ()))):
+            build_distance(stem) if stem == asset else thin_outfit(stem)

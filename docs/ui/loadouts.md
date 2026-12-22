@@ -39,14 +39,14 @@ A default is always there. The other weapons appear once their model is in the g
 
 ## Choose team
 
-Search and Destroy and Team Deathmatch open **Choose Team** before the class or loadout. It lists the players on **Marines** (Blue) and **OpFor** (Orange) and the open places. **Automatic** joins the smaller team. A full team cannot be chosen. If the last place goes to somebody else first, the page asks again.
+Search and Destroy and Team Deathmatch open **Choose Team** before the class or loadout. It lists the players on both [factions](../match/README.md#factions), by default **Marines** (Blue) and **OpFor** (Orange), and the open places. **Automatic** joins the smaller team. A full team cannot be chosen. If the last place goes to somebody else first, the page asks again.
 
 **Back** leads to Home without a seat, so Settings and **Leave Server** stay reachable. **Resume** returns to the team page. The server decides every request, as described in the [match guide](../match/README.md).
 
 ## Integration
 
 - `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5), per-slot `NameN`, `WeaponN` and `OutfitN`, and for ProMod `Class0`–`Class3` and `Sidearm`. Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
-- `AProModHUD::GetActiveLoadout()` returns a local `ProMod::FLoadoutChoice`. Standard requests contain only weapon (a slot of the [weapon table](../match/Weapons.md)) and outfit (0 Modern, 1 Heritage). The server must reject other IDs and apply a valid request only on a new life. Names, preset numbers and ammunition never cross this interface.
+- `AProModHUD::GetActiveLoadout()` returns a local `ProMod::FLoadoutChoice`. Standard requests contain only weapon (a slot of the [weapon table](../match/Weapons.md)) and outfit (0 the Blue faction, 1 the Orange faction). The server must reject other IDs and apply a valid request only on a new life. Names, preset numbers and ammunition never cross this interface.
 - When `Match/SearchDestroyState.h` is present, the HUD reads `ASearchDestroyGameState::bProMod` independently of the mode. It calls `ASearchDestroyPlayerState::RequestLoadout` for Standard and `RequestClass` and `RequestArms` for ProMod. The server checks that a weapon belongs to its class. The server owns the final kit. Confirm with `SelectedClass` and report rejection through `bClassRejected`. Practice-only builds have no match RPCs.
 - On integration, verify that the controller passes menu input to the HUD even before possession. Drop any temporary class shortcuts. Check both profiles with two users, including a rejected request, a late join and a respawn. Enable each future class on both sides only when its matching weapon is ready.
 

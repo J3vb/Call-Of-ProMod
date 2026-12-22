@@ -42,6 +42,7 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	int32 GetHostTeams() const { return Preferences.HostTeams; }
 
 protected:
 	virtual void BeginPlay() override;
