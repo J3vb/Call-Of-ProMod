@@ -97,7 +97,7 @@ class FakeGame:
 
     def press(self, key):
         world, body = self.machine, self.body
-        if self.page == "home" and key == "Enter" and self.index == 2:
+        if self.page == "home" and key == "Enter" and self.index == 3:
             self.page, self.index = "servers", 0
         elif self.page == "servers" and key in playtest.DIGITS.values() and self.typed is not None:
             self.typed += next(letter for letter, name in playtest.DIGITS.items() if name == key)

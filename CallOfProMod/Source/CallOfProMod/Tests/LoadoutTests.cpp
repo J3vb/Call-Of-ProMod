@@ -155,6 +155,9 @@ namespace LoadoutTests
 				{
 					Check(EPage::Loadout, I);
 					Press(EKeys::Gamepad_DPad_Right);
+					Check(EPage::Loadout, L::Weapon);
+					Press(EKeys::Down);
+					Press(EKeys::Down);
 					Check(EPage::Loadout, L::Name);
 					Press(EKeys::Gamepad_FaceButton_Bottom);
 					if (I == 0)
@@ -166,7 +169,8 @@ namespace LoadoutTests
 						Press(EKeys::Enter);
 					}
 					for (FKey Key : { EKeys::K, EKeys::I, EKeys::T, EKeys::SpaceBar, Numbers[I], EKeys::Enter }) Press(Key);
-					Press(EKeys::Down);
+					Press(EKeys::Up);
+					Press(EKeys::Up);
 					Press(I == 2 ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_DPad_Left);
 					if (I == 4)
 					{
@@ -182,8 +186,7 @@ namespace LoadoutTests
 					}
 					Press(EKeys::Down);
 					Press(EKeys::Right);
-					Press(EKeys::Up);
-					Press(EKeys::Up);
+					Press(EKeys::Down);
 					Press(EKeys::Left);
 					Check(EPage::Loadout, I);
 					if (I + 1 < Slots.Count) Press(EKeys::Gamepad_DPad_Down);
@@ -233,8 +236,10 @@ namespace LoadoutTests
 				Press(EKeys::M);
 				OpenLoadouts(*PC, true);
 				Check(EPage::Loadout, 4);
-				for (int32 I = 0; I < 3; ++I) Press(EKeys::Up);
-				Press(EKeys::Enter);
+				Press(EKeys::Seven);
+				Check(EPage::Loadout, 4);
+				Press(EKeys::Two);
+				Check(EPage::Loadout, 1);
 				Test.TestEqual(TEXT("Change active while playing"), Slots.Active, 1);
 				Press(EKeys::BackSpace);
 				Press(EKeys::M);
@@ -248,8 +253,7 @@ namespace LoadoutTests
 				Test.TestTrue(TEXT("Flush isolated profile to disk"), GConfig->Flush(true, Ini));
 				GConfig->LoadFile(Ini);
 				Press(EKeys::M);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Check(EPage::Levels, 0);
 				Press(EKeys::Down);
 				Press(EKeys::Enter);
@@ -275,8 +279,7 @@ namespace LoadoutTests
 			case 11:
 				Test.TestEqual(TEXT("Saved Kestrel fires after travel to Crash"), Gear->GetCombat().Ammo, 29);
 				Press(EKeys::M);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Check(EPage::Levels, 1);
 				Press(EKeys::Down);
 				Press(EKeys::Enter);
@@ -288,6 +291,8 @@ namespace LoadoutTests
 				Press(EKeys::M);
 				OpenLoadouts(*PC, true);
 				Press(EKeys::Right);
+				Press(EKeys::Down);
+				Press(EKeys::Down);
 				Press(EKeys::Enter);
 				Press(EKeys::Z);
 				ClassState.Confirmed = 0;
@@ -433,8 +438,7 @@ namespace LoadoutTests
 				Test.TestEqual(TEXT("A second refusal ends the request"), FLoadoutTestAccess::PendingTeam(*HUD), INDEX_NONE);
 				TeamState.Names[1].SetNum(1);
 				FLoadoutTestAccess::Present(*HUD, TeamState);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Test.TestEqual(TEXT("Request the smallest team"), FLoadoutTestAccess::PendingTeam(*HUD), int32(FTeamMenu::Automatic));
 				TeamState.bPick = false;
 				TeamState.Refused = 0;
