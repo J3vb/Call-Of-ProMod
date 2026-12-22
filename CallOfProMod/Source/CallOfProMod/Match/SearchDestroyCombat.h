@@ -35,6 +35,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() float WoundSide = 1.f;
 	UPROPERTY() bool bAiming = false;
 	UPROPERTY() bool bProMod = false;
+	UPROPERTY() double MeleeAt = -1.;
 
 	const FieldTuning::FWeaponSpec& Spec() const { return FieldTuning::Spec(Slot, bProMod); }
 };
@@ -117,7 +118,7 @@ UENUM()
 enum class ESearchDestroyGunInput : uint8
 {
 	Press, Release, Reload, Cancel, Primary, Secondary, Pistol, Shrike, Osprey, ScopedAlder, NextWeapon,
-	AimDown, AimUp, Tick
+	AimDown, AimUp, Melee, Tick
 };
 
 /** Where the owner looked at the moment of an input. A request, like the movement rotation. */
@@ -166,6 +167,9 @@ public:
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
+	bool IsStriking() const;
+	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
+	float GetSwing() const;
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
@@ -190,7 +194,7 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientHit();
 
 	void Wounded(FVector Point);
@@ -200,12 +204,16 @@ private:
 
 	void AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearchDestroyGunInput Input, const FRotator& View, double Dt = 0.);
 	void TraceShot(ACallOfProModCharacter& Shooter, ASearchDestroyGameMode& Mode, const FRotator& View);
+	void Strike(ACallOfProModCharacter& Attacker, const FRotator& View);
+	void StartSwing(ACallOfProModCharacter& Attacker);
 	void SendInput(ESearchDestroyGunInput Input);
 	void PredictShot(ACallOfProModCharacter& Shooter, double Dt);
 	void PlayShot(ACallOfProModCharacter& Shooter, int32 Slot);
 	int32 PickWeapon(ESearchDestroyGunInput Input) const;
 	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
 	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise(Pose.bProMod); }
+	/** Alive in a live round with free hands. */
+	bool CanAct(const ACallOfProModCharacter& Character) const;
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
 	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
 	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
@@ -240,6 +248,9 @@ private:
 	int32 EchoSlot = INDEX_NONE;
 	double NextEcho = 0.;
 	double PredictAfter = 0.;
+	// Local start of the visible knife attack and the last one the server reported.
+	double SwingAt = -1.;
+	double LastMelee = -1.;
 
 	// Resolved body shapes. The server also remembers them for delayed shooters.
 	FieldHitbox::FMotion HitMotion;

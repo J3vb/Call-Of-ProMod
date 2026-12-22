@@ -153,6 +153,8 @@ public:
 			if (!Test.TestTrue(TEXT("ProMod duel"), State->Mode == EFieldMode::Duel && State->bProMod)) return true;
 			for (auto* World : {Server, Client[0]->GetWorld(), Client[1]->GetWorld()})
 				World->GetWorldSettings()->MaxUndilatedFrameTime = .05f;
+			// This test needs a flash, whatever this PC has saved.
+			Shooter->RequestSpecial(false);
 			Shooter->RequestClass(0);
 			Target->RequestClass(0);
 			Step = 10;

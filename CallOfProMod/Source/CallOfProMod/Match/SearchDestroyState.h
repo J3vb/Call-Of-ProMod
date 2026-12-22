@@ -132,6 +132,8 @@ public:
 	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
 	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
 	UFUNCTION(Server, Reliable) void RequestTimeout();
+	// ProMod only. One smoke instead of one flash.
+	UFUNCTION(Server, Reliable) void RequestSpecial(bool bSmoke);
 
 	// Set in team modes until the first seat. Slot stays zero during that time.
 	UPROPERTY(Replicated) bool bPickTeam = false;
@@ -144,6 +146,7 @@ public:
 	uint8 NextWeapon = 0;
 	uint8 NextSidearm = FieldWeapon::Harrier;
 	uint8 NextOutfit = 0; // The side whose uniform to wear without teams, 0 Blue or 1 Orange.
+	bool bNextSmoke = false;
 	uint8 ClassArms[FieldTuning::ClassCount] = { 255, 255, 255, 255 }; // 255 is the default of the class.
 	double LoadoutDeadline = 0.;
 	double NextTeamChange = 0.;

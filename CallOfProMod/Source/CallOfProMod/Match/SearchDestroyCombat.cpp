@@ -15,6 +15,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldMelee.h"
 #include "Equipment/FieldShot.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Equipment/FieldView.h"
@@ -348,6 +349,7 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	using EInput = ESearchDestroyGunInput;
 	const bool bFire = Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger;
 	const bool bAim = Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_LeftTrigger;
+	const bool bMelee = Key == EKeys::V || Key == EKeys::Gamepad_RightThumbstick;
 	EInput Input = EInput::Reload;
 	if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) Input = EInput::Primary;
 	else if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) Input = EInput::Secondary;
@@ -356,9 +358,11 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	else if (Key == EKeys::Eight) Input = EInput::Osprey;
 	else if (Key == EKeys::Nine) Input = EInput::ScopedAlder;
 	else if (Key == EKeys::Gamepad_DPad_Left) Input = EInput::NextWeapon;
+	else if (bMelee) Input = EInput::Melee;
 	else if (!bFire && !bAim && Key != EKeys::R && Key != EKeys::Gamepad_RightShoulder) return false;
 	const bool bDown = Event == IE_Pressed || Event == IE_DoubleClick;
 	if (!bDown && Event != IE_Released) return true;
+	if (bMelee && !Pose.bProMod) return true;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bPredict = !Shooter.HasAuthority();
@@ -381,6 +385,18 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 				Audio->Weapon(Shooter, Pose.Slot, ProMod::FieldAudio::EWeapon::Dry);
 		}
 	}
+	else if (bMelee)
+	{
+		if (!bDown || IsStriking() || !CanAct(Shooter) || State->GetServerWorldTimeSeconds() < Pose.ReadyAt ||
+			(SwingAt >= 0. && Now - SwingAt < FieldMelee::Seconds)) return true;
+		SendInput(Input);
+		if (bPredict)
+		{
+			Trigger.Drop();
+			PredictAfter = Now + .25;
+			StartSwing(Shooter);
+		}
+	}
 	else if (bDown)
 	{
 		SendInput(Input);
@@ -397,6 +413,8 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 void USearchDestroyCombat::SendInput(ESearchDestroyGunInput Input)
 {
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	// The server must stand where this input was given. A delayed move would arrive after it.
+	CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement()->FlushServerMoves();
 	ServerInput(State ? State->Snapshot().Round : 0, Input,
 		FSearchDestroyView::Pack(CastChecked<APawn>(GetOwner())->GetControlRotation()));
 }
@@ -435,6 +453,12 @@ void USearchDestroyCombat::ServerInput_Implementation(uint32 Round, ESearchDestr
 		break;
 	}
 	if (Input >= EInput::Tick) return;
+	if (Input == EInput::Melee)
+	{
+		TriggerRound = Round;
+		Strike(Shooter, View.Unpack());
+		return;
+	}
 	// A held semi-auto trigger cannot become a fresh press after the cooldown.
 	if (Input == EInput::Press && !Trigger.Press(GetWorld()->GetTimeSeconds())) return;
 	if (Input == EInput::Reload) Trigger.Drop();
@@ -544,6 +568,47 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 	if (bConfirmed) ClientHit();
 }
 
+void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotator& View)
+{
+	// The client only asks for an attack. Reach, cover and the victim are decided here.
+	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!Mode || !Pose.bProMod || Attacker.GetClassicMovement()->IsClimbing() ||
+		GetHealth() <= 0 || Now < Pose.ReadyAt || !Mode->CanFight(&Attacker, TriggerRound)) return;
+	Attacker.GetClassicMovement()->EndSprint();
+	Trigger.Drop();
+	Rifle.Update(Pose, Now);
+	Rifle.Interrupt(Pose);
+	Pose.MeleeAt = Now;
+	Pose.ReadyAt = Now + FieldMelee::Seconds;
+	Attacker.ForceNetUpdate();
+	FHitResult Hit;
+	if (!FieldMelee::Find(Attacker, View.Vector(), *Mode, Hit)) return;
+	const auto* Health = Hit.GetActor()->FindComponentByClass<UFieldHealthComponent>();
+	if (!Health || !Health->IsAlive()) return;
+	const float Before = Health->GetHealth();
+	const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
+	UGameplayStatics::ApplyPointDamage(Hit.GetActor(), FieldMelee::Damage, Ray, Hit, Attacker.GetController(), &Attacker, nullptr);
+	if (Health->GetHealth() < Before) ClientHit();
+}
+
+bool USearchDestroyCombat::IsStriking() const
+{
+	const auto* Game = GetWorld()->GetGameState();
+	return Game && Pose.MeleeAt >= 0. && Game->GetServerWorldTimeSeconds() < Pose.MeleeAt + FieldMelee::Seconds;
+}
+
+float USearchDestroyCombat::GetSwing() const
+{
+	return SwingAt < 0. ? 0.f : FieldMelee::Swing(GetWorld()->GetTimeSeconds() - SwingAt);
+}
+
+void USearchDestroyCombat::StartSwing(ACallOfProModCharacter& Attacker)
+{
+	SwingAt = GetWorld()->GetTimeSeconds();
+	FieldMelee::PlaySwing(Attacker);
+}
+
 float USearchDestroyCombat::GetSpread() const
 {
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
@@ -587,14 +652,20 @@ bool USearchDestroyCombat::IsWeaponDown(const ACallOfProModCharacter& Shooter) c
 	return Move.IsSprinting() || (Pose.bProMod && Move.IsClimbing());
 }
 
-bool USearchDestroyCombat::IsWeaponReady(const ACallOfProModCharacter& Shooter) const
+bool USearchDestroyCombat::CanAct(const ACallOfProModCharacter& Character) const
 {
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
-	const auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
+	const auto* Player = Character.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Game || !Player || Player->bHolding || EliminatedAt >= 0. || GetHealth() <= 0) return false;
 	const auto Phase = Game->Snapshot().Phase;
-	if (Phase != ProMod::EMatchPhase::Live && Phase != ProMod::EMatchPhase::Planted) return false;
-	const double Now = Game->GetServerWorldTimeSeconds();
+	return (Phase == ProMod::EMatchPhase::Live || Phase == ProMod::EMatchPhase::Planted) &&
+		!(Pose.bProMod && Character.GetClassicMovement()->IsClimbing());
+}
+
+bool USearchDestroyCombat::IsWeaponReady(const ACallOfProModCharacter& Shooter) const
+{
+	if (!CanAct(Shooter)) return false;
+	const double Now = GetWorld()->GetGameState()->GetServerWorldTimeSeconds();
 	return Now >= Pose.ReadyAt && Now >= Pose.ActionEnd && !IsWeaponDown(Shooter) &&
 		IsRaised(GetWorld()->GetTimeSeconds());
 }
@@ -782,6 +853,15 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
+	if (LastMelee != Pose.MeleeAt)
+	{
+		// The owner already showed this attack. Late news of an old one stays silent.
+		LastMelee = Pose.MeleeAt;
+		const double Now = GetWorld()->GetTimeSeconds();
+		const bool bShown = SwingAt >= 0. && Now - SwingAt < FieldMelee::Seconds;
+		const auto* Game = GetWorld()->GetGameState();
+		if (!bShown && EliminatedAt < 0. && Game && Game->GetServerWorldTimeSeconds() - Pose.MeleeAt < .5) StartSwing(*Character);
+	}
 	if (GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) UpdateView(*Character, Dt);
 }
 
@@ -904,11 +984,16 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		return;
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
-	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(0, 0, -HalfHeight), Turn);
+	const float Swing = GetSwing();
+	const FQuat Twist = FRotator(0, -18.f * Swing, 0).Quaternion();
+	// A short step into the attack. The capsule stays where it is.
+	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 		Driver->SetAim(SearchDestroyHandling::AimPitch(Character), CrouchLean, ProneLean);
+		// Someone lying down has no room to turn the chest.
+		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
 	}
 	auto* PC = Cast<APlayerController>(Character.GetController());
 	auto* Camera = Character.GetFirstPersonCameraComponent();
@@ -945,4 +1030,5 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	// The world clip for aiming stands still. Keep the stride of a walking operator.
 	Body->Update(Dt, Pose.Slot, Motion == TEXT("Idle") ? Aim : 0.f, Reload, Kick, Motion, Pose.bCycling);
 	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f), Motion, Pose.bCycling);
+	if (Arms && Arms->GetDriver()) FieldMelee::PoseArms(*Arms->GetDriver(), Swing);
 }
