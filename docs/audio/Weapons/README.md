@@ -21,7 +21,7 @@ python -m unittest tools.audio_weapons.test_bank -v
 
 The first command measures the actual source WAVs and writes
 `Weapons_Measurements.csv` in the ignored `CallOfProMod/Saved/AudioPreview/`
-folder. It checks format, inventory, frame counts at animation contacts,
+folder. It checks format, inventory, the strike of every contact,
 DC offset, silent spans at −60 dBFS, levels, endpoints and absolute
 zero-lag correlation within each group. It bounds sample peaks for all
 choices of world and owner takes, including overlapping tails at the
@@ -39,8 +39,9 @@ the source revision used here.
 
 | File | Listening points in seconds |
 | --- | --- |
-| `Weapons_Field.wav` | 0.25 Kestrel and 1.70 Alder, dry vs owner. 3.92 switch and Training burst. 5.58 dry trigger and reload. 7.46 Wawa left and right. 9.78 Alder handling. 12.10 Crash exchange. |
-| `Weapons_Studies.wav` | 0.25 Harrier. 3.55 Shrike. 8.42 Osprey. 10.80 individual inserts. 12.18 pump. 13.12 Crash exchange. |
+| `Weapons_Field.wav` | 0.25 Kestrel and 1.70 Alder, dry vs owner. 3.92 switch and Training burst. 5.58 dry trigger and reload. 7.46 Wawa left and right. 9.78 Alder handling. 13.30 Crash exchange. |
+| `Weapons_Studies.wav` | 0.25 Harrier. 3.55 Shrike. 8.42 Osprey. 10.80 shells, then the pump. 13.12 Crash exchange. |
+| `Weapons_Handling.wav` | 0.25 and 2.33 Magpie. 5.06 Merlin round by round. 8.27 Kestrel from empty. 10.80 Grouse with cover and box. |
 | `Weapons_AB.wav` | Two owner shots each without spatial effects. 0.25 Kestrel, 2.40 Alder, 4.55 Harrier, 6.70 Shrike, 8.85 Osprey. |
 
 Use `python -m tools.audio_weapons build` only when intentionally replacing
@@ -51,7 +52,7 @@ staged payloads with `python tools/check.py --hydrated`. Keep previews local.
 
 ## Routing and timing
 
-All 107 mono WAVs are non-looping PCM16 at 48 kHz. Select a take by
+All 178 mono WAVs are non-looping PCM16 at 48 kHz. Select a take by
 `Weapons.<weapon>.<action><two digits>`. Shuffle within each group and
 avoid repeating the last choice at the boundary. Keep the original gain
 relationships. Use a single dry `ShotWorld` for every listener and add one
@@ -60,34 +61,58 @@ movement and stock or grip vibration. Keep it centered and out of the
 world reverb send. The world layer contains no listener, room or impact.
 Use one `Dry` on a new empty press for the owner only.
 
-| Weapon | World takes | Character | Shot spacing | Reload |
-| --- | ---: | --- | ---: | ---: |
-| Kestrel | 8 | Sharp vented crack and brisk return | 100 ms | 1,200 ms |
-| Alder | 5 | Low report, bright edge and a separate bolt | 1,033⅓ ms | 1,033⅓ ms |
-| Harrier study | 5 | Short heavy report and exposed slide | 310 ms | 980 ms |
-| Shrike study | 8 | High, tight rasp with little sustain | 75 ms | 1,080 ms |
-| Osprey study | 5 | Ragged attack, rolling bass and separate pump | 960 ms | 590 ms per shell |
+| Weapon | World takes | Character | Shot spacing |
+| --- | ---: | --- | ---: |
+| Kestrel | 8 | Sharp vented crack and brisk return | 100 ms |
+| Alder | 5 | Low report, bright edge and a separate bolt | 1,033⅓ ms |
+| Harrier study | 5 | Short heavy report and exposed slide | 310 ms |
+| Shrike study | 8 | High, tight rasp with little sustain | 75 ms |
+| Osprey study | 5 | Ragged attack, rolling bass and separate pump | 960 ms |
 
-Each weapon adds four `ShotLocal`, three `Dry`, three `Reload`, two
-`Switch` and two `Equip` takes. Alder adds three `Bolt` and Osprey three
-`Pump` takes. All handling except the empty press is spatial. Harrier,
-Shrike and Osprey timings are provisional listening choices pending clips
-and gameplay. No attack intervals are prescribed for those designs.
+Each weapon adds four `ShotLocal`, three `Dry`, two `Switch` and two
+`Equip` takes. All handling except the empty press is spatial. Use `Equip`
+for a 9-frame raise or the incoming weapon's `Switch` for a 14-frame swap
+at 30 Hz. The handover falls at frame 7.
 
-Follow [FieldCombat.cpp](../../../CallOfProMod/Source/CallOfProMod/Equipment/FieldCombat.cpp)
-and [motion.py](../../../tools/art/motion.py) for the two Field weapons.
+## Reloads, bolts and pumps
 
-- Use `Equip` for a 9-frame raise or the incoming weapon's `Switch` for a
-  14-frame swap at 30 Hz. The handover falls at frame 7.
-- Start the complete `Reload` or `Bolt` on entry to the corresponding
-  action. Fade out on cancellation. Do not retrigger at Release or Seat.
-  Kestrel's magazine releases at 300 ms and seats at 864 ms.
-- Start Alder's automatic `Bolt` separately from the shot. Lift starts
-  at 165 ms, release at 248 ms, rear stop at 393 ms, forward stop at
-  723 ms and lock at 816 ms. Manual `Reload` adds a contact in the pause.
-  Only the manual action represents a refill.
-- A future Osprey reload can stop between inserts. Its 580 ms pump
-  motion remains separate from firing and loading.
+A reload is not one recording. It is a row of contacts, each a short clip:
+
+| Contact | Heard when |
+| --- | --- |
+| `MagazineOut`, `MagazineIn` | The magazine comes free and seats |
+| `BoltOpen`, `BoltClosed` | A bolt, slide, charging handle or pump stops at the back and in front |
+| `ClipIn`, `RoundsIn` | A clip lands on the rifle and its rounds go down |
+| `ClipOut` | The empty steel clip flies out and rings |
+| `RoundIn` | One cartridge or shell goes in |
+| `CoverOpen`, `BoxOut`, `BoxIn`, `CoverShut` | The belt of a machine gun is changed |
+| `BarrelOpen`, `CasesOut`, `BarrelShut` | A revolver tips open, drops its empty cases and shuts |
+
+The Kestrel, Alder, Harrier and Shrike have their own magazine and bolt
+contacts, the Osprey its own shell and pump. `Weapons.Common` holds the rest
+for every weapon. There are three takes of each and four of `RoundIn`.
+
+Every clip strikes 200 ms after its first sample. The game starts it that much
+early, so the slide before a contact is heard as well.
+[HandlingPlan.h](../../../CallOfProMod/Source/CallOfProMod/Audio/HandlingPlan.h)
+holds the same number and a test compares them.
+
+The moments come from the weapon clips. Each file in `tools/art/handling/guns`
+names them with `event`, in seconds of its clip:
+
+```powershell
+python -m tools.audio_weapons moments
+```
+
+This writes `HandlingMoments.inl` with each moment as a share of the clip.
+A clip that the game stretches to the time in the weapon table takes its
+sounds along, without a change of pitch. Run it after a change of the clips.
+The repository checks fail when the table is behind. Weapons without clips of
+their own follow the first Kestrel and Alder animations.
+
+To add a contact, give it a name in `CONTACTS` and a recipe in
+[bank.py](../../../tools/audio_weapons/bank.py), add it to `EContact` in
+`HandlingPlan` and run `build`.
 
 Before enabling playback, check owner and remote listeners in a rendered
 session. Compare unoccluded, covered and distant shots, test cancellation

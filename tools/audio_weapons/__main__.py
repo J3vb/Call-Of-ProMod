@@ -66,10 +66,13 @@ def read():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["build", "preview", "check"])
+    parser.add_argument("command", choices=["build", "moments", "preview", "check"])
     args = parser.parse_args()
     if args.command == "build":
         build()
+    elif args.command == "moments":
+        from .moments import write as moments
+        moments()
     elif args.command == "preview":
         from .preview import preview
         preview(read(), PREVIEW, write)

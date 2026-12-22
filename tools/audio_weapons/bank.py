@@ -11,9 +11,24 @@ PROFILES = {
     "Osprey": (.70, 64, 179, 1250, .077, .67),
 }
 
-# Clip lengths for Field. Study timings below are for listening only.
-RELOAD = {"Kestrel": 36 / 30, "Alder": 31 / 30, "Harrier": .98, "Shrike": 1.08, "Osprey": .59}
 CADENCE = {"Kestrel": .1, "Alder": 31 / 30, "Harrier": .31, "Shrike": .075, "Osprey": .96}
+
+# Every contact sounds this far into its clip, so the game can start it early. The slide before it stays audible.
+LEAD = .2
+# What the hands touch during a reload or between shots. Seconds after the contact, level and takes.
+CONTACTS = {
+    "MagazineOut": (.30, .21, 3), "MagazineIn": (.26, .27, 3), "BoltOpen": (.20, .24, 3), "BoltClosed": (.24, .27, 3),
+    "ClipIn": (.15, .17, 3), "ClipOut": (.70, .20, 3), "RoundIn": (.16, .19, 4), "RoundsIn": (.20, .23, 3),
+    "BoxOut": (.45, .23, 3), "BoxIn": (.40, .27, 3), "CoverOpen": (.25, .22, 3), "CoverShut": (.24, .27, 3),
+    "BarrelOpen": (.24, .25, 3), "CasesOut": (.62, .18, 3), "BarrelShut": (.22, .27, 3),
+}
+MAGAZINE = "MagazineOut", "MagazineIn", "BoltOpen", "BoltClosed"
+# Weapons without a sound of their own for a contact share the common one.
+VOICED = {"Kestrel": MAGAZINE, "Alder": MAGAZINE, "Harrier": MAGAZINE, "Shrike": MAGAZINE,
+          "Osprey": ("RoundIn", "BoltOpen", "BoltClosed"),
+          "Common": ("ClipIn", "ClipOut", "RoundIn", "RoundsIn", "BoxOut", "BoxIn", "CoverOpen", "CoverShut",
+                     "BarrelOpen", "CasesOut", "BarrelShut")}
+COMMON_PITCH = .92
 
 
 def shoulder(v, name, low):
@@ -89,139 +104,169 @@ def shot(name, seed, local):
     return v.finish(v.jitter(.49 if name == "Shrike" else .55, .045), .94)
 
 
-def alder(v, reload):
-    length = 31 / 30
-    v.slide(.005, .205, .056, 340, 5)
-    v.knock(length * .16, .40, 590)
-    v.slide(length * .16, .082, .11, 1500, 7)
-    v.knock(length * .24, .88, 730, .021)
-    v.slide(length * .24, .145, .17, 1070, 16)
-    v.knock(length * .38, 1.16, 329, .031)
-    v.knock(.409, .46, 827)
-    if reload:
-        # Manual top-up detail in the pause. The automatic cycle has no refill.
-        v.slide(.421, .135, .12, 1760, 8)
-        v.knock(v.jitter(.489, .028), .55, 917, .024)
-        v.knock(.545, .64, 477)
-    v.slide(length * .56, .145, .17, 1280, 14)
-    v.knock(length * .70, 1.02, 506)
-    v.slide(.727, .085, .092, 2040, 5)
-    v.knock(length * .79, 1.33, 263, .028)
-    v.knock(.831, .39, 856)
-    v.slide(.836, .178, .062, 430, 4)
-
-
-def magazine(v):
-    v.slide(.01, .28, .049, 385, 8)
-    v.knock(.219, .39, 288)
-    v.knock(.300, .88, 640)
-    v.knock(.321, .54, 937)
-    v.slide(.324, .194, .13, 930, 11)
-    v.knock(.514, .62, 341)
-    v.knock(v.jitter(.55, .023), .32, 810)
-    v.slide(.532, .194, .088, 305, 8)
-    v.knock(.668, .56, 548)
-    v.slide(.663, .201, .125, 1410, 13)
-    v.knock(.864, 1.23, 249, .026)
-    v.knock(.878, .81, 774)
-    v.knock(.918, .28, 651)
-    v.slide(.936, .248, .065, 410, 6)
-    v.knock(1.095, .32, 266)
-
-
-def study_reload(v, name):
-    if name == "Harrier":
-        v.slide(0, .209, .083, 331, 4)
-        v.knock(.137, .8, 820)
-        v.slide(.167, .162, .129, 1370, 10)
-        v.knock(.281, .41, 721)
-        v.slide(.318, .259, .092, 463, 8)
-        v.knock(.496, .57, 338)
-        v.slide(.499, .123, .12, 1440, 9)
-        v.knock(.623, 1.13, 293)
-        v.knock(.637, .6, 780)
-        v.slide(.68, .156, .11, 1910, 7)
-        v.knock(.769, .77, 517)
-        v.knock(.836, 1.12, 438)
-    elif name == "Shrike":
-        v.slide(.003, .227, .07, 472, 7)
-        v.knock(.167, .68, 531)
-        v.knock(.203, .42, 315)
-        v.slide(.204, .240, .104, 917, 15)
-        v.knock(.372, .46, 216)
-        v.slide(.403, .289, .077, 440, 9)
-        v.knock(.621, .64, 502)
-        v.slide(.64, .117, .143, 1250, 8)
-        v.knock(.765, 1.19, 356)
-        v.knock(.811, .61, 629)
-        v.slide(.834, .232, .081, 567, 9)
-        v.knock(.961, .56, 278)
+def bolt(v, name, opens):
+    """The bolt, slide or pump stops at LEAD, at the back when it opens and in front when it closes."""
+    at = LEAD
+    if name == "Alder":
+        if opens:
+            v.knock(at - .155, .46, 640, .014)
+            v.slide(at - .125, .125, .17, 1070, 14)
+            v.knock(at, 1.16, 329, .031)
+            v.knock(at + .016, .46, 827)
+        else:
+            v.slide(at - .185, .07, .15, 1280, 8)
+            v.knock(at - .112, .93, 506)
+            v.slide(at - .085, .08, .092, 2040, 5)
+            v.knock(at, 1.33, 263, .028)
+            v.knock(at + .015, .39, 856)
+            v.slide(at + .03, .15, .045, 430, 3)
+    elif name == "Osprey":
+        if opens:
+            v.knock(at - .15, .5, 710)
+            v.slide(at - .14, .138, .216, 1120, 15)
+            v.knock(at, 1.1, 302)
+            v.knock(at + .024, .84, 551)
+        else:
+            v.slide(at - .11, .108, .224, 1790, 12)
+            v.knock(at, 1.23, 392, .031)
+            v.knock(at + .031, .85, 798)
+            v.slide(at + .045, .12, .08, 317, 4)
     else:
-        # One shell at a time, independently interruptible between inserts.
-        v.slide(.003, .245, .096, 334, 9)
-        v.knock(.143, .66, 689)
-        v.slide(.165, .144, .1, 960, 8)
-        v.knock(.268, .53, 530)
-        v.knock(.324, 1.05, 367)
-        v.knock(.362, .81, 1104, .034)
-        v.slide(.372, .204, .082, 471, 7)
+        heavy = name == "Harrier"
+        low = {"Kestrel": 408, "Shrike": 455, "Harrier": 361}[name]
+        if opens:
+            v.knock(at - .105, .27, 1180, .009)
+            v.slide(at - .1, .098, .15, 1620, 11)
+            v.knock(at, .95, low, .019)
+            v.knock(at + .011, .47, 940)
+        else:
+            v.slide(at - .055, .054, .15, 2060, 6)
+            v.knock(at, 1.22, low * 1.13, .017)
+            v.knock(at + (.009 if heavy else .013), .74, 862, .019 if heavy else .014)
+            v.knock(at + .041, .2, 1350, .012)
 
 
-def pump(v):
-    v.knock(.003, .54, 710)
-    v.slide(.012, .178, .216, 1120, 19)
-    v.slide(.035, .121, .128, 502, 8)
-    v.knock(.162, 1.1, 302)
-    v.knock(.187, .88, 551)
-    v.knock(v.jitter(.222, .04), .41, 1085, .031)
-    v.slide(.258, .169, .224, 1790, 16)
-    v.knock(.308, .38, 375)
-    v.knock(.415, 1.23, 392, .031)
-    v.knock(.447, .89, 798)
-    v.slide(.456, .117, .1, 317, 5)
+def contact(v, name, action):
+    """One moment of a reload, without the other steps around it."""
+    at = LEAD
+    if action in ("BoltOpen", "BoltClosed"):
+        bolt(v, name, action == "BoltOpen")
+    elif action == "MagazineOut":
+        v.knock(at - .06, .36, 1090, .010)
+        v.knock(at, .86, 640)
+        v.knock(at + .021, .5, 937)
+        v.slide(at + .022, .17, .13, 930, 10)
+        v.slide(at + .1, .18, .05, 385, 5)
+    elif action == "MagazineIn":
+        v.knock(at - .118, .36, 548)
+        v.slide(at - .115, .113, .125, 1410, 10)
+        v.knock(at, 1.23, 249, .026)
+        v.knock(at + .014, .81, 774)
+        v.knock(at + .054, .28, 651)
+        v.slide(at + .07, .17, .05, 410, 5)
+    elif action == "ClipIn":
+        v.slide(at - .09, .088, .12, 1760, 6)
+        v.knock(at, .62, 917, .024)
+        v.knock(at + .019, .33, 1420, .015)
+    elif action == "ClipOut":
+        # The empty steel clip leaves on its spring and rings while it turns over.
+        v.knock(at, .52, 1240, .016)
+        v.slide(at + .002, .05, .13, 2400, 4)
+        for hz, level, decay in ((3480, .34, .150), (3527, .21, .118), (5230, .17, .092), (7410, .11, .060), (1910, .10, .045)):
+            v.mode(at + .003, hz, v.jitter(level), v.jitter(decay))
+    elif action == "RoundIn":
+        if name == "Osprey":
+            v.slide(at - .16, .14, .1, 960, 8)
+            v.knock(at - .056, .5, 530)
+            v.knock(at, 1.05, 367)
+            v.knock(at + .037, .76, 1104, .03)
+        else:
+            v.slide(at - .1, .098, .105, 1540, 6)
+            v.knock(at, .72, 820, .019)
+            v.knock(at + .021, .31, 1360, .014)
+    elif action == "RoundsIn":
+        # Five cartridges push each other down, then the last one snaps under the lip.
+        v.slide(at - .19, .188, .13, 1310, 10)
+        for i in range(5):
+            v.knock(at - .165 + .031 * i, v.jitter(.26, .3), v.jitter(1130, .12), .008)
+        v.knock(at, .95, 477, .021)
+        v.knock(at + .018, .5, 917)
+    elif action == "BoxOut":
+        v.knock(at - .07, .4, 880)
+        v.knock(at, .95, 352, .024)
+        v.slide(at + .03, .32, .12, 1240, 24)
+        v.knock(at + .14, .34, 291, .03)
+    elif action == "BoxIn":
+        v.slide(at - .17, .165, .12, 1180, 14)
+        v.knock(at - .062, .42, 610)
+        v.knock(at, 1.3, 212, .034)
+        v.knock(at + .017, .84, 702)
+        v.slide(at + .06, .26, .1, 1480, 18)
+    elif action == "CoverOpen":
+        v.knock(at - .05, .42, 1240, .011)
+        v.knock(at, .82, 566, .027)
+        v.slide(at + .01, .12, .08, 720, 5)
+        v.knock(at + .125, .5, 438, .031)
+    elif action == "BarrelOpen":
+        v.knock(at - .15, .44, 1130, .012)
+        v.slide(at - .125, .12, .1, 840, 7)
+        v.knock(at, 1.05, 341, .027)
+        v.knock(at + .015, .52, 902, .018)
+    elif action == "CasesOut":
+        # The star lifts six brass cases, which then fall and chime against each other.
+        v.slide(at - .05, .048, .1, 1650, 5)
+        v.knock(at, .8, 1010, .015)
+        for i in range(6):
+            start, hz = v.jitter(at + .2 + .043 * i, .02), v.jitter(3300, .22)
+            v.knock(start, v.jitter(.11, .3), 1900, .006)
+            v.mode(start, hz, v.jitter(.13, .3), .031)
+            v.mode(start, hz * 2.41, v.jitter(.05, .3), .017)
+    elif action == "BarrelShut":
+        v.slide(at - .1, .095, .12, 910, 6)
+        v.knock(at, 1.28, 287, .030)
+        v.knock(at + .013, .88, 822, .02)
+        v.knock(at + .047, .24, 1290, .012)
+    else:
+        v.slide(at - .13, .12, .07, 690, 5)
+        v.knock(at, 1.3, 318, .035)
+        v.knock(at + .012, .93, 713, .026)
+        v.knock(at + .058, .3, 1180, .014)
 
 
 def make(name, action, take):
     seed = f"field/{name}/{action}/{take}"
     if action in ("ShotWorld", "ShotLocal"):
         return shot(name, seed, action == "ShotLocal")
-    durations = {"Dry": .14, "Switch": 14 / 30, "Equip": .3,
-                 "Reload": RELOAD[name], "Bolt": 31 / 30, "Pump": .58}
-    v = Voice(durations[action], seed, PROFILES[name][-1])
+    if action in CONTACTS:
+        tail, level, _ = CONTACTS[action]
+        v = Voice(LEAD + tail, seed, PROFILES[name][-1] if name in PROFILES else COMMON_PITCH)
+        contact(v, name, action)
+        return v.finish(level, 1.06)
+    v = Voice({"Dry": .14, "Switch": 14 / 30, "Equip": .3}[action], seed, PROFILES[name][-1])
     if action == "Dry":
         v.knock(0, .39, 832, .01)
         v.knock(v.jitter(.014), 1.06, 529, .016)
         v.knock(v.jitter(.033), .24, 1082, .012)
         return v.finish(.18, .96)
-    if action in ("Switch", "Equip"):
-        switching = action == "Switch"
-        if switching:
-            v.slide(.001, .21, .134, 458, 12)
-            v.knock(v.jitter(.126), .66, 412)
-        offset = 7 / 30 if switching else 0
-        v.slide(offset, .226, .12, 728, 13)
-        v.knock(offset + v.jitter(.137), .81, 254)
-        v.knock(offset + .168, .49, 786)
-        return v.finish(.20, .96)
-    if name == "Alder":
-        alder(v, action == "Reload")
-    elif name == "Kestrel":
-        magazine(v)
-    elif action == "Pump":
-        pump(v)
-    else:
-        study_reload(v, name)
-    return v.finish(.27, 1.06)
+    switching = action == "Switch"
+    if switching:
+        v.slide(.001, .21, .134, 458, 12)
+        v.knock(v.jitter(.126), .66, 412)
+    offset = 7 / 30 if switching else 0
+    v.slide(offset, .226, .12, 728, 13)
+    v.knock(offset + v.jitter(.137), .81, 254)
+    v.knock(offset + .168, .49, 786)
+    return v.finish(.20, .96)
 
 
 def catalog():
     for name in PROFILES:
         counts = {"ShotWorld": 8 if name in ("Kestrel", "Shrike") else 5, "ShotLocal": 4,
-                  "Dry": 3, "Switch": 2, "Equip": 2, "Reload": 3}
-        if name == "Alder":
-            counts["Bolt"] = 3
-        if name == "Osprey":
-            counts["Pump"] = 3
+                  "Dry": 3, "Switch": 2, "Equip": 2}
         for action, count in counts.items():
             for take in range(1, count + 1):
+                yield name, action, take
+    for name, actions in VOICED.items():
+        for action in actions:
+            for take in range(1, CONTACTS[action][2] + 1):
                 yield name, action, take

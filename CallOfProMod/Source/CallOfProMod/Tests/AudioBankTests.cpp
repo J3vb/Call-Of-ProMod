@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Audio/CueBank.h"
+#include "Audio/HandlingPlan.h"
 #include "Equipment/FieldTuning.h"
 #include "Misc/Crc.h"
 #include "Sound/SoundWave.h"
@@ -15,7 +16,7 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	using namespace ProMod::FieldAudio;
 	FCueBank Bank;
 	if (!TestTrue(TEXT("All five staged manifests and PCM payloads load"), Bank.Load())) return false;
-	TestEqual(TEXT("Distinct valid IDs"), Bank.Num(), 350);
+	TestEqual(TEXT("Distinct valid IDs"), Bank.Num(), 421);
 	TestNull(TEXT("Missing cues stay silent"), Bank.Draw(TEXT("../missing"), EProfile::Menu).Wave);
 
 	// Generate in memory. No mixer or output device is required.
@@ -65,24 +66,56 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("All takes before refill"), Heard.Num(), 6);
 	}
 	TestNotNull(TEXT("Weapon group"), Bank.Draw(TEXT("Weapons.Kestrel.ShotWorld"), EProfile::Fire).Wave);
-	const auto& Kestrel = FieldTuning::Spec(FieldWeapon::Kestrel);
-	for (const float Duration : {Kestrel.Reload, Kestrel.EmptyReload})
+	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
-		const FClip Clip = Bank.Draw(TEXT("Weapons.Kestrel.Reload"), EProfile::Handling, Duration);
-		if (!TestNotNull(TEXT("Timed reload"), Clip.Wave)) return false;
-		TArray<int16> Samples;
-		Samples.SetNumUninitialized(FMath::RoundToInt(Duration * 48000));
-		Clip.Wave->GeneratePCMData(reinterpret_cast<uint8*>(Samples.GetData()), Samples.Num());
-		auto Peak = [&](float Fraction)
+		for (int32 Kind = 0; Kind < 6; ++Kind)
 		{
-			int32 High = 0;
-			const int32 Start = FMath::RoundToInt(Samples.Num() * Fraction);
-			for (int32 I = Start; I < Start + 960; ++I) High = FMath::Max(High, FMath::Abs(int32(Samples[I])));
-			return High;
-		};
-		TestTrue(TEXT("One release and seat with quiet gap"), Peak(.25f) > 2000 &&
-			Peak(.5f) == 0 && Peak(.72f) > 2000);
+			FHandling Action{ .Slot = Slot, .bCycle = Kind % 3 == 2, .bEmpty = Kind % 3 == 1, .bProMod = Kind > 2 };
+			const auto& Spec = FieldTuning::Spec(Slot, Action.bProMod);
+			Action.Seconds = Action.bCycle ? FieldTuning::CycleSeconds(Slot, Action.bProMod) : Spec.ReloadSeconds(Action.bEmpty, 3);
+			const TArray<FContact> Plan = PlanHandling(Action);
+			const FString Tag = FString::Printf(TEXT("%s, action %d"), ANSI_TO_TCHAR(FieldTuning::Label(Slot)), Kind);
+			TestTrue(Tag + TEXT(" has contacts"), Plan.IsEmpty() != (Action.Seconds > 0.f));
+			float Last = 0.f;
+			for (const FContact& Contact : Plan)
+			{
+				TestTrue(Tag + TEXT(" keeps its order"), Contact.At > Last && Contact.At < Action.Seconds);
+				Last = Contact.At;
+				const FClip Clip = Bank.Draw(ContactFamily(Bank, Slot, Contact.Sound), EProfile::Handling);
+				if (!TestNotNull(*(Tag + TEXT(" sound")), Clip.Wave)) return false;
+				TestTrue(Tag + TEXT(" reaches its contact"), Clip.Wave->Duration > ContactLead);
+			}
+		}
 	}
+	const FClip Whole = Bank.Draw(TEXT("Weapons.Kestrel.MagazineIn"), EProfile::Handling);
+	const FClip Late = Bank.Draw(TEXT("Weapons.Kestrel.MagazineIn"), EProfile::Handling, ContactLead);
+	if (!TestTrue(TEXT("Late clip"), Whole.Wave && Late.Wave)) return false;
+	TestTrue(TEXT("A late clip leaves out its start"), FMath::IsNearlyEqual(Whole.Wave->Duration - Late.Wave->Duration, ContactLead, .001f));
+	int16 Strike[960];
+	Late.Wave->GeneratePCMData(reinterpret_cast<uint8*>(Strike), 960);
+	int32 Loudest = 0;
+	for (const int16 Sample : Strike) Loudest = FMath::Max(Loudest, FMath::Abs(int32(Sample)));
+	TestTrue(TEXT("The contact comes right after the lead"), Loudest > 8000);
+	// A slower action moves the contacts and leaves every sound at its own speed.
+	const auto Quick = PlanHandling({ .Slot = FieldWeapon::Kestrel, .bEmpty = true, .Seconds = 2.f });
+	const auto Slow = PlanHandling({ .Slot = FieldWeapon::Kestrel, .bEmpty = true, .Seconds = 4.f });
+	if (TestTrue(TEXT("Same steps"), Quick.Num() > 2 && Quick.Num() == Slow.Num()))
+	{
+		for (int32 I = 0; I < Quick.Num(); ++I)
+		{
+			TestTrue(TEXT("Contacts follow the length"), Quick[I].Sound == Slow[I].Sound &&
+				FMath::IsNearlyEqual(Quick[I].At * 2.f, Slow[I].At, .001f));
+		}
+	}
+	const auto& Shells = FieldTuning::Spec(FieldWeapon::Osprey, true).Rounds;
+	auto Loaded = [&](int32 Shots)
+	{
+		int32 Count = 0;
+		for (const FContact& Contact : PlanHandling({ .Slot = FieldWeapon::Osprey, .bProMod = true,
+			.Seconds = Shells.Seconds(Shots) })) Count += Contact.Sound == EContact::RoundIn;
+		return Count;
+	};
+	TestTrue(TEXT("One sound per shell"), Loaded(1) == 1 && Loaded(4) == 4 && Loaded(7) == 7);
 	TestNotNull(TEXT("Menu group"), Bank.Draw(TEXT("Interface.Menu.Select"), EProfile::Menu).Wave);
 	return true;
 }

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Audio/CueBank.h"
 #include "Audio/Footsteps.h"
+#include "Audio/HandlingPlan.h"
 #include "Audio/RoundAudio.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "GameAudio.generated.h"
@@ -12,7 +13,7 @@ namespace FieldImpacts { enum class EFinish : uint8; }
 namespace ProMod::FieldAudio
 {
 enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect };
-enum class EWeapon { Shot, Dry, Reload, Bolt, Equip, Switch };
+enum class EWeapon { Shot, Dry, Equip, Switch };
 }
 
 // One presentation path per game world. No input prediction, networking,
@@ -28,7 +29,11 @@ public:
 	virtual void Deinitialize() override;
 
 	void Menu(ProMod::FieldAudio::EMenu Action);
-	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action, float ActionSeconds = 0.f);
+	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action);
+	/** Play the contacts of a reload or a bolt stroke. An action that only got another length keeps what already sounds. */
+	void Handle(APawn& Source, const ProMod::FieldAudio::FHandling& Action, bool bNewLength = false);
+	/** The shot that emptied the magazine. Some weapons throw out their clip. */
+	void LastShot(APawn& Source, int32 Slot);
 	void CancelHandling();
 	void SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin);
 	void ConfirmedHit(APawn& Shooter);
@@ -53,7 +58,8 @@ private:
 	void UpdateRound(APlayerController& PC);
 	void Ambience(bool bActive);
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,
-		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float ActionSeconds = 0.f);
+		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f);
+	void UpdateHandling();
 
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;
 	TUniquePtr<ProMod::FieldAudio::FCueBank> Bank;
@@ -63,6 +69,11 @@ private:
 	TWeakObjectPtr<APawn> Controlled;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
+	// Contacts of the running action that still have to sound.
+	TArray<ProMod::FieldAudio::FContact> Contacts;
+	int32 HandledSlot = 0;
+	double HandlingStart = 0.;
+	float LastContact = 0.f;
 	uint32 Round = 0;
 	float Health = 0.f;
 	double LastDamage = -1.;

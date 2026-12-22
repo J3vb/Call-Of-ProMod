@@ -705,6 +705,8 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
 		Audio->Weapon(Shooter, Slot, ProMod::FieldAudio::EWeapon::Shot);
+		// A client counts the shots that the server has not confirmed yet.
+		if (Slot == Pose.Slot && (Shooter.HasAuthority() ? GetAmmo() : Predicted.Left()) <= 0) Audio->LastShot(Shooter, Slot);
 	}
 	// Delayed cosmetics from the old gun must not kick the new model.
 	if (Slot != Pose.Slot) return;
@@ -824,16 +826,13 @@ void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!Audio || !Game) return;
 	using ProMod::FieldAudio::EWeapon;
-	if (LastAudioSlot == Pose.Slot && LastActionEnd > 0. && Pose.ActionEnd > 0. && LastActionStart == Pose.ActionStart)
+	const double Now = Game->GetServerWorldTimeSeconds();
+	const bool bSameAction = LastAudioSlot == Pose.Slot && LastActionEnd > 0. && LastActionStart == Pose.ActionStart;
+	if (Pose.ActionEnd > Now)
 	{
-		// A shortened reload keeps its sound.
-		LastActionEnd = Pose.ActionEnd;
-		return;
-	}
-	if (Pose.ActionEnd > Game->GetServerWorldTimeSeconds())
-	{
-		Audio->Weapon(Character, Pose.Slot, Pose.bCycling ? EWeapon::Bolt : EWeapon::Reload,
-			float(Pose.ActionEnd - Pose.ActionStart));
+		// A shot can shorten the loading. What already sounds goes on and the closing contacts move forward.
+		Audio->Handle(Character, { .Slot = Pose.Slot, .bCycle = Pose.bCycling, .bEmpty = Pose.bEmptyReload, .bProMod = Pose.bProMod,
+			.Seconds = float(Pose.ActionEnd - Pose.ActionStart), .Elapsed = float(FMath::Max(0., Now - Pose.ActionStart)) }, bSameAction);
 	}
 	else if (LastAudioSlot != Pose.Slot)
 	{

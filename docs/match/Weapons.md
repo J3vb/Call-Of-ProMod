@@ -138,5 +138,4 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 - ProMod also allows silencers. They are not in the game yet.
 - The RPG-7, Panzerschreck, C4, Claymore and grenade launchers need rules of their own and are not in the table.
 - The magazine positions are measured on the models. Hands, aim and reload of the new models still need a look in Unreal, first of all the magazines of the Petrel, the Crane and the Starling, because the hand animation was made for a magazine below the weapon. The Puffin does not open its cylinder.
-- The older guns borrow reload sounds that are shorter than their reloads. The recorded Alder reload lasts 1.03 s.
 - The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.

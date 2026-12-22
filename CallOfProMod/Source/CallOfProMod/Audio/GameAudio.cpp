@@ -37,6 +37,7 @@ void UGameAudio::ResetVoices()
 	if (Mix) Mix->Reset(++Epoch);
 	bPlayingBed = false;
 	NextBedAttempt = 0.;
+	Contacts.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
@@ -53,6 +54,7 @@ void UGameAudio::ChangePawn()
 			Mix->StopStream(uint64(Personal));
 		}
 	}
+	Contacts.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
@@ -96,12 +98,12 @@ APlayerController* UGameAudio::ResolveListener()
 }
 
 bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ERoute Route, FVector Origin,
-	bool bOwn, float ActionSeconds)
+	bool bOwn, float Skip)
 {
 	if (!Mix || !Bank) return false;
 	const ERecipient Recipient = bOwn ? ERecipient::Owner : ERecipient::Other;
 	const bool bStarted = Mix->Play({Epoch, uint64(Layer), ++Serial}, Recipient, Route,
-		Bank->Draw(Family, Profile, ActionSeconds), Origin);
+		Bank->Draw(Family, Profile, Skip), Origin);
 #if WITH_DEV_AUTOMATION_TESTS
 	if (bStarted && GIsAutomationTesting) ++Started.FindOrAdd(Family);
 #endif
@@ -145,6 +147,7 @@ void UGameAudio::Tick(float DeltaSeconds)
 		CancelHandling();
 		return;
 	}
+	UpdateHandling();
 
 	if (Receiver)
 	{
@@ -182,7 +185,7 @@ void UGameAudio::Menu(EMenu Action)
 	Play(EStream::Menu, FString(TEXT("Interface.Menu.")) + Names[int32(Action)], EProfile::Menu, ERoute::Owner2D);
 }
 
-void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action, float ActionSeconds)
+void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 {
 	auto* PC = ResolveListener();
 	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
@@ -198,15 +201,53 @@ void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action, float ActionS
 		return;
 	}
 	if (!bOwn) return;
-	static const TCHAR* Handling[] = { TEXT(""), TEXT("Dry"), TEXT("Reload"), TEXT("Bolt"), TEXT("Equip"), TEXT("Switch") };
 	CancelHandling();
-	const TCHAR* Cue = Action == EWeapon::Bolt && Row.Action == FieldTuning::EAction::Pump ? TEXT("Pump") : Handling[int32(Action)];
-	Play(EStream::Handling, Prefix + Cue, EProfile::Handling, ERoute::Owner2D,
-		FVector::ZeroVector, true, ActionSeconds);
+	const TCHAR* Cue = Action == EWeapon::Dry ? TEXT("Dry") : Action == EWeapon::Equip ? TEXT("Equip") : TEXT("Switch");
+	Play(EStream::Handling, Prefix + Cue, EProfile::Handling, ERoute::Owner2D);
+}
+
+void UGameAudio::Handle(APawn& Source, const FHandling& Action, bool bNewLength)
+{
+	const auto* PC = ResolveListener();
+	if (!PC || PC->GetPawn() != &Source || Source.GetWorld() != GetWorld()) return;
+	if (!bNewLength)
+	{
+		CancelHandling();
+		LastContact = Action.Elapsed;
+	}
+	HandledSlot = Action.Slot;
+	HandlingStart = GetWorld()->GetTimeSeconds() - Action.Elapsed;
+	Contacts = PlanHandling(Action);
+	Contacts.RemoveAll([this](const FContact& Contact) { return Contact.At <= LastContact; });
+}
+
+void UGameAudio::UpdateHandling()
+{
+	// Start early, so that the slide before a contact is heard and the contact itself falls on its moment.
+	const double Now = GetWorld()->GetTimeSeconds() - HandlingStart + ContactLead;
+	while (Bank && !Contacts.IsEmpty() && Now >= Contacts[0].At)
+	{
+		const FContact Next = Contacts[0];
+		Contacts.RemoveAt(0);
+		LastContact = Next.At;
+		// Behind by a frame, or by the way from the server. Leave out that part of the slide.
+		Play(EStream::Handling, ContactFamily(*Bank, HandledSlot, Next.Sound), EProfile::Handling, ERoute::Owner2D,
+			FVector::ZeroVector, true, float(Now - Next.At));
+	}
+}
+
+void UGameAudio::LastShot(APawn& Source, int32 Slot)
+{
+	const auto* PC = ResolveListener();
+	if (!PC || PC->GetPawn() != &Source || !Bank || !ThrowsClip(Slot)) return;
+	// On the stream of the shot, so that a quick reload does not cut the ringing.
+	Play(EStream::LocalShot, ContactFamily(*Bank, Slot, EContact::ClipOut), EProfile::Handling, ERoute::Owner2D,
+		FVector::ZeroVector, true, ContactLead);
 }
 
 void UGameAudio::CancelHandling()
 {
+	Contacts.Reset();
 	if (Mix) Mix->StopStream(uint64(EStream::Handling));
 }
 
