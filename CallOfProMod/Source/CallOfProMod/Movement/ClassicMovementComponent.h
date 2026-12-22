@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Movement/ClassicMotion.h"
+#include "Movement/MatchMotion.h"
 #include "ClassicMovementComponent.generated.h"
 
 /** Custom inputs travel in the same predicted moves as acceleration, jump and crouch. */
@@ -26,6 +27,18 @@ public:
 	void SetLowStance(bool bCrouch, bool bProne);
 	void SetLeanInput(int8 Direction);
 
+	/** Matches with the ProMod rules use MatchMotion instead of the settings above. */
+	bool UsesMatchMotion() const;
+	double GetWalkSpeed() const;
+	/** The weapon needs both hands. The next ProMod sprint needs a new key press. */
+	void EndSprint();
+	/** Server only. A slower ProMod class for this life. */
+	void SetClassPace(float Scale);
+	/** Owner only. Raised sights shorten the movement input itself, so each saved move carries it. */
+	void SetAimPace(float Scale) { AimPace = Scale; }
+	/** Centimetres below the highest point since the last contact with the ground. */
+	double GetDrop() const;
+
 	bool WantsSprint() const;
 	bool WantsCrouch() const;
 	bool WantsProne() const;
@@ -34,6 +47,7 @@ public:
 	int8 GetLeanDirection() const;
 
 	virtual float GetMaxSpeed() const override;
+	virtual float GetGravityZ() const override;
 	virtual float GetMaxJumpHeight() const override;
 	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
 	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
@@ -48,8 +62,10 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
+	virtual FVector ScaleInputAcceleration(const FVector& InputAcceleration) const override;
 	virtual FVector GetFallingLateralAcceleration(float DeltaTime) override;
 	virtual void SetPostLandedPhysics(const FHitResult& Hit) override;
+	virtual void OnMovementModeChanged(EMovementMode PreviousMode, uint8 PreviousCustomMode) override;
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 
 private:
@@ -58,7 +74,15 @@ private:
 	// Server and client read the same replicated phase, so prediction holds still too.
 	bool IsHeldInPlace() const;
 	void TryMountLadder();
+	MatchMotion::EStance MatchStance() const;
 	uint8 RequestFlags = 0;
+	MatchMotion::FStamina Stamina;
+	bool bSprintKey = false;
+	float AimPace = 1.f;
+	double FallTop = -UE_BIG_NUMBER;
+
+	UPROPERTY(Replicated)
+	float ClassPace = 1.f;
 
 	// ACharacter replicates bIsCrouched. These fields describe the resolved pose for observers.
 	UPROPERTY(ReplicatedUsing = OnRep_Prone)

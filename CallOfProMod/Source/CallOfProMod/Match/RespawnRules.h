@@ -21,7 +21,8 @@ public:
 	bool AdvanceTo(std::uint64_t NowMs);
 	bool SetConnected(std::uint32_t Slot, bool bConnected, std::uint64_t NowMs);
 	// Zero or self means a death without a score. The caller validates pawn ownership.
-	bool Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs);
+	// Only a blast can score for a player who is already down.
+	bool Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs, bool bBlast = false);
 
 private:
 	bool TryFinish(ERoundResult Result, std::uint32_t Scorer = 0);

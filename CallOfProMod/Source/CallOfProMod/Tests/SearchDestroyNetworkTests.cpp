@@ -360,7 +360,7 @@ public:
 			Key(6, EKeys::LeftMouseButton, false);
 			Key(1, EKeys::F, false);
 			Test.TestTrue(TEXT("Forbidden Osprey switch preserves the Shrike burst"), Equipped(6, 3) &&
-				Owners[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetAmmo() <= FieldTuning::Shrike.Capacity - 3);
+				Owners[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetAmmo() <= FieldTuning::MatchShrike.Capacity - 2);
 			Test.TestTrue(TEXT("Server shots kill carrier, cancel plant and drop case"),
 				!View.Players[0].bAlive && GS->bDropped && !Owners[1]->GetPawn() && View.Phase == EMatchPhase::Live);
 			Test.TestTrue(TEXT("Eliminated Field body is non-blocking and cannot recover"),

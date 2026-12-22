@@ -16,7 +16,7 @@ namespace FieldShot
 
 		bool ThroughCover() const { return Hit.bBlockingHit && Hit.GetComponent() != Contact.GetComponent(); }
 		bool AllowsMarker(bool bProMod) const { return Hit.bBlockingHit && !(bProMod && ThroughCover()); }
-		int32 Damage(int32 Slot) const;
+		int32 Damage(int32 Slot, bool bProMod = false) const;
 	};
 
 	/** One server-side query shared by the solo range and live matches. */

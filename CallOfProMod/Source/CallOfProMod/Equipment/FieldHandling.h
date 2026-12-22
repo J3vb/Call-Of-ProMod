@@ -35,7 +35,7 @@ namespace FieldTuning
 	CALLOFPROMOD_API FVector Scatter(const FVector& Direction, double ConeDegrees, double Turn, double Reach);
 
 	/** Sprinting lowers the weapon. It can fire again this long after the last step. */
-	inline constexpr float SprintRaise = .1f;
+	constexpr float SprintRaise(bool bProMod) { return bProMod ? .3f : .1f; }
 }
 
 /** Heat of the weapon in hand, from 0 to 1. */

@@ -1215,7 +1215,7 @@ void AProModHUD::DrawLoadouts()
 		ProMod::DrawLoadoutWeapon(P, (692 + Layout.Origin.X)*S, (184 + Layout.Origin.Y)*S, S, Weapon);
 		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
 		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), Types[Weapon],
-			FieldTuning::Spec(Weapon).Capacity), true, 1, true);
+			FieldTuning::Spec(Weapon, bClasses).Capacity), true, 1, true);
 	}
 	if (bClasses)
 	{
