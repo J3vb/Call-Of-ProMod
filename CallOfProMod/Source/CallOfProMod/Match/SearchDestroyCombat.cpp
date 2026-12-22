@@ -240,7 +240,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 			int32(Input) - int32(EInput::Primary);
 		if (State->bProMod)
 		{
-			if (Input == EInput::Primary) Slot = FieldTuning::ClassWeapon(Player->SelectedClass);
+			if (Input == EInput::Primary) Slot = FieldTuning::ClassWeapon(Player->LifeClass);
 			else if (Input == EInput::Secondary || Input == EInput::Pistol) Slot = 2;
 			else return;
 		}

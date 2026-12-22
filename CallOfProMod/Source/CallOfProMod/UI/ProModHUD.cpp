@@ -6,6 +6,7 @@
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/MatchHudAdapter.h"
+#include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
 
 #include <algorithm>
@@ -155,6 +156,8 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	const auto View = State.Snapshot();
 	auto Roster = MakeHudInput(View);
 	if (State.IsBetweenRounds()) Roster.Phase = EHudPhase::Waiting;
+	// The round clock stands still until the round goes live.
+	if (State.IsFrozen()) Roster.RemainingMs = FMatchRules::RoundMs;
 	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const uint32 LocalId = Local ? Local->Slot : 0;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
@@ -194,7 +197,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 			continue;
 		}
 		Row.Name = TCHAR_TO_UTF8(*Player->GetPlayerName());
-		Row.bReady = Player->bReadyForSpawn;
+		Row.bReady = State.bPaused ? Player->bReadyUp : Player->bReadyForSpawn;
 		Row.Kills = bFree ? int32(View.Kills[I]) : Player->Kills;
 		Row.Deaths = Player->Deaths;
 		Row.Score = FMath::RoundToInt(Player->GetScore());
@@ -225,7 +228,13 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
-		Model.Announcement = std::string(Model.Title()) + "    /    " + WaitingText(State);
+		Model.Announcement = State.bPaused ? PauseText(State) : std::string(Model.Title()) + "    /    " + WaitingText(State);
+	}
+	else if (State.IsFrozen())
+	{
+		const bool bAttacking = Local && Local->IsBlue() == (View.Attackers == ETeam::Blue);
+		Model.Announcement = std::string(bAttacking ? "ATTACK" : "DEFEND") + "    /    STRAT TIME  " +
+			std::to_string((View.RemainingMs + 999) / 1000);
 	}
 	else if (View.Phase == EMatchPhase::MatchOver || View.Phase == EMatchPhase::RoundOver)
 	{

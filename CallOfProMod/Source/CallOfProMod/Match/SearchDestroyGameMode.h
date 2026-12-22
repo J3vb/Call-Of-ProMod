@@ -5,6 +5,7 @@
 #include "Match/FieldScore.h"
 #include "Match/LobbyRules.h"
 #include "Match/MatchRules.h"
+#include "Match/ReadyUpRules.h"
 #include "Match/RespawnRules.h"
 #include "SearchDestroyGameMode.generated.h"
 
@@ -31,6 +32,8 @@ public:
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
 	// 0 is the smaller team, 1 Blue, 2 Orange. A later change costs the current life, never a score.
 	bool ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Team);
+	// Competitive only. The pause begins before the next round.
+	bool CallTimeout(ASearchDestroyPlayerState* PS);
 	// Local host only. Remote players have no route to this call.
 	bool RemovePlayer(ASearchDestroyPlayerState* PS);
 	bool CanFight(const APawn* Pawn, uint32 Round);
@@ -43,6 +46,8 @@ public:
 
 private:
 	ProMod::FLobbyRules Lobby;
+	ProMod::FReadyUpRules Pause;
+	ProMod::ETeam PauseCaller = ProMod::ETeam::Unassigned;
 	ProMod::FMatchRules Rules;
 	ProMod::FRespawnRules Respawn;
 	ProMod::FFieldWounds Wounds;
@@ -58,6 +63,8 @@ private:
 	bool bSolo = false;
 	bool bLayoutReady = false;
 	bool bObjectiveMode = true;
+	bool bCompetitive = false; // Search and Destroy with the ProMod rules.
+	bool bExploded = false;
 	uint64 NowMs() const;
 	ProMod::FMatchSnapshot Current() const;
 	ASearchDestroyGameState* State() const;
@@ -69,6 +76,8 @@ private:
 	void RefreshSpectators();
 	void AssignClasses();
 	void StartIfReady();
+	bool HoldForReadyUp(uint64 Now);
+	void OpenRules();
 	void ResetMatch(bool bRematch);
 	void NextMatch();
 	void TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index);
@@ -76,7 +85,11 @@ private:
 	void BuildLayout();
 	void SpawnSlot(int32 Index, bool bOpening = false);
 	FTransform SafeSpawn(int32 Index) const;
+	void Equip(ASearchDestroyPlayerState& PS, const APawn& Pawn);
 	void UpdateHold(uint64 Now);
+	FVector CaseStart() const;
+	void Explode();
+	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
 	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer);
 };

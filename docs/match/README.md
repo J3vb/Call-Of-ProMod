@@ -6,14 +6,14 @@ From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select
 
 | Map | Mode | Players | Win condition |
 | --- | --- | --- | --- |
-| Crash | Search & Destroy | 1 vs 1 to 5 vs 5 | First to seven rounds |
+| Crash | Search & Destroy | 1 vs 1 to 5 vs 5 | First to seven rounds. With ProMod the most of 20 rounds |
 | Crash | Team Deathmatch | 1 vs 1 to 5 vs 5 | First team to 50 kills |
 | Crash | Deathmatch | 2 to 10 | First individual to 20 kills |
 | Wawa | Deathmatch | 1 vs 1 | First individual to 10 kills |
 
-Wawa waits for both players and resets the duel if one leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Team modes block friendly damage. Every respawn picks a clear point with distance and cover from live opponents. Final standings retain departed players. To leave or close a host use **M** and **Server Browser**.
+Wawa waits for both players and resets the duel if one leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Standard team modes block friendly damage. ProMod allows it. A team kill costs a life and earns no score. Every respawn picks a clear point with distance and cover from live opponents. Final standings retain departed players. To leave or close a host use **M** and **Server Browser**.
 
-ProMod defaults to off. Choose one of the six personal presets in **Loadout**. In standard play use **1** for Kestrel, **2** for the iron-sight Alder and **6–9** for Harrier, Shrike, Osprey or the scoped Alder. Changing the preset affects the next spawn. In ProMod, the server locks the confirmed class for the match. A team change releases it if the new team has no room for that class. Press **1** for the class weapon and **2** for Harrier. Assault carries Kestrel. Spec Ops, Demolitions and Sniper carry Shrike, Osprey and scoped Alder. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
+ProMod defaults to off. Choose one of the six personal presets in **Loadout**. In standard play use **1** for Kestrel, **2** for the iron-sight Alder and **6–9** for Harrier, Shrike, Osprey or the scoped Alder. Changing the preset affects the next spawn. In ProMod, choose a class first. Another choice applies from the next spawn if your team has room for that class. A team change keeps your class unless the new team is full for it. Press **1** for the class weapon and **2** for Harrier. Assault carries Kestrel. Spec Ops, Demolitions and Sniper carry Shrike, Osprey and scoped Alder. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
 
 ## Teams, start and next match
 
@@ -61,6 +61,19 @@ Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn en
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once both teams have a player. A replacement cannot revive an eliminated seat mid-round. The server assigns seats within the chosen team and provides no persistent player identity across reconnects.
 
+### ProMod rules
+
+With ProMod on, Search & Destroy follows the match flow of [ProMod LIVE 2.20](https://github.com/promod/promod4/tree/d22de10be2625674f252be29448530220db48228). The rules are written from its settings. The project contains none of its code or files.
+
+- **Ready-up**: the match and the second half wait until every player on a team presses **F**. Press again to cancel. A five-second countdown follows. There is no time limit, so the host removes an absent player from **M** and **Server Browser**.
+- **Rounds**: all 20 rounds are played and the sides switch after ten. The match can end 10-10.
+- **Strat time**: every round opens with six seconds in place without weapons. A class change in that time applies at once. The clock then starts at 1:45.
+- **Case**: it lies one step in front of the first attacker at the start of each round. Any attacker picks it up with **F**.
+- **Explosion**: the blast reaches 13 m. Damage falls from 200 in the centre to 20 at the edge, and solid cover blocks it. A death counts, the round result does not change.
+- **Timeout**: each team has one per half. Call it from **M** and **Server Browser**. It starts before the next round and lasts five minutes, or less once everybody is ready.
+
+Three things differ. Players wait without a pawn during ready-up instead of moving around. The case needs a key press to pick up. There is no overtime.
+
 **Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. On Crash, find A inside the north house and B in the eastern courtyard. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
 
 ## Authority and integration
@@ -76,6 +89,7 @@ The host URL selects `/Script/CallOfProMod.SearchDestroyGameMode`. The match use
 
 - [GameMode](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp) resolves controller ownership, stable slots 1 to 5 and 6 to 10, movement, sight and time. Interaction radii are 220 cm for planting and 180 cm for pickup and defusing, with a 160 cm vertical limit.
 - [LobbyRules](../../CallOfProMod/Source/CallOfProMod/Match/LobbyRules.h) assigns seats and decides when a match starts, stalls or is abandoned. The owner-only `bPickTeam` asks a client for a team. The client answers with `RequestTeam(Team)` on its match PlayerState: 0 for the smaller team, 1 for Blue and 2 for Orange. `RefusedTeam` names a full team. The server owns the seat. GameState replicates `StartsAt` for the countdown.
+- [ReadyUpRules](../../CallOfProMod/Source/CallOfProMod/Match/ReadyUpRules.h) owns the ProMod pauses and timeouts. `FMatchFormat` in the match rules holds the round count, strat time and case start. GameState replicates `bPaused`, `TimeoutEnds`, `TimeoutTeam` and `Timeouts`. PlayerState replicates `bReadyUp` and accepts `RequestTimeout()`. The movement component reads `IsFrozen()` on both sides, so prediction agrees with the server.
 - [MatchRules](../../CallOfProMod/Source/CallOfProMod/Match/MatchRules.h) and [RespawnRules](../../CallOfProMod/Source/CallOfProMod/Match/RespawnRules.h) consume monotonic whole server milliseconds. Only a valid repeated hold at the same site can complete. GameState replicates a public round, alive mask and synchronized deadline. Only the operator receives hold progress. The server checks sight before identifying the carrier or a pending plant to another player. Each rendering client checks sight again before showing the prop. Clients cannot submit deadlines, hit points or scores.
 - [Combat](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyCombat.cpp) validates the equipped magazine, cooldown, reload, sprint, round and team. The server traces the first blocking capsule or cover from the server eye using the latest control rotation. There is no rewind. [Field tuning](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldTuning.h) maps the hit region and range to final player damage once. [Field health](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHealthComponent.h) checks attribution and cover and owns health and recovery. Each spawn starts with 100 HP. Recovery starts after five seconds, in ten-point steps every 50 ms for HP at or below 55.
 - [Case presentation](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyPresentation.cpp) displays a single [KITE case](Case.md) on rendering clients and the listen host. It uses the ground contact point at the site, the server drop position or the visible carrier's pawn. The local view samples the replicated hold and fuse. The actor never resolves an interaction.
@@ -88,7 +102,7 @@ Run `python tools/check.py` and `python tools/unreal.py` from the repository roo
 
 `CallOfProMod.SearchDestroy.CasePIE` uses a listen host and two clients on Crash. With `-SearchScreens` it captures first-person and observer views in `Saved/SearchDestroy/Case`. The observer moves behind cover during a plant to check that the server withdraws private sight data. After an airborne elimination the second fuse runs at three times normal world speed to exercise expiry. The server still counts 45 game seconds.
 
-`CallOfProMod.SearchDestroy.FiveVsFive` uses a dedicated PIE server and ten clients on Crash. It plays through a scoring round, disconnects the carrier in round two, continues four against five and changes a team. Add `-SearchLatency` to simulate 40 ms and 2% packet loss each way after connecting. `CrashTDMPIE` checks all 25 opposing spawn sight lines and ten clients. `CrashFFAPIE` uses three players and waits for the restart after the final scoreboard. `DuelPIE` checks a dedicated server and two clients on Wawa. The other cases check damage, weapon timing, score limits and respawns. The portable suite covers interrupted holds, exact deadline boundaries, all 3,432 paths to seven wins, seat assignment and every start condition. `python tools/check.py` runs both programs.
+`CallOfProMod.SearchDestroy.FiveVsFive` uses a dedicated PIE server and ten clients on Crash. It runs with ProMod on: ready-up, strat time, a scoring round, a disconnected carrier, a timeout, four against five and a team change. Add `-SearchLatency` to simulate 40 ms and 2% packet loss each way after connecting. `CrashTDMPIE` checks all 25 opposing spawn sight lines and ten clients. `CrashFFAPIE` uses three players and waits for the restart after the final scoreboard. `DuelPIE` checks a dedicated server and two clients on Wawa. The other cases check damage, weapon timing, score limits and respawns. The portable suite covers interrupted holds, exact deadline boundaries, all 3,432 paths to seven wins, seat assignment, every start condition, ready-up, timeouts and all 21 final ProMod scores. `python tools/check.py` runs all three programs.
 
 ```sh
 out="$(mktemp -d)/match-tests"
@@ -98,5 +112,8 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
 "$out"
 c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
     "$module/Match/LobbyRules.cpp" "$module/Match/MatchRules.cpp" docs/match/LobbyRulesTests.cpp -o "$out" &&
+"$out"
+c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
+    "$module/Match/ReadyUpRules.cpp" "$module/Match/MatchRules.cpp" docs/match/ReadyUpRulesTests.cpp -o "$out" &&
 "$out"
 ```

@@ -55,6 +55,8 @@ protected:
 private:
 	friend class FClassicSavedMove;
 	FVector MoveFacing() const;
+	// Server and client read the same replicated phase, so prediction holds still too.
+	bool IsHeldInPlace() const;
 	void TryMountLadder();
 	uint8 RequestFlags = 0;
 

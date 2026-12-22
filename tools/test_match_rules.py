@@ -25,3 +25,6 @@ class MatchRuleTests(unittest.TestCase):
 
     def test_lobby_rules(self):
         self.run_suite("LobbyRulesTests.cpp", "LobbyRules.cpp", "MatchRules.cpp")
+
+    def test_ready_up_rules(self):
+        self.run_suite("ReadyUpRulesTests.cpp", "ReadyUpRules.cpp", "MatchRules.cpp")

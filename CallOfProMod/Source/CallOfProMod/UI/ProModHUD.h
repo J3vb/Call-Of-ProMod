@@ -87,6 +87,7 @@ private:
 	void ActivateLobby(int32 Item);
 	void JoinTeam();
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
+	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
 	class UProModLanServers* Servers() const;
 
