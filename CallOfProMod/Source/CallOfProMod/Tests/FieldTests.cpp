@@ -371,7 +371,7 @@ namespace FieldPracticeTests
 					Count(TEXT("Shots.Alder.Local"), 1);
 					// One stroke after the shot and one full reload. The interrupted reload stops before this.
 					Count(TEXT("Weapons.Alder.BoltClosed"), 2);
-					Count(TEXT("Weapons.Common.RoundsIn"), 1);
+					Count(TEXT("Weapons.Alder.RoundsIn"), 1);
 					Count(TEXT("Match.Combat.Hit"), C.HitCount);
 					Count(bCrash ? TEXT("Environment.Rooftops.Traffic") :
 						bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
@@ -852,6 +852,35 @@ bool FFieldTuningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Kestrel timing"), Kestrel.Interval == .085f && Kestrel.AimIn == .25f &&
 		Kestrel.Reload == 2.5f && Kestrel.EmptyReload == 3.25f);
 	TestTrue(TEXT("Alder timing"), Alder.AimIn == .25f && Alder.AimOut == .4f && Alder.Interval == 31.f / 30.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClassHeadgearTest, "CallOfProMod.Equipment.ClassHeadgear",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FClassHeadgearTest::RunTest(const FString& Parameters)
+{
+	for (const bool bHeritage : {false, true})
+	{
+		const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
+		auto Load = [&](const FString& Module)
+		{
+			const FString Name = Outfit + Module;
+			return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/ProMod/Characters/Field/%s.%s"), *Name, *Name));
+		};
+		const auto* Body = Load(TEXT("Body"));
+		if (!TestNotNull(TEXT("Body"), Body)) return false;
+		for (int32 Class = INDEX_NONE; Class <= 4; ++Class)
+		{
+			const TCHAR* Module = UFieldView::Headgear(bHeritage, Class);
+			const auto* Mesh = Load(Module);
+			if (!TestNotNull(*(Outfit + Module), Mesh)) return false;
+			TestTrue(TEXT("Shared skeleton"), Mesh->GetSkeleton() == Body->GetSkeleton());
+			TestEqual(TEXT("Detail levels"), Mesh->GetLODNum(), 4);
+			TestEqual(TEXT("One material"), Mesh->GetMaterials().Num(), 1);
+		}
+		TestEqual(TEXT("Unknown class"), FString(UFieldView::Headgear(bHeritage, INDEX_NONE)), FString(TEXT("Helmet")));
+	}
 	return true;
 }
 

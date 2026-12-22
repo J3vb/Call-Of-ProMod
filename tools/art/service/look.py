@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import build
 import surface
-from solid import Gun
+from solid import Gun, park, spread
 
 EYES = {"L": (0, 400, 30), "R": (0, -400, 30), "Q": (-260, 300, 170), "F": (300, -260, 120), "T": (-40, 60, 400)}
 
@@ -97,14 +97,17 @@ def main(name, folder, size=1024, views="LQ", samples=2):
     gun = Gun(name.capitalize())
     module.build(gun)
     obj = gun.assemble()
-    points = [tuple(v.co) for v in obj.data.vertices]
-    low, high = [min(a) for a in zip(*points)], [max(a) for a in zip(*points)]
-    print(f"{gun.name}: {len(obj.data.polygons)} triangles, {[round(v, 1) for v in low + high]}", flush=True)
+    loose = getattr(module, "LOOSE", {})
+    spread(obj, loose)
     if size:
         surface.unwrap(obj)
         surface.dress(obj, surface.bake(obj, folder / "maps", size, samples))
     else:
         surface.flat(obj)
+    park(obj, loose)
+    points = [tuple(v.co) for v in obj.data.vertices]
+    low, high = [min(a) for a in zip(*points)], [max(a) for a in zip(*points)]
+    print(f"{gun.name}: {len(obj.data.polygons)} triangles, {[round(v, 1) for v in low + high]}", flush=True)
     middle = [(a + b) / 2 for a, b in zip(low, high)]
     width = max(high[0] - low[0], (high[2] - low[2]) * 1.7) * 1.12
     for view in views:

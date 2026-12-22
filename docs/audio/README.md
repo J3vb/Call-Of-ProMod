@@ -27,7 +27,7 @@ The stereo renderer uses the tested C++ profile constants, equal-power panning, 
 
 ## Provenance
 
-The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots, movement and environment sounds are layered from free CC0 recordings, listed with their licence and link in the `Sources.csv` of each bank. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
+The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots and reloads are built from free recordings of real guns, and the movement and environment sounds are layered from free CC0 recordings. Their source records list each one with its licence and link. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
 
 | Bank | Source record when installed |
 | --- | --- |
@@ -78,7 +78,7 @@ The original Training and Wawa path used five generated 24 kHz mono buffers. [Fi
 | Release | Cross 25% of Kestrel reload or 24% of Alder action | 0.19 |
 | Seat | Cross 72% or 70% respectively, including automatic bolt cycling | 0.19 |
 
-The replacement plays each complete reload or bolt recording once at action start. It no longer fires release and seat separately.
+The replacement plays [the contacts of a reload or bolt](Weapons/README.md) at the moments of the weapon clip.
 
 ## Integration contract
 

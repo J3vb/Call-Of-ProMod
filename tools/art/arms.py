@@ -2,6 +2,8 @@
 
 from math import atan2, cos, exp, sin, sqrt, tau
 
+import digits
+
 
 def _offset(point, direction, length=1):
     return tuple(a + b * length for a, b in zip(point, direction))
@@ -64,41 +66,11 @@ def _sweep(g, mat, path, hint, n=12, power=1.0, fixed_axis=None):
     _shell(g, mat, rows)
 
 
-# Finger paths are relative to the grip socket. Joint heads define the flexion
-# creases, the fourth point sets the distal direction and fingertip envelope.
 _GRIP = (33, -12, 134)
 _ARMS = {
     'l': ((3, 19, 141), (25, 14, 119), (48, -7, 132), (54, -12, 135)),
     'r': ((3, -19, 141), (7, -27, 112), (27, -15, 130), (33, -15, 134)),
 }
-_PATHS = {
-    # Sweep the firing thumb under the stock wrist before curling it up.
-    # The supporting thumb lies along the far side of the handguard.
-    'thumb_l': [(16.51, 4.12, .31), (18.2, 4.01, 3.58), (20.89, 3.57, 5.03), (23.55, 3.22, 5.34)],
-    'thumb_r': [(-5.07, -1.02, -2.6), (-4.65, 1.89, -1.97), (-2.67, 2.78, .31), (.44, 2.55, 1.14)],
-    'index_r': [(.62, -3.17, 1.81), (4.17, -3.27, 2.2), (6.64, -3.45, 2.31), (8.85, -3.13, 1.88)],
-}
-for _i, _finger in enumerate(('index', 'middle', 'ring', 'pinky')):
-    _x = (24.26, 22.04, 19.92, 17.95)[_i]
-    _h = (6.27, 6.98, 6.3, 5.19)[_i]
-    _fan = (.47, .12, -.04, -.32)[_i]
-    _PATHS[_finger + '_l'] = [
-        (_x, -.67, 1.02), (_x + .38 * _fan, -3.32, 1.77),
-        (_x + .77 * _fan, -3.58, _h - 1.8), (_x + _fan, -3.08, _h)
-    ]
-    if _i:
-        _z = (0, -1.16, -3.21, -5.13)[_i]
-        _x = .28 * _z
-        _PATHS[_finger + '_r'] = [
-            (_x + .35, -2.81, _z + .55), (_x + 3.31, -1.91, _z),
-            (_x + 3.31, 1.68, _z - .09), (_x + .48, 2.68, _z + .12)
-        ]
-
-
-def _finger_names(key):
-    name, side = key.split('_')
-    return [f'{name}_{i:02}_{side}' for i in (1, 2, 3)]
-
 
 def _bones():
     bones = {}
@@ -106,11 +78,7 @@ def _bones():
         bones['upperarm_' + side] = s, e, 'clavicle_' + side
         bones['lowerarm_' + side] = e, w, 'upperarm_' + side
         bones['hand_' + side] = w, p, 'lowerarm_' + side
-    for key, path in _PATHS.items():
-        parent = 'hand_' + key[-1]
-        for name, a, b in zip(_finger_names(key), path, path[1:]):
-            bones[name] = _offset(_GRIP, a), _offset(_GRIP, b), parent
-            parent = name
+    bones.update(digits.bones())
     return bones
 
 
@@ -125,7 +93,7 @@ def _blend(a, b, t):
     return {a: 1.0 - t, b: t}
 
 
-def _sleeve(g, side, modern):
+def _sleeve(g, side, modern, rolled=False):
     shoulder, elbow, wrist, _ = _ARMS[side]
     upper, fore = _diff(elbow, shoulder), _diff(wrist, elbow)
     a, b = _unit(upper), _unit(fore)
@@ -175,6 +143,10 @@ def _sleeve(g, side, modern):
         along = 15.15 + (sqrt(_dot(fore, fore)) - 21.60) * t
         rows.append(section(_offset(elbow, b, along), nb, r))
 
+    if rolled:
+        # Stop just below the bend, where the turned cloth grips the forearm.
+        rows = rows[:31]
+
     # Each dart takes up fabric on one side, then spills it over a lip.
     # Steer these independently so compression radiates from the inside of
     # the elbow and steepens at the cuff instead of forming concentric bands.
@@ -223,6 +195,19 @@ def _sleeve(g, side, modern):
         axis = _mix(centers[k], centers[k + 1], j - k)
         return _offset(p, _unit(_diff(p, axis)), lift)
 
+    if rolled:
+        _roll(g, rows, centers, side)
+
+    # Side seam from the sleeve cap to the padded wrist. Turn the seam
+    # forward at the elbow with the twist of the forearm.
+    line = [cloth(j, sign * (6.56 + .75 * sin(.145 * j)), .06) for j in range(4, len(rows) - 1)]
+    _sweep(g, mat, [(p, .117, .117) for p in line], width, 4)
+    crown = [cloth(4.5 + .68 * cos(tau * i / segments), i, .06) for i in range(segments + 1)]
+    _sweep(g, mat, [(p, .12, .12) for p in crown], a, 4)
+
+    if rolled:
+        return
+
     # Narrow scuff panel across the outside bend. Round its corners and
     # topstitch the reinforced edges without flattening the fabric underneath.
     panel = []
@@ -234,13 +219,6 @@ def _sleeve(g, side, modern):
     _shell(g, 'canvas' if modern else 'wool', panel)
     for k in (0, 8):
         _sweep(g, mat, [(p[k], .093, .093) for p in panel], width, 4)
-
-    # Side seam from the sleeve cap to the padded wrist. Turn the seam
-    # forward at the elbow with the twist of the forearm.
-    line = [cloth(j, sign * (6.56 + .75 * sin(.145 * j)), .06) for j in range(4, 46)]
-    _sweep(g, mat, [(p, .117, .117) for p in line], width, 4)
-    crown = [cloth(4.5 + .68 * cos(tau * i / segments), i, .06) for i in range(segments + 1)]
-    _sweep(g, mat, [(p, .12, .12) for p in crown], a, 4)
 
     # Bias-cut bellows pocket. Its body billows between stitched edges, the
     # free lower edge of the flap stands proud over a shadowed return.
@@ -279,6 +257,50 @@ def _sleeve(g, side, modern):
             station = 8.88 + j * .49
             g.rod('webbing' if modern else 'leather', pocket(station, u, .69),
                   pocket(station + .27, u, .69), .058, 4)
+
+
+def _roll(g, rows, centers, side):
+    """Three uneven turns of the shirt sleeve above the bare forearm."""
+    _, elbow, wrist, _ = _ARMS[side]
+    axis = _unit(_diff(wrist, elbow))
+    sign = 1 if side == 'l' else -1
+    ring, middle = rows[-2], centers[-2]
+    n = len(ring)
+    profile = [(-2.4, -.9), (-2.5, .1), (-1.9, .5), (.6, .42), (1.7, .3), (2, .02), (2.4, .26),
+               (4.4, .16), (5.6, .02), (5.9, -.4), (5.5, -.95), (3, -1.3)]
+    turns = []
+    for k, (along, lift) in enumerate(profile):
+        row = []
+        for i, p in enumerate(ring):
+            t = tau * i / n
+            sag = .75 * sin(t + sign) + .3 * sin(3 * t + k * .3) + .13 * sin(7 * t - k)
+            pinch = .2 * sin(5 * t + k * .9 + sign) + .12 * sin(8 * t - k * .7)
+            q = _offset(p, axis, along + sag)
+            row.append(_offset(q, _unit(_diff(p, middle)), lift + (pinch if lift > 0 else 0)))
+        turns.append(row)
+    _shell(g, g.cloth, turns)
+
+
+def _button_cuff(g, side):
+    """Plain shirt cuff that stops at the wrist bone."""
+    _, elbow, wrist, _ = _ARMS[side]
+    axis = _unit(_diff(wrist, elbow))
+    up, across = _frame(axis, (0, 0, 1))
+    g.part('Arms', 'lowerarm_' + side)
+    rows = []
+    for d, r in ((-6.6, 4.1), (-6.4, 4.75), (-5.9, 4.95), (-3.4, 4.6), (-2.8, 4.45),
+                 (-2.65, 4.1), (-3.2, 3.6)):
+        rows.append([_offset(_offset(_offset(wrist, axis, d + .16 * sin(2 * a + 1)),
+                                     up, (r * .92 + .08 * sin(5 * a + d)) * cos(a)),
+                             across, (r + .08 * sin(4 * a - d)) * sin(a))
+                     for a in (tau * i / 20 for i in range(20))])
+    _shell(g, g.cloth, rows)
+    sign = 1 if side == 'l' else -1
+    a = sign * 2.2
+    for lift, r, mat in ((4.7, .55, 'black'),):
+        p = _offset(_offset(_offset(wrist, axis, -4.5), up, lift * .92 * cos(a)), across, lift * sin(a))
+        out = _unit(_offset(_offset((0, 0, 0), up, cos(a)), across, sin(a)))
+        g.rod(mat, p, _offset(p, out, .28), r, 10)
 
 
 def _watch(g, wrist, axis, modern):
@@ -334,8 +356,8 @@ def _cuff(g, side, modern):
         _shell(g, mat, rows)
 
     cuff(base, [(-8.8, 4.5), (-8.15, 5.31), (-7.3, 5.12), (-6.9, 4.78),
-                (-4.2, 4.38), (-3.3, 4.49), (-2.85, 4.14), (-1.35, 3.94),
-                (-.81, 3.77), (.38, 3.49), (1.47, 3.11), (2.48, 2.35), (3.15, 1.72)])
+                (-4.2, 4.38), (-3.3, 4.49), (-2.85, 4.14), (-1.35, 3.8),
+                (-.8, 3.5), (0, 3.0), (.8, 2.3), (1.4, 1.5)])
     cuff(band, [(-6.83, 4.78), (-6.63, 4.97), (-4.23, 4.69), (-4.13, 4.32)])
     for d, r in ((-7.42, 5.19), (-3.33, 4.57), (-1.4, 4.04)):
         cuff('canvas' if modern else 'webbing', [(d - .13, r - .14), (d, r), (d + .15, r - .15)])
@@ -361,153 +383,53 @@ def _cuff(g, side, modern):
               closure(-5.45, angle, 5.14), .29, 10)
 
 
-def _palm(g, side, modern):
-    across = (0, 0, 1) if side == 'r' else (1, 0, 0)
-    base = 'glove' if modern else 'leather'
-    patch = 'polymer' if modern else 'leather'
+def _hand(g, side, modern):
+    """Skin or glove from hand_skin.py, bound to the fingers of digits.py."""
+    import hand_skin
 
-    def section(mat, path):
-        _sweep(g, mat, [(_offset(_GRIP, (x, y, z)), w, d) for x, y, z, w, d in path],
-               across, 16, .69, (1, 0, 0) if side == 'r' else (0, -1, 0))
+    bare = g.hands
+    # A bare arm runs on to the rolled sleeve or to the button cuff.
+    fore = _diff(_ARMS[side][2], _ARMS[side][1])
+    reach = sqrt(_dot(fore, fore)) * (.8 if g.rolled else .4)
+    base = bare or ('glove' if modern else 'leather')
+    shape, points, faces, local = hand_skin.sculpt(side, _ARMS[side][1], 0. if bare else .09, reach if bare else 8.5,
+                                                  (3200 if bare else 2500) if g.reduced else 4700 if bare and g.rolled else 3300)
 
-    g.part('Arms', 'hand_' + side)
-    if side == 'r':
-        section(base, [
-            (-7, -3.4, -4.8, 2.45, 2.2), (-5.3, -3.1, -3.61, 3.51, 2.5),
-            (-4.2, -3.1, -2.7, 4.16, 2.43), (-3.15, -3.17, -1.95, 4.51, 1.99),
-            (-2.2, -3.22, -1.16, 4.64, 1.8), (-1.2, -3.32, -.95, 4.55, 1.69),
-            (-.45, -3.14, -1.1, 4.32, 1.4), (.57, -3.1, -.28, 3.58, 1.21),
-            (1.45, -2.9, 1.5, 1.16, .94)
-        ])
-        section(patch, [
-            (-5.15, -5.0, -3, 1.8, .36), (-4.6, -5.18, -2.9, 2.48, .64),
-            (-2.9, -4.76, -1.54, 3.35, .63), (-2.21, -4.59, -.92, 3.19, .52),
-            (-1.73, -4.51, -.7, 2.43, .39)
-        ])
-        for i in range(3):
-            z = -4.6 + i * 1.84
-            g.rod('rubber' if modern else 'webbing', _offset(_GRIP, (-4.7, -5.7, z)),
-                  _offset(_GRIP, (-2.39, -5.19, z + 1.25)), .1, 7)
-    else:
-        section(base, [
-            (14.08, 6, -2.55, 2.45, 2.45), (15.8, 4.92, -1.57, 3.11, 2.44),
-            (17.57, 3.98, -.67, 3.64, 2.39), (18.95, 3.1, -.02, 4.12, 2.21),
-            (20.36, 2.1, .35, 4.53, 1.82), (20.8, 1.16, .62, 4.55, 1.61),
-            (21.05, .1, .89, 4.45, 1.38), (21.15, -1.12, 1.03, 4.24, 1.24),
-            (21.2, -1.71, 1.37, 3.61, .87)
-        ])
-        section(patch, [
-            (17, 4.56, -2.89, 1.49, .19), (17.81, 3.95, -2.53, 2.35, .66),
-            (19, 3.14, -2, 3.23, .62), (20.1, 1.9, -1.26, 3.41, .72),
-            (20.86, 1.02, -.79, 3.1, .46)
-        ])
-    # Four individually fitted ribs sit on the back of the hand. They end
-    # before the flexion line so the index can extend without dragging them.
-    ribs = ([(-.92, -4.78, 1.73), (-.97, -4.95, -.26),
-             (-1.34, -4.96, -2.29), (-1.88, -4.78, -4.02)] if side == 'r' else
-            [(24.12, 1.27, -.61), (22.15, 1.15, -1.03),
-             (20.15, 1.17, -1.14), (18.23, 1.33, -.77)])
-    direction = (.94, .31, .46) if side == 'r' else (.03, -.94, .63)
-    for position in ribs:
-        center = _offset(_GRIP, position)
-        path = [(_offset(center, direction, d), w, h)
-                for d, w, h in ((-.95, .58, .22), (-.37, .82, .46),
-                                (.25, .79, .41), (.69, .6, .18))]
-        _sweep(g, 'rubber' if modern else 'leather', path, across, 6, .64)
-    # A tapered thenar pad joins the base of each thumb into the palm.
-    heel = ([(-6.21, -2.62, -4.04, 2.15, 2.03), (-5.49, -1.8, -3.82, 2.11, 2.44),
-             (-4.91, -.55, -3.46, 1.68, 2.52), (-4.8, .83, -2.91, 1.53, 2.06),
-             (-4.38, 1.89, -2.31, 1.26, 1.43)] if side == 'r' else
-            [(15.19, 5.23, -2.21, 2.21, 2.07), (16.66, 4.71, -.66, 2.49, 2.43),
-             (17.42, 4.48, .82, 2.38, 2.01), (18.16, 4.2, 2.22, 1.98, 1.46),
-             (18.7, 3.96, 3.68, 1.38, 1.14)])
-    path = [(_offset(_GRIP, (x, y, z)), w, d) for x, y, z, w, d in heel]
-    _sweep(g, base, path, (1, 0, 0), 12, .87)
-    # Follow the outer edge of the thumb gusset with a bound seam.
-    seam = []
-    for i, (p, width, depth) in enumerate(path):
-        axis = _unit(_diff(path[min(i + 1, len(path) - 1)][0], path[max(i - 1, 0)][0]))
-        u, v = _frame(axis, (1, 0, 0))
-        along, across = (-.97, -.31) if side == 'r' else (-.31, .97)
-        seam.append(_offset(_offset(p, u, width * along), v, depth * across))
-    for p, q in zip(seam, seam[1:]):
-        g.rod('canvas' if modern else 'webbing', p, q, .078, 4)
+    def lay(mat, spots, polygons, weights, colors=None):
+        spots = [tuple(map(float, p)) for p in spots]
+        rows = dict(zip(spots, weights))
+        g.part('Arms', lambda *p: rows[p])
+        keep = g.paint
+        if colors is not None:
+            tones = dict(zip(spots, colors))
+            g.paint = lambda *p: tones[p]
+        g.mesh(mat, spots, polygons, True)
+        g.paint = keep
 
-
-def _digit(g, key, path, modern):
-    joints = [_offset(_GRIP, p) for p in path]
-    axis = [_unit(_diff(b, a)) for a, b in zip(joints, joints[1:])]
-    thumb, left = key.startswith('thumb'), key.endswith('_l')
-    scale = 1.14 if thumb else .90 if key.startswith('pinky') else 1.0
-    base = 'glove' if modern else 'leather'
-    tread = 'rubber' if modern else 'leather'
-    # Vector along the line of knuckles, orthogonal to the flexion plane.
-    hint = (0, 1, 0) if thumb and left else (1, 0, 0) if left else (0, 0, 1)
-    names = _finger_names(key)
-    parent = 'hand_' + key[-1]
-
-    def weights(x, y, z):
-        p = x, y, z
-        candidates = []
-        for i in range(3):
-            length = _dot(_diff(joints[i + 1], joints[i]), axis[i])
-            d = _dot(_diff(p, joints[i]), axis[i])
-            to_segment = _diff(p, _offset(joints[i], axis[i], min(max(0, d), length)))
-            candidates.append((_dot(to_segment, to_segment), i, d, length))
-        _, i, d, length = min(candidates)
-        if d < .77:
-            return _blend(names[i - 1] if i else parent, names[i], .5 + d / 1.54)
-        if i < 2:
-            return _blend(names[i], names[i + 1], .5 + (d - length) / 1.54)
-        return {names[i]: 1.0}
-
-    def linear(t):
-        i = min(max(int(t), 0), 2)
-        return _mix(joints[i], joints[i + 1], t - i)
-
-    def sample(t):
-        # Round the outside of each knuckle as the sleeve of the glove
-        # stretches over the joint. The joint itself stays on its rig pivot.
-        joint = round(t)
-        if joint not in (1, 2) or abs(t - joint) >= .42:
-            return linear(t)
-        u = .5 + (t - joint) / .84
-        a = _mix(linear(joint - .42), joints[joint], u)
-        b = _mix(joints[joint], linear(joint + .42), u)
-        return _mix(a, b, u)
-
-    g.part('Arms', weights)
-    profile = [(-.32, .82), (-.11, 1.1), (.12, 1.09), (.54, .99), (.78, .97),
-               (1, 1.02), (1.24, .97), (1.56, .93), (1.81, .9), (2, .95), (2.24, .92),
-               (2.64, .89), (2.84, .82), (3, .56), (3.09, .25)]
-    _sweep(g, base, [(sample(t), r * scale, r * 1.045 * scale) for t, r in profile], hint, 12, .78)
-
-    # Joint pads, grip texture and seams follow the same articulated surface.
-    for i, t in enumerate((0, 1, 2)):
-        if thumb:
-            normal = (0, 1, 0) if left else ((-1, 0, 0), (-.54, .84, 0), (0, 1, 0))[i]
-        elif left:
-            normal = (0, -.38, -.93) if i == 0 else (0, -1, 0)
-        elif key == 'index_r':
-            normal = (0, -1, 0)
-        else:
-            normal = ((.32, -.95, 0), (1, 0, 0), (.44, .9, 0))[i]
-        normal, transverse = _frame(axis[i], normal)
-        center = _offset(sample(t + .43), normal, (.94 - .067 * i) * scale)
-        length = .33 * _dot(_diff(joints[i + 1], joints[i]), axis[i])
-        patch = [(_offset(center, axis[i], length * d), w * scale, h * scale)
-                 for d, w, h in ((-1, .53, .13), (-.66, .78, .27), (.57, .76, .25), (1, .51, .12))]
-        _sweep(g, tread, patch, transverse, 8, .57)
-        for k in (-1, 1):
-            stitch = _offset(_offset(center, normal, .24 * scale), axis[i], .34 * length * k)
-            g.rod('canvas' if modern else 'webbing', _offset(stitch, transverse, -.46 * scale),
-                  _offset(stitch, transverse, .46 * scale), .051, 4)
+    turned = side == 'r'
+    skin = [g.skin(*p) for p in points] if bare and g.skin else None
+    lay(base, points, faces, shape.weights(local), shape.shade(local, skin).tolist() if skin else None)
+    if bare:
+        for digit in digits.DIGITS:
+            plate, polygons, along = shape.nail(digit)
+            spots = digits.to_rig(side, plate)
+            tone = g.skin(*spots[0]) if g.skin else (1, 1, 1)
+            colors = [(tone[0] * 1.25, tone[1] * (1.3 + .3 * (t > .9)), tone[2] * (1.35 + .4 * (t > .9))) for t in along]
+            lay(base, spots, [f[::-1] for f in polygons] if turned else polygons,
+                [{digits.names(digit, side)[2]: 1.0}] * len(spots), colors if g.skin else None)
+        return
+    for plate, polygons in () if g.reduced else shape.guards():
+        lay('rubber' if modern else 'leather', digits.to_rig(side, plate),
+            [f[::-1] for f in polygons] if turned else polygons, shape.weights(plate))
 
 
 def build(g, modern: bool):
+    rolled = g.rolled
     for side in ('l', 'r'):
-        _sleeve(g, side, modern)
-        _cuff(g, side, modern)
-        _palm(g, side, modern)
-    for key, path in _PATHS.items():
-        _digit(g, key, path, modern)
+        _sleeve(g, side, modern, rolled)
+        if g.hands:
+            if not rolled:
+                _button_cuff(g, side)
+        else:
+            _cuff(g, side, modern)
+        _hand(g, side, modern)

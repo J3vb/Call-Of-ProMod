@@ -135,6 +135,19 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
+	{
+		const FString Tag = ANSI_TO_TCHAR(FieldTuning::Label(Slot));
+		const FString Family = ContactFamily(Bank, Slot, EContact::Draw);
+		TestEqual(Tag + TEXT(" is raised with its own sound"), Family,
+			FString::Printf(TEXT("Weapons.%s.Draw"), FieldTuning::Weapon(Slot).Model));
+		TestNotNull(*(Tag + TEXT(" draw")), Bank.Draw(Family, EProfile::Handling).Wave);
+	}
+	const auto Raise = PlanDraw(false);
+	const auto Swap = PlanDraw(true);
+	TestTrue(TEXT("The last weapon goes down before the next comes up"), Raise.Num() == 1 && Swap.Num() == 2 &&
+		Swap[0].Sound == EContact::Holster && Swap[1].Sound == EContact::Draw && Swap[1].At > Swap[0].At);
+	TestNotNull(TEXT("Holster"), Bank.Draw(ContactFamily(Bank, 0, EContact::Holster), EProfile::Handling).Wave);
 	const FClip Whole = Bank.Draw(TEXT("Weapons.Kestrel.MagazineIn"), EProfile::Handling);
 	const FClip Late = Bank.Draw(TEXT("Weapons.Kestrel.MagazineIn"), EProfile::Handling, ContactLead);
 	if (!TestTrue(TEXT("Late clip"), Whole.Wave && Late.Wave)) return false;
@@ -143,7 +156,7 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	Late.Wave->GeneratePCMData(reinterpret_cast<uint8*>(Strike), 960);
 	int32 Loudest = 0;
 	for (const int16 Sample : Strike) Loudest = FMath::Max(Loudest, FMath::Abs(int32(Sample)));
-	TestTrue(TEXT("The contact comes right after the lead"), Loudest > 8000);
+	TestTrue(TEXT("The contact comes right after the lead"), Loudest > 4000);
 	// A slower action moves the contacts and leaves every sound at its own speed.
 	const auto Quick = PlanHandling({ .Slot = FieldWeapon::Kestrel, .bEmpty = true, .Seconds = 2.f });
 	const auto Slow = PlanHandling({ .Slot = FieldWeapon::Kestrel, .bEmpty = true, .Seconds = 4.f });

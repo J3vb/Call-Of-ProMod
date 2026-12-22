@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
@@ -284,18 +285,19 @@ USearchDestroyCombat::USearchDestroyCombat()
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
-void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm)
+void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidearm)
 {
-	if (!GetOwner()->HasAuthority() || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
+	if (!GetOwner()->HasAuthority() || !FieldTuning::IsWeapon(Weapon) || Faction >= FieldFaction::Count) return;
 	IssuedWeapon = Weapon;
 	IssuedSidearm = FieldTuning::IsSidearm(Sidearm) ? Sidearm : uint8(FieldWeapon::Harrier);
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	Pose.Slot = Weapon;
-	Pose.bHeritage = Outfit == 1;
+	Pose.Faction = Faction;
 	Pose.bProMod = State && State->bProMod;
 	Rifle.Fill(Pose.bProMod);
 	const auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Player = Character->GetPlayerState<ASearchDestroyPlayerState>();
+	Pose.Class = Player ? Player->LifeClass : 0;
 	Character->GetClassicMovement()->SetClassPace(Pose.bProMod && Player && Player->LifeClass == 0 ? .95f : 1.f);
 }
 
@@ -782,8 +784,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		{
 			auto* PC = Cast<APlayerController>(Character->GetController());
 			if (PC) Recoil.Tick(*PC, Dt);
-			UpdateHandlingAudio(*Character);
 		}
+		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) UpdateView(*Character, Dt);
@@ -825,7 +827,7 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)
 {
-	// Drive private handling from the same authoritative pose for hosts and owners.
+	// Drive the handling from the same authoritative pose for hosts, owners and players close by.
 	// Repeated replication of the same action (e.g. on injury) never starts it twice.
 	if (LastAudioSlot == Pose.Slot && LastActionEnd == Pose.ActionEnd) return;
 	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
@@ -844,7 +846,7 @@ void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character
 	{
 		Audio->Weapon(Character, Pose.Slot, LastAudioSlot == INDEX_NONE ? EWeapon::Equip : EWeapon::Switch);
 	}
-	else if (LastActionEnd > 0.) Audio->CancelHandling();
+	else if (LastActionEnd > 0.) Audio->CancelHandling(&Character);
 	LastAudioSlot = Pose.Slot;
 	LastActionStart = Pose.ActionStart;
 	LastActionEnd = Pose.ActionEnd;
@@ -862,7 +864,12 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		Feet->SetupAttachment(Character.GetCapsuleComponent());
 		Feet->RegisterComponent();
 		Body = NewObject<UFieldView>(this);
-		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
+	}
+	// Strat time can still change the class, and the headgear with it.
+	if (ShownClass != Pose.Class)
+	{
+		ShownClass = Pose.Class;
+		if (Body->Setup(&Character, Feet, false, Pose.Faction, Pose.Slot, Pose.Class)) Character.GetMesh()->SetVisibility(false);
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Smoothing = SearchDestroyHandling::SmoothingOffset(Character);
@@ -915,7 +922,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		BaseFov = Camera->FieldOfView;
 		Arms = NewObject<UFieldView>(this);
-		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.bHeritage, Pose.Slot))
+		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.Faction, Pose.Slot))
 		{
 			Character.GetFirstPersonMesh()->SetVisibility(false);
 		}

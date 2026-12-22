@@ -31,11 +31,13 @@ public:
 
 	void Menu(ProMod::FieldAudio::EMenu Action);
 	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action);
-	/** Play the contacts of a reload or a bolt stroke. An action that only got another length keeps what already sounds. */
+	/** Play the contacts of a reload or a bolt stroke. Players close by hear those of others as well.
+	 *  An action that only got another length keeps what already sounds. */
 	void Handle(APawn& Source, const ProMod::FieldAudio::FHandling& Action, bool bNewLength = false);
 	/** The shot that emptied the magazine. Some weapons throw out their clip. */
 	void LastShot(APawn& Source, int32 Slot);
-	void CancelHandling();
+	/** Stop the handling of this pawn, or else of everybody. */
+	void CancelHandling(const APawn* Source = nullptr);
 	/** Glance is zero along the surface and one straight into it. A flat hit on stone or metal can ricochet. */
 	void SceneryImpact(const FString& Material, FieldImpacts::EFinish Finish, FVector Origin, float Glance);
 	/** A bullet of somebody else flew from the eye to this end. Heard only close to its path. */
@@ -60,7 +62,15 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling };
+	struct FHands
+	{
+		// Contacts of the running action that still have to sound.
+		TArray<ProMod::FieldAudio::FContact> Contacts;
+		int32 Slot = 0;
+		double Start = 0.;
+		float Last = 0.f;
+	};
 	struct FLoop
 	{
 		EStream Layer;
@@ -89,11 +99,7 @@ private:
 	TWeakObjectPtr<APawn> Controlled;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
-	// Contacts of the running action that still have to sound.
-	TArray<ProMod::FieldAudio::FContact> Contacts;
-	int32 HandledSlot = 0;
-	double HandlingStart = 0.;
-	float LastContact = 0.f;
+	TMap<TWeakObjectPtr<const APawn>, FHands> Hands;
 	uint32 Round = 0;
 	float Health = 0.f;
 	double LastDamage = -1.;

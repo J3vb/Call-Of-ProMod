@@ -24,7 +24,7 @@ These 542 binary files matched the installed template sources by SHA-256 at impo
 
 ## Front end
 
-The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
+The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. The launcher icon repeats the launcher's own three-stripe mark. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
 
 ## Local map studies
 
@@ -70,6 +70,7 @@ license is granted for the Harrier artwork. Epic terms still apply to the engine
 
 The [grenades and weapon distance levels](docs/art/Equipment/README.md) are
 original procedural works with their own baked maps, under the same MIT terms.
+The same applies to the [modern weapon set](docs/art/Service4/README.md).
 
 The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or

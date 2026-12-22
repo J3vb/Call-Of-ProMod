@@ -7,6 +7,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldWeapons.h"
 #include "GameFramework/Pawn.h"
 #include "ReferenceSkeleton.h"
@@ -250,7 +251,13 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 	Super::FinalizeBoneTransform();
 }
 
-bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot)
+const TCHAR* UFieldView::Headgear(uint8 Faction, int32 Class)
+{
+	const auto& Heads = FieldFaction::Spec(Faction).Heads;
+	return Class >= 0 && Class < int32(UE_ARRAY_COUNT(Heads)) ? Heads[Class] : TEXT("Helmet");
+}
+
+bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class)
 {
 	using namespace FieldPose;
 	Clear();
@@ -259,7 +266,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	bViewArms = bFirstPerson;
 	const auto* Pawn = Cast<APawn>(Owner);
 	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
-	const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
+	const FString Outfit = FString::Printf(TEXT("SKM_%s_"), FieldFaction::Spec(Faction).Outfit);
 	auto* Mesh = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + (bViewArms ? TEXT("Arms") : TEXT("Body")));
 	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE)
 	{
@@ -302,7 +309,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 
 	if (!bViewArms)
 	{
-		for (const TCHAR* Module : {TEXT("Arms"), TEXT("Helmet"), TEXT("Vest"), TEXT("Gear")})
+		for (const TCHAR* Module : {TEXT("Arms"), Headgear(Faction, Class), TEXT("Vest"), TEXT("Gear")})
 		{
 			auto* Skin = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + Module);
 			if (!Skin || Skin->GetSkeleton() != Mesh->GetSkeleton())
