@@ -1,243 +1,257 @@
-"""Rebuild the original Lockyard interface sources and private listening reels."""
+"""Render the Interface bank and a private listening reel. No playback."""
 
+import argparse
+from array import array
 import json
 import math
-import random
-import struct
-import wave
-from math import exp, sin, tau
 from pathlib import Path
+from random import Random
+import sys
 
-RATE = 48000
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from audio_match.synth import RATE, Take, frames, limit, write_wave  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ArtSource/Audio/Interface"
 PREVIEW = ROOT / "CallOfProMod/Saved/AudioPreview"
 
-# Variant count, seconds, sample peak in dBFS.
+GLASS = (1, .2, .08)
+BAR = 115200  # 2.4 s, four beats at 100 per minute.
+BARS = 16
+
+
+def navigate(v, take):
+    v.click(0, 2100, .7, 4)
+    v.tone(0, v.near(1050), .34, 8, .3)
+    v.click(13, 1600, .22, 3)
+
+
+def select(v, take):
+    v.click(0, 1900, .8, 4)
+    v.click(26 + take, 1250, .55, 5)
+    v.thump(26 + take, 165, .5, 14, 1.8, 5)
+
+
+def confirm(v, take):
+    v.click(0, 1700, .8, 4)
+    v.thump(0, 120, .6, 24, 2, 7)
+    v.tone(8, 587.33, .42, 26, 1.2, hold=34, shape=GLASS)
+    v.tone(74, 880, .46, 44, 1.2, hold=44, shape=GLASS)
+
+
+def cancel(v, take):
+    v.click(0, 1300, .8, 5)
+    v.tone(4, 587.33, .36, 16, 1.2, hold=24, shape=GLASS)
+    v.tone(48, 440, .36, 28, 1.2, hold=26, shape=GLASS)
+
+
+def error(v, take):
+    for at in (0, 96):
+        v.click(at, 700, .5, 6)
+        v.tone(at, 155.56, .6, 14, 1.5, hold=46, shape=(1, .6, .5, .3, .26, .1, .12))
+        v.tone(at, 164.81, .4, 14, 1.5, hold=46, shape=(1, .6, .5, .3, .2))
+
+
+def connect(v, take):
+    v.click(0, 1700, .7, 4)
+    v.noise(10, 500, 1.1, .4, 70, 140, hold=190, to=3600, glide=190)
+    for i, hz in enumerate((587.33, 587.33, 880, 1174.66)):
+        v.tone(40 + 92 * i, hz, .4, 22 if i < 3 else 70, 1.2, hold=26, shape=GLASS)
+
+
+def team(v, take):
+    # A stamp on the roster.
+    v.thump(0, 78, 1.05, 70)
+    v.latch(2, 470, .5, 20)
+    v.tone(6, 146.83, .4, 90, 5, hold=110, shape=(1, .5, .32, .2, .1))
+    v.tone(6, 220, .3, 90, 5, hold=110, shape=(1, .4, .2, .1))
+    v.tone(120, 587.33, .3, 90, 2, hold=60, shape=GLASS)
+    v.room(.4, 320)
+
+
+def outfit(v, take):
+    # Sling, magazine and bolt, in the time it takes to look up.
+    v.noise(0, 780, .7, .55, 30, 12, to=2300, glide=40)
+    v.latch(68 + 5 * take, 540, .8, 18)
+    v.thump(68 + 5 * take, 105, .7, 30, 2, 7)
+    v.latch(172 + 7 * take, 980, .55, 13)
+    v.latch(226 + 7 * take, 760, .9, 17)
+    v.thump(226 + 7 * take, 130, .55, 24, 2, 6)
+    v.room(.2, 160)
+
+
+# Takes, longest length (ms), peak (dBFS) and renderer.
 ACTIONS = {
-    "Navigate": (4, .066, -16),
-    "Select": (3, .136, -12.5),
-    "Confirm": (2, .325, -12),
-    "Cancel": (2, .197, -14),
-    "Error": (2, .267, -13),
-    "Connect": (2, .435, -13),
+    "Navigate": (4, 60, -15.5, navigate),
+    "Select": (3, 140, -12.5, select),
+    "Confirm": (2, 380, -12, confirm),
+    "Cancel": (2, 240, -13, cancel),
+    "Error": (2, 260, -13, error),
+    "Connect": (2, 720, -13, connect),
+    "Team": (2, 700, -10, team),
+    "Class": (3, 480, -11, outfit),
 }
 
-# Leave enough space to hear every release, then a short burst of navigation.
-REEL = [
-    (.24, "Navigate01"), (.50, "Navigate02"), (.76, "Navigate03"),
-    (1.18, "Select01"), (1.63, "Select02"), (2.12, "Confirm01"),
-    (2.81, "Cancel01"), (3.40, "Error01"), (4.11, "Connect01"),
-    (5.00, "Navigate04"), (5.12, "Navigate02"), (5.24, "Navigate01"),
-    (5.36, "Navigate03"), (5.66, "Select03"), (6.11, "Cancel02"),
-    (6.62, "Error02"), (7.30, "Connect02"), (8.09, "Confirm02"),
-]
-DURATION = 8.8
+
+class Track:
+    """A stereo loop. Everything past the last bar returns at the first."""
+
+    def __init__(self):
+        self.length = BAR * BARS
+        self.left, self.right = ([0.] * self.length for _ in range(2))
+
+    def lay(self, samples, bar, pan=0., gain=1.):
+        start, n = round(bar * BAR), self.length
+        a, b = gain * math.sqrt((1 - pan) / 2), gain * math.sqrt((1 + pan) / 2)
+        left, right = self.left, self.right
+        for i, x in enumerate(samples, start):
+            left[i % n] += a * x
+            right[i % n] += b * x
 
 
-def frame(seconds):
-    return round(RATE * seconds)
+def pad(hz, bars, seed, cutoff):
+    """A slow string section: detuned saws opened by a low-pass filter."""
+    rng = Random(seed)
+    length = round(BAR * (bars + .75))
+    out = [0.] * length
+    for _ in range(5):
+        step = 2 * hz * rng.uniform(.994, 1.006) / RATE
+        phase = rng.uniform(-1, 1)
+        for i in range(length):
+            phase += step
+            if phase >= 1:
+                phase -= 2
+            out[i] += phase
+    low = high = 0.
+    attack, release = BAR * .6, BAR * .75
+    for i, x in enumerate(out):
+        edge = min(1., i / attack, (length - 1 - i) / release)
+        edge = edge * edge * (3 - 2 * edge)
+        k = 1 - math.exp(-math.tau * (cutoff * (.35 + .65 * edge)) / RATE)
+        low += k * (x - low)
+        high += k * (low - high)
+        out[i] = .2 * edge * high
+    return out
 
 
-def mode(track, at, hz, gain, attack, decay, bend=0):
-    """A damped mode with an initial pitch displacement in cycles."""
-    start = frame(at)
-    for i in range(min(frame(8 * decay), len(track) - start)):
-        t = i / RATE
-        phase = hz * t + bend * (1 - exp(-t / .012))
-        track[start + i] += gain * (1 - exp(-t / attack)) * exp(-t / decay) * sin(tau * phase)
+def music():
+    """Waiting for the match: a held D, a pulse and distant drums."""
+    track = Track()
+
+    def play(bar, name, length, draw, gain, pan=0., room=None):
+        v = Take(name, length)
+        draw(v)
+        if room:
+            v.room(*room)
+        track.lay(v.samples, bar, pan, gain)
+
+    # D minor, B flat, G minor, A. Four bars each, voiced low.
+    chords = ((73.42, 146.83, 174.61, 220.), (58.27, 146.83, 174.61, 233.08),
+              (49., 146.83, 196., 233.08), (55., 138.59, 164.81, 220.))
+    for i, notes in enumerate(chords):
+        for n, hz in enumerate(notes):
+            for side in (-1, 1):
+                track.lay(pad(hz, 4, f"pad{i}{n}{side}", 900 if n else 300), 4 * i,
+                          side * (.12 if n == 0 else .3 + .18 * n), .115 if n else .085)
+
+    # Muted bass on eighths. The third of each bar leans in.
+    for bar in range(BARS):
+        root = chords[bar // 4][0]
+        for step in range(8):
+            if bar % 4 == 3 and step > 5:
+                continue
+            weight = (1, .5, .62, .5, .85, .5, .66, .56)[step]
+            play(bar + step / 8, f"bass{bar}{step}", 420, lambda v: v.tone(
+                0, root, 1, 62, 3, hold=30, shape=(1, .62, .4, .22, .12, .06)), .2 * weight)
+
+    # A clock in the room, moving to the other side every bar.
+    for beat in range(4 * BARS):
+        play(beat / 4, f"clock{beat}", 60, lambda v: v.click(0, 2700 if beat % 2 else 2300, 1, 3),
+             .05, -.45 if beat // 4 % 2 else .45, (.8, 300))
+
+    def drum(v):
+        v.thump(0, 66, 1.3, 130, 2.2, 16)
+        v.noise(0, 180, .6, .8, 60, 1)
+
+    def rattle(v):
+        v.noise(0, 2100, .6, .8, 34, .3)
+        v.tone(0, 188, .5, 28, .5, start=1.4)
+
+    for bar in range(BARS):
+        play(bar, f"drum{bar}", 1500, drum, .34, 0, (.7, 1100, .25))
+        if bar >= 4:
+            play(bar + .625, f"drumb{bar}", 1500, drum, .2, -.1, (.7, 1100, .25))
+        if bar >= 8:
+            play(bar + .5, f"snare{bar}", 1300, rattle, .13, .12, (1.2, 1000, .4))
+        if bar % 4 == 3:
+            for i in range(6):
+                play(bar + .625 + i / 16, f"fill{bar}{i}", 900, rattle, .035 + .014 * i,
+                     .3 - .1 * i, (1., 800, .4))
+
+    # A four-note call answered an octave lower. It never resolves in the menu.
+    call = ((0, 440., 1.1), (1.25, 523.25, .5), (1.5, 587.33, 1.5), (3.25, 659.26, .6))
+    for part, scale in ((4, 1), (8, 1), (12, 1), (14, .5)):
+        for at, hz, bars in call:
+            if part == 14 and at > 1.6:
+                continue
+            hz *= scale
+            play(part + at * (1 if part < 14 else .9), f"call{part}{at}", 3800, lambda v: v.tone(
+                0, hz, 1, 380, 12, hold=700 * bars, start=.992, glide=50, shape=(1, .34, .2, .1, .05)),
+                .062, -.18 if scale == 1 else .2, (1., 1700, .35))
+
+    top = max(max(map(abs, side)) for side in (track.left, track.right))
+    sides = [[limit(1.15 * x / top) for x in side] for side in (track.left, track.right)]
+    means = [sum(side) / len(side) for side in sides]
+    top = max(max(abs(x - mean) for x in side) for side, mean in zip(sides, means))
+    scale = 32767 * 10 ** (-9 / 20) / top
+    return array("h", (round((x - mean) * scale) for pair in zip(*sides) for x, mean in zip(pair, means)))
 
 
-def friction(track, rng, at, gain, low, high, attack, decay):
-    """A band of moving air or contact noise between two low-pass cutoffs."""
-    a, b = [1 - exp(-tau * f / RATE) for f in (low, high)]
-    slow = fast = breeze = 0.
-    start = frame(at)
-    for i in range(min(frame(8 * decay), len(track) - start)):
-        t = i / RATE
-        white = 2 * rng.random() - 1
-        slow += a * (white - slow)
-        fast += b * (white - fast)
-        breeze += b * (fast - slow - breeze)
-        track[start + i] += gain * breeze * (1 - exp(-t / attack)) * exp(-t / decay)
+def library():
+    for action, (count, length, peak, draw) in ACTIONS.items():
+        for take in range(1, count + 1):
+            name = f"{action}{take:02d}"
+            v = Take("Menu." + name, length)
+            draw(v, take)
+            yield name, v.finish(peak, 8)
 
 
-def gesture(action, variant):
-    """Brushed contact, spring return and damped iron. All feedback stays centred."""
-    _, length, peak = ACTIONS[action]
-    track = [0.] * frame(length)
-    rng = random.Random(action + str(variant))
-    pitch = rng.uniform(.94, 1.07)
-    travel = rng.uniform(.89, 1.13)
-
-    def key(at, weight, size):
-        size *= pitch
-        friction(track, rng, at, 2.1 * weight, 670, 4700 * size, .00075, .005)
-        friction(track, rng, at + .003, 1.3 * weight, 260, 1670 * size, .001, .009)
-        mode(track, at, 314 * size, .52 * weight, .00065, .006, .71)
-        mode(track, at + .0007, 1068 * size, .21 * weight, .00045, .004)
-        # A spring flexes and rattles against a second stop.
-        delay = rng.uniform(.004, .011)
-        friction(track, rng, at + delay, weight, 1400, 6200, .0005, .002)
-        for f, strength in [(1860, .073), (2073, .086), (2900, .052)]:
-            mode(track, at + delay, f * size, strength * weight, .001, .009, .49)
-
-    def tine(at, hz, gain, decay):
-        mode(track, at, hz, gain, .003, decay, .035)
-        mode(track, at, hz * 2.013, gain * .31, .0016, decay * .58)
-        mode(track, at, hz * 4.09, gain * .09, .001, decay * .35)
-
-    if action == "Navigate":
-        key(0, .66, 1.21)
-        key(.009 * travel, rng.uniform(.18, .32), 1.04)
-    elif action == "Select":
-        key(0, .61, 1.09)
-        key(.022 * travel, .91, .78)
-        mode(track, .021 * travel, 142 * pitch, .52, .0015, .020, .58)
-        tine(.023 * travel, 588 * pitch, .14, .019)
-    elif action == "Confirm":
-        key(0, .89, .88)
-        tine(.002, 294, .28, .038)
-        key(.065 * travel, .61, 1.12)
-        tine(.065 * travel, 440, .27, .054)
-        mode(track, .068 * travel, 220, .31, .006, .038)
-    elif action == "Cancel":
-        key(0, .72, 1.08)
-        friction(track, rng, .003, 1.5, 360, 2320, .015, .023)
-        key(.052 * travel, .64, .62)
-        mode(track, .047 * travel, 171 * pitch, .44, .003, .026, 1.2)
-    elif action == "Error":
-        for at, gain in [(0, .9), (.105 * travel, .71)]:
-            key(at, gain * .58, .72)
-            for f in (148, 166):
-                tine(at, f, .36 * gain, .041)
-                mode(track, at, f * 3, .17 * gain, .002, .033, .25)
-            friction(track, rng, at, gain, 560, 1850, .002, .021)
-    elif action == "Connect":
-        friction(track, rng, 0, 1.85, 430, 2250, .042, .072)
-        for at, f, weight in [(0, 220, .77), (.088, 330, .45), (.214, 659, .36)]:
-            key(at * travel, weight, f / 550 + .45)
-            tine(at * travel, f, .21, .046)
-    return finish([track], peak, .016)
+# Seconds and take, at the speed of somebody setting up a match.
+REEL = (
+    (.3, "Navigate01"), (.52, "Navigate02"), (.74, "Navigate03"), (1.05, "Select01"),
+    (1.7, "Navigate04"), (1.95, "Select02"), (2.7, "Error01"), (3.5, "Cancel01"),
+    (4.1, "Select03"), (4.7, "Confirm01"), (5.5, "Connect01"), (6.9, "Team01"),
+    (8., "Navigate02"), (8.2, "Navigate01"), (8.5, "Class01"), (9.5, "Class02"),
+    (10.5, "Class03"), (11.4, "Confirm02"), (12.1, "Cancel02"), (12.8, "Error02"),
+    (13.5, "Connect02"), (14.6, "Team02"),
+)
 
 
-def finish(channels, peak_db, fade):
-    for track in channels:
-        for n in range(frame(fade)):
-            track[-1 - n] *= .5 - .5 * math.cos(math.pi * n / frame(fade))
-    gain = 10 ** (peak_db / 20) / max(max(map(abs, channel)) for channel in channels)
-    return [[x * gain for x in channel] for channel in channels]
-
-
-def chamber(track, delays):
-    """Short brick reflections dispersed through two all-pass delays."""
-    wet = [0.] * len(track)
-    for delay in delays:
-        echo = [0.] * len(track)
-        for i in range(delay, len(track)):
-            echo[i] = .66 * track[i - delay] + .34 * echo[i - 1] + .39 * echo[i - delay]
-            wet[i] += .19 * echo[i]
-    for delay in (631, 223):
-        memory = [0.] * delay
-        for i, sample in enumerate(wet):
-            slot = i % delay
-            delayed = memory[slot]
-            wet[i] = delayed - .57 * sample
-            memory[slot] = sample + .57 * wet[i]
-    return wet
-
-
-def lockyard():
-    """An uneven two-phrase miniature for felted wire, bowed bass and iron."""
-    rng = random.Random(1729)
-    left, right = [[0.] * frame(DURATION) for _ in range(2)]
-
-    def pan(voice, at, position):
-        start = frame(at)
-        for i, sample in enumerate(voice, start):
-            left[i] += sample * (1 - position)
-            right[i] += sample * (1 + position)
-
-    # A quiet swell beneath each phrase, open D moving to B flat.
-    for at, root, level in [(0, 73.416, -8), (3.62, 58.270, -8), (6.14, 73.416, -10)]:
-        voice = [0.] * min(frame(5.2), len(left) - frame(at))
-        for ratio, strength in [(1, 1), (2, .75), (3, .46), (4, .21), (6, .10), (7, .055)]:
-            mode(voice, 0, root * ratio, strength, .35, 1.69)
-            mode(voice, .019, root * ratio * 1.004, strength * .39, .51, 1.25, .16)
-        friction(voice, rng, 0, 1.3, 190, 1040, .33, 1.35)
-        pan(finish([voice], level, .72)[0], at, -.07)
-
-    # Score in seconds, Hz, hammer weight and stereo position.
-    for at, hz, weight, position in [
-        (.006, 146.83, .67, -.18), (.892, 220, .45, .16),
-        (1.413, 349.23, .42, .24), (1.858, 329.63, .37, .1),
-        (3.183, 261.63, .30, -.21), (3.865, 174.61, .65, -.14),
-        (4.662, 293.66, .40, .27), (5.837, 220, .38, -.12),
-        (6.386, 329.63, .26, .21), (6.992, 146.83, .50, -.14),
-        (7.043, 293.66, .32, .14), (7.803, 440, .12, .36),
-    ]:
-        voice = [0.] * min(frame(3.4), len(left) - frame(at))
-        # A soft mallet exciting a stretched string and a quieter companion wire.
-        for ratio, level, decay in [(1, 1, .61), (2.002, .52, .43), (3.01, .26, .34),
-                                    (4.03, .14, .23), (5.08, .069, .13), (7.19, .038, .09)]:
-            mode(voice, 0, hz * ratio, level * weight, .006, decay, .015 * ratio)
-        mode(voice, .001, hz * 1.003, .26 * weight, .016, .52)
-        mode(voice, 0, hz * .5, .45 * weight, .002, .047, .12)
-        friction(voice, rng, 0, weight * 1.5, 720, 3400, .002, .012)
-        for i in range(frame(.1)):
-            voice[-1 - i] *= i / frame(.1)
-        pan(voice, at, position)
-
-    # Isolated flecks of rain on the rail, behind the central menu sounds.
-    for _ in range(42):
-        at = rng.uniform(.21, 8.4)
-        voice = [0.] * frame(.2)
-        friction(voice, rng, 0, .12, 1800, 6200, .001, .008)
-        mode(voice, 0, rng.uniform(830, 1810), .024, .002, .019, -.44)
-        pan(voice, at, rng.uniform(-.91, .91))
-    for channel, delays in [(left, (1871, 2377, 3061, 4001)), (right, (1579, 2251, 3313, 3709))]:
-        for i, sample in enumerate(chamber(channel, delays)):
-            channel[i] += sample
-    return finish([left, right], -18, 1.15)
-
-
-def write_wave(path, channels):
-    samples = [round(x * 32768) for pair in zip(*channels, strict=True) for x in pair]
-    if max(map(abs, samples)) >= 32767:
-        raise ValueError(f"No headroom in {path.name}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as out:
-        out.setparams((len(channels), 2, RATE, 0, "NONE", "not compressed"))
-        out.writeframes(struct.pack(f"<{len(samples)}h", *samples))
-
-
-def render():
-    cues = []
-    clips = {}
-    for action, (count, _, _) in ACTIONS.items():
-        for variant in range(1, count + 1):
-            name = f"{action}{variant:02d}"
-            clips[name] = gesture(action, variant)
-            write_wave(SOURCE / f"{name}.wav", clips[name])
-            cues.append(dict(id=f"Interface.Menu.{name}", file=f"{name}.wav", spatial=False, loop=False))
-    music = lockyard()
-    write_wave(SOURCE / "Lockyard.wav", music)
-    cues.append(dict(id="Interface.Music.Lockyard", file="Lockyard.wav", spatial=False, loop=False))
-    (SOURCE / "manifest.json").write_text(
-        json.dumps({"cues": cues}, indent=2) + "\n", encoding="utf-8", newline="\n")
-
-    dry = [0.] * frame(DURATION)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="replace generated sources")
+    args = parser.parse_args()
+    clips = dict(library())
+    loop = music()
+    if args.write:
+        for old in SOURCE.glob("*.wav"):
+            old.unlink()
+        for name, pcm in clips.items():
+            write_wave(SOURCE / f"{name}.wav", pcm)
+        write_wave(SOURCE / "Staging.wav", loop, 2)
+        cues = [dict(id=f"Interface.Menu.{name}", file=f"{name}.wav", spatial=False, loop=False) for name in clips]
+        cues.append(dict(id="Interface.Music.Staging", file="Staging.wav", spatial=False, loop=True))
+        (SOURCE / "manifest.json").write_text(json.dumps({"cues": cues}, indent=2) + "\n",
+                                               encoding="utf-8", newline="\n")
+    mix = array("h", [0]) * frames(15800)
     for at, name in REEL:
-        for i, sample in enumerate(clips[name][0], frame(at)):
-            dry[i] += sample * 10 ** (4 / 20)  # Preview trim only.
-    write_wave(PREVIEW / "Interface.wav", [dry])
-    mix = [[s + m for s, m in zip(dry, side, strict=True)] for side in music]
-    write_wave(PREVIEW / "Interface-Lockyard.wav", mix)
-    times = "".join(f"00:{at:05.2f} {name}\n" for at, name in REEL)
-    (PREVIEW / "Interface.txt").write_text(
-        "Interface.wav and Interface-Lockyard.wav\n"
-        "00:00.00 Lockyard (second file only)\n" + times, encoding="utf-8")
+        for i, x in enumerate(clips[name], frames(1000 * at)):
+            mix[i] += x
+    write_wave(PREVIEW / "Interface.wav", mix)
+    write_wave(PREVIEW / "Interface_Staging.wav", loop, 2)
+    print(f"{len(clips)} one-shots and one loop. Preview folder: {PREVIEW}")
 
 
 if __name__ == "__main__":
-    render()
+    main()

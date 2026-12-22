@@ -827,6 +827,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = Preferences.bProModHost;
+	const int32 TeamAsked = PendingTeam, ClassAsked = PendingClass;
+	const FString Told = Notice;
 	ON_SCOPE_EXIT
 	{
 		if (!bCheck || bDragging) return;
@@ -836,7 +838,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		const bool bBack = bClickBack || bMenuKey || Key == EKeys::RightMouseButton || Key == EKeys::BackSpace ||
 			Key == EKeys::Gamepad_FaceButton_Right;
 		if (Browser && Before == Page && !bBusy && Browser->IsBusy() && (bEdit || Selection > BackItem())) Audio->Menu(EMenu::Connect);
+		else if (TeamAsked == INDEX_NONE && PendingTeam != INDEX_NONE) Audio->Menu(EMenu::Team);
+		else if (ClassAsked == INDEX_NONE && PendingClass != INDEX_NONE) Audio->Menu(EMenu::Class);
 		else if (bEdit && !EditError.IsEmpty()) Audio->Menu(EMenu::Error);
+		else if (Before == Page && (Page == EFrontPage::Team || Page == EFrontPage::Classes) &&
+			!Notice.IsEmpty() && Notice != Told) Audio->Menu(EMenu::Error);
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);

@@ -1,255 +1,264 @@
-"""Render original Match one-shots and private audition reels. No playback."""
+"""Render the Match bank and its private listening reels. No playback."""
 
 import argparse
 from array import array
 import json
-import math
 from pathlib import Path
-from random import Random
 import sys
-import wave
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from audio_match.synth import RATE, Take, frames, write_wave  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ArtSource/Audio/Match"
 PREVIEW = ROOT / "CallOfProMod/Saved/AudioPreview"
-RATE = 48000
+
+# One family of pitches for the whole match. D carries the good news, F and B flat the bad.
+D2, A2, D3, F3, A3, BB3, D4, F4, A4, D5, E5, A5, D6 = (
+    73.42, 110., 146.83, 174.61, 220., 233.08, 293.66, 349.23, 440., 587.33, 659.26, 880., 1174.66)
+GLASS = (1, .22, .1, .03)
+HORN = (1, .72, .5, .36, .24, .16, .1, .07)
+PIEZO = (1, .06, .34, .03, .16, .02, .07)
 
 
-def frames(ms):
-    return round(ms * RATE / 1000)
+def beep(v, at, hz, gain, length, shape=GLASS):
+    """A clean display tone with a hard start and a short stop."""
+    v.tone(at, hz, gain, 9, 1.2, hold=length, shape=shape)
 
 
-class Voice:
-    """Times are in milliseconds. One deterministic stream per take."""
-
-    def __init__(self, name, length):
-        self.rng = Random(name)
-        self.samples = [0.] * frames(length)
-        self.pitch = self.rng.uniform(.976, 1.024)
-
-    def ring(self, at, hz, gain, decay, attack=1, bend=0):
-        """A struck mode, optionally starting sharp and settling exponentially."""
-        start = frames(at)
-        step = math.tau * hz / RATE
-        drop = math.exp(-1 / frames(decay))
-        rise = math.exp(-1 / frames(attack))
-        level, edge, phase = gain, 1., 0.
-        for i in range(start, min(len(self.samples), start + frames(9 * decay))):
-            self.samples[i] += level * (1 - edge) * math.sin(phase)
-            phase += step * (1 + bend * level / gain)
-            level *= drop
-            edge *= rise
-
-    def brush(self, at, hz, q, gain, decay, attack=1):
-        """Band-pass noise for impacts, friction and switch travel."""
-        w = math.tau * hz / RATE
-        alpha = math.sin(w) / (2 * q)
-        b = alpha / (1 + alpha)
-        a1, a2 = 2 * math.cos(w) / (1 + alpha), (alpha - 1) / (1 + alpha)
-        prev = older = x1 = x2 = 0.
-        drop, rise = math.exp(-1 / frames(decay)), math.exp(-1 / frames(attack))
-        level, edge = gain / math.sqrt(b), 1.
-        start = frames(at)
-        for i in range(start, min(len(self.samples), start + frames(9 * decay))):
-            x = self.rng.random() - .5
-            y = b * (x - x2) + a1 * prev + a2 * older
-            self.samples[i] += level * (1 - edge) * y
-            prev, older, x1, x2 = y, prev, x, x1
-            level *= drop
-            edge *= rise
-
-    def contact(self, at, hz, gain, decay):
-        # A shell mode, two short flexural modes and the friction impulse.
-        hz *= self.pitch
-        self.ring(at, hz, gain, decay, .65, .14)
-        self.ring(at + .4, hz * 2.71, .48 * gain, .6 * decay, .4, .04)
-        self.ring(at, hz * 5.18, .24 * gain, .32 * decay, .3)
-        self.brush(at, hz * 6, 1.3, gain, 4, .38)
-
-    def chime(self, at, hz, gain, decay):
-        # A damped bar with a very quiet beating partial, struck with felt.
-        self.ring(at, hz, gain, decay, 4, .006)
-        self.ring(at, hz + 3.8 * self.pitch, gain * .31, decay * .86, 6)
-        self.ring(at, hz * 2.04, gain * .26, decay * .46, 2)
-        self.ring(at, hz * 3.91, gain * .12, decay * .27, 1.6)
-        self.brush(at, 1640, .9, gain * .65, 12, 2)
-
-    def finish(self, peak_db):
-        # DC blocker and a cosine release before measuring sample peak.
-        previous = filtered = 0.
-        for i, x in enumerate(self.samples):
-            filtered = x - previous + .9968 * filtered
-            previous = x
-            edge = min(1., i / frames(.55), (len(self.samples) - 1 - i) / frames(18))
-            self.samples[i] = filtered * (.5 - .5 * math.cos(math.pi * edge))
-        scale = 32767 * 10 ** (peak_db / 20) / max(map(abs, self.samples))
-        return array("h", (round(x * scale) for x in self.samples))
+def brass(v, at, chord, gain, hold, decay):
+    """A short unison swell. Two detuned players per note."""
+    for hz in chord:
+        for side in (.9965, 1.0035):
+            v.tone(at, hz * side, gain / len(chord), decay, 14, hold=hold, start=.985, glide=30, shape=HORN)
 
 
-def round_mark(v, take, opening):
-    v.brush(0, 620 if opening else 380, 1.1, .61, 58, 21)
-    v.contact(18, 194, .8, 24)
-    v.ring(20, 98, 1.1, 84, 6, .32)
-    v.chime(24, 294 if opening else 441, .93, 82)
-    v.chime(103 + 6 * take, 441 if opening else 294, .91, 123)
-    v.chime(132 + 9 * take, 660 if opening else 147, .43, 102)
+def countdown(v, take):
+    v.click(0, 1500, .5, 5)
+    beep(v, 1, A4, .8, 46)
+
+
+def start(v, take):
+    v.click(0, 1500, .55, 6)
+    beep(v, 1, A5, .72, 150)
+    v.thump(0, 74, .95, 110)
+    v.noise(4, 1400, .7, .28, 120, 3, to=420, glide=90)
+    v.room(.5, 420)
+
+
+def solo_start(v, take):
+    v.thump(0, 78, .95, 90)
+    v.latch(4, 640, .4)
+    beep(v, 40, D5, .62, 90)
+    beep(v, 160, A5, .62, 120)
+    v.room(.4, 340)
+
+
+def team_start(v, take):
+    v.thump(0, 76, 1., 90)
+    v.thump(170, 76, 1., 100)
+    v.latch(172, 560, .4)
+    beep(v, 40, D5, .5, 80)
+    beep(v, 210, A5, .55, 130)
+    beep(v, 210, D5, .4, 130)
+    v.room(.45, 380)
+
+
+def won(v, take):
+    v.thump(0, 76, .9, 95)
+    beep(v, 6, D5, .55, 90)
+    beep(v, 122, A5, .6, 190)
+    beep(v, 122, D5, .32, 190)
+    v.room(.5, 420)
+
+
+def lost(v, take):
+    v.thump(0, 68, 1., 115)
+    beep(v, 6, A4, .55, 90)
+    beep(v, 122, F4, .6, 200)
+    v.tone(122, F3, .3, 60, 4, hold=140, shape=GLASS)
+    v.room(.5, 420, .3)
+
+
+def ended(v, take):
+    v.thump(0, 72, .95, 110)
+    beep(v, 6, D5, .6, 170)
+    v.room(.45, 380, .35)
+
+
+def warning(v, take):
+    for at in (0, 130):
+        v.click(at, 1700, .35, 4)
+        beep(v, at, E5, .7, 60)
+
+
+def last_alive(v, take):
+    # A pulse in the chest, twice, under one thin held line.
+    for at, gain in ((0, 1.), (190, .72), (820, .95), (1010, .66)):
+        v.tone(at, 58, gain, 62, 3, start=1.9, glide=16, shape=(1, .55, .3, .12))
+    v.tone(20, D5, .2, 420, 260, hold=420, shape=(1, .15))
+    v.tone(20, D5 * 1.006, .16, 420, 300, hold=420, shape=(1, .1))
+    v.room(.4, 500, .25)
+
+
+def ready(v, take):
+    v.latch(0, 900, .6, 14)
+    beep(v, 46, D5, .5, 34)
+    beep(v, 104, A5, .55, 60)
+
+
+def victory(v, take):
+    v.thump(0, 70, 1.2, 130)
+    brass(v, 10, (D3, A3, D4), .8, 150, 60)
+    v.thump(270, 70, .9, 80)
+    brass(v, 275, (D3, A3, E5 / 2, A4), .8, 90, 50)
+    v.thump(450, 70, 1.2, 180)
+    v.noise(450, 5200, .5, .4, 170, 2)
+    brass(v, 455, (D3, A3, D4, D4 * 1.2599, A4, D5), 1.25, 520, 330)
+    v.drive(1.25)
+    v.room(.7, 900)
+
+
+def defeat(v, take):
+    v.thump(0, 66, 1.2, 140)
+    brass(v, 10, (D3, A3, F4), .85, 220, 90)
+    v.thump(420, 62, 1.2, 210)
+    brass(v, 425, (BB3 / 2, F3, D4), 1.05, 520, 380)
+    v.tone(425, BB3 / 4, .5, 420, 20, hold=300, shape=(1, .4, .2))
+    v.drive(1.2)
+    v.room(.7, 950, .25)
 
 
 def pickup(v, take):
-    v.brush(0, 1140, .84, .8, 45, 17)
-    v.brush(36, 490, 1.25, .79, 45, 18)
-    v.contact(34, 196, .76, 17)
-    v.contact(86 + 3 * take, 368, 1., 11)
-    v.contact(99 + 4 * take, 518, .44, 9)
-    v.ring(99 + 4 * take, 2155, .15, 28)
-    v.brush(120, 1660, 1.4, .41, 54, 18)
+    v.noise(0, 900, .7, .55, 32, 12, to=2400, glide=40)
+    v.latch(58 + 4 * take, 520, .8, 18)
+    v.click(96 + 5 * take, 1300, .4)
+    v.thump(58 + 4 * take, 92, .7, 34)
+    beep(v, 150 + 4 * take, D5, .3, 40)
+    beep(v, 205 + 4 * take, A5, .3, 50)
 
 
 def drop(v, take):
-    v.brush(0, 814, 1.25, .62, 49, 8)
-    v.contact(7, 152, 1., 32)
-    v.ring(9, 87 * v.pitch, 1.2, 42, 4, .48)
-    v.brush(10, 290, 1.9, 1.26, 48, 3)
-    v.contact(28 + 4 * take, 211, .74, 15)
-    # Loose handle bouncing off the hard shell.
-    for i, (at, gain) in enumerate(((81, .48), (133, .28), (165, .13))):
-        bounce = at + take * (4 + 3 * i)
-        v.contact(bounce, 388, gain, 9)
-        v.ring(bounce, 2155 * v.pitch, .4 * gain, 24)
-    v.brush(67, 980, 1.6, .36, 62, 8)
+    v.thump(0, 62 + 8 * take, 1.2, 56)
+    v.latch(1, 390, .85, 26)
+    for i, (at, gain) in enumerate(((74, .4), (128, .24), (163, .13))):
+        v.latch(at + take * (3 + 2 * i), 610, gain, 14)
+    v.noise(12, 420, .7, .5, 40, 4)
+    beep(v, 215, A4, .28, 40)
+    beep(v, 268, D4, .28, 60)
 
 
 def key(v, pad):
-    at = v.rng.uniform(3, 6)
-    hz = 360 + 21 * pad
-    v.brush(0, 1090, 1.2, .48, 10, 2)
-    v.contact(at, hz, 1., 9)
-    v.ring(at, 218, .72, 11, 1.1, .24)
-    v.ring(at + 4, hz * 2.25, .44, 21, 3)
-    v.contact(33 + 2 * pad, hz * 1.14, .32, 6)
+    v.click(0, 1150, .8, 5)
+    beep(v, 4, 1318.5 * 2 ** ((pad - 4) / 12), .42, 52, PIEZO)
+    v.click(70 + pad, 1500, .22, 3)
 
 
 def cancel(v, take):
-    v.contact(0, 397, .74, 11)
-    v.ring(4, 360 * v.pitch, .79, 29, 2, .83)
-    v.brush(21, 790, 1., .86, 24, 6)
-    v.contact(68 + take * 6, 231, .91, 16)
+    v.click(0, 900, .7, 6)
+    beep(v, 6, A4, .5, 45, PIEZO)
+    beep(v, 70, D4, .5, 80, PIEZO)
 
 
-def relay(v, take, armed):
-    v.contact(0, 273, .97, 13)
-    v.contact(20 + take * 3, 476, .56, 7)
-    v.chime(27 + 3 * take, 640 if armed else 960, .77, 42)
-    at = 90 + 8 * take
-    v.chime(at, 960 if armed else 640, .75, 56 + 6 * take)
-    if armed:
-        v.ring(at + 1, 1920, .19, 39, 3)
-    else:
-        v.chime(at + 75, 480, .62, 88)
-        v.contact(at + 103, 176, .85, 24)
-        v.brush(at + 100, 620, 1.1, .48, 32, 6)
+def armed(v, take):
+    # The lid locks, the device answers and everybody on the map knows.
+    v.latch(0, 430, .8, 30)
+    v.thump(0, 72, 1., 130)
+    for i, hz in enumerate((D6, D6, D6 * 1.4983)):
+        beep(v, 70 + i * 105, hz, .5, 150 if i == 2 else 55, PIEZO)
+    v.tone(280, D2, .7, 260, 30, hold=120, shape=(1, .5, .3, .2, .1))
+    v.room(.5, 560, .4)
 
 
-def tick(v, take, late):
-    pitch = 821 + (take - 2) * 12
-    for at, level in ([(0, 1.), (94, .68)] if late else [(0, 1.)]):
-        v.ring(at, pitch, level, 14 + take, 2, .045)
-        v.ring(at, pitch * 2, (.17 + take * .06) * level, 12, 1)
-        v.brush(at, 2190, 2.4, .56 * level, 5, .8)
-        v.ring(at, 410 * v.pitch, .38 * level, 8 + take, 1)
+def tick(v, take, hz):
+    beep(v, 0, hz, .8, 34, PIEZO)
+    v.click(0, 2400, .4, 2.5)
+    v.tone(0, 310, .22, 8, .4)
+
+
+def defused(v, take):
+    v.click(0, 2600, .8, 5)
+    v.latch(24, 760, .6, 16)
+    v.tone(60, D5, .5, 90, 3, hold=60, start=2, glide=70, shape=PIEZO)
+    v.thump(250, 76, .7, 90)
+    beep(v, 262, D5, .5, 100)
+    beep(v, 380, A5, .55, 200)
+    v.tone(380, D5, .3, 70, 4, hold=200, shape=GLASS)
+    v.room(.5, 520)
 
 
 def expired(v, take):
-    # Short power collapse at a confirmed detonation. No simulated blast radius.
-    v.ring(0, 438, .52, 33, 1.5, .88)
-    v.contact(12, 227, .64, 13)
-    at = 34 + take * 5
-    v.brush(at, 574, .8, 1.1, 50, 2)
-    v.ring(at, 74 * v.pitch, 1.37, 86, 5, .93)
-    v.brush(at + 7, 147, 1.35, 1.54, 91, 8)
-    v.brush(at + 35, 318, 1.3, .71, 79, 10)
-    for i in range(7):
-        v.contact(at + 35 * i + v.rng.uniform(9, 30), v.rng.uniform(302, 574),
-                  .36 * .78 ** i, 9)
+    # Crack, pressure, fireball and falling debris.
+    v.noise(0, 5200, .5, 4., 18, .05, to=1100, glide=24)
+    v.noise(0, 1300, .5, 5., 150, .4, to=300, glide=170)
+    v.noise(30, 380, .6, 5., 420, 20, to=130, glide=500)
+    v.tone(0, 48, 1.7, 260, 1.5, start=3.4, glide=36, shape=(1, .5, .25))
+    v.noise(90, 3000, .5, 1.6, 560, 80, to=700, glide=600)
+    v.drive(3.2)
+    for _ in range(26):
+        at = 260 + 1500 * v.rng.random() ** 1.6
+        v.click(at, v.rng.uniform(500, 2100), .12 * (1.2 - at / 1900), 7)
+    v.room(.55, 1300, .22, 18)
 
 
 def hit(v, take):
-    # Two opposed dry strikes. Leave space before the next 85 ms shot.
-    v.contact(0, 478, .88, 6)
-    v.brush(1, 2370, 1.35, .76, 7, .5)
-    v.ring(4 + take, 1455 * v.pitch, .44, 9, .8, -.16)
-    v.ring(6 + take, 717 * v.pitch, .56, 8, .7, .08)
+    # Two hard points of contact, over before the next shot of the fastest gun.
+    v.noise(0, 5200, 1., 1.2, 2.2, .05)
+    v.tone(0, v.near(2350, .012), .55, 7, .15, start=1.1, glide=3)
+    v.tone(1, v.near(1570, .012), .45, 9, .2)
+    v.click(15, v.near(1900), .38, 4)
 
 
 def elimination(v, take):
     hit(v, take)
-    at = 23 + take * 3
-    v.contact(at, 306, .82, 11)
-    v.ring(at, 770, .46, 26, 2, .035)
-    v.ring(at + 12, 1155, .32, 25, 2)
-    v.brush(at + 2, 1120, .94, .52, 16, 5)
+    v.thump(4 + take, 84 + 9 * take, 1.1, 38, 2.2, 9)
+    v.latch(24 + take, 1050, .42, 26)
+    v.tone(30, A5, .3, 60, 1.5, shape=GLASS)
+    v.tone(30, D6, .26, 70, 1.5, shape=GLASS)
 
 
 def damage(v, take):
-    # Soft fabric and a descending body resonance, no directional information.
-    v.brush(0, 1110, 1., .57, 14, 1)
-    v.brush(3, 322 * v.pitch, .8, 1., 28, 4)
-    v.ring(1, 112 * v.pitch, 1., 30, 2, .66)
-    v.ring(8 + take, 181 * v.pitch, .44, 22, 3, .31)
-    v.brush(17 + take * 4, 658, 1.5, .49, 19, 9)
+    v.thump(0, 74 + 7 * take, 1.2, 34, 2.4, 10)
+    v.noise(0, v.near(760, .2), .7, 1.3, 14, .3, to=260, glide=18)
+    v.noise(9 + 2 * take, v.near(1500, .15), .8, .5, 16, 3)
 
 
 def spawn(v, take):
-    v.brush(0, 740, .85, .68, 34, 12)
-    v.contact(26 + 3 * take, 254, .71, 13)
-    v.chime(40, 588, .48, 37)
+    v.noise(0, 700, .7, .5, 34, 14, to=2600, glide=50)
+    v.latch(52 + 3 * take, 820, .5, 12)
+    beep(v, 60, A5, .4, 60)
 
 
-def live(v, take, team):
-    # One low pickup for individual play, a paired pickup for team play.
-    v.brush(0, 530, 1.2, .58, 45, 14)
-    v.ring(8, 110, 1., 69, 4, .26)
-    v.contact(9, 187, .88, 21)
-    if team:
-        v.contact(70 + 3 * take, 234, .79, 18)
-        v.chime(57 + 10 * take, 330, .72, 66)
-    at = (134 if team else 65) + (11 if team else 4) * take
-    v.chime(at, 494 if team else 588, .84, 99)
-    v.ring(at, 247 if team else 294, .64, 79, 6)
-
-
-def result(v, take, win):
-    v.brush(0, 487, .93, .61, 93, 34)
-    v.ring(19, 98, 1.2, 114, 7, .19)
-    v.contact(20, 198, .78, 20)
-    notes = (294, 441, 588) if win else (392, 330, 196)
-    for i, hz in enumerate(notes):
-        at = 26 + i * (104 + 6 * take)
-        v.chime(at, hz, .84, 95 + i * 22)
-        v.ring(at + 8, hz / 2, .44, 114, 13)
-
-
-# Family and action, takes, length (ms), peak (dBFS), renderer and arguments.
+# Family and action, takes, longest length (ms), peak (dBFS), renderer and arguments.
+# Tones repeat exactly, because a player learns them. Contacts vary per take.
 SCORE = [
-    ("Round.Start", 2, 680, -10, round_mark, True),
-    ("Round.End", 2, 730, -10, round_mark, False),
-    ("Case.Pickup", 3, 350, -12, pickup),
-    ("Case.Drop", 3, 324, -11, drop),
-    ("Case.Key", 7, 104, -14, key),
-    ("Case.Cancel", 2, 186, -14, cancel),
-    ("Case.Armed", 2, 390, -13, relay, True),
-    ("Case.Tick", 3, 88, -18, tick, False),
-    ("Case.Urgent", 3, 182, -18, tick, True),
-    ("Case.Defused", 2, 600, -12, relay, False),
-    ("Case.Expired", 2, 570, -11, expired),
-    ("Combat.Hit", 4, 68, -16, hit),
-    ("Combat.Elimination", 3, 166, -14, elimination),
-    ("Combat.Damage", 4, 158, -13, damage),
-    ("Respawn.Ready", 2, 222, -16, spawn),
-    ("Deathmatch.Start", 2, 530, -11, live, False),
-    ("TeamDeathmatch.Start", 2, 610, -11, live, True),
-    ("Result.Win", 2, 940, -10, result, True),
-    ("Result.Loss", 2, 940, -10, result, False),
+    ("Round.Ready", 1, 320, -14, ready),
+    ("Round.Countdown", 1, 160, -15, countdown),
+    ("Round.Start", 1, 1000, -10, start),
+    ("Round.Warning", 1, 320, -14, warning),
+    ("Round.LastAlive", 1, 1900, -11, last_alive),
+    ("Round.Won", 1, 1000, -10, won),
+    ("Round.Lost", 1, 1000, -10, lost),
+    ("Round.End", 1, 900, -10, ended),
+    ("Case.Pickup", 3, 360, -12, pickup),
+    ("Case.Drop", 3, 420, -11, drop),
+    ("Case.Key", 7, 150, -15, key),
+    ("Case.Cancel", 1, 260, -14, cancel),
+    ("Case.Armed", 1, 1500, -10, armed),
+    ("Case.Tick", 1, 110, -13, tick, 2093.),
+    ("Case.Urgent", 1, 110, -13, tick, 2349.),
+    ("Case.Critical", 1, 110, -13, tick, 2794.),
+    ("Case.Defused", 1, 1300, -10, defused),
+    ("Case.Expired", 2, 3000, -5, expired),
+    ("Combat.Hit", 4, 80, -13, hit),
+    ("Combat.Elimination", 3, 340, -10, elimination),
+    ("Combat.Damage", 4, 190, -11, damage),
+    ("Respawn.Ready", 2, 260, -14, spawn),
+    ("Deathmatch.Start", 1, 1000, -10, solo_start),
+    ("TeamDeathmatch.Start", 1, 1100, -10, team_start),
+    ("Result.Win", 1, 2600, -8, victory),
+    ("Result.Loss", 1, 2700, -8, defeat),
 ]
 
 
@@ -257,69 +266,69 @@ def library():
     for action, count, length, peak, sound, *args in SCORE:
         for take in range(1, count + 1):
             name = f"{action}{take:02d}"
-            v = Voice(name, length)
+            v = Take(name, length)
             sound(v, take, *args)
             yield name, v.finish(peak), sound is tick
 
 
-def wav(path, pcm):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as stream:
-        stream.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-        if sys.byteorder != "little":
-            pcm = pcm[:]
-            pcm.byteswap()
-        stream.writeframes(pcm.tobytes())
-
-
-def hold(start, duration, reverse=False, stop=None):
+def hold(start_ms, duration, reverse=False, stop=None):
     pads = [6, 1, 5, 3, 7, 2, 4]
     for i, pad in enumerate(reversed(pads) if reverse else pads):
-        at = start + duration * (.12 + i * .82 / 6)
+        at = start_ms + duration * (.12 + i * .82 / 6)
         if stop is None or at < stop:
             yield at, f"Case.Key{pad:02d}"
 
 
+def fuse(start_ms, first, last=0):
+    """Beats of the fuse between two times left in milliseconds."""
+    left = first
+    while left > last:
+        step = 1000 if left > 10000 else 500 if left > 5000 else 250
+        yield start_ms + first - left, "Case." + ("Tick" if step == 1000 else "Urgent" if step == 500 else "Critical") + "01"
+        left -= step
+
+
 def round_demo():
-    yield 200, "Round.Start01"
-    yield 1050, "Case.Drop02"
-    yield 1710, "Case.Pickup01"
-    yield from hold(2200, 5000, stop=3740)
-    yield 3740, "Case.Cancel01"
-    yield from hold(4050, 5000)
-    yield 9050, "Case.Armed02"
-    # Cut the uneventful middle of the fuse. Resume at nine seconds left.
-    for i in range(8):
-        action = "Tick" if i < 4 else "Urgent"
-        yield 10050 + i * 1000, f"Case.{action}{1 + i % 3:02d}"
-    yield from hold(10650, 7000, reverse=True)
-    yield 17650, "Case.Defused01"
-    yield 18400, "Round.End02"
+    yield 200, "Round.Ready01"
+    for i in range(3):
+        yield 1200 + 1000 * i, "Round.Countdown01"
+    yield 4200, "Round.Start01"
+    yield 5600, "Case.Drop02"
+    yield 6500, "Case.Pickup01"
+    yield from hold(7000, 5000, stop=9000)
+    yield 9000, "Case.Cancel01"
+    yield from hold(9400, 5000)
+    yield 14400, "Case.Armed01"
+    # Cut the uneventful middle of the fuse. Resume at thirteen seconds left.
+    yield from fuse(16200, 13000, 2500)
+    yield from hold(19700, 7000, reverse=True)
+    yield 26700, "Case.Defused01"
+    yield 28100, "Round.Won01"
 
 
 def combat_demo():
     # Two edits, each from one player's perspective. No weapon or world mix.
     yield 200, "Deathmatch.Start01"
-    yield 1020, "Combat.Hit01"
-    yield 1105, "Combat.Hit02"
-    yield 1190, "Combat.Elimination01"
-    yield 1710, "Combat.Damage01"
-    yield 1930, "Combat.Damage02"
-    yield 2440, "Result.Loss02"
-    yield 3700, "TeamDeathmatch.Start02"
-    yield 4590, "Respawn.Ready01"
-    yield 5080, "Combat.Damage03"
-    yield 5500, "Combat.Hit03"
-    yield 5820, "Combat.Hit04"
-    yield 5905, "Combat.Elimination03"
-    yield 6400, "Result.Win01"
+    yield 1500, "Combat.Hit01"
+    yield 1590, "Combat.Hit02"
+    yield 1680, "Combat.Elimination01"
+    yield 2500, "Combat.Damage01"
+    yield 2700, "Combat.Damage02"
+    yield 3500, "Respawn.Ready01"
+    yield 4300, "TeamDeathmatch.Start01"
+    yield 5700, "Combat.Hit03"
+    yield 5850, "Combat.Elimination03"
+    yield 6600, "Round.Warning01"
+    yield 7500, "Round.LastAlive01"
+    yield 9700, "Round.Lost01"
+    yield 11000, "Result.Win01"
+    yield 14000, "Result.Loss01"
 
 
 def expiry_demo():
-    yield 200, "Case.Urgent03"
-    yield 1200, "Case.Urgent01"
-    yield 2200, "Case.Expired02"
-    yield 2950, "Round.End01"
+    yield from fuse(200, 6000)
+    yield 6200, "Case.Expired01"
+    yield 7600, "Round.Lost01"
 
 
 def reel(title, events, sounds):
@@ -333,7 +342,7 @@ def reel(title, events, sounds):
             mix[i] += sample
     # Audition gain only. Preserve relative levels and leave 5 dB for playback.
     gain = 32767 * 10 ** (-5 / 20) / max(map(abs, mix))
-    wav(PREVIEW / f"{title}.wav", array("h", (round(x * gain) for x in mix)))
+    write_wave(PREVIEW / f"{title}.wav", array("h", (round(x * gain) for x in mix)))
     (PREVIEW / f"{title}.txt").write_text("\n".join(sheet) + "\n", encoding="utf-8")
 
 
@@ -348,8 +357,12 @@ def main():
         sounds[name] = pcm
         cues.append(dict(id="Match." + name, file=file, spatial=spatial, loop=False))
         if args.write:
-            wav(SOURCE / file, pcm)
+            write_wave(SOURCE / file, pcm)
     if args.write:
+        kept = {cue["file"] for cue in cues}
+        for old in SOURCE.glob("*.wav"):
+            if old.name not in kept:
+                old.unlink()
         (SOURCE / "manifest.json").write_text(json.dumps({"cues": cues}, indent=2) + "\n",
                                                encoding="utf-8", newline="\n")
     reel("Match_Round", round_demo(), sounds)

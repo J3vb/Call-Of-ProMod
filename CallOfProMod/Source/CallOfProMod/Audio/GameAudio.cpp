@@ -37,6 +37,8 @@ void UGameAudio::ResetVoices()
 	if (Mix) Mix->Reset(++Epoch);
 	Bed.bPlaying = false;
 	Bed.NextAttempt = 0.;
+	Music.bPlaying = false;
+	Music.NextAttempt = 0.;
 	Contacts.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
@@ -138,10 +140,12 @@ void UGameAudio::Tick(float DeltaSeconds)
 	const bool bPlaying = Pawn && Pawn->GetClassicMovement()->bUseClassicMovement &&
 		(!HUD || HUD->GetPage() == ProMod::EFrontPage::Play) && (!Receiver || Receiver->IsAlive());
 	bool bAmbience = bPlaying;
+	bool bMusic = HUD && HUD->IsMainMenu();
 #if WITH_DEV_AUTOMATION_TESTS
-	if (bMuteAmbienceForTest) bAmbience = false;
+	if (bMuteAmbienceForTest) bAmbience = bMusic = false;
 #endif
 	UpdateLoop(Bed, bAmbience, EProfile::Ambience);
+	UpdateLoop(Music, bMusic, EProfile::Menu);
 	if (!bPlaying)
 	{
 		Footsteps.Reset();
@@ -183,7 +187,7 @@ void UGameAudio::Menu(EMenu Action)
 		LastMenuMove = Now;
 	}
 	static const TCHAR* Names[] = { TEXT("Navigate"), TEXT("Select"), TEXT("Confirm"),
-		TEXT("Cancel"), TEXT("Error"), TEXT("Connect") };
+		TEXT("Cancel"), TEXT("Error"), TEXT("Connect"), TEXT("Team"), TEXT("Class") };
 	Play(EStream::Menu, FString(TEXT("Interface.Menu.")) + Names[int32(Action)], EProfile::Menu, ERoute::Owner2D);
 }
 
@@ -305,12 +309,20 @@ void UGameAudio::UpdateRound(APlayerController& PC)
 		View.PublicCase = State->CaseLocation + FVector(0,0,10);
 	}
 	View.bDropped = State->bDropped;
+	View.bProMod = State->bProMod;
+	View.StartSeconds = State->SecondsToStart();
 	const auto* Self = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (Self && Self->Slot && Self->Slot <= Snapshot.Players.size())
 	{
 		View.bCarrier = Self->bCarrier;
 		View.Alive = Snapshot.Players[Self->Slot - 1].bAlive;
 		View.Kills = Self->Kills;
+		View.bReady = State->bPaused && Self->bReadyUp;
+		for (uint32 I = 0; I < Snapshot.Players.size(); ++I)
+		{
+			if (I + 1 != Self->Slot && Snapshot.Players[I].bAlive &&
+				Snapshot.Players[I].Team == Snapshot.Players[Self->Slot - 1].Team) ++View.LivingMates;
+		}
 		if (PC.GetPawn() && Self->bHolding && Snapshot.Players[Self->Slot - 1].bAlive &&
 			Self->bCarrier == (View.Phase == ProMod::EMatchPhase::Live)) View.LocalHold = Self->HoldProgress();
 		if (State->Mode == EFieldMode::FreeForAll)
@@ -324,7 +336,9 @@ void UGameAudio::UpdateRound(APlayerController& PC)
 	}
 	Rounds.Update(View, GetWorld()->GetTimeSeconds(), [this](const FString& Family, TOptional<FVector> At)
 	{
-		Play(EStream::Round, Family, EProfile::Objective, At ? ERoute::Public3D : ERoute::Public2D,
+		// The blast is as loud as a gun beside the listener. Everything else stays under the shots.
+		const EProfile Profile = Family == TEXT("Match.Case.Expired") ? EProfile::Fire : EProfile::Objective;
+		Play(EStream::Round, Family, Profile, At ? ERoute::Public3D : ERoute::Public2D,
 			At.Get(FVector::ZeroVector));
 	});
 }

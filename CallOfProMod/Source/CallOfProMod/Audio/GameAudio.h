@@ -12,7 +12,7 @@ namespace FieldImpacts { enum class EFinish : uint8; }
 
 namespace ProMod::FieldAudio
 {
-enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect };
+enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect, Team, Class };
 enum class EWeapon { Shot, Dry, Equip, Switch };
 }
 
@@ -54,7 +54,7 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Music };
 	struct FLoop
 	{
 		EStream Layer;
@@ -90,4 +90,5 @@ private:
 	double LastDamage = -1.;
 	double LastMenuMove = -1.;
 	FLoop Bed{EStream::Bed};
+	FLoop Music{EStream::Music, TEXT("Interface.Music.Staging")};
 };
