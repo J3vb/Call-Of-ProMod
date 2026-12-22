@@ -15,6 +15,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Input/DigitRow.h"
@@ -52,6 +53,8 @@ void AProModHUD::BeginPlay()
 		return;
 	}
 	Preferences.Load();
+	// Another build can offer fewer teams.
+	if (!FieldFaction::IsInstalled(Preferences.HostTeams)) Preferences.HostTeams = 0;
 	ApplyVolume();
 	const auto* Gear = PC->FindComponentByClass<UPracticeEquipment>();
 	bFieldRange = !IsFieldMatch() && Gear && Gear->IsFieldRange();
@@ -511,7 +514,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, Preferences.bProModHost);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -827,6 +830,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = Preferences.bProModHost;
+	const int32 Teams = Preferences.HostTeams;
 	ON_SCOPE_EXIT
 	{
 		if (!bCheck || bDragging) return;
@@ -840,7 +844,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
-		else if (bRule != Preferences.bProModHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+		else if (bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
+			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
 			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
@@ -856,8 +861,14 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	int32 Direction = 1;
 	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem(&Direction) : INDEX_NONE;
 	const bool bRight = Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right;
-	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode &&
-		(Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
+	const bool bHostRow = Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode;
+	if (bHostRow && !bMenuKey && (Click == ProMod::TeamsShortcut || Key == EKeys::T || Key == EKeys::Gamepad_FaceButton_Left))
+	{
+		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, 1);
+		if (Teams == Preferences.HostTeams) SetNotice(TEXT("This build has no other teams yet."));
+		else SavePreferences();
+	}
+	else if (bHostRow && (Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
 		Preferences.bProModHost = !Preferences.bProModHost;
 		SavePreferences();

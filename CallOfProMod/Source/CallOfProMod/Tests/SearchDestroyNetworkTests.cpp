@@ -309,6 +309,7 @@ public:
 					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
 					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier || Player(I)->SelectedClass != Classes[I] ||
 					!Carries(I, Classes[I]) ||
+					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetClassId() != Classes[I] ||
 					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
