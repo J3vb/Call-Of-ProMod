@@ -64,7 +64,7 @@ def tube(g):
 def wood(g):
     # Two shells of heat guard with bands around them.
     guard = g.lathe([(X(u), r) for u, r in smooth([(910, 3.1), (913, 3.38), (925, 3.44), (1060, 3.44), (1130, 3.42), (1170, 3.1), (1210, 2.62), (1240, 2.5), (1300, 2.48), (1404, 2.44), (1412, 2.36), (1415, 2.1)], 3)], AXIS, 40)
-    g.add(guard, "cherry", bevel=0)
+    g.add(guard, "teak", bevel=0)
     for s in (-1, 1):
         g.cut(guard, g.box((X(1160), 3.4 * s, 9.5), (45, .9, .1)))
     for u, r in ((922, 3.46), (1231, 2.54), (1397, 2.5)):

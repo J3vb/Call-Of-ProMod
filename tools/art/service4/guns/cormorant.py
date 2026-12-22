@@ -36,9 +36,9 @@ def stock(g):
     body = g.meet(side, core)
     lines = []
     for s in (-1, 1):
-        for i in range(9):
-            v = 415 + i * 21
-            lines.append(g.plate(L((105, v, .05), (365 + min(i, 5) * 11, v, .05), (365 + min(i, 5) * 11, v + 6, .05), (105, v + 6, .05)), .2, 2.24 * s))
+        for i in range(5):
+            v = 415 + i * 38
+            lines.append(g.plate(L((105, v, .05), (365 + i * 18, v, .05), (365 + i * 18, v + 13, .05), (105, v + 13, .05)), .2, 2.24 * s))
     g.cut(g.add(body, "earth", bevel=.16), *lines)
     g.add(g.plate(L((-2, 405, .3), (3, 405), (47, 612), (88, 865), (80, 865, .3), (38, 612, 1)), 3.9), "rubber", bevel=.14)
     for s in (-1, 1):

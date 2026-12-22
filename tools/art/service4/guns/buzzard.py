@@ -34,7 +34,7 @@ def stock(g):
           g.plate(L((21, 101, .7), (52, 101, .7), (52, 134, .7), (21, 134, .7)), 9))
     body = g.meet(side, g.extrude([(X(0), -1.75), (X(150), -1.6, 3), (X(175), -1.9, 3), (X(206), -1.75, 2), (X(232), -1.5), (X(232), 1.5), (X(206), 1.75, 2),
                                    (X(175), 1.9, 3), (X(150), 1.6, 3), (X(0), 1.75)], -20, 30, "z"))
-    g.add(body, "cherry", bevel=.42, segments=3)
+    g.add(body, "teak", bevel=.42, segments=3)
     g.add(g.plate(L((0, 86, .2), (8, 85), (12, 170), (4, 170, .2)), 3.3), "rubber", bevel=.14)
     for s in (-1, 1):
         g.pin(X(206), Z(110), s, 1.62, .32, "steel", slot=True)
@@ -98,7 +98,7 @@ def front(g):
             for u in row:
                 g.cut(wood, g.plate(L((u - 9, v - 2.4, .3), (u + 9, v - 2.4, .3), (u + 9, v + 2.4, .3), (u - 9, v + 2.4, .3)), 1.3, 1.85 * s))
         g.cut(wood, g.plate(L((428, 75.2), (616, 75.2), (616, 76), (428, 76)), .1, 1.9 * s))
-    g.add(wood, "cherry", bevel=.06, segments=1)
+    g.add(wood, "teak", bevel=.06, segments=1)
     g.add(limb(g, D, [(414, 56, 101, 1.8, 3.4), (420, 55.4, 102, 1.92, 3.4)]), "gunmetal", bevel=.12)
     g.add(limb(g, D, [(617, 55.6, 92, 1.86, 3.4), (629, 56.4, 91, 1.8, 3.4)]), "gunmetal", bevel=.12)
     g.add(g.bar(L((632, 64), (636, 88, .4), (626, 93)), .8, .3), "steel", bevel=.06)
