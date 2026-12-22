@@ -12,9 +12,10 @@ import unreal as ue
 
 HERE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).parent / "tools/art"
 sys.path.insert(0, str(HERE))
-from factions import OUTFITS
-from import_field import CHAR, EDITOR, SOURCE, SURFACE, TOOLS, set_source
+from factions import HEADS, OUTFITS, skinned
+from import_field import CHAR, EDITOR, GRAPH, SOURCE, SURFACE, TOOLS, set_source
 
+PARTS = ("Body", "Arms", "Helmet", "Vest", "Gear")
 RIGS = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
 
 
@@ -47,20 +48,49 @@ def options(skeleton):
         ui.set_editor_property(key, value)
     data = ui.get_editor_property("skeletal_mesh_import_data")
     for key, value in dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True,
-                           import_uniform_scale=1.0,
+                           import_uniform_scale=1.0, update_skeleton_reference_pose=True,
                            vertex_color_import_option=ue.VertexColorImportOption.REPLACE,
                            normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items():
         data.set_editor_property(key, value)
     return ui
 
 
-def module(name):
-    # A new faction borrows the skeleton and material from the Modern module.
+def skin(outfit):
+    """Import the own maps of an outfit or headgear and return them with its material instance."""
+    settings = ue.TextureCompressionSettings
+    kinds = dict(BC=settings.TC_DEFAULT, N=settings.TC_NORMALMAP, ORM=settings.TC_MASKS)
+    path = f"{SURFACE}/MI_{outfit}"
+    if EDITOR.does_asset_exist(path):
+        instance = EDITOR.load_asset(path)
+    else:
+        instance = TOOLS.create_asset(f"MI_{outfit}", SURFACE, ue.MaterialInstanceConstant,
+                                      ue.MaterialInstanceConstantFactoryNew())
+    require(isinstance(instance, ue.MaterialInstanceConstant), f"Missing MI_{outfit}")
+    parent = EDITOR.load_asset(f"{SURFACE}/M_Field")
+    require(parent, "Missing M_Field")
+    GRAPH.set_material_instance_parent(instance, parent)
+    changed = []
+    for key, compression in kinds.items():
+        texture = replace(SOURCE / "Materials" / f"T_{outfit}_{key}.png", SURFACE, ue.TextureFactory())
+        for name, value in dict(compression_settings=compression, srgb=key == "BC",
+                                flip_green_channel=key == "N").items():
+            texture.set_editor_property(name, value)
+        GRAPH.set_material_instance_texture_parameter_value(instance, key, texture)
+        require(GRAPH.get_material_instance_texture_parameter_value(instance, key) == texture,
+                f"MI_{outfit} rejected {key}")
+        changed.append(texture)
+    GRAPH.update_material_instance(instance)
+    return [*changed, instance]
+
+
+def module(name, finish=None):
+    # A new faction or headgear borrows the skeleton and material from the Modern module.
     known = EDITOR.does_asset_exist(f"{CHAR}/{name}")
-    old = EDITOR.load_asset(f"{CHAR}/{name if known else 'SKM_FieldModern_' + name.split('_')[-1]}")
+    part = next(part for part in PARTS if name.split("_")[-1].startswith(part))
+    old = EDITOR.load_asset(f"{CHAR}/{name if known else 'SKM_FieldModern_' + part}")
     require(isinstance(old, ue.SkeletalMesh), f"Missing {name}")
     skeleton = old.get_editor_property("skeleton")
-    finish = old.get_editor_property("materials")[0].get_editor_property("material_interface")
+    finish = finish or old.get_editor_property("materials")[0].get_editor_property("material_interface")
     mesh = replace(SOURCE / "Characters" / f"{name}.fbx", CHAR, ue.FbxFactory(), options(skeleton))
     require(mesh.get_editor_property("skeleton") == skeleton, f"{name} changed skeleton")
     for level in (1, 2, 3):
@@ -91,8 +121,16 @@ def main():
                 new.set_editor_property(name, value)
             changed.append(new)
         for outfit in OUTFITS:
-            for part in ("Body", "Arms", "Helmet", "Vest", "Gear"):
-                changed.append(module(f"SKM_{outfit}_{part}"))
+            finish = None
+            if skinned(outfit):
+                own = skin(outfit)
+                finish = own[-1]
+                changed.extend(own)
+            for part in PARTS:
+                changed.append(module(f"SKM_{outfit}_{part}", finish))
+            for head in HEADS.get(outfit, ()):
+                own = skin(f"{outfit}_{head}")
+                changed.extend([*own, module(f"SKM_{outfit}_Helmet{head}", own[-1])])
         # Save only after every module passed its checks.
         for asset in changed:
             require(EDITOR.save_loaded_asset(asset, False), f"Save failed {asset.get_name()}")

@@ -38,7 +38,7 @@ The files in `ArtSource/Weapons/Service` replace the older masters as the import
 
 ## Older service weapons
 
-`ArtSource/Weapons/Heritage` holds the source files of twenty older-era weapons, four scopes and five grenades. They are not imported in Unreal yet and no weapon slot uses them. Each has its own 2048 colour, normal and occlusion/roughness/metal maps, like the set above.
+`ArtSource/Weapons/Heritage` holds the source files of twenty older-era weapons, four scopes and five grenades. Their 165 Unreal packages are included, so the weapons appear in the menus; see [Field weapons](../../match/Weapons.md). The grenades are not used by the game yet. Each has its own 2048 colour, normal and occlusion/roughness/metal maps, like the set above.
 
 | Triangles | Near | LOD1 | LOD2 |
 | --- | ---: | ---: | ---: |

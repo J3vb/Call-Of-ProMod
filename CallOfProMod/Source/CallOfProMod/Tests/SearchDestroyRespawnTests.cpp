@@ -30,6 +30,9 @@ bool FRespawnSlotsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Orange kills Blue"), Rules.Eliminate(1, 10, 100));
 	TestFalse(TEXT("Duplicate death"), Rules.Eliminate(1, 10, 100));
 	TestFalse(TEXT("Dead shooter"), Rules.Eliminate(10, 1, 100));
+	FRespawnRules Blast = Rules;
+	TestTrue(TEXT("A grenade scores for its fallen thrower"), Blast.Eliminate(10, 1, 100, true) && Blast.Snapshot().BlueScore == 1);
+	TestFalse(TEXT("A blast on a teammate needs a death without a scorer"), Blast.Eliminate(2, 1, 100, true));
 	TestFalse(TEXT("Stale server time"), Rules.Eliminate(2, 10, 99));
 	TestTrue(TEXT("Still down after 2999 ms"), Rules.AdvanceTo(3099) && !Rules.Snapshot().Players[0].bAlive);
 	TestTrue(TEXT("Respawn at 3000 ms"), Rules.AdvanceTo(3100) && Rules.Snapshot().Players[0].bAlive);

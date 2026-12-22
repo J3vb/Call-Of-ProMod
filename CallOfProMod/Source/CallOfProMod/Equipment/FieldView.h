@@ -8,7 +8,7 @@ class UAnimSequence;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-/** Cosmetic translations for rigid moving parts on the three unanimated Field rigs. */
+/** Cosmetic translations for rigid moving parts on the Field rigs without their own animation. */
 UCLASS(Transient)
 class UFieldWeaponDriver : public USkeletalMeshComponent
 {
@@ -58,6 +58,14 @@ private:
 	float Blend = 1.f;
 };
 
+/** A weapon model in the artist's axes: forward, right and up from the grip. */
+struct FFieldRig
+{
+	int32 Weapon = 0; // The table row of the model. It differs from the slot while a stand-in is shown.
+	FVector Sight = FVector::ZeroVector;
+	FVector Support = FVector::ZeroVector;
+};
+
 /** One presentation of a Field operator. The caller owns input, combat state and lifetime. */
 UCLASS(Transient)
 class CALLOFPROMOD_API UFieldView : public UObject
@@ -66,7 +74,9 @@ class CALLOFPROMOD_API UFieldView : public UObject
 
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot, int32 Class = INDEX_NONE);
+	/** Module name of the headgear for a class. Unknown classes wear the default of their outfit. */
+	static const TCHAR* Headgear(bool bHeritage, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
@@ -76,6 +86,7 @@ public:
 	USkeletalMeshComponent* GetDriver() const { return Driver; }
 
 private:
+	bool AddWeapon(int32 Slot);
 	void Mount(int32 Slot);
 	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling);
 
@@ -89,7 +100,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> Scope;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> ScopeMesh;
+	TArray<TObjectPtr<UStaticMesh>> ScopeParts;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Followers;
@@ -99,6 +110,8 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimSequence>> Mechanics;
+
+	TArray<FFieldRig> Rigs;
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UAnimSequence>> Clips;

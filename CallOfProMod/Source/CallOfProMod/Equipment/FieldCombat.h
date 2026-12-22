@@ -32,6 +32,7 @@ struct FFieldCombat
 	float Kick = 0.f;
 	float HitFeedback = 0.f;
 	bool bCycling = false;
+	bool bEmptyReload = false;
 	int32 Ammo = 0;
 	int32 Reserve = 0;
 	int32 ShotCount = 0;
@@ -51,6 +52,11 @@ private:
 	float Cooldown = 0.f;
 	float RecoilPitch = 0.f;
 	float PulseTime = 0.f;
+	int32 Burst = 0;
+	float ReloadAge = 0.f;
+	// Transfers of the running reload: one magazine or a number of single rounds.
+	int32 Loads = 0;
+	int32 Loaded = 0;
 	bool bTriggerDown = false;
 	bool bPressed = false;
 	bool bAimDown = false;

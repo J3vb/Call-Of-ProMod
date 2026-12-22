@@ -8,8 +8,10 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Match/SearchDestroyState.h"
 #include "Movement/ClassicMotion.h"
 #include "Movement/ClassicMovementComponent.h"
+#include "Movement/MatchMotion.h"
 #include "Tests/AutomationCommon.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClassicGroundResponseTest, "CallOfProMod.Movement.GroundResponse",
@@ -317,6 +319,199 @@ bool FClassicPawnIntegrationTest::RunTest(const FString& Parameters)
 	}
 	Fixture.TickTestWorld(Dt);
 	TestTrue(TEXT("Queued crouch applies on landing"), Move->IsMovingOnGround() && Move->IsCrouching() && !Move->IsProne());
+	Fixture.ForwardErrorMessages(this);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchMotionTest, "CallOfProMod.Movement.MatchMotion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMatchMotionTest::RunTest(const FString& Parameters)
+{
+	namespace Rules = MatchMotion;
+	using EStance = Rules::EStance;
+	const FVector Forward = FVector::ForwardVector;
+	const FVector Right = FVector::RightVector;
+	const FVector Diagonal = (Forward + Right).GetSafeNormal();
+	auto Walk = [&](const FVector& Input, EStance Stance) { return Rules::Speed(Input, Forward, Stance, false); };
+	auto Run = [&](const FVector& Input) { return Rules::Speed(Input, Forward, EStance::Stand, true); };
+	TestEqual(TEXT("Walk"), Walk(Forward, EStance::Stand), 482.6, .1);
+	TestEqual(TEXT("Strafe"), Walk(Right, EStance::Stand), 386.1, .1);
+	TestEqual(TEXT("Backwards"), Walk(-Forward, EStance::Stand), 337.8, .1);
+	TestEqual(TEXT("Diagonal"), Walk(Diagonal, EStance::Stand), 482.6, .1);
+	TestEqual(TEXT("Crouch"), Walk(Forward, EStance::Crouch), 313.7, .1);
+	TestEqual(TEXT("Prone"), Walk(Forward, EStance::Prone), 72.4, .1);
+	TestEqual(TEXT("Sprint"), Run(Forward), 723.9, .1);
+	TestEqual(TEXT("Light input keeps the top speed of its direction"), Walk(Forward * .3, EStance::Stand), 482.6, .1);
+
+	for (const int32 Hz : {30, 60, 120, 240})
+	{
+		const FString Label = FString::Printf(TEXT("%d Hz: "), Hz);
+		const float Dt = 1.f / Hz;
+		auto Simulate = [&](FVector Velocity, const FVector& Wish, float Heavy, double Seconds)
+		{
+			for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds * Hz); ++Frame)
+			{
+				Velocity = Rules::GroundStep(Velocity, Wish, EStance::Stand, Heavy, Dt);
+			}
+			return Velocity;
+		};
+		const FVector Running = Simulate(FVector::ZeroVector, Forward * Run(Forward), 0.f, .5);
+		TestEqual(Label + TEXT("full sprint within half a second"), Running.X, 723.9, .5);
+		TestEqual(Label + TEXT("release stops a sprint within half a second"), Simulate(Running, FVector::ZeroVector, 0.f, .5).Size2D(), 0., .1);
+		TestTrue(Label + TEXT("heavy legs brake harder"), Simulate(Running, FVector::ZeroVector, Rules::HeavySeconds, .1).X + 50. <
+			Simulate(Running, FVector::ZeroVector, 0.f, .1).X);
+
+		const FVector Straight = Rules::AirStep(Running, Forward * Walk(Forward, EStance::Stand), Dt);
+		TestTrue(Label + TEXT("holding forward in the air adds nothing to a sprint"), Straight == Running);
+		// Keep the wish just inside the limit, as a player does by turning with the strafe.
+		FVector Strafe = Running;
+		const double Wish = Walk(Diagonal, EStance::Stand);
+		const double Flight = 2. * Rules::JumpSpeed(0.f) / Rules::Gravity;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(Flight * Hz); ++Frame)
+		{
+			const FVector Heading = Strafe.GetSafeNormal2D();
+			const double Along = FMath::Min(1., (Wish - Wish * Dt) / Strafe.Size2D());
+			const FVector Side = FVector(-Heading.Y, Heading.X, 0.);
+			Strafe = Rules::AirStep(Strafe, (Heading * Along + Side * FMath::Sqrt(1. - Along * Along)) * Wish, Dt);
+		}
+		AddInfo(Label + FString::Printf(TEXT("perfect strafe jump from sprint reaches %.1f cm/s"), Strafe.Size2D()));
+		TestTrue(Label + TEXT("a strafe jump gains some speed"), Strafe.Size2D() > Running.X + 100. && Strafe.Size2D() < Running.X + 250.);
+
+		Rules::FStamina Stamina;
+		TestTrue(Label + TEXT("walking off a ledge has no landing penalty"), Rules::Land(Stamina, Strafe) == Strafe && !Stamina.Heavy);
+		Stamina.bJumped = true;
+		const FVector Landed = Rules::Land(Stamina, Strafe);
+		TestTrue(Label + TEXT("a jump leaves heavy legs"), Landed.Size2D() < Rules::WalkSpeed * 1.4 && Stamina.Heavy == Rules::HeavySeconds &&
+			Rules::JumpSpeed(Stamina.Heavy) < .7 * Rules::JumpSpeed(0.f));
+
+		Stamina = {};
+		auto Advance = [&](bool bWanted, bool bGrounded, double Seconds)
+		{
+			double Sprinted = 0.;
+			for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds * Hz); ++Frame)
+			{
+				Rules::Advance(Stamina, bWanted, true, bGrounded, Dt);
+				if (Stamina.bSprinting) Sprinted += Dt;
+			}
+			return Sprinted;
+		};
+		TestEqual(Label + TEXT("no sprint starts in the air"), Advance(true, false, .1), 0., 1.e-4);
+		TestEqual(Label + TEXT("four seconds of sprint, once per key press"), Advance(true, true, 6.), 4., 2.1 / Hz);
+		Advance(false, true, .1);
+		Stamina.Breath = 0.f;
+		Advance(false, true, .5);
+		TestEqual(Label + TEXT("too tired after half a second"), Advance(true, true, 1.), 0., 1.e-4);
+		Advance(false, true, 1.);
+		TestTrue(Label + TEXT("rested enough"), Advance(true, true, .5) > .4);
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMatchPawnTest, "CallOfProMod.Movement.MatchPawn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMatchPawnTest::RunTest(const FString& Parameters)
+{
+	FTestWorldWrapper Fixture;
+	if (!Fixture.CreateTestWorld(EWorldType::Game) || !Fixture.BeginPlayInTestWorld())
+	{
+		Fixture.ForwardErrorMessages(this);
+		return false;
+	}
+	UWorld* World = Fixture.GetTestWorld();
+	AActor* Ground = World->SpawnActor<AActor>();
+	UBoxComponent* Box = NewObject<UBoxComponent>(Ground);
+	Ground->SetRootComponent(Box);
+	Box->InitBoxExtent(FVector(20000, 20000, 5));
+	Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Box->SetCollisionResponseToAllChannels(ECR_Block);
+	Box->SetWorldLocation(FVector(0, 0, -5));
+	Box->RegisterComponent();
+	const auto* Mode = World->GetAuthGameMode<ACallOfProModGameMode>();
+	auto* Pawn = Mode && Mode->DefaultPawnClass ?
+		World->SpawnActor<ACallOfProModCharacter>(Mode->DefaultPawnClass, FVector(0, 0, 115), FRotator::ZeroRotator) : nullptr;
+	auto* Move = Pawn ? Cast<UClassicMovementComponent>(Pawn->GetCharacterMovement()) : nullptr;
+	if (!TestNotNull(TEXT("Pawn with classic movement"), Move)) return false;
+	TestFalse(TEXT("Solo keeps the standard movement"), Move->UsesMatchMotion());
+	const float StandardGravity = Move->GetGravityZ();
+
+	// The pawn already plays, so its match weapon stays off and only the movement follows the rules.
+	auto* State = World->SpawnActor<ASearchDestroyGameState>();
+	if (!TestTrue(TEXT("Match state in place"), State && World->GetGameState() == State)) return false;
+	TestFalse(TEXT("A standard match keeps the standard movement"), Move->UsesMatchMotion());
+	State->bProMod = true;
+	TestTrue(TEXT("ProMod gravity"), Move->UsesMatchMotion() && Move->GetGravityZ() < 2.f * StandardGravity);
+
+	constexpr float Dt = 1.f / 60.f;
+	Move->bRunPhysicsWithNoController = true;
+	Move->SetMovementMode(MOVE_Falling);
+	auto Tick = [&](const FVector& Input, int32 Frames)
+	{
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			if (!Input.IsZero()) Pawn->AddMovementInput(Input, 1.f, true);
+			Fixture.TickTestWorld(Dt);
+		}
+	};
+	Tick(FVector::ZeroVector, 30);
+	if (!TestTrue(TEXT("Pawn settles onto the test floor"), Move->IsMovingOnGround())) return false;
+	Tick(FVector::ForwardVector, 40);
+	TestEqual(TEXT("Walk"), Move->Velocity.X, 482.6, 1.);
+	Tick(FVector::RightVector, 60);
+	TestEqual(TEXT("Strafe"), Move->Velocity.Y, 386.1, 1.);
+	Tick(-FVector::ForwardVector, 60);
+	TestEqual(TEXT("Backwards"), Move->Velocity.X, -337.8, 1.);
+	Move->SetClassPace(.95f);
+	Tick(FVector::ForwardVector, 60);
+	TestEqual(TEXT("Assault is slower"), Move->Velocity.X, 458.5, 1.);
+	Move->SetClassPace(1.f);
+	Move->SetAimPace(.4f);
+	Tick(FVector::ForwardVector, 60);
+	TestEqual(TEXT("Raised sights"), Move->Velocity.X, 193., 2.);
+	Move->SetAimPace(1.f);
+
+	Move->SetSprintHeld(true);
+	Tick(FVector::ForwardVector, 2);
+	Move->SetSprintHeld(false);
+	Tick(FVector::ForwardVector, 40);
+	TestTrue(TEXT("One tap keeps the sprint going"), Move->IsSprinting());
+	TestEqual(TEXT("Sprint"), Move->Velocity.X, 723.9, 1.);
+
+	auto* Prediction = static_cast<FNetworkPredictionData_Client_Character*>(Move->GetPredictionData_Client());
+	const FSavedMovePtr Saved = Prediction->AllocateNewMove();
+	Saved->SetMoveFor(Pawn, Dt, FVector::ForwardVector, *Prediction);
+	Move->EndSprint();
+	TestFalse(TEXT("The weapon ends the sprint"), Move->IsSprinting());
+	Saved->PrepMoveFor(Pawn);
+	TestTrue(TEXT("A replayed move starts with the stamina of that moment"), Move->IsSprinting());
+
+	auto Jump = [&]()
+	{
+		const double LaunchZ = Pawn->GetActorLocation().Z;
+		double Apex = 0.;
+		Pawn->Jump();
+		Tick(FVector::ForwardVector, 1);
+		Pawn->StopJumping();
+		TestTrue(TEXT("Takes off"), Move->IsFalling());
+		for (int32 Frame = 0; Frame < 90 && Move->IsFalling(); ++Frame)
+		{
+			Apex = FMath::Max(Apex, Pawn->GetActorLocation().Z - LaunchZ);
+			Tick(FVector::ForwardVector, 1);
+		}
+		TestEqual(TEXT("The drop is measured from the highest point"), Move->GetDrop(), Apex, 3.);
+		return Apex;
+	};
+	TestEqual(TEXT("Jump height"), Jump(), 99.06, 3.);
+	TestTrue(TEXT("Lands slower than the sprint"), Move->IsMovingOnGround() && !Move->IsSprinting() && Move->Velocity.X < 520.);
+	TestEqual(TEXT("The next jump is lower"), Jump(), 39.6, 3.);
+	Tick(FVector::ZeroVector, 120);
+	TestTrue(TEXT("Stands still"), Move->IsMovingOnGround() && Move->Velocity.Size2D() < 1. && Move->GetDrop() < 1.);
+
+	State->bProMod = false;
+	Move->SetSprintHeld(false);
+	Tick(FVector::ForwardVector, 60);
+	TestEqual(TEXT("Standard walk returns with the standard rules"), Move->Velocity.X, 490., 1.);
 	Fixture.ForwardErrorMessages(this);
 	return !HasAnyErrors();
 }

@@ -323,7 +323,7 @@ namespace FieldPracticeTests
 				CheckModel(*Kit, 1, TEXT("SKM_Alder"));
 				Test.TestTrue(TEXT("Interrupted reload grants no ammo"), C.Ammo == 4 && C.Reserve == 30);
 				Tap(EKeys::R);
-				Delay = 1.3f;
+				Delay = FieldTuning::Spec(FieldWeapon::Alder).Reload + .3f;
 				break;
 			case 26:
 				Test.TestTrue(TEXT("Alder topped up from reserve"), C.Ammo == 5 && C.Reserve == 29);
@@ -617,14 +617,15 @@ namespace FieldPracticeTests
 			auto Tap = [&](FKey Button) { Key(Button, true); Key(Button, false); };
 			const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 			const TCHAR* Names[] = { TEXT("Kestrel"), TEXT("Alder"), TEXT("Harrier"), TEXT("Shrike"), TEXT("Osprey"), TEXT("Alder") };
-			const int32 Slot = Start % FieldTuning::WeaponCount;
+			constexpr int32 KeyCount = UE_ARRAY_COUNT(Keys);
+			const int32 Slot = Start % KeyCount;
 			const auto& Spec = FieldTuning::Spec(Slot);
 			const auto& C = Kit->GetCombat();
 			const FString Tag = FString::Printf(TEXT("Quarter%d"), Start + 1);
 			const FString Prefix = FString(TEXT("Weapons.")) + Names[Slot];
 			const auto Capture = [&](const TCHAR* Pose)
 			{
-				if (Start < FieldTuning::WeaponCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
+				if (Start < KeyCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
 					Shot.Request(FString::Printf(TEXT("Crash/Kit%d_%s.png"), Slot, Pose));
 			};
 			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".ShotLocal")); };
@@ -749,12 +750,12 @@ namespace FieldPracticeTests
 				break;
 			case 8:
 				Tap(EKeys::R);
-				Delay = Spec.Reload * .45f;
+				Delay = Spec.ReloadSeconds(false) * .45f;
 				break;
 			case 9:
 				Test.TestTrue(TEXT("Manual reload"), C.Reload > 0 && !C.bCycling);
 				Capture(TEXT("Reload"));
-				Delay = Spec.Reload * .55f + .3f;
+				Delay = Spec.ReloadSeconds(false) * .55f + .3f;
 				break;
 			case 10:
 				Test.TestTrue(TEXT("One round transferred"), C.Ammo == Spec.Capacity &&
@@ -843,9 +844,40 @@ bool FFieldTuningTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Osprey close pellet"), BulletDamage(4, 500, EZone::Torso), 16);
 	TestEqual(TEXT("Osprey distant pellet"), BulletDamage(4, 2500, EZone::Torso), 0);
 	TestEqual(TEXT("Scoped Alder limb"), BulletDamage(5, 6000, EZone::Limb), 98);
+	const auto& Kestrel = Spec(FieldWeapon::Kestrel);
+	const auto& Alder = Spec(FieldWeapon::Alder);
 	TestTrue(TEXT("Kestrel timing"), Kestrel.Interval == .085f && Kestrel.AimIn == .25f &&
 		Kestrel.Reload == 2.5f && Kestrel.EmptyReload == 3.25f);
 	TestTrue(TEXT("Alder timing"), Alder.AimIn == .25f && Alder.AimOut == .4f && Alder.Interval == 31.f / 30.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClassHeadgearTest, "CallOfProMod.Equipment.ClassHeadgear",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FClassHeadgearTest::RunTest(const FString& Parameters)
+{
+	for (const bool bHeritage : {false, true})
+	{
+		const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
+		auto Load = [&](const FString& Module)
+		{
+			const FString Name = Outfit + Module;
+			return LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/ProMod/Characters/Field/%s.%s"), *Name, *Name));
+		};
+		const auto* Body = Load(TEXT("Body"));
+		if (!TestNotNull(TEXT("Body"), Body)) return false;
+		for (int32 Class = INDEX_NONE; Class <= 4; ++Class)
+		{
+			const TCHAR* Module = UFieldView::Headgear(bHeritage, Class);
+			const auto* Mesh = Load(Module);
+			if (!TestNotNull(*(Outfit + Module), Mesh)) return false;
+			TestTrue(TEXT("Shared skeleton"), Mesh->GetSkeleton() == Body->GetSkeleton());
+			TestEqual(TEXT("Detail levels"), Mesh->GetLODNum(), 4);
+			TestEqual(TEXT("One material"), Mesh->GetMaterials().Num(), 1);
+		}
+		TestEqual(TEXT("Unknown class"), FString(UFieldView::Headgear(bHeritage, INDEX_NONE)), FString(TEXT("Helmet")));
+	}
 	return true;
 }
 

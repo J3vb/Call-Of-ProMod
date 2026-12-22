@@ -38,6 +38,7 @@ bool UFieldGrenadeComponent::HandleInput(FKey Key, EInputEvent Event)
 	const bool bFrag = Key == EKeys::Four;
 	if (Event == IE_Pressed && (bFrag ? bHasFrag : bHasFlash))
 	{
+		CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement()->EndSprint();
 		ServerThrow(State ? State->Snapshot().Round : 0, bFrag);
 	}
 	return true;
@@ -66,6 +67,7 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	if (!(bFrag ? bHasFrag : bHasFlash) || Now < NextThrow || !CanFight(Round)) return;
 	auto* Pawn = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Combat = Pawn->FindComponentByClass<USearchDestroyCombat>();
+	Pawn->GetClassicMovement()->EndSprint();
 	if (Pawn->GetClassicMovement()->IsSprinting() || (Combat && Combat->IsReloading())) return;
 	if (!World->GetGameState<ASearchDestroyGameState>())
 	{
@@ -93,10 +95,13 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	if (!Grenade) return;
 	Grenade->bFrag = bFrag;
 	Grenade->ThrowRound = Round;
+	Grenade->bProMod = IsProMod();
+	if (const auto* Player = Pawn->GetPlayerState<ASearchDestroyPlayerState>()) Grenade->Thrower = Player->Slot;
 	Grenade->FinishSpawning(Transform);
 
 	(bFrag ? bHasFrag : bHasFlash) = false;
-	NextThrow = Now + ThrowInterval;
+	const auto& Throw = FieldGrenadeTuning::Rules(IsProMod());
+	NextThrow = Now + (bFrag ? Throw.FragWait : Throw.FlashWait);
 	Pawn->ForceNetUpdate();
 	// Practice targets return, so let solo players repeat the drill. A match
 	// always spawns a fresh pawn on the next life, even when hosted offline.
@@ -113,9 +118,13 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 void UFieldGrenadeComponent::Expose(float Strength)
 {
 	auto* State = GetWorld()->GetGameState();
-	if (!State || !GetOwner()->HasAuthority() || Strength <= 0.f ||
+	if (!State || !GetOwner()->HasAuthority() || Strength <= 0.f) return;
+	const double Now = State->GetServerWorldTimeSeconds();
+	// Keep the brighter wash. In ProMod both are equally bright, so keep the longer one.
+	if (IsProMod() ? FlashAt >= 0. && Now + FieldGrenadeTuning::FlashSeconds(Strength, true) <=
+			FlashAt + FieldGrenadeTuning::FlashSeconds(FlashStrength, true) :
 		FieldGrenadeTuning::Fade(Strength, 0.f) <= CurrentAlpha()) return;
-	FlashAt = State->GetServerWorldTimeSeconds();
+	FlashAt = Now;
 	FlashStrength = Strength;
 	GetOwner()->ForceNetUpdate();
 }
@@ -125,7 +134,13 @@ float UFieldGrenadeComponent::CurrentAlpha() const
 	const auto* State = GetWorld()->GetGameState();
 	if (!State || FlashAt < 0.) return 0.f;
 	const float Age = float(FMath::Max(0., State->GetServerWorldTimeSeconds() - FlashAt));
-	return FieldGrenadeTuning::Fade(FlashStrength, Age);
+	return FieldGrenadeTuning::Fade(FlashStrength, Age, IsProMod());
+}
+
+bool UFieldGrenadeComponent::IsProMod() const
+{
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	return Match && Match->bProMod;
 }
 
 float UFieldGrenadeComponent::GetFlashAlpha() const

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldWeapons.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Match/FieldScore.h"
@@ -120,7 +121,11 @@ public:
 		}
 	}
 	bool CanSelectClass(uint8 Id) const;
+	/** Server only. The weapon this player carries in a ProMod class. */
+	uint8 ClassArm(uint8 Id) const;
 	UFUNCTION(Server, Reliable) void RequestClass(uint8 Id);
+	/** The weapon for one ProMod class and the sidearm for all of them. */
+	UFUNCTION(Server, Reliable) void RequestArms(uint8 Id, uint8 Weapon, uint8 Sidearm);
 	UFUNCTION(Server, Reliable) void RequestLoadout(uint8 Weapon, uint8 Outfit);
 	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
 	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
@@ -135,7 +140,9 @@ public:
 	UPROPERTY(Replicated) bool bReadyUp = false; // Meaningful during a pause only.
 	UPROPERTY(Replicated) bool bClassRejected = false;
 	uint8 NextWeapon = 0;
+	uint8 NextSidearm = FieldWeapon::Harrier;
 	uint8 NextOutfit = 0;
+	uint8 ClassArms[FieldTuning::ClassCount] = { 255, 255, 255, 255 }; // 255 is the default of the class.
 	double LoadoutDeadline = 0.;
 	double NextTeamChange = 0.;
 	uint8 LifeClass = 255; // The class of the current pawn. SelectedClass can already name the next one.
