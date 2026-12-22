@@ -11,12 +11,14 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldTuning.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "Misc/FileHelper.h"
@@ -316,14 +318,21 @@ public:
 			}
 			if (bAudio)
 			{
+				const auto* Rifle = Local[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>();
+				const FString Report = FString(TEXT("Shots.")) + FieldTuning::Weapon(Rifle->GetWeaponIndex()).Model;
 				for (int32 Id : {1,2,6})
 				{
-					const int32 WorldShots = Cues(Id,TEXT("Shots.Kestrel.World"));
-					const int32 Close = Cues(Id,TEXT("Shots.Kestrel.Local"));
+					// Slot two is still at the attackers' start, 62 m away. From 60 m only the far report is left.
+					const bool bFar = Id == 2;
+					const int32 WorldShots = Cues(Id,*(Report + TEXT(".World")));
+					const int32 FarShots = Cues(Id,*(Report + TEXT(".Far")));
+					const int32 Close = Cues(Id,*(Report + TEXT(".Local")));
 					const int32 Hits = Cues(Id,TEXT("Match.Combat.Hit"));
 					const int32 Damage = Cues(Id,TEXT("Match.Combat.Damage"));
-					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d local %d hits %d damage %d"),Id,WorldShots,Close,Hits,Damage));
-					Test.TestTrue(TEXT("One confirmed report and private feedback"), WorldShots == (Id != 2 || bLateObserverHasPawn) &&
+					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d far %d local %d hits %d damage %d"),
+						Id,WorldShots,FarShots,Close,Hits,Damage));
+					Test.TestTrue(TEXT("One confirmed report and private feedback"), WorldShots == int32(!bFar) &&
+						FarShots == int32(bFar && bLateObserverHasPawn) &&
 						Close == (Id == 6) && Hits == (Id == 6) && Damage == (Id == 1));
 				}
 			}
