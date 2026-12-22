@@ -12,7 +12,8 @@ from draft import Draft
 SIGHT = 11.1
 EYE = -10
 CARRY = (-14, 10, 23)
-BONES = {"sight": (0, 0, SIGHT), "bolt": (6, -1, 7), "magazine": (14, 0, 2), "trigger": (5, 0, 1.5), "support_l": (33, 0, 4), "muzzle": (80.4, 0, 7)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (6, -1, 7), "magazine": (14, 0, 2), "trigger": (5, 0, 1.5), "support_l": (33, 0, 4), "muzzle": (80.4, 0, 7), "round": (11.2, 0, 6.65)}
+LOOSE = {"round": (-36.7, 0, -9.1)}
 
 
 def build(g):

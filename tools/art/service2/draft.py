@@ -32,7 +32,6 @@ surface.FINISH.update({
     "wrap": dict(base=(.100, .095, .072), rough=.94, metal=0, edge=(.23, .21, .16), wear=.7, bump="checker", depth=.8,
                  patches=((.070, .066, .050),)),
     "cartridge": dict(base=(.52, .33, .115), rough=.34, metal=1, edge=(.70, .50, .24), wear=.4, bump="brush", depth=.02),
-    "copper": dict(base=(.50, .21, .105), rough=.32, metal=1, edge=(.66, .36, .22), wear=.4, bump="brush", depth=.02),
     "canvas": dict(base=(.098, .070, .040), rough=.88, metal=0, edge=(.21, .165, .10), wear=.8, bump="paint", depth=.35,
                    patches=((.078, .056, .032),)),
     "sheet": dict(base=(.300, .185, .072), rough=.62, metal=0, edge=(.24, .20, .15), wear=.9, bump="paint", depth=.25,
