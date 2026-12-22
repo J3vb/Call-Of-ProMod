@@ -85,3 +85,5 @@ def build(g):
     for u, v in ((92, 214),):
         g.add(d.plate([(u - 12, v - 4), (u + 14, v - 9), (u + 13, v - 2, 2), (u - 11, v + 4, 2)], 9), "gunblue", bevel=.07)
         g.add(g.bar(d.L((u - 8, v + 1), (u - 6, v + 14, 5), (u + 10, v + 10, 5), (u + 9, v - 4)), 3, .28), "gunblue", bevel=.08)
+    # Loaded round by round: the scope covers the action.
+    d.single("30-06", 405, 78)

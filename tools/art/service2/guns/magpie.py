@@ -108,11 +108,13 @@ def build(g):
     floor = d.plate([(399, 111), (476, 111), (476, 121.5, 1.5), (399, 117.5, 1.5)], 24)
     g.cut(floor, d.plate([(404, 119, 1), (470, 122, 1), (470, 130), (404, 130)], 15))
     g.add(floor, "phosphate", bevel=.06)
-    # The clip sits under the bolt and only shows during the reload.
-    clip = d.plate([(404, 62, 2), (464, 62, 2), (464, 94, 3), (404, 94, 3)], 16)
-    g.cut(clip, d.box(408, 470, 55, 90, -6.5, 6.5))
-    g.add(clip, "worn", "magazine", bevel=.05)
-    for i in range(4):
-        for s in (-1, 1):
-            v = 64 + i * 6.5 + (3 if s > 0 else 0)
-            g.add(d.turn([(406, 5.2), (448, 5), (453, 3.9), (460, 3.6)], v, 12, 3.4 * s), "brass", "magazine", bevel=0)
+    # The clip sits under the bolt and leaves the gun in the reload: eight rounds in two columns, held by a sheet-steel box.
+    d.rounds("30-06", [(392, 67.4 + i * 10.3 + (5.1 if s > 0 else 0), 3.75 * s) for i in range(4) for s in (-1, 1)], "magazine", 16)
+    clip = d.body([(390.4, 60.4, 110.4, 10.4, 5), (426, 60.4, 110.4, 10.2, 5)], step=60, n=40)
+    g.cut(clip, d.body([(391.6, 61.3, 109.5, 9.6, 5), (430, 61.3, 109.5, 9.5, 5)], step=60, n=40), d.box(380, 440, 50, 63.4, -6.2, 6.2), d.box(380, 440, 107.4, 120, -6.2, 6.2))
+    for s in (-1, 1):
+        g.cut(clip, d.plate([(405, 70, 2), (432, 70), (432, 76), (405, 76, 2)], 6, 10 * s), d.plate([(405, 95, 2), (432, 95), (432, 101), (405, 101, 2)], 6, 10 * s))
+        g.add(d.box(398, 425.6, 83.6, 87.4, 9.9 * s - .5, 9.9 * s + .5), "gunblue", "magazine", bevel=.03)
+    g.cut(clip, d.turn([(380, 7), (395, 7)], 85.4, 28))
+    g.add(clip, "gunblue", "magazine", bevel=.02)
+    d.single("30-06", 392, 52, empty=True)

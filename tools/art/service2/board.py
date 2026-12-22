@@ -19,6 +19,7 @@ import surface
 from solid import Gun
 
 EYES = {"R": (0, -400, 14), "L": (0, 400, 14), "Q": (-230, 330, 150), "F": (260, -300, 130)}
+LOOSE = ("clip", "rounds", "round")
 NEAR = {"I": (-60, -400, 110), "J": (-60, 400, 110), "K": (-120, 40, 400)}
 
 
@@ -36,6 +37,10 @@ def main(path, folder, size=2048, views="RLQFAHIJ"):
         part.build(gun)
         gun.name = part.NAME
         module.SIGHT = part.SIGHT
+    # Clips and rounds only show during a reload.
+    for part in [p for p in gun.parts if p[2] in LOOSE]:
+        gun.parts.remove(part)
+        bpy.data.objects.remove(part[0])
     obj = gun.assemble()
     print(f"{gun.name}: {len(obj.data.polygons)} triangles", flush=True)
     if size:

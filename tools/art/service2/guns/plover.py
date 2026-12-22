@@ -94,3 +94,6 @@ def build(g):
     g.cut(hood, d.turn([(980, 5.3), (1020, 5.3)], 11, 28))
     g.add(hood, "gunblue", bevel=.03)
     g.add(d.plate([(997, 17), (997.6, 11), (1000, 11), (1001, 17)], 1.7), "black", bevel=.015)
+    # Reload parts above the open action.
+    d.charger("7.62x54", 397, 13, 14.6, .32)
+    d.single("7.62x54", 397, 36)

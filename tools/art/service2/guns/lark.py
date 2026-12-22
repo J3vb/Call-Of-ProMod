@@ -101,3 +101,6 @@ def build(g):
         g.add(d.plate([(u - 6, v - 4), (u + 6, v - 4), (u + 5, v + 6, 3), (u - 5, v + 6, 3)], 6), "gunblue", bevel=.07)
         if u != 1027:
             g.add(g.bar(d.L((u, v + 2), (u + 9, v + 8), (u + 14, v + 15)), 3.4, .25), "worn", bevel=.08)
+    # Reload parts above the open action.
+    d.charger("303", 405.5, 12, 13.9, .75)
+    d.single("303", 405.5, 35)
