@@ -79,7 +79,8 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 			CheckSpatial(FString::Printf(TEXT("Movement.%s.%s"), Surface, Action));
 		}
 	}
-	for (const TCHAR* Family : {TEXT("Movement.Ladder.Mount"), TEXT("Movement.Ladder.Rung"), TEXT("Movement.Stance.Crouch"),
+	for (const TCHAR* Family : {TEXT("Movement.Ladder.Mount"), TEXT("Movement.Ladder.Rung"),
+		TEXT("Movement.Climb.Grab"), TEXT("Movement.Climb.Over"), TEXT("Movement.Stance.Crouch"),
 		TEXT("Movement.Stance.Prone"), TEXT("Movement.Stance.Rise"), TEXT("Movement.Stance.Crawl"), TEXT("Movement.Gear.Shift"),
 		TEXT("Movement.Body.Hit"), TEXT("Movement.Body.Fall"), TEXT("Movement.Body.HardLand"), TEXT("Movement.Melee.Swing"),
 		TEXT("Environment.Frag.Burst"), TEXT("Environment.Frag.Far"), TEXT("Environment.Flash.Burst"), TEXT("Environment.Flash.Far"),

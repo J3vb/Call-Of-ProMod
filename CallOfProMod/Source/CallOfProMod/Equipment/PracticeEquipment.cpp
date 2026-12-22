@@ -402,6 +402,11 @@ bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 FName UPracticeEquipment::MovementPose(const ACallOfProModCharacter& Character, float Dt)
 {
 	const auto* Move = Character.GetClassicMovement();
+	if (Move->IsMantling())
+	{
+		bInAir = true;
+		return TEXT("Mantle");
+	}
 	if (Move->IsFalling())
 	{
 		bInAir = true;
@@ -441,6 +446,7 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 		}
 		View->SetAction(Action);
 		BodyView->SetAction(Action);
+		View->SetMantle(Character->GetClassicMovement()->GetMantleSeconds());
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);

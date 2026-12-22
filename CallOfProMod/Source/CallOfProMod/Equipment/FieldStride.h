@@ -7,13 +7,15 @@ class ACallOfProModCharacter;
 /** Which way a world operator moves, read from the movement component. Presentation only. */
 struct CALLOFPROMOD_API FFieldGait
 {
-	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb };
+	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb, Mantle };
 
 	EMode Mode = EMode::Stand;
 	FVector Velocity = FVector::ZeroVector; // World space.
 	double Height = 0.; // World height of the feet.
+	double Edge = 0.; // World height of the obstacle under the hand.
 	int32 Lean = 0;
 	bool bSprint = false;
+	bool bOver = false; // Across a thin wall instead of onto a ledge.
 
 	static FFieldGait Of(const ACallOfProModCharacter& Character);
 };
@@ -37,6 +39,9 @@ namespace FieldStride
 	/** Share of a climbing cycle. Hands and feet meet the rungs at the same heights going up and down. */
 	CALLOFPROMOD_API double ClimbPhase(double Height);
 
+	/** Share of a climb over an obstacle, from the height left to its edge and then the distance across it. */
+	CALLOFPROMOD_API double MantlePhase(double Left, double Across, bool bOver);
+
 	/** WoundYaw is the side that was hit in degrees: 0 in front, 90 on the right. */
 	CALLOFPROMOD_API FName Fall(FFieldGait::EMode Mode, double WoundYaw, double Forward);
 
@@ -57,6 +62,7 @@ struct FFieldBodyState
 	double Time = 0.;
 	double Phase = 0.;
 	double LandTime = 0.;
+	double Across = 0.;
 	float Handling = 0.f;
 	float Torso = 1.f;
 	float Lean = 0.f;

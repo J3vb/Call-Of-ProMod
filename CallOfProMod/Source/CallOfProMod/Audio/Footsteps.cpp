@@ -91,12 +91,36 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 	{
 		if (!Pawn.HasActorBegunPlay() || Pawn.IsHidden() || !Pawn.GetActorEnableCollision()) return;
 		const auto& Move = *Pawn.GetClassicMovement();
-		if (!Move.bUseClassicMovement || !Move.IsActive() || (!Move.IsMovingOnGround() && !Move.IsFalling() && !Move.IsClimbing())) return;
+		if (!Move.bUseClassicMovement || !Move.IsActive() ||
+			(!Move.IsMovingOnGround() && !Move.IsFalling() && !Move.IsClimbing() && !Move.IsMantling())) return;
 		const auto* Health = Pawn.FindComponentByClass<UFieldHealthComponent>();
 		if (Health && !Health->IsAlive()) return;
 
 		FTrack& Track = Tracks.FindOrAdd(&Pawn);
 		const FVector Feet = Move.GetActorFeetLocation();
+		if (Move.IsMantling())
+		{
+			// Hands on the edge, then the body over it. The end of the climb sounds like a landing.
+			// A climb that was already going when the player came into view starts silently.
+			if (!Track.bMantling)
+			{
+				Track.bOverEdge = !Track.bGrounded && Track.AirSeconds == 0.f;
+				if (!Track.bOverEdge) Emit(Pawn, TEXT("Movement.Climb.Grab"), EProfile::Step, Feet + FVector(0,0,6));
+			}
+			else if (!Track.bOverEdge && Feet.Z >= Move.GetMantleEdge() - 2.)
+			{
+				Track.bOverEdge = true;
+				Emit(Pawn, TEXT("Movement.Climb.Over"), EProfile::Step, Feet + FVector(0,0,6));
+			}
+			Track.bObserved = true;
+			Track.bMantling = true;
+			Track.bGrounded = Track.bClimbing = false;
+			Track.AirSeconds = .12f;
+			Track.Feet = Feet;
+			Track.Top = Feet.Z;
+			return;
+		}
+		Track.bMantling = false;
 		const FVector Previous = Track.Feet;
 		const FVector Delta = Feet - Previous;
 		const bool bClimbing = Move.IsClimbing();

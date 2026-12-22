@@ -29,6 +29,8 @@ private:
 		double Top = 0.;
 		double Rung = 0.;
 		bool bClimbing = false;
+		bool bMantling = false;
+		bool bOverEdge = false;
 		bool bObserved = false;
 		bool bGrounded = false;
 	};

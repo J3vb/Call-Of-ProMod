@@ -201,7 +201,7 @@ namespace SettingsTests
 				Baseline = Turn;
 				Test.TestTrue(TEXT("Mouse moves both axes"), FMath::Abs(Turn.Yaw) > .01 && FMath::Abs(Turn.Pitch) > .01);
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 5);
+				Tap(EKeys::Down, 6);
 				Tap(EKeys::Enter);
 				Check(EPage::Settings, 0);
 				Delay = bScreens ? 1.f : .1f;
@@ -326,7 +326,7 @@ namespace SettingsTests
 				Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
 				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 5);
+				Tap(EKeys::Down, 6);
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down, 3);
 				Tap(EKeys::Enter);
