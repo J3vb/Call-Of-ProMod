@@ -68,6 +68,9 @@ respective Field notices. The [Harrier](docs/art/Sidearm/README.md) mesh and
 skeleton are supplied for publication with this project. No additional reuse
 license is granted for the Harrier artwork. Epic terms still apply to the engine.
 
+The [grenades and weapon distance levels](docs/art/Equipment/README.md) are
+original procedural works with their own baked maps, under the same MIT terms.
+
 The historical equipment reference supplied for art direction is excluded.
 No pixels, insignia, game meshes, Epic skeleton data, motion capture or
 third-party texture samples were imported. The bone names support mapping

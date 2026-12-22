@@ -21,6 +21,18 @@ FPlayerSnapshot* FMatchRules::FindPlayer(std::uint32_t Id)
 	return nullptr;
 }
 
+bool FMatchRules::Configure(const FMatchFormat& InFormat)
+{
+	if (State.Phase != EMatchPhase::Waiting || !InFormat.RoundsPerHalf) return false;
+	Format = InFormat;
+	return true;
+}
+
+bool FMatchRules::IsHalfTime() const
+{
+	return State.Phase == EMatchPhase::RoundOver && State.Round == Format.RoundsPerHalf;
+}
+
 bool FMatchRules::AddPlayer(std::uint32_t Id, ETeam Team)
 {
 	if (State.Phase != EMatchPhase::Waiting || Id == 0 || FindPlayer(Id)
@@ -58,30 +70,40 @@ bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::
 	if (!Blue || !Orange || (ActiveSlots & ~AllSlots)) return false;
 
 	LastTimeMs = NowMs;
-	State.Phase = EMatchPhase::Live;
+	State.Phase = Format.StrategyMs ? EMatchPhase::Strategy : EMatchPhase::Live;
 	State.Round = NextRound;
-	State.RemainingMs = RoundMs;
-	State.Attackers = NextRound <= RoundsPerHalf ? ETeam::Blue : ETeam::Orange;
+	State.RemainingMs = Format.StrategyMs ? Format.StrategyMs : RoundMs;
+	State.Attackers = NextRound <= Format.RoundsPerHalf ? ETeam::Blue : ETeam::Orange;
 	State.Winner = ETeam::Unassigned;
 	State.Result = ERoundResult::Pending;
 	for (unsigned Index = 0; Index < State.Players.size(); ++Index)
 	{
 		auto& Player = State.Players[Index];
 		Player.bAlive = (ActiveSlots & (1u << Index)) != 0;
-		if (!State.CarrierId && Player.bAlive && Player.Team == State.Attackers) State.CarrierId = Player.Id;
+		if (Format.bLooseCase || State.CarrierId) continue;
+		if (Player.bAlive && Player.Team == State.Attackers) State.CarrierId = Player.Id;
 	}
 	return true;
 }
 
 bool FMatchRules::AdvanceTo(std::uint64_t NowMs)
 {
-	if (NowMs < LastTimeMs || (State.Phase != EMatchPhase::Live && State.Phase != EMatchPhase::Planted))
+	const bool bRunning = State.Phase == EMatchPhase::Strategy || State.Phase == EMatchPhase::Live
+		|| State.Phase == EMatchPhase::Planted;
+	if (NowMs < LastTimeMs || !bRunning)
 	{
 		return false;
 	}
 
-	const auto ElapsedMs = NowMs - LastTimeMs;
+	auto ElapsedMs = NowMs - LastTimeMs;
 	LastTimeMs = NowMs;
+	if (State.Phase == EMatchPhase::Strategy && ElapsedMs >= State.RemainingMs)
+	{
+		// A late tick never lengthens the round.
+		ElapsedMs -= State.RemainingMs;
+		State.Phase = EMatchPhase::Live;
+		State.RemainingMs = RoundMs;
+	}
 	if (ElapsedMs < State.RemainingMs)
 	{
 		State.RemainingMs -= static_cast<std::uint32_t>(ElapsedMs);
@@ -121,7 +143,7 @@ bool FMatchRules::Pickup(std::uint32_t Round, std::uint32_t Id, std::uint64_t No
 
 bool FMatchRules::Drop(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs)
 {
-	if (!LivingPlayerAt(Round, Id, NowMs) || State.CarrierId != Id) return false;
+	if (!LivingPlayerAt(Round, Id, NowMs) || State.CarrierId != Id || State.Phase != EMatchPhase::Live) return false;
 	ClearHold();
 	State.CarrierId = 0;
 	return true;
@@ -199,12 +221,22 @@ bool FMatchRules::Eliminate(std::uint32_t Round, std::uint32_t Id, std::uint64_t
 	return true;
 }
 
+bool FMatchRules::Blast(std::uint32_t Round, std::uint32_t Id)
+{
+	auto* Player = Id ? FindPlayer(Id) : nullptr;
+	if (Round != State.Round || State.Result != ERoundResult::Detonation || !Player || !Player->bAlive) return false;
+	Player->bAlive = false;
+	return true;
+}
+
 void FMatchRules::FinishRound(ETeam Winner, ERoundResult Result)
 {
-	auto& Score = Winner == ETeam::Blue ? State.BlueScore : State.OrangeScore;
-	++Score;
-	State.Phase = Score == WinsRequired ? EMatchPhase::MatchOver : EMatchPhase::RoundOver;
+	const auto Score = ++(Winner == ETeam::Blue ? State.BlueScore : State.OrangeScore);
+	const bool bLast = Format.bAllRounds ? State.Round >= 2 * Format.RoundsPerHalf : Score > Format.RoundsPerHalf;
+	State.Phase = bLast ? EMatchPhase::MatchOver : EMatchPhase::RoundOver;
 	State.Winner = Winner;
+	if (bLast && State.BlueScore == State.OrangeScore) State.Winner = ETeam::Unassigned;
+	else if (bLast) State.Winner = State.BlueScore > State.OrangeScore ? ETeam::Blue : ETeam::Orange;
 	State.Result = Result;
 	State.RemainingMs = 0;
 	State.ActiveSite = ESite::Inactive;

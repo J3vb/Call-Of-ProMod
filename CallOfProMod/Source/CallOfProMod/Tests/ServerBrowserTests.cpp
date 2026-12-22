@@ -15,7 +15,6 @@
 #include "GameFramework/PlayerState.h"
 #include "GameMapsSettings.h"
 #include "HAL/IConsoleManager.h"
-#include "IPAddress.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/NetworkVersion.h"
 #include "Online/NboSerializer.h"
@@ -23,7 +22,6 @@
 #include "Servers/ProModGameSession.h"
 #include "Servers/ProModLanServers.h"
 #include "Settings/LevelEditorPlaySettings.h"
-#include "SocketSubsystem.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/PlayViewportCapture.h"
 #include "UI/ProModHUD.h"
@@ -127,6 +125,18 @@ bool FProModServerBrowserTest::RunTest(const FString& Parameters)
 	Browser->Join(INDEX_NONE);
 	Browser->Join(5);
 	TestFalse(TEXT("Out-of-range joins cannot start travel"), Browser->IsBusy());
+	TestTrue(TEXT("Only a running host can change maps"), !Browser->OpenNextMap() && !Browser->IsBusy());
+	Browser->NoteRemoval();
+	TestTrue(TEXT("A removal explains itself"), Browser->GetLastError().Contains(TEXT("Removed by the host")));
+
+	constexpr uint32 Home = 0xC0A80114, Office = 0x0A000005, Hypervisor = 0xAC1C6001, VirtualBox = 0xC0A83801, Tailnet = 0x64400001;
+	const auto Pick = [](const TArray<uint32>& Addresses) { return UProModLanServers::PickLanAddress(Addresses); };
+	TestTrue(TEXT("Home network over a virtual switch"), Pick({ Hypervisor, Home }) == Home);
+	TestTrue(TEXT("Home network over the VirtualBox default"), Pick({ VirtualBox, Home }) == Home);
+	TestTrue(TEXT("Home network over a VPN default route"), Pick({ Tailnet, Office, Home }) == Home);
+	TestTrue(TEXT("The system choice wins between equals"), Pick({ Office, Office + 1 }) == Office);
+	TestTrue(TEXT("A lone virtual switch still counts"), Pick({ Hypervisor }) == Hypervisor);
+	TestTrue(TEXT("No LAN address"), Pick({ 0u, 0x7F000001u, Tailnet }) == 0u);
 	return !HasAnyErrors();
 }
 
@@ -285,9 +295,8 @@ namespace ServerBrowserTests
 		const FString Loopback = TEXT("127.0.0.1:") + Args[1];
 		if (!Browser || !UProModLanServers::IsValidAddress(Loopback)) return;
 		const double End = FPlatformTime::Seconds() + FMath::Clamp(FCString::Atoi(*Args[2]), 5, 180);
-		bool bBindAll = false;
-		const FString Local = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM)->GetLocalHostAddr(*GLog, bBindAll)->ToString(false)
-			+ TEXT(":") + Args[1];
+		const uint32 Lan = UProModLanServers::FindLanAddress();
+		const FString Local = FString::Printf(TEXT("%u.%u.%u.%u:%s"), Lan >> 24, (Lan >> 16) & 255u, (Lan >> 8) & 255u, Lan & 255u, *Args[1]);
 		if (Role == TEXT("Browser") || Role == TEXT("Scan")) Browser->Refresh();
 		else if (Role == TEXT("Direct")) Browser->Connect(Loopback);
 		else if (Role == TEXT("Console")) GEngine->Exec(World, *(TEXT("open ") + Loopback));

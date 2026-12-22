@@ -83,5 +83,23 @@ int main()
 	Require(Final.Phase == EHudPhase::MatchOver && Final.Orange.Score == "7" &&
 		Final.Blue.Score == "0" && Final.Clock == "--:--" &&
 		Final.Objective == "ORANGE WINS MATCH", "final scoreboard");
-	std::cout << "PASS match to HUD: two player views, 7 rounds, both sites and side swap\n";
+
+	FMatchRules Competitive;
+	Require(Competitive.Configure(CompetitiveFormat), "competitive format");
+	for (std::uint32_t Id = 1; Id <= 10; ++Id) Require(Competitive.AddPlayer(Id, Id <= 5 ? ETeam::Blue : ETeam::Orange), "register");
+	Require(Competitive.StartRound(1, 0), "competitive round one");
+	const auto Frozen = BuildHudModel(MakeHudInput(Competitive.Snapshot()), 1);
+	Require(Frozen.Phase == EHudPhase::Live && Frozen.Blue.Alive == 5 && Frozen.LocalStatus == "ALIVE", "strategy time shows the roster");
+	// Ten attack rounds time out per half, so every half goes to its defenders.
+	Now = 0;
+	for (std::uint32_t Round = 1; Round <= 20; ++Round)
+	{
+		Require(Round == 1 || Competitive.StartRound(Round, Now), "next competitive round");
+		Now += CompetitiveFormat.StrategyMs + FMatchRules::RoundMs;
+		Require(Competitive.AdvanceTo(Now), "competitive timeout");
+	}
+	const auto Drawn = BuildHudModel(MakeHudInput(Competitive.Snapshot()), 1);
+	Require(Drawn.Phase == EHudPhase::MatchOver && Drawn.Blue.Score == "10" && Drawn.Orange.Score == "10" &&
+		Drawn.Objective == "DRAWN MATCH", "equal scores settle as a draw");
+	std::cout << "PASS match to HUD: two player views, 7 rounds, both sites, side swap and a competitive draw\n";
 }
