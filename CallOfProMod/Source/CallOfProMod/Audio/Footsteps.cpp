@@ -26,6 +26,8 @@ const TCHAR* StepSurface(const FHitResult& Hit)
 		: Component->GetNumMaterials() == 1 ? Component->GetMaterial(0) : nullptr;
 	const auto* Static = Cast<UStaticMeshComponent>(Component);
 	const FName Mesh = Static && Static->GetStaticMesh() ? Static->GetStaticMesh()->GetFName() : NAME_None;
+	// The court is a sand floor, although its material is called M_ground.
+	const bool bSandFloor = Hit.ImpactNormal.Z > .5 && (Mesh == TEXT("SM_Court") || Mesh == TEXT("SM_SandBasket"));
 	if (Material)
 	{
 		using FieldImpacts::EFinish;
@@ -36,7 +38,7 @@ const TCHAR* StepSurface(const FHitResult& Hit)
 		{
 		case EFinish::Wood: return TEXT("Wood");
 		case EFinish::Metal: return TEXT("Metal");
-		case EFinish::Earth: return Name.Contains(TEXT("sand")) ? TEXT("Sand") : TEXT("Dirt");
+		case EFinish::Earth: return bSandFloor || Name.Contains(TEXT("sand")) ? TEXT("Sand") : TEXT("Dirt");
 		case EFinish::Stone: return TEXT("Concrete");
 		default: break;
 		}
@@ -53,7 +55,7 @@ const TCHAR* StepSurface(const FHitResult& Hit)
 		TEXT("SM_OpenBin"), TEXT("SM_CoveredBin"), TEXT("SM_SteelBin"), TEXT("SM_SteelSkip")};
 	if (Wood.Contains(Mesh)) return TEXT("Wood");
 	if (Metal.Contains(Mesh)) return TEXT("Metal");
-	if (Hit.ImpactNormal.Z > .5 && (Mesh == TEXT("SM_Court") || Mesh == TEXT("SM_SandBasket"))) return TEXT("Sand");
+	if (bSandFloor) return TEXT("Sand");
 	return TEXT("Concrete");
 }
 
