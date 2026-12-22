@@ -288,6 +288,7 @@ void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Outfit)
 	Rifle.Fill(Pose.bProMod);
 	const auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Player = Character->GetPlayerState<ASearchDestroyPlayerState>();
+	Pose.Class = Player ? Player->LifeClass : 0;
 	Character->GetClassicMovement()->SetClassPace(Pose.bProMod && Player && Player->LifeClass == 0 ? .95f : 1.f);
 }
 
@@ -836,7 +837,12 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		Feet->SetupAttachment(Character.GetCapsuleComponent());
 		Feet->RegisterComponent();
 		Body = NewObject<UFieldView>(this);
-		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot)) Character.GetMesh()->SetVisibility(false);
+	}
+	// Strat time can still change the class, and the headgear with it.
+	if (ShownClass != Pose.Class)
+	{
+		ShownClass = Pose.Class;
+		if (Body->Setup(&Character, Feet, false, Pose.bHeritage, Pose.Slot, Pose.Class)) Character.GetMesh()->SetVisibility(false);
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Smoothing = SearchDestroyHandling::SmoothingOffset(Character);

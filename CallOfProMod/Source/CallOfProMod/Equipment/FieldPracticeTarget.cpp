@@ -25,12 +25,12 @@ AFieldPracticeTarget::AFieldPracticeTarget()
 	HitZone->SetCanEverAffectNavigation(false);
 }
 
-bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot, bool bAlly)
+bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot, bool bAlly, int32 Class)
 {
 	if (!HasAuthority() || GetNetMode() != NM_Standalone) return false;
 	Slot = WeaponSlot;
 	Model = NewObject<UFieldView>(this);
-	if (!Model->Setup(this, GetRootComponent(), false, bHeritage, Slot)) return false;
+	if (!Model->Setup(this, GetRootComponent(), false, bHeritage, Slot, Class)) return false;
 	if (bAlly)
 	{
 		// The formation is scenery in solo practice. Never intercept shots or take splash damage.

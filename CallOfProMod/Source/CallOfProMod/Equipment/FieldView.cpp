@@ -243,7 +243,17 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 	Super::FinalizeBoneTransform();
 }
 
-bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot)
+const TCHAR* UFieldView::Headgear(bool bHeritage, int32 Class)
+{
+	// Assault, Spec Ops, Demolitions, Sniper.
+	constexpr const TCHAR* Modern[] = { TEXT("Helmet"), TEXT("HelmetSpecOps"), TEXT("HelmetDemolitions"), TEXT("HelmetSniper") };
+	constexpr const TCHAR* Heritage[] = { TEXT("HelmetAssault"), TEXT("Helmet"), TEXT("HelmetBeret"), TEXT("HelmetBeret") };
+	static_assert(UE_ARRAY_COUNT(Modern) == UE_ARRAY_COUNT(Heritage));
+	if (Class < 0 || Class >= int32(UE_ARRAY_COUNT(Modern))) return TEXT("Helmet");
+	return bHeritage ? Heritage[Class] : Modern[Class];
+}
+
+bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot, int32 Class)
 {
 	using namespace FieldPose;
 	Clear();
@@ -312,7 +322,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 
 	if (!bViewArms)
 	{
-		for (const TCHAR* Module : {TEXT("Arms"), TEXT("Helmet"), TEXT("Vest"), TEXT("Gear")})
+		for (const TCHAR* Module : {TEXT("Arms"), Headgear(bHeritage, Class), TEXT("Vest"), TEXT("Gear")})
 		{
 			auto* Skin = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + Module);
 			if (!Skin || Skin->GetSkeleton() != Mesh->GetSkeleton())

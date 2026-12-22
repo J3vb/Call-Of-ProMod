@@ -66,7 +66,9 @@ class CALLOFPROMOD_API UFieldView : public UObject
 
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot, int32 Class = INDEX_NONE);
+	/** Module name of the headgear for a class. Unknown classes wear the default of their outfit. */
+	static const TCHAR* Headgear(bool bHeritage, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
