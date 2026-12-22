@@ -2,20 +2,22 @@
 
 1. Use the same game build on both machines. Start online. Open **Server Browser**
    from Home or press **M** during play to reach the menu.
-2. The host chooses **Host LAN Game**. The original menu defaults to Crash
-   Search & Destroy, or Wawa Deathmatch when launched from Wawa. To select a
-   specific combination in a Development game, use the console commands below.
+2. The host chooses **Host LAN Game**, then a map and mode from the list. Left or
+   Right switches the ProMod rules. The game remembers that choice. A Development
+   game also accepts the console commands below.
 3. Other players select **Refresh LAN**, wait about 2.5 seconds and choose the
    matching row. Check map, mode, occupancy, ProMod profile and address.
    Refresh again to pick up arrivals, departures and stopped servers.
-4. If broadcasts are unavailable, select **Direct Connect** and enter the host's
-   numerical IPv4 address and game port. The default is UDP 7777. Use the actual
+4. If broadcasts are unavailable, select **Direct Connect** and type the host's
+   numerical IPv4 address and game port, or paste them with **Ctrl+V**. The game
+   remembers the last address. The default is UDP 7777. Use the actual
    port shown in the host's browser. `127.0.0.1:7777` works only on the host PC.
 5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
    for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
    ends the match for everyone. There is no host migration.
-6. The same page switches your [team](../match/README.md#teams-start-and-next-match)
-   and lets the host remove a player with two presses on their row.
+6. In Search & Destroy and Team Deathmatch, choose a [team](../match/README.md#teams-start-and-next-match)
+   after joining. **Change Team** on the server page reopens that screen. The host
+   can remove a player there with two presses on their row.
 
 If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
 of the host and of the player with the problem.

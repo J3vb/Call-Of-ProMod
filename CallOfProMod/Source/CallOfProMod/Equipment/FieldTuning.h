@@ -81,6 +81,9 @@ namespace FieldTuning
 		return FMath::TruncToInt(Base * 1.4);
 	}
 
-	/** Approximate anatomical bands on an upright query capsule, adjusted for its scale. */
+	/** Match hits carry the zone of the body shape they touched. */
+	CALLOFPROMOD_API FName ZoneName(EZone Zone);
+
+	/** The named zone, or approximate anatomical bands on an upright query capsule adjusted for its scale. */
 	CALLOFPROMOD_API EZone HitZone(const FHitResult& Hit);
 }

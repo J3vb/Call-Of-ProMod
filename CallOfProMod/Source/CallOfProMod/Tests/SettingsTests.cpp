@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "Input/DesktopControls.h"
+#include "Input/DigitRow.h"
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/ConfigCacheIni.h"
@@ -70,6 +71,26 @@ namespace SettingsTests
 			GConfig->UnloadFile(Ini);
 		}
 		IFileManager::Get().Delete(*Ini);
+	}
+
+	void CheckDigitRow(FAutomationTestBase& Test)
+	{
+		using ProMod::FDigitRow;
+		// Belgian AZERTY from 0 through 9. The layout is a parameter, so any test machine can check it.
+		const FKey Azerty[] = { EKeys::A_AccentGrave, EKeys::Ampersand, EKeys::E_AccentAigu, EKeys::Quote, EKeys::Apostrophe,
+			EKeys::LeftParantheses, EKeys::Section, EKeys::E_AccentGrave, EKeys::Exclamation, EKeys::C_Cedille };
+		const FKey Digits[] = { EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+			EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Digits); ++I)
+		{
+			Test.TestTrue(TEXT("AZERTY number row selects its digit"), FDigitRow::Normalize(Azerty[I], Azerty) == Digits[I]);
+			Test.TestTrue(TEXT("QWERTY digits stay digits"), FDigitRow::Normalize(Digits[I], Digits) == Digits[I]);
+			Test.TestTrue(TEXT("Digits stay digits on the active layout"), FDigitRow::Normalize(Digits[I]) == Digits[I]);
+		}
+		for (const FKey Key : { EKeys::A, EKeys::Semicolon, EKeys::NumPadOne, EKeys::LeftMouseButton, FKey() })
+		{
+			Test.TestTrue(TEXT("Other keys keep their names"), FDigitRow::Normalize(Key, Azerty) == Key);
+		}
 	}
 
 	void CheckVideoDraft(FAutomationTestBase& Test)
@@ -233,6 +254,7 @@ namespace SettingsTests
 				Test.TestEqual(TEXT("ADS speed"), Controls.AdsSensitivity, 50);
 				Test.TestTrue(TEXT("Invert vertical look"), Controls.bInvertY);
 				CheckProfile(Test, Controls);
+				CheckDigitRow(Test);
 				Capture(TEXT("Mouse.png"));
 				break;
 			case 8:
