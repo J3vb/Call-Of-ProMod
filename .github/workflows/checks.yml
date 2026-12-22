@@ -1,8 +1,14 @@
 name: Checks
 on:
   push:
+    branches: [main]
   pull_request:
   merge_group:
+
+# A newer commit in the same pull request replaces the run of the older one. Runs on main never cancel each other.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

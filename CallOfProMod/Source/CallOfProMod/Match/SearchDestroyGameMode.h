@@ -92,4 +92,5 @@ private:
 	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
 	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer);
+	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const;
 };

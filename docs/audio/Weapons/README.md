@@ -4,8 +4,9 @@
 [Manifest](../../../ArtSource/Audio/Weapons/manifest.json) ·
 [Authoring tools](../../../tools/audio_weapons/)
 
-These are offline sources for review. The game still uses its existing
-procedural cues. No map, loadout, mix setting or runtime trigger changes here.
+The game plays these sources through its [runtime mixer](../Runtime.md). The
+commands below only check and preview the files. They change no map, loadout,
+mix setting or runtime trigger.
 
 ## Audition
 

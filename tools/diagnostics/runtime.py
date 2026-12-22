@@ -62,6 +62,12 @@ def main():
                 raise ValueError("Missing game lifecycle or failure event")
             sessions = after
 
+        matches = [path.read_bytes() for path in logs.glob("Match-*.log")]
+        if len(matches) != 1 or b"Connection failed" not in matches[0] or any(
+                private in matches[0] for private in (b"PRIVATE_MARKER", b"127.0.0.1")):
+            raise ValueError("Expected one match log with the failed connection and no private data")
+        print("match log: failed connection recorded without its address")
+
         blocked = root / "blocked"
         marker = blocked / "CallOfProMod/Saved/Diagnostics"
         marker.parent.mkdir(parents=True)

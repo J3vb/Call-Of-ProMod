@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "AssetCompilingManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Engine/StaticMesh.h"
@@ -42,6 +43,9 @@ namespace FieldShotTests
 		auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		auto* Cover = Shooter.GetWorld()->SpawnActor<AActor>();
 		if (!Test.TestTrue(TEXT("Cover fixtures loaded"), Step && Pallets && Steel && Cube && Cover)) return;
+		// Wawa does not load the pallets itself. A mesh that the editor still builds has no collision.
+		TArray<UObject*> Meshes{ Step, Pallets, Steel, Cube };
+		FAssetCompilingManager::Get().FinishCompilationForObjects(Meshes);
 		auto Add = [&](UStaticMesh* Mesh, FVector Offset)
 		{
 			auto* Part = NewObject<UStaticMeshComponent>(Cover, NAME_None, RF_Transient);
