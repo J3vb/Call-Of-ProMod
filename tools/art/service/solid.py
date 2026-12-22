@@ -49,6 +49,35 @@ def ring(n, r, squash=1, turn=0):
     return [(r * cos(tau * (i + turn) / n), squash * r * sin(tau * (i + turn) / n)) for i in range(n)]
 
 
+class Sheet:
+    """Maps a side drawing (u right, v down) to gun space through (drawing, centimetre) stops.
+
+    More than two stops stretch a section, for example to keep the pump under the support hand.
+    """
+
+    def __init__(self, across, up):
+        self.across, self.up = sorted(across), sorted(up)
+
+    @staticmethod
+    def _at(stops, value):
+        for (a, p), (b, q) in zip(stops, stops[1:]):
+            if value <= b or (b, q) == stops[-1]:
+                return p + (value - a) * (q - p) / (b - a)
+
+    def X(self, u):
+        return self._at(self.across, u)
+
+    def Z(self, v):
+        return self._at(self.up, v)
+
+    def P(self, u, v, r=None):
+        p = self.X(u), self.Z(v)
+        return p if r is None else (*p, r)
+
+    def L(self, *points):
+        return [self.P(*p) for p in points]
+
+
 class Gun:
     def __init__(self, name):
         self.name = name
@@ -120,6 +149,17 @@ class Gun:
         obj = self._solid(verts, faces)
         self.move(obj, centre, rot)
         return obj
+
+    def rail(self, x0, x1, top, y=0, width=2.1, height=.95, turn=0, axis=7, pitch=1.0):
+        """Accessory rail with cross slots. top is measured from the bore line, turn rolls it around that line."""
+        w = width / 2
+        section = [(-w * .72, top - height), (-w * .72, top - .52), (-w, top - .28), (-w, top - .18), (-w * .8, top),
+                   (w * .8, top), (w, top - .18), (w, top - .28), (w * .72, top - .52), (w * .72, top - height)]
+        obj = self.extrude(section, x0, x1, "x")
+        count = max(1, int((x1 - x0 - .4) / pitch))
+        first = (x0 + x1) / 2 - (count - 1) * pitch / 2
+        self.cut(obj, *[self.box((first + i * pitch, 0, top), (pitch * .5, width * 2, .56)) for i in range(count)])
+        return self.move(obj, (0, y, axis), (turn, 0, 0))
 
     def pipe(self, stations, inner, centre=(0, 0, 0), n=32, rot=(0, 0, 0), depth=None):
         """A turned tube with an open bore from its front face."""
