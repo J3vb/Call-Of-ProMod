@@ -211,6 +211,13 @@ bool FFieldGrenadeTest::RunTest(const FString& Parameters)
 		Exposure(FlashRange, 1.f) == 0.f);
 	TestTrue(TEXT("Fade is time-based and limited"), Fade(1.f, 0.f) < 1.f && Fade(1.f, 0.f) > Fade(1.f, 1.f) &&
 		Fade(1.f, 1.f) > 0.f && Fade(1.f, 2.3f) == 0.f && Fade(.1f, 1.f) == 0.f);
+	TestTrue(TEXT("ProMod frag runs from 270 to 67.5 over 256 inches"), Damage(0.f, true) == 270.f &&
+		Damage(325.12f, true) == 169.f && Damage(650.f, true) == 68.f && Damage(650.24f, true) == 0.f && Damage(-1.f, true) == 0.f);
+	TestTrue(TEXT("ProMod flash is full nearby and at least half when looking away"), Exposure(500.f, 1.f, true) == 1.f &&
+		Exposure(500.f, -1.f, true) == .5f && Exposure(1270.f, 1.f, true) == .5f && Exposure(2032.f, 1.f, true) == 0.f);
+	TestTrue(TEXT("A weak ProMod flash is shorter, not paler"), FlashSeconds(1.f, true) == 6.f &&
+		Fade(.5f, .1f, true) == Fade(1.f, .1f, true) && Fade(.5f, 2.9f, true) > 0.f && Fade(.5f, 3.f, true) == 0.f &&
+		Fade(1.f, 5.9f, true) > 0.f && Fade(1.f, 6.f, true) == 0.f);
 	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
 	FRequestPlaySessionParams P;
 	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa.Lvl_Wawa");

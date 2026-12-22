@@ -5,7 +5,7 @@ Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 
 | Desktop input | Behavior |
 | --- | --- |
 | WASD, mouse | Move relative to facing and look around. Diagonals share the same speed budget. |
-| Hold Left Shift | Sprint forward, including W+A or W+D. Sideways, backward and low movement cannot sprint. |
+| Hold Left Shift | Sprint forward, including W+A or W+D. Sideways, backward and low movement cannot sprint. In [ProMod matches](#promod-matches) one tap is enough. |
 | Space | Jump once on the ground. From either low stance, request standing first. Press again to jump. |
 | C or X | Toggle crouch or prone. Switch directly with the other key. Airborne changes wait for the ground. A blocked rise retries when clear. |
 | Hold Q or E | Lean left or right while grounded. Lean cancels sprint. Holding both centers the view. |
@@ -32,5 +32,22 @@ Select the Character Movement component of `/Game/FirstPerson/Blueprints/BP_Firs
 | Eye heights 164 / 104 / 48 cm, lean 32 cm and 7° | View angles ease in. Camera and pawn collision channels limit the eye path. |
 
 [ClassicMotion](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMotion.cpp) holds the horizontal equations. Unreal Character Movement owns floor contact, gravity, collision, prediction and server correction. Saved moves carry requests for sprint, low stance and lean. The server resolves the allowed motion and replicates the resulting pose to observers. The upright capsule shrinks for crouch and prone. The visible body is a prototype. Network matches test shots against separate [body shapes](match/Combat.md#shot-handling) that follow the stance, lean and vertical aim.
+
+## ProMod matches
+
+A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOfProMod/Source/CallOfProMod/Movement/MatchMotion.h). Standard matches and solo play do not change.
+
+| Value | Effect |
+| --- | --- |
+| Walk 483 cm/s, strafe ×0.8, backwards ×0.7 | Assault is 5% slower. Raised rifle sights leave 40% of the speed, Harrier, Shrike and Osprey 80%. |
+| Crouch ×0.65, prone ×0.15 | Prone uses a faster acceleration, so it still starts at once. |
+| Sprint ×1.5, 724 cm/s | One tap starts it. It lasts four seconds and ends on a jump, on releasing forward or when the weapon is needed. A new sprint needs a new tap and at least one second of rest. |
+| Gravity 2032 cm/s², jump 99 cm | A level jump lasts 0.62 s. |
+| Friction 5.5, ground acceleration 9, air acceleration 1 | Friction works on the speed itself, without a cap in the air. A perfect strafe jump from a sprint reaches about 900 cm/s. |
+| Landing ×0.65 and heavy legs for 1.8 s | Only after a jump. More friction and a lower next jump stop players from hopping around. |
+
+Speed, gravity, the class penalty and the sprint length are ProMod settings or were equal in two setting dumps. The acceleration, the landing slowdown, the recovery of the sprint and the speed behind sights, crouched and prone are estimates. Compare them side by side before tuning anything else on top.
+
+The sprint state travels with the saved moves, so a server correction replays the same sprint. [Falls](match/Combat.md#promod-values) from 3.6 m hurt in these matches.
 
 Run `python tools/unreal.py` with the editor closed. The [movement tests](ci.md#unreal-results) include a Play in Editor key sequence and measure real pawn displacement at 30–240 Hz. Keep rendered input and two-client checks in the playtest above.

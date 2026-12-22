@@ -19,19 +19,42 @@ namespace ClassicRequest
 class FClassicSavedMove final : public FSavedMove_Character
 {
 	uint8 Requests = 0;
+	MatchMotion::FStamina Stamina;
+
+	static UClassicMovementComponent& Movement(const ACharacter* Character)
+	{
+		return *CastChecked<UClassicMovementComponent>(Character->GetCharacterMovement());
+	}
 
 public:
 	virtual void Clear() override
 	{
 		FSavedMove_Character::Clear();
 		Requests = 0;
+		Stamina = {};
 	}
 
 	virtual void SetMoveFor(ACharacter* Character, float MoveDelta, const FVector& NewAccel,
 		FNetworkPredictionData_Client_Character& ClientData) override
 	{
 		FSavedMove_Character::SetMoveFor(Character, MoveDelta, NewAccel, ClientData);
-		Requests = CastChecked<UClassicMovementComponent>(Character->GetCharacterMovement())->RequestFlags;
+		Requests = Movement(Character).RequestFlags;
+		Stamina = Movement(Character).Stamina;
+	}
+
+	virtual void PrepMoveFor(ACharacter* Character) override
+	{
+		FSavedMove_Character::PrepMoveFor(Character);
+		Movement(Character).Stamina = Stamina;
+	}
+
+	virtual void CombineWith(const FSavedMove_Character* OldMove, ACharacter* Character, APlayerController* PC,
+		const FVector& OldStartLocation) override
+	{
+		FSavedMove_Character::CombineWith(OldMove, Character, PC, OldStartLocation);
+		// The combined move starts again where the old one did.
+		Stamina = static_cast<const FClassicSavedMove*>(OldMove)->Stamina;
+		Movement(Character).Stamina = Stamina;
 	}
 
 	// UE compares compressed flags when combining moves and decodes them again on replay.
@@ -69,7 +92,24 @@ void UClassicMovementComponent::ConfigureClassicMovement(bool bEnabled)
 
 void UClassicMovementComponent::SetSprintHeld(bool bHeld)
 {
+	bSprintKey = bHeld;
+	// One tap starts a ProMod sprint. The request ends together with that sprint.
+	if (!bHeld && UsesMatchMotion()) return;
 	RequestFlags = bHeld ? RequestFlags | ClassicRequest::Sprint : RequestFlags & ~ClassicRequest::Sprint;
+}
+
+void UClassicMovementComponent::EndSprint()
+{
+	if (!UsesMatchMotion() || !(RequestFlags & ClassicRequest::Sprint)) return;
+	Stamina.bSprinting = false;
+	Stamina.bSpent = true;
+	// The server still needs to see the owner drop the request.
+	if (CharacterOwner && CharacterOwner->IsLocallyControlled()) RequestFlags &= ~ClassicRequest::Sprint;
+}
+
+void UClassicMovementComponent::SetClassPace(float Scale)
+{
+	if (CharacterOwner && CharacterOwner->HasAuthority()) ClassPace = Scale;
 }
 
 void UClassicMovementComponent::SetLowStance(bool bCrouch, bool bProne)
@@ -134,6 +174,14 @@ void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSe
 		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !HasCustomGravity() && !bHasRequestedVelocity)
 	{
 		TryMountLadder();
+	}
+	const double Height = UpdatedComponent->GetComponentLocation().Z;
+	FallTop = IsFalling() ? FMath::Max(FallTop, Height) : Height;
+	if (UsesMatchMotion() && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
+	{
+		const bool bAllowed = !IsHeldInPlace() && !bWantsToCrouch &&
+			Motion.CanSprint(Acceleration, MoveFacing(), true, IsCrouching(), IsProne());
+		MatchMotion::Advance(Stamina, WantsSprint(), bAllowed, IsMovingOnGround(), DeltaSeconds);
 	}
 }
 
@@ -208,6 +256,11 @@ void UClassicMovementComponent::UpdateCharacterStateAfterMovement(float DeltaSec
 		bProxySprinting = IsSprinting();
 		ProxyLean = GetLeanDirection();
 	}
+	if (UsesMatchMotion() && CharacterOwner->IsLocallyControlled() && !CharacterOwner->bClientUpdating &&
+		!bSprintKey && !Stamina.bSprinting)
+	{
+		RequestFlags &= ~ClassicRequest::Sprint;
+	}
 }
 
 void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -216,6 +269,7 @@ void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProneActive, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxySprinting, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyLean, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ClassPace, COND_OwnerOnly);
 }
 
 FNetworkPredictionData_Client* UClassicMovementComponent::GetPredictionData_Client() const

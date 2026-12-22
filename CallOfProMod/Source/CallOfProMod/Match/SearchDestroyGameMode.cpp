@@ -674,19 +674,23 @@ bool ASearchDestroyGameMode::CanFight(const APawn* Pawn, uint32 Round)
 	return HasLivePawn(Pawn, Round) && Current().HolderId != Pawn->GetPlayerState<ASearchDestroyPlayerState>()->Slot;
 }
 
+bool ASearchDestroyGameMode::IsRunning(uint32 Round)
+{
+	const auto Before = Current();
+	if (bObjectiveMode) Rules.AdvanceTo(NowMs());
+	else Respawn.AdvanceTo(NowMs());
+	const auto View = Current();
+	if (Before.Phase != View.Phase) Publish();
+	return Round == View.Round && (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted);
+}
+
 bool ASearchDestroyGameMode::HasLivePawn(const APawn* Pawn, uint32 Round)
 {
 	if (!IsValid(Pawn)) return false;
 	const auto* PS = Pawn->GetPlayerState<ASearchDestroyPlayerState>();
 	if (!PS || !PS->Slot || !Pawn->GetController() || Seats[PS->Slot - 1] != Pawn->GetController() ||
 		Pawn->GetController()->GetPawn() != Pawn) return false;
-	const auto Before = Current();
-	if (bObjectiveMode) Rules.AdvanceTo(NowMs());
-	else Respawn.AdvanceTo(NowMs());
-	const auto View = Current();
-	if (Before.Phase != View.Phase) Publish();
-	return Round == View.Round && View.Players[PS->Slot - 1].bAlive &&
-		(View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted);
+	return IsRunning(Round) && Current().Players[PS->Slot - 1].bAlive;
 }
 
 bool ASearchDestroyGameMode::CanDamage(const APawn* Shooter, const APawn* Victim)
@@ -700,6 +704,12 @@ bool ASearchDestroyGameMode::CanDamage(const APawn* Shooter, const APawn* Victim
 		View.Players[To->Slot - 1].bAlive &&
 		(State()->Mode == EFieldMode::FreeForAll || State()->bProMod || From->IsBlue() != To->IsBlue()) &&
 		HasLivePawn(Shooter, View.Round);
+}
+
+bool ASearchDestroyGameMode::CanBlast(uint32 Thrower, uint32 Round, const APawn* Victim)
+{
+	if (!Thrower || Thrower > Capacity || !Seats[Thrower - 1].IsValid() || !State()->bProMod) return false;
+	return HasLivePawn(Victim, Round);
 }
 
 void ASearchDestroyGameMode::RecordWound(AActor* Victim, const APawn* Shooter)
@@ -728,13 +738,21 @@ void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer)
 	RemoveLife(PS->Slot, Victim, Killer ? Killer->GetPlayerState<ASearchDestroyPlayerState>()->Slot : 0);
 }
 
-void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer)
+void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
+{
+	const auto* PS = IsValid(Victim) ? Victim->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!PS || !PS->Slot || Seats[PS->Slot - 1].Get(true) != Victim->GetController()) return;
+	const bool bScores = Killer && Killer <= Capacity && Killer != PS->Slot && Seats[Killer - 1].IsValid();
+	RemoveLife(PS->Slot, Victim, bScores ? Killer : 0, true);
+}
+
+void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody)
 {
 	const auto Before = Current();
 	// ProMod allows friendly fire. It costs a life and never earns a score.
 	const bool bTeamKill = Killer && State()->HasTeams() && (Killer <= PlayersPerTeam) == (Slot <= PlayersPerTeam);
 	const bool bAccepted = bObjectiveMode ? Rules.Eliminate(Before.Round, Slot, NowMs()) :
-		Respawn.Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs());
+		Respawn.Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs(), bBody);
 	if (bAccepted)
 	{
 		Spawned[Slot - 1] = false;
@@ -757,7 +775,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		{
 			if (auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
 		}
-		if (IsValid(Victim) && Killer) Fall(*Victim);
+		if (IsValid(Victim) && (Killer || bBody)) Fall(*Victim);
 		else if (IsValid(Victim)) Victim->Destroy();
 		RefreshSpectators();
 	}
