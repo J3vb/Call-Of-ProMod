@@ -1,0 +1,68 @@
+# Hands and weapon clips
+
+Each weapon can bring its own hold, shot and reload. The clips tell where both hands sit on the weapon, how the
+fingers bend and how the weapon moves. The stance, the aim, the lean and the crawl stay with the shared clips, so one
+reload works standing, crouched and prone, for the owner and for other players.
+
+A weapon without a `Hold` clip keeps the shared hands and the older reloads.
+
+## Names
+
+`AS_FieldFP_<Weapon>_<Action>` moves the arms and `AS_<Weapon>_<Action>` the weapon. Both have the same length.
+`<Weapon>` is the model name in the weapon table. Sources go in `ArtSource/Weapons/Clips/<Weapon>`, packages in
+`/Game/ProMod/Animations/Field`.
+
+| Action | Plays | Speed |
+| --- | --- | --- |
+| `Hold` | Whenever nothing else does. Required, one frame is enough | |
+| `Fire` | At a shot, from the start again at the next one | Its own, 60 fps |
+| `FireLast` | At the last round. The weapon keeps the last frame until it is reloaded | Its own, 60 fps |
+| `Cycle` | Shot plus bolt or pump, for a weapon that needs one after each shot | Fitted to the time in the table |
+| `Reload` | Reload with rounds left | Fitted to the table |
+| `ReloadEmpty` | Reload from empty. Without it `Reload` plays | Fitted to the table |
+| `ReloadStart`, `ReloadRound`, `ReloadEnd` | Loading round by round, all three needed | `FRounds` in the table |
+| `Draw` | When the weapon comes up | Its own |
+
+A rifle with a separate scope first looks for `<Weapon>Scoped_<Action>`. That keeps a hand clear of the scope.
+
+Clips are in place. The weapon always returns to the hold. Its movement is read from the first frame of `Hold`.
+
+The clips themselves are written in [tools/art/handling](../../tools/art/handling/README.md), one file per weapon. After a change
+in `holds.json`, export the clips of that weapon again.
+
+The reload sounds follow the moments in those files. After a change of an `event` or of the length of a clip, run
+`python -m tools.audio_weapons moments`, see [Reloads, bolts and drawing](../audio/Weapons/README.md).
+
+## Hands
+
+`tools/art/holds.json` holds the grip of both hands for every weapon: the wrist and the curl of each finger.
+`holds.py` finds it by closing the fingers around the mesh, and keeps the left hand in front of the magazine.
+`grips.py` reads it for the clip tools. Run `holds.py` again when a model changes shape near a hand.
+
+The owner never sees the shoulders. Each one slides so that its arm keeps an easy bend and always reaches the weapon.
+`grips.shoulder` and `FieldHands::Shoulder` hold the same numbers. Change both, or the elbows move in the game.
+
+[FieldHands](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHands.cpp) lays the hands over the pose of the
+stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
+and says so in the log. Meshes and clips from different versions of the hand do not mix.
+
+## Place on the screen
+
+The sight height of a model decides how high the owner holds it. `CarryRight` and `CarryDown` in the weapon table move a
+weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
+reload. The aimed view never changes.
+
+## Climbing
+
+`AS_FieldFP_Mantle` belongs to all weapons. The left hand takes the edge, pushes down and returns, while the right hand
+keeps the hold of the weapon. [mantle_motion.py](../../tools/art/mantle_motion.py) writes it, `build_body.py` exports it.
+The game stretches it over the climb with `UFieldView::SetMantle`. Without the clip the weapon is only lowered.
+
+## Import
+
+1. Run `tools/art/update_field.py` for the operators. It also renews the reference pose of the skeleton.
+2. Import the weapon meshes. Some clips use loose parts such as `round`, `cover` or `handle`.
+3. Run `tools/art/import_clips.py`. It refreshes the shared clips and those of every weapon with an imported mesh.
+4. Run `CallOfProMod.Equipment.FieldHands` and `CallOfProMod.Equipment.FieldPractice`.
+
+Then look at each weapon as the owner and from a second client: hold, shot, empty weapon, both reloads and the draw.

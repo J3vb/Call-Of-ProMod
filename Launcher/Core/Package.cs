@@ -137,8 +137,11 @@ public static class Package
             case ".pak": case ".ucas": case ".utoc": case ".sig": case ".ushaderbytecode":
             case ".locres": case ".locmeta": case ".png": case ".ico": case ".bmp":
             case ".mp4": case ".bk2": case ".usm": case ".manifest": case ".version":
-            case ".uplugin": case ".modules": case ".metallib":
+            case ".uplugin": case ".modules": case ".metallib": case ".wav":
                 return;
+            case ".ttf": case ".tps": case ".cur":
+                if (path.StartsWith("Engine/Content/", StringComparison.Ordinal)) return;
+                goto default;
             case ".dll" when path.Contains("/Binaries/", StringComparison.Ordinal):
                 return;
             default:
