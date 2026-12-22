@@ -84,6 +84,10 @@ class Rig:
             palm = gun @ to_grip @ clip.palm_at(side, t, self)
             delta = palm @ hands.rest_frame(self.rest, side).inverted()
             goal = delta @ self.rest[hand].translation
+            if grips:
+                # The player never sees the shoulders. They sit where the arm keeps an easy bend.
+                start = deltas[arm] @ self.rest[arm].translation
+                deltas[arm] = Matrix.Translation(grips.shoulder(self.rest, side, start, goal) - start) @ deltas[arm]
             reach = motion.solve(deltas, self.rest, (arm, elbow, hand), goal, clip.pole_at(side, t))
             deltas[hand] = Matrix.Translation(reach - goal) @ delta
             fore = self.rest[hand].translation - self.rest[elbow].translation
@@ -184,7 +188,7 @@ def bake(rig, clip):
             moved[key] = local if shown else local @ Matrix.Scale(.0001, 4)
         gun_poses.append(moved)
     gun = rig.spec.NAME
-    arms = write(rig.arms, f"AN_FieldFP_{gun}_{clip.name}", arm_poses, ("root", "pelvis", "weapon_r"))
+    arms = write(rig.arms, f"AN_FieldFP_{gun}_{clip.name}", arm_poses, ("root", "pelvis", "upperarm_l", "upperarm_r", "weapon_r"))
     parts = write(rig.gun, f"AN_{gun}_{clip.name}", gun_poses, set(gun_poses[0]))
     return arms, parts, report
 

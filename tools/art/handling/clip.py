@@ -9,10 +9,8 @@ import style
 from curves import Track, follow, ring
 
 
-# Where an elbow points without a pole: back and a little out and down, which keeps the wrists straight.
-ELBOW = -1.5, .5, -.4
-# The left one while its hand works away from the hold: low, so the sleeve stays out of the player's eye.
-LOW = -.3, .8, -1
+# Where an elbow points without a pole: low and out, for the left arm.
+ELBOW = -.3, .8, -1
 
 
 def turn(angles):
@@ -86,7 +84,7 @@ class Clip:
 
     def pole_at(self, side, t):
         if side not in self.poles:
-            self.pole(side, *[(key[0], None if key[1] == "hold" or side == "r" else LOW) for key in self.palms[side]])
+            self.pole(side, (0, None))
         return self.poles[side].at(t)
 
     def event(self, name, seconds):
