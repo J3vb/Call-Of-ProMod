@@ -54,10 +54,10 @@ def add_prop(name, material):
 
 
 def weapon_sets():
-    """Every folder that pack.py wrote: SKM_<Name>.fbx next to a Textures folder."""
+    """Every folder that pack.py wrote: SKM_<Name>.fbx or SM_<Name>.fbx next to a Textures folder."""
     found = {}
     for textures in sorted((ROOT / "ArtSource/Weapons").glob("*/Textures")):
-        for path in sorted(textures.parent.glob("SKM_*.fbx")):
+        for path in sorted(textures.parent.glob("S*M_*.fbx")):
             arsenal.require(path.stem not in found, f"{path.stem} is in two weapon sets")
             found[path.stem] = textures.parent
     arsenal.require(bool(found), "No weapon set in ArtSource/Weapons. Hydrate the LFS files first.")
@@ -66,7 +66,7 @@ def weapon_sets():
 
 def add_surface(weapon, files):
     """Import the three maps and point MI_<Name> at them."""
-    name = weapon.removeprefix("SKM_")
+    name = weapon.split("_", 1)[1]
     kinds = ue.TextureCompressionSettings
     compression = {"BC": kinds.TC_DEFAULT, "N": kinds.TC_NORMALMAP, "ORM": kinds.TC_MASKS}
     tasks = []
@@ -109,12 +109,41 @@ def add_surface(weapon, files):
     return instance, textures
 
 
-def add_weapon(name, source):
-    short = name.removeprefix("SKM_")
+def package(name, source):
+    """The maps, the three meshes and one digest over all of them."""
+    short = name.split("_", 1)[1]
     maps = {key: source / f"Textures/T_{short}_{key}.png" for key in MAPS}
     files = [source / f"{name}.fbx"] + [source / f"LOD/{name}_LOD{level}.fbx" for level in LEVELS]
     payload = [Path(fbx(path)).read_bytes() for path in files] + [maps[key].read_bytes() for key in MAPS]
-    digest = hashlib.sha256(b"".join(payload)).hexdigest()
+    return maps, files, hashlib.sha256(b"".join(payload)).hexdigest()
+
+
+def add_part(name, source):
+    """A loose part of a weapon, such as a scope. It has no skeleton."""
+    maps, files, digest = package(name, source)
+    path = f"{arsenal.TARGET}/{name}"
+    if arsenal.EDITOR.does_asset_exist(path):
+        old = arsenal.EDITOR.load_asset(path)
+        arsenal.require(isinstance(old, ue.StaticMesh), f"Unexpected asset {name}")
+        if arsenal.EDITOR.get_metadata_tag(old, TAG) == digest:
+            ue.log(f"Field {name} already current")
+            return []
+    material, textures = add_surface(name, maps)
+    mesh = arsenal.import_mesh(files[0], False, True, replace=True)
+    for index in range(len(mesh.get_editor_property("static_materials"))):
+        mesh.set_material(index, material)
+    tools = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    for level in LEVELS:
+        result = tools.import_lod(mesh, level, str(files[level]))
+        arsenal.require(result == level, f"LOD{level} import failed for {name}")
+    arsenal.require(tools.set_lod_screen_sizes(mesh, WEAPON_SCREENS), f"No screen sizes for {name}")
+    arsenal.require(mesh.get_num_lods() == 3, f"Expected three levels for {name}")
+    arsenal.EDITOR.set_metadata_tag(mesh, TAG, digest)
+    return [*textures, material, mesh]
+
+
+def add_weapon(name, source):
+    maps, files, digest = package(name, source)
     path = f"{arsenal.TARGET}/{name}"
     old = arsenal.EDITOR.load_asset(path) if arsenal.EDITOR.does_asset_exist(path) else None
     skeleton = None
@@ -169,7 +198,8 @@ def main():
         for name in PROPS:
             pending.extend(add_prop(name, material))
         for name, source in weapon_sets().items():
-            pending.extend(add_weapon(name, source))
+            add = add_part if name.startswith("SM_") else add_weapon
+            pending.extend(add(name, source))
         for asset in pending:
             arsenal.require(arsenal.EDITOR.save_loaded_asset(asset, False), f"Save failed for {asset.get_name()}")
     finally:

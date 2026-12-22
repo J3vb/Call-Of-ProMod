@@ -4,6 +4,8 @@
     python tools/art/service/pack.py GUNS_DIR OUT_DIR [Name ...] --verify
 
 GUNS_DIR holds one module per weapon with build(gun). It may set BONES to move or add bones.
+A module with STATIC = True, such as a scope, becomes SM_<Name>.fbx without a skeleton.
+NAME overrides the asset name, which is otherwise the file name with a capital.
 OUT_DIR gets SKM_<Name>.fbx, LOD/, Textures/T_<Name>_BC|ORM|N.png and Masters/<Name>.blend.
 Other weapon sets use this script too, with their own two folders.
 """
@@ -41,6 +43,11 @@ def bones(found):
     return {**BONES, **getattr(found, "BONES", {})}
 
 
+def title(path, found):
+    name = getattr(found, "NAME", path.stem.capitalize())
+    return name, ("SM_" if getattr(found, "STATIC", False) else "SKM_") + name
+
+
 def rig(name, places):
     obj = bpy.data.objects.new("Armature", bpy.data.armatures.new("SK_" + name))
     bpy.context.collection.objects.link(obj)
@@ -71,8 +78,8 @@ def plain(obj, name):
 
 def make(path, out):
     start = time.time()
-    name = path.stem.capitalize()
     found = module(path)
+    name, asset = title(path, found)
     build.clear()
     gun = Gun(name)
     found.build(gun)
@@ -80,17 +87,22 @@ def make(path, out):
     surface.unwrap(obj)
     maps = surface.bake(obj, out / "Textures", SIZE, SAMPLES)
     plain(obj, name)
-    armature = rig(name, bones(found))
+    obj.name = obj.data.name = asset
+    static = asset.startswith("SM_")
+    armature = None if static else rig(name, bones(found))
+    if static:
+        obj.vertex_groups.clear()
     full, counts = obj.data.copy(), [len(obj.data.polygons)]
-    bind(obj, armature)
-    build.export(out / f"SKM_{name}.fbx", [armature, obj])
+    if armature:
+        bind(obj, armature)
+    build.export(out / f"{asset}.fbx", [o for o in (armature, obj) if o])
     for level, (share, smallest) in LEVELS.items():
         far = obj.copy()
         far.data = full.copy()
-        far.name = far.data.name = f"SKM_{name}_LOD{level}"
+        far.name = far.data.name = f"{asset}_LOD{level}"
         bpy.context.collection.objects.link(far)
         counts.append(detail.reduce(far, round(counts[0] * share), smallest))
-        build.export(out / "LOD" / f"{far.name}.fbx", [armature, far])
+        build.export(out / "LOD" / f"{far.name}.fbx", [o for o in (armature, far) if o])
         bpy.data.objects.remove(far)
     # The master shows the maps through relative paths.
     surface.textured(obj.data.materials[0], maps)
@@ -111,29 +123,32 @@ def load(path, name):
     build.clear()
     bpy.ops.import_scene.fbx(filepath=str(path))
     obj, = [o for o in bpy.data.objects if o.type == 'MESH']
-    armature, = [o for o in bpy.data.objects if o.type == 'ARMATURE']
+    armature = next((o for o in bpy.data.objects if o.type == 'ARMATURE'), None)
     mesh = obj.data
     if [m.name for m in mesh.materials] != ["MI_" + name] or len(mesh.uv_layers) != 1 or mesh.color_attributes:
         raise ValueError(f"Expected one MI_{name} slot, one UV set and no vertex colour in {path.name}")
-    if any(len(v.groups) != 1 for v in mesh.vertices):
+    if any(len(v.groups) != (1 if armature else 0) for v in mesh.vertices):
         raise ValueError(f"Weights must stay rigid in {path.name}")
     if any(not -.001 <= x <= 1.001 for uv in mesh.uv_layers[0].uv for x in uv.vector):
         raise ValueError(f"UV outside the map in {path.name}")
     groups = {g.index: g.name for g in obj.vertex_groups}
     box = [(min(a), max(a)) for a in zip(*(obj.matrix_world @ v.co for v in mesh.vertices))]
-    heads = {b.name: tuple(round(x, 2) for x in b.head_local) for b in armature.data.bones}
-    return len(mesh.polygons), box, heads, {groups[v.groups[0].group] for v in mesh.vertices}
+    heads = {b.name: tuple(round(x, 2) for x in b.head_local) for b in armature.data.bones} if armature else {}
+    return len(mesh.polygons), box, heads, {groups[v.groups[0].group] for v in mesh.vertices if armature}
 
 
 def verify(path, out):
-    name = path.stem.capitalize()
-    full, box, heads, used = load(out / f"SKM_{name}.fbx", name)
-    wanted = {"root": (0, 0, 0), **{k: tuple(round(x, 2) for x in v) for k, v in bones(module(path)).items()}}
+    found = module(path)
+    name, asset = title(path, found)
+    full, box, heads, used = load(out / f"{asset}.fbx", name)
+    wanted = {"root": (0, 0, 0), **{k: tuple(round(x, 2) for x in v) for k, v in bones(found).items()}}
+    if asset.startswith("SM_"):
+        wanted = {}
     if heads != wanted:
         raise ValueError(f"{name}: bones {heads}, expected {wanted}")
     row = [full]
     for level, (share, _) in LEVELS.items():
-        count, far, rest, skin = load(out / "LOD" / f"SKM_{name}_LOD{level}.fbx", name)
+        count, far, rest, skin = load(out / "LOD" / f"{asset}_LOD{level}.fbx", name)
         drift = max(abs(x - y) for p, q in zip(box, far) for x, y in zip(p, q))
         if rest != heads or skin - used or count > full * share * 1.05 or drift > .7:
             raise ValueError(f"{name} LOD{level}: {count} triangles, outline drift {drift:.2f} cm")
@@ -150,9 +165,10 @@ def verify(path, out):
 def main(args):
     check = "--verify" in args
     source, out, *names = [a for a in args if a != "--verify"]
+    names = [name.lower() for name in names]
     out = Path(out).resolve()
     for path in sorted(Path(source).resolve().glob("*.py")):
-        if names and path.stem.capitalize() not in names:
+        if names and path.stem.lower() not in names:
             continue
         if not check:
             make(path, out)

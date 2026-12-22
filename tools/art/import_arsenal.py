@@ -30,14 +30,14 @@ def asset_path(name):
     return f"{TARGET}/{name}.{name}"
 
 
-def import_mesh(path, skeletal, colors=False, skeleton=None):
+def import_mesh(path, skeletal, colors=False, skeleton=None, replace=False):
     task = ue.AssetImportTask()
     task.filename = str(path)
     task.destination_path = TARGET
     task.destination_name = path.stem
     task.automated = True
-    # Only a caller that names the current skeleton may replace a mesh.
-    task.replace_existing = skeleton is not None
+    # Only a caller that asks for it, or names the current skeleton, may replace a mesh.
+    task.replace_existing = replace or skeleton is not None
     task.save = False
     task.factory = ue.FbxFactory()
     options = ue.FbxImportUI()

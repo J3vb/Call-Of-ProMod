@@ -33,13 +33,10 @@ def build(g):
     # Fixed barrel: ribbed block in front, round barrel behind.
     side = g.plate(L((12, 46), (528, 46), (548, 60, .5), (566, 100, .5), (590, 127), (150, 127), (150, 227),
                      (48, 227, .1), (30, 212, .3), (13, 158)), 8)
-    block = g.meet(side, g.extrude(across([(.62, 40), (.62, 55), (1.36, 76), (1.46, 84), (1.46, 214), (1.3, 230)]),
+    block = g.meet(side, g.extrude(across([(.62, 40), (.62, 56), (1.16, 63), (1.34, 126), (1.36, 156), (1.6, 164), (1.6, 212), (1.42, 230)]),
                                    -far, far, "x"))
     for u in (170, 468):
         g.cut(block, g.box((X(u), 0, Z(45)), (.2, 3, .3)))
-    # Shallow flute along each side of the block.
-    for s in (-1, 1):
-        g.cut(block, g.plate(L((36, 92), (500, 92, .2), (522, 107, .2), (500, 119), (36, 119)), .1, 1.46 * s))
     g.cut(block, g.lathe([(X(150), .66), (30, .66)], (0, 0, 7.05), 32))
     g.cut(block, g.lathe([(X(12) - .14, .66), (X(12) + .02, .86), (30, .86)], (0, 0, 7.05), 32))
     g.add(block, "chrome", bevel=.05)
@@ -52,7 +49,9 @@ def build(g):
     g.cut(slide, g.lathe([(X(860), .97), (30, .97)], (0, 0, 7.25), 36))
     g.cut(slide, g.box((X(812), -1.5, Z(76)), (3.0, 2.2, 1.65)))
     g.cut(slide, g.box((X(1128), 0, Z(150)), (1.0, 1.0, 3.4)))
+    # The arms carry a wide slanted face along the top, ending where the rear block begins.
     for s in (-1, 1):
+        g.cut(slide, g.extrude([(1.32 * s, Z(128)), (1.32 * s, Z(100)), (1.9 * s, Z(100)), (1.9 * s, Z(191)), (1.64 * s, Z(163))], X(730), X(140), "x"))
         for i in range(12):
             u = 762 + i * 29
             top = 92 if u < 915 else (190 if u < 1050 else 112)
@@ -96,10 +95,10 @@ def build(g):
     swell = [(230, 960, 3.2, 1.46), (300, 966, 3.2, 1.5), (390, 978, 2.72, 1.64), (480, 996, 2.56, 1.72),
              (570, 1022, 2.92, 1.74), (640, 1036, 2.98, 1.7), (680, 1040, 2.98, 1.62)]
     g.meet(grip, g.loft([g.pill(Z(v), X(u), 0, a, b, 4.2, 40) for v, u, a, b in swell], "z"))
-    g.add(grip, "polymer", bevel=.06)
+    g.add(g.soften(grip, .14, 3000, .09), "polymer")
     for s in (-1, 1):
-        field = g.plate(L((874, 324, .15), (1026, 324, .2), (1046, 400, .8), (1062, 470, .8), (1112, 580, .6), (1120, 626, .3),
-                          (1100, 640, .2), (936, 644, .2), (914, 606, .4), (890, 440, .8)), 1.5, 1.8 * s)
+        field = g.plate(L((862, 312, .1), (1036, 312, .2), (1060, 392, .8), (1072, 460, .8), (1128, 576, .6), (1138, 632, .3),
+                          (1118, 652, .2), (918, 654, .2), (900, 618, .4), (880, 440, .8)), 1.5, 1.8 * s)
         g.meet(field, g.loft([g.pill(Z(v), X(u), 0, a + .04, b + .05, 4.2, 40) for v, u, a, b in swell], "z"))
         g.cut(field, g.lathe([(-3, .86), (3, .86)], (X(985), 0, Z(472)), 32, (0, 0, 90)))
         g.add(field, "pebble", bevel=.04)
@@ -114,7 +113,7 @@ def build(g):
     g.pin(X(628), Z(236), 1, 1.46, .44, "satin")
     # Hammer and sights. Notch and post meet at Z 9.
     g.add(g.plate(L((1100, 98), (1112, 92, .1), (1184, 90, .1), (1190, 100, .1), (1160, 130, .8), (1142, 170, .5),
-                    (1140, 215), (1100, 215)), .82), "black", bevel=.07)
+                    (1140, 215), (1100, 215)), .82), "satin", bevel=.07)
     rear = g.plate(L((998, 62), (1000, 44, .06), (1014, 20, .1), (1044, 11, .05), (1053, 11), (1053, 62)), 2.0)
     g.cut(rear, g.box((X(1030), 0, Z(8)), (4, .46, .7)))
     g.add(rear, "black", "bolt", bevel=.04)
