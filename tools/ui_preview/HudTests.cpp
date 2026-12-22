@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 namespace
@@ -47,12 +48,24 @@ void CheckSnapshot()
 	Require(BuildHudModel(Source).Clock == "00:01", "last millisecond");
 	Source.RemainingMs = 0;
 	Require(BuildHudModel(Source).Clock == "00:00", "clock never wraps");
+	Require(BuildHudModel(Source).PlayClock == "0:00.0", "play clock ends at zero");
 	Source.RemainingMs = UINT32_MAX;
 	Require(BuildHudModel(Source).Clock == "71582:48", "upper bound");
+	const std::pair<std::uint32_t, std::pair<const char*, EHudHurry>> Clocks[] = {
+		{105000, {"1:45", EHudHurry::Calm}}, {60001, {"1:01", EHudHurry::Calm}}, {60000, {"1:00", EHudHurry::Soon}},
+		{30001, {"0:31", EHudHurry::Soon}}, {30000, {"0:30.0", EHudHurry::Final}}, {23701, {"0:23.8", EHudHurry::Final}},
+		{1, {"0:00.1", EHudHurry::Final}}
+	};
+	for (const auto& [Left, Expected] : Clocks)
+	{
+		Source.RemainingMs = Left;
+		const auto Timed = BuildHudModel(Source);
+		Require(Timed.PlayClock == Expected.first && Timed.Hurry == Expected.second, "play clock color and tenths");
+	}
 	Source.Phase = EHudPhase::MatchOver;
 	Source.Winner = EHudSide::Blue;
 	const auto Ended = BuildHudModel(Source);
-	Require(Ended.Clock == "--:--" && Ended.Objective == "BLUE WINS MATCH", "winner supersedes site");
+	Require(Ended.Clock == "--:--" && Ended.PlayClock.empty() && Ended.Objective == "BLUE WINS MATCH", "winner supersedes site");
 }
 
 void CheckMenu()
@@ -127,11 +140,32 @@ struct FProbe
 		Rect(X1 - Thickness / 2, Y1 - Thickness / 2, Thickness, Thickness, Color);
 		Rect(X2 - Thickness / 2, Y2 - Thickness / 2, Thickness, Thickness, Color);
 	}
-	void Label(float X, float Y, float W, float H, unsigned Color, std::string_view Text, bool bCenter, bool = false)
+	float Label(float X, float Y, float W, float H, unsigned Color, std::string_view Text, bool bCenter, bool = false)
 	{
-		const float Left = bCenter ? X - W / 2 : X;
+		return Add(bCenter ? X - W / 2 : X, Y, W, H, Color, Text);
+	}
+	float LabelRight(float X, float Y, float W, float H, unsigned Color, std::string_view Text)
+	{
+		return Add(X - W, Y, W, H, Color, Text);
+	}
+	void WeaponMark(float X, float Y, float Scale, int Id, unsigned Color) const
+	{
+		Require(HasWeaponMark(Id), "mark in the sheet");
+		Rect(X, Y, WeaponMarkSpan(Id) * Scale, FWeaponSheet::MarkHeight * Scale, Color);
+	}
+	void Shade(float X, float Y, float RadiusX, float RadiusY, unsigned Color) const
+	{
+		Rect((std::min)(X, X + RadiusX), (std::min)(Y, Y + RadiusY), std::abs(RadiusX), std::abs(RadiusY), Color);
+	}
+	bool Has(std::string_view Title) const
+	{
+		return std::any_of(Labels.begin(), Labels.end(), [Title](const FLabel& L) { return L.Text == Title; });
+	}
+	float Add(float Left, float Y, float W, float H, unsigned Color, std::string_view Text)
+	{
 		Labels.push_back({Left, Y, W, std::string(Text)});
 		Rect(Left, Y - H / 2, W, H, Color);
+		return (std::min)(W, .5f * H * Text.size());
 	}
 	const FLabel& Find(std::string_view Title) const
 	{
@@ -151,6 +185,52 @@ double Luminance(unsigned Rgb)
 	return 0.2126 * Channel(Rgb >> 16) + 0.7152 * Channel(Rgb >> 8) + 0.0722 * Channel(Rgb);
 }
 
+void CheckMarks()
+{
+	Require(WeaponMarkCount <= FWeaponSheet::Columns * FWeaponSheet::Rows && !HasWeaponMark(-1) && !HasWeaponMark(WeaponMarkCount), "mark IDs");
+	Require(FWeaponSheet::MarkHeight < 26, "marks fit between two kill lines");
+	for (int Id = 0; Id < WeaponMarkCount; ++Id)
+	{
+		Require(WeaponMarkSpan(Id) > 20 && WeaponMarkSpan(Id) <= FWeaponSheet::MarkWidth, "mark stays in its cell");
+	}
+}
+
+// A long kill list, a tied late match and a belt-fed magazine at each size.
+void CheckPlay(const FProbe& Size, int ScaleIndex)
+{
+	auto Input = ExampleScoreboard();
+	Input.Blue.Score = Input.Orange.Score = 10;
+	auto Model = BuildHudModel(Input, 102);
+	Model.Target = 11;
+	for (int I = 0; I < 4; ++I)
+	{
+		Model.Kills.push_back({"WWWWWWWWWWWWWWWWWWWW", "Foxglove", EHudSide::Orange, EHudSide::Blue, false, false, I == 1 ? -1 : I, "GOSHAWK S"});
+	}
+	Model.Kills.back() = {"", "Calibre", EHudSide::Unassigned, EHudSide::Orange, false, false, -1, "DIED", .4f};
+	FProbe Probe = Size;
+	RenderHud(Probe, Size.Width, Size.Height, Model, {EHudOverlay::Play, 0, ScaleIndex}, false);
+	const float Scale = (std::min)(Size.Width / 1280, Size.Height / 720) * (1 + .15f * ScaleIndex);
+	RenderGear(Probe, Size.Width, Size.Height, Scale, {"GOSHAWK S", 100, 100, 200, "R   RELOAD", true,
+		{{EHudGrenade::Frag, "4", 1}, {EHudGrenade::Flash, "5", 0}, {EHudGrenade::Smoke, "6", 1}}});
+	Require(Probe.Has("0:23.8") && Probe.Has("SITE B ACTIVE") && Probe.Has("ROUND 8"), "clock and objective");
+	Require(Probe.Has("GOSHAWK S") && Probe.Has("DIED") && Probe.Has("4") && !Probe.Has("5") && Probe.Has("6"), "kill causes and carried grenades");
+	const auto Last = std::max_element(Probe.Labels.begin(), Probe.Labels.end(),
+		[&](const auto& A, const auto& B) { return (A.Text == "Calibre" ? A.Y : 0) < (B.Text == "Calibre" ? B.Y : 0); });
+	Require(Last->Y > Probe.Find("WWWWWWWWWWWWWWWWWWWW").Y && Last->Y < Probe.Find("10").Y, "newest kill stands lowest, above the score");
+	const float Center = Size.Width / 2;
+	for (const auto& Label : Probe.Labels)
+	{
+		Require(Label.Y > Size.Height * .55f || Label.X > Center || Label.X + Label.Width < Center, "centre stays free");
+	}
+	float Alpha = 0;
+	for (float Step : {0.f, .5f, 1.f})
+	{
+		const float Next = (HudColor::WithAlpha(0xFFFFFF, Step) >> 24) / 255.f;
+		Require(Next > Alpha, "a faded color never becomes opaque again");
+		Alpha = Next;
+	}
+}
+
 void CheckLayout()
 {
 	for (auto Size : {FProbe{1280, 720}, FProbe{1024, 768}, FProbe{3440, 1440}, FProbe{3840, 2160}})
@@ -161,8 +241,9 @@ void CheckLayout()
 			{
 				FProbe Probe = Size;
 				RenderHud(Probe, Size.Width, Size.Height, BuildHudModel({}), {Overlay, 0, I}, false);
-				Require(Probe.Labels.size() >= 12, "HUD is visible");
+				Require(Probe.Has("ROUND 0") || Overlay == EHudOverlay::Board, "HUD is visible");
 			}
+			CheckPlay(Size, I);
 			FProbe Board = Size;
 			RenderHud(Board, Size.Width, Size.Height, BuildHudModel(ExampleScoreboard(), 102), {EHudOverlay::Play, 0, I}, true);
 			Require(Board.Find("BLUE").Y < Board.Find("Kestrel").Y && Board.Find("Kestrel").Y < Board.Find("ORANGE").Y,
@@ -181,7 +262,7 @@ void CheckLayout()
 		}
 	}
 	using namespace HudColor;
-	for (unsigned Light : {Muted, Ink, Blue, Orange, Accent, Warning, Friend, Enemy})
+	for (unsigned Light : {Muted, Ink, Blue, Orange, Accent, Warning, Friend, Enemy, Signal, Soon, Final})
 	{
 		Require((Luminance(Light) + 0.05) / (Luminance(Tile) + 0.05) >= 4.5, "text contrast");
 	}
@@ -196,6 +277,7 @@ void CheckPractice()
 	const auto Model = BuildHudModel(Input, 8);
 	RenderHud(Probe, 1280, 720, Model, {}, false);
 	Require(Probe.Labels.empty(), "practice has no persistent match overlay");
+	Require(Model.PlayClock.empty() && !Model.Blue.Rounds, "practice has no clock or rounds");
 	RenderHud(Probe, 1280, 720, Model, {}, true);
 	Require(Probe.Find("PRACTICE").Y == Probe.Find("1 PLAYER").Y, "practice player count");
 	Require(Probe.Find("Custom player").Y == Probe.Find("YOU").Y, "practice highlights the correct player");
@@ -211,6 +293,7 @@ int main()
 {
 	CheckSnapshot();
 	CheckStats();
+	CheckMarks();
 	CheckMenu();
 	CheckLayout();
 	CheckPractice();

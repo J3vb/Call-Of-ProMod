@@ -28,8 +28,10 @@ assets.
 
 ## Update the included packages
 
-[update_field.py](../../tools/art/update_field.py) replaces the three textures
-and ten operator meshes at their existing paths. It attaches LOD1 to LOD3 and
+[update_field.py](../../tools/art/update_field.py) replaces the three shared textures
+and ten operator meshes at their existing paths. Each baked outfit also gets its own
+three textures and a material instance, `MI_<Outfit>`, on `M_Field`. So does each extra
+headgear module, `SKM_<Outfit>_Helmet<Name>` with `MI_<Outfit>_<Name>`. It attaches LOD1 to LOD3 and
 keeps the skeleton, clips, weapons and material instances. Close the editor,
 set `$editor` and `$project` as in the
 [Crash guide](../../ArtSource/Environments/Crash/README.md), then run
@@ -40,8 +42,10 @@ Copy-Item tools/art/update_field.py -Destination $copy
 & $editor $project -run=pythonscript "-script=$copy" -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
-Check for `FIELD UPDATED 13 packages`, plus five for each extra faction. Nothing is saved if a check fails.
-The meshes keep Unreal's default LOD screen sizes. To tune them, use the LOD settings of the Skeletal Mesh Editor. Commit only those packages.
+Check for `FIELD UPDATED 46 packages`, plus nine for each extra baked faction or five for one on the shared atlas. Nothing is saved if a check fails.
+The meshes keep Unreal's default LOD screen sizes. To tune them, use the LOD settings of the Skeletal Mesh Editor. The LOD import stores the local path of each FBX in the mesh packages. With the editor closed, run `python tools/local_paths.py --fix` before you commit. Commit only those packages.
+
+The finger bones have a new rest position. All operator meshes and all 28 `AS_Field_*` and `AS_FieldFP_*` clips must be imported together, because old clips stretch the new fingers. `update_field.py` does not import clips. Run `import_clips.py` after it, see [Hands and weapon clips](WeaponClips.md#import).
 
 ## Manual import
 

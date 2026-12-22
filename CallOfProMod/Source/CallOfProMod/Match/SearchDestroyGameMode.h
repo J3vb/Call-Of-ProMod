@@ -30,6 +30,7 @@ public:
 
 	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
+	void SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke);
 	void SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm);
 	// 0 is the smaller team, 1 Blue, 2 Orange. A later change costs the current life, never a score.
 	bool ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Team);
@@ -45,7 +46,7 @@ public:
 	bool CanBlast(uint32 Thrower, uint32 Round, const APawn* Victim);
 	void RecordWound(AActor* Victim, const APawn* Shooter);
 	void ClearWounds(AActor* Victim);
-	void Eliminate(APawn* Victim, APawn* Killer);
+	void Eliminate(APawn* Victim, APawn* Killer, bool bGrenade = false);
 	// A fall or a ProMod blast. Zero or the victim's own slot means nobody scores.
 	void Perish(APawn* Victim, uint32 Killer);
 	const TArray<FTransform>& GetSpawnPoints() const { return SpawnPoints; }
@@ -98,6 +99,7 @@ private:
 	void Explode();
 	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
-	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false);
+	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false, bool bGrenade = false);
 	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const;
+	void ShowKill(uint32 Slot, uint32 Killer, bool bBody, bool bGrenade);
 };

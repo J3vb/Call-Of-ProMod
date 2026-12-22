@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Effects/SkyLightCheck.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -309,6 +310,7 @@ public:
 					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
 					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier || Player(I)->SelectedClass != Classes[I] ||
 					!Carries(I, Classes[I]) ||
+					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetClassId() != Classes[I] ||
 					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
@@ -324,7 +326,10 @@ public:
 				const auto* Remote = ClientState(I);
 				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
 					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
-					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4690,-1040,0), 1.));
+				// Joined players once kept the dark sky light from loading.
+				const auto* Sky = Clients[I]->GetWorld()->GetSubsystem<USkyLightCheck>();
+				Test.TestTrue(TEXT("Joined player captures the sky light again"), Sky && Sky->GetCaptures() > 0);
 			}
 			int32 Exposed = 0;
 			for (int32 Attacker = 1; Attacker <= 5; ++Attacker)

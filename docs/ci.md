@@ -35,7 +35,7 @@ The runner requires successful processes and a fresh, complete report. A failed,
 | Group | Required evidence |
 | --- | --- |
 | `rules` | Safe indexed paths, config, Enhanced Input, maps, agents and project files. When GameVersion.txt or its build dependency is present, validate the full four-part ASCII version against the index. Reserve a unique increasing fourth field for each distributed build. |
-| `assets` | Exact Git LFS filters and pointers, playable maps, weapons and preview art, asset pipeline tests and the Crash source collision route including ten starts |
+| `assets` | Exact Git LFS filters and pointers, playable maps, weapons and preview art, asset pipeline tests and the Crash source collision route including ten starts and room for the case at both sites |
 | `match` | Compile and run MatchRulesTests with warnings as errors, including 3,432 score paths |
 | `ui` | Compile and run HUD, match integration and preview, parse the three SVG modes |
 | `automation` | Compare tracked Unreal declarations against `REQUIRED_TESTS` in both directions |
@@ -57,7 +57,7 @@ python tools/ci/launcher.py
 
 Only these two images are hydrated on the hosted Windows runner using public LFS access. The app build checks their hashes. The [helper](../tools/ci/launcher.py) selects an installed 8.0 SDK with a temporary global.json, builds Launcher/Tests in Release and runs Tests.dll from the repository root. Both processes must succeed. The helper requires at least 76 matching assertion lines and checks the timestamps, PNG dimensions, chunk checksums and presence of image data and an end marker for ten offscreen captures in `Launcher/out/checks`. Review captures locally for visual quality. CI uploads no screenshots or binaries.
 
-The [suite](../Launcher/Tests/Program.cs) exercises English and Dutch UI states, verified updates, interruption, offline play requests, backups, repair, rollback and package rejection with temporary data, a disposable signing key and simulated GitHub responses. It intercepts process starts. Live downloads, production signing, an actual installation and launching a packaged game remain untested. No Unreal engine or private runner is involved.
+The [suite](../Launcher/Tests/Program.cs) exercises English and Dutch UI states, verified updates, interruption, offline play requests, backups, repair, rollback and package rejection with temporary data, a disposable signing key and simulated GitHub responses. It intercepts process starts. [Delivery cases](../Launcher/Tests/DeliveryTests.cs) cover dropped connections, cleanup of old builds, the runtime check and signing with a temporary key. Live downloads, production signing, an actual installation and launching a packaged game remain untested. No Unreal engine or private runner is involved.
 
 ## Verify protection on GitHub
 

@@ -36,6 +36,7 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bPractice);
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
+	DOREPLIFETIME(ASearchDestroyGameState, Pairing);
 	DOREPLIFETIME(ASearchDestroyGameState, StartsAt);
 	DOREPLIFETIME(ASearchDestroyGameState, bPaused);
 	DOREPLIFETIME(ASearchDestroyGameState, TimeoutEnds);
@@ -43,6 +44,24 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, Timeouts);
 	DOREPLIFETIME(ASearchDestroyGameState, bDropped);
 	DOREPLIFETIME(ASearchDestroyGameState, CaseLocation);
+	DOREPLIFETIME(ASearchDestroyGameState, Kills);
+}
+
+void ASearchDestroyGameState::AddKill(const ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause)
+{
+	if (!HasAuthority()) return;
+	if (Kills.Num() >= KillLines) Kills.RemoveAt(0, Kills.Num() - KillLines + 1);
+	FFieldKill& Line = Kills.AddDefaulted_GetRef();
+	if (Killer)
+	{
+		Line.Killer = Killer->GetPlayerName();
+		Line.KillerSlot = uint8(Killer->Slot);
+	}
+	Line.Victim = Victim.GetPlayerName();
+	Line.VictimSlot = uint8(Victim.Slot);
+	Line.Cause = Cause;
+	Line.At = GetServerWorldTimeSeconds();
+	ForceNetUpdate();
 }
 
 void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFloor)
@@ -329,4 +348,9 @@ void ASearchDestroyPlayerState::RequestTeam_Implementation(uint8 Team)
 void ASearchDestroyPlayerState::RequestTimeout_Implementation()
 {
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->CallTimeout(this);
+}
+
+void ASearchDestroyPlayerState::RequestSpecial_Implementation(bool bSmoke)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->SelectSpecial(this, bSmoke);
 }

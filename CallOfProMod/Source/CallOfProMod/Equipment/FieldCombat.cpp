@@ -106,7 +106,7 @@ void FFieldCombat::CancelInput()
 		if (auto* Audio = ViewWeapon->GetWorld()->GetSubsystem<UGameAudio>()) Audio->CancelHandling();
 	}
 	bTriggerDown = bPressed = bAimDown = bReloadRequested = false;
-	// Never credit a partial reload. A pending bolt still has to cycle before the next shot.
+	// Never credit rounds that are not in yet. A pending bolt still has to cycle before the next shot.
 	Reload = 0.f;
 	Burst = 0;
 	bCycling = false;
@@ -170,6 +170,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 	{
 		Magazines[Current].bNeedsCycle = bCycling = true;
 		Reload = UE_SMALL_NUMBER;
+		ReloadAge = 0.f;
 	}
 
 	const FVector Direction = PC.GetControlRotation().Vector();
@@ -184,7 +185,8 @@ void FFieldCombat::Fire(APlayerController& PC)
 	if (Audio)
 	{
 		Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Shot);
-		if (bCycling) Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Bolt);
+		if (!Magazines[Current].Loaded) Audio->LastShot(*PC.GetPawn(), Current);
+		if (bCycling) Audio->Handle(*PC.GetPawn(), { .Slot = Current, .bCycle = true, .Seconds = FieldTuning::CycleSeconds(Current) });
 	}
 
 	bool bConfirmed = false;
@@ -272,29 +274,44 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		if (bCycling || (bReloadRequested && Mag.Loaded < Spec.Capacity && Mag.Spare > 0))
 		{
 			Reload = UE_SMALL_NUMBER;
-			if (Audio) Audio->Weapon(*Pawn, Current, bCycling ? EWeapon::Bolt : EWeapon::Reload,
-				Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
+			ReloadAge = 0.f;
+			bEmptyReload = Mag.Loaded == 0;
+			Loaded = 0;
+			Loads = Spec.LoadsRounds() ? FMath::Min(Spec.Capacity - Mag.Loaded, Mag.Spare) : 1;
+			if (Audio) Audio->Handle(*Pawn, { .Slot = Current, .bCycle = bCycling, .bEmpty = bEmptyReload,
+				.Seconds = bCycling ? FieldTuning::CycleSeconds(Current) : Spec.ReloadSeconds(bEmptyReload, Loads) });
 		}
 		if (!bCycling) bReloadRequested = false;
 	}
 	if (Reload > 0.f)
 	{
-		const float Duration = bCycling ? FieldTuning::CycleSeconds(Current) :
-			(Mag.Loaded > 0 ? Spec.Reload : Spec.EmptyReload);
-		Reload += DT / Duration;
-		if (!bCycling) bReloadRequested = false;
-		if (Reload >= 1.f - UE_KINDA_SMALL_NUMBER)
+		ReloadAge += DT;
+		// Fire stops the loading of single rounds after the one in hand.
+		if (!bCycling && bPressed && Spec.LoadsRounds() && Mag.Loaded > 0)
 		{
-			if (bCycling)
+			const int32 Left = FMath::Min(Loads, Spec.Rounds.InHand(ReloadAge));
+			if (Left < Loads && Audio) Audio->Handle(*Pawn, { .Slot = Current, .bEmpty = bEmptyReload,
+				.Seconds = Spec.ReloadSeconds(bEmptyReload, Left), .Elapsed = ReloadAge }, true);
+			Loads = Left;
+		}
+		Reload = ReloadAge / (bCycling ? FieldTuning::CycleSeconds(Current) : Spec.ReloadSeconds(bEmptyReload, Loads));
+		const bool bDone = Reload >= 1.f - UE_KINDA_SMALL_NUMBER;
+		if (!bCycling)
+		{
+			bReloadRequested = false;
+			// Rounds count as soon as they are in, also when the rest of the reload is cut short.
+			for (; Loaded < Loads; ++Loaded)
 			{
-				Mag.bNeedsCycle = false;
-			}
-			else
-			{
-				const int32 Transfer = FMath::Min(Spec.Capacity - Mag.Loaded, Mag.Spare);
+				const float At = Spec.LoadSeconds(bEmptyReload, Loaded);
+				if (!bDone && (At <= 0.f || ReloadAge < At)) break;
+				const int32 Transfer = FMath::Min(Spec.LoadsRounds() ? 1 : Spec.Capacity - Mag.Loaded, Mag.Spare);
 				Mag.Loaded += Transfer;
 				Mag.Spare -= Transfer;
 			}
+		}
+		if (bDone)
+		{
+			if (bCycling) Mag.bNeedsCycle = false;
 			Reload = 0.f;
 			bCycling = false;
 		}

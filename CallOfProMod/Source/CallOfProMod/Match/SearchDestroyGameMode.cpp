@@ -5,6 +5,8 @@
 #include "Diagnostics/ProModMatchLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldFaction.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/GameSession.h"
@@ -62,6 +64,8 @@ void ASearchDestroyGameMode::InitGameState()
 	bObjectiveMode = GS->Mode == EFieldMode::SearchDestroy;
 	GS->bPractice = bObjectiveMode && UGameplayStatics::ParseOption(OptionsString, TEXT("Practice")) == TEXT("1");
 	GS->bProMod = UGameplayStatics::ParseOption(OptionsString, TEXT("ProModRules")) == TEXT("1");
+	const int32 Pairing = UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModTeams"), 0);
+	GS->Pairing = uint8(FieldFaction::IsInstalled(Pairing) ? Pairing : 0);
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	OpenRules();
@@ -113,7 +117,7 @@ void ASearchDestroyGameMode::BuildLayout()
 			Starts[I] = FTransform(FRotator(0, I < PlayersPerTeam ? 180 : 0, 0), Positions[I]);
 		}
 		State()->SiteA = FVector(185,2500,8);     // Ground floor inside the north house.
-		State()->SiteB = FVector(-4775,-1110,0); // Eastern courtyard, clear of the palms.
+		State()->SiteB = FVector(-4690,-1040,0); // Eastern courtyard, clear of the palms and litter.
 		bLayoutReady = true;
 		return;
 	}
@@ -261,6 +265,16 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 	PS->NextOutfit = PS->IsBlue() ? 0 : 1;
 	EquipEarly(*PS);
 	return true;
+}
+
+void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke)
+{
+	if (!PS || !State()->bProMod) return;
+	PS->bNextSmoke = bSmoke;
+	// Same rule as a class: at once during strategy time, otherwise with the next life.
+	const APawn* Pawn = PS->GetPawn();
+	auto* Kit = Pawn && Current().Phase == EMatchPhase::Strategy ? Pawn->FindComponentByClass<UFieldGrenadeComponent>() : nullptr;
+	if (Kit) Kit->Issue(bSmoke);
 }
 
 void ASearchDestroyGameMode::SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm)
@@ -583,7 +597,9 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 	PS.LifeClass = PS.SelectedClass;
 	// Each team is one faction with one look, the same for every viewer.
 	const uint8 Outfit = State()->HasTeams() ? uint8(!PS.IsBlue()) : PS.NextOutfit;
-	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon, Outfit, PS.NextSidearm);
+	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon,
+		FieldFaction::Side(State()->Pairing, Outfit == 0), PS.NextSidearm);
+	if (auto* Kit = Pawn.FindComponentByClass<UFieldGrenadeComponent>()) Kit->Issue(PS.bNextSmoke);
 }
 
 void ASearchDestroyGameMode::Tick(float DeltaSeconds)
@@ -770,12 +786,12 @@ void ASearchDestroyGameMode::ClearWounds(AActor* Victim)
 	}
 }
 
-void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer)
+void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer, bool bGrenade)
 {
 	if (!IsValid(Victim) || (Killer && !CanDamage(Killer, Victim))) return;
 	const auto* PS = Victim->GetPlayerState<ASearchDestroyPlayerState>();
 	if (!PS || !PS->Slot || Seats[PS->Slot - 1].Get(true) != Victim->GetController()) return;
-	RemoveLife(PS->Slot, Victim, Killer ? Killer->GetPlayerState<ASearchDestroyPlayerState>()->Slot : 0);
+	RemoveLife(PS->Slot, Victim, Killer ? Killer->GetPlayerState<ASearchDestroyPlayerState>()->Slot : 0, false, bGrenade);
 }
 
 void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
@@ -783,10 +799,10 @@ void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
 	const auto* PS = IsValid(Victim) ? Victim->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 	if (!PS || !PS->Slot || Seats[PS->Slot - 1].Get(true) != Victim->GetController()) return;
 	const bool bScores = Killer && Killer <= Capacity && Killer != PS->Slot && Seats[Killer - 1].IsValid();
-	RemoveLife(PS->Slot, Victim, bScores ? Killer : 0, true);
+	RemoveLife(PS->Slot, Victim, bScores ? Killer : 0, true, bScores);
 }
 
-void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody)
+void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody, bool bGrenade)
 {
 	const auto Before = Current();
 	// ProMod allows friendly fire. It costs a life and never earns a score.
@@ -796,6 +812,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 	if (bAccepted)
 	{
 		NoteKill(Slot, Victim, Killer);
+		ShowKill(Slot, Killer, bBody, bGrenade);
 		Spawned[Slot - 1] = false;
 		if (Before.CarrierId == Slot) DropAt(Victim);
 		// Eliminate is the only commit point for a kill, including lethal headshots.
@@ -848,6 +865,25 @@ void ASearchDestroyGameMode::NoteKill(uint32 Slot, const APawn* Victim, uint32 K
 		UTF8_TO_TCHAR(FieldTuning::Label(Combat ? Combat->GetWeaponIndex() : INDEX_NONE)),
 		Shooter && Victim ? FVector::Dist(Shooter->GetActorLocation(), Victim->GetActorLocation()) * .01 : 0.,
 		FMath::RoundToInt32(From->GetPingInMilliseconds()), FMath::RoundToInt32(To->GetPingInMilliseconds())));
+}
+
+void ASearchDestroyGameMode::ShowKill(uint32 Slot, uint32 Killer, bool bBody, bool bGrenade)
+{
+	// A player who leaves or changes teams loses a life without a line.
+	if (!Killer && !bBody && !bGrenade) return;
+	const auto* To = Seats[Slot - 1].IsValid() ? Seats[Slot - 1]->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	const auto* From = Killer && Seats[Killer - 1].IsValid() ?
+		Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!To) return;
+	uint8 Cause = FFieldKill::Fall;
+	if (bGrenade) Cause = FFieldKill::Grenade;
+	else if (From)
+	{
+		const auto* Combat = From->GetPawn() ? From->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+		if (Combat && Combat->IsStriking()) Cause = FFieldKill::Knife;
+		else if (Combat && FieldTuning::IsWeapon(Combat->GetWeaponIndex())) Cause = uint8(Combat->GetWeaponIndex());
+	}
+	State()->AddKill(From, *To, Cause);
 }
 
 void ASearchDestroyGameMode::Fall(APawn& Victim)

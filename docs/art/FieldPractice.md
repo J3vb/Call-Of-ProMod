@@ -20,7 +20,7 @@ Choose **Play** or press **Enter**. Try both outfits on Training and Wawa. Chang
 | 7 | Shrike automatic SMG, 32 rounds |
 | 8 | Osprey pump shotgun, 6 shells |
 | 9 | Alder with a scope, 5 rounds |
-| V | Switch between Modern and Heritage on Training or Wawa |
+| B | Switch between Modern and Heritage on Training or Wawa |
 | Left mouse | Fire after raising the weapon and leaving sprint |
 | Hold right mouse | Aim down sights or look through the scope |
 | R | Reload from reserve |
@@ -68,7 +68,7 @@ No external scripts, models or animation clips are included.
 | Weapon | Magazine | Timing | Final damage at full health |
 | --- | ---: | --- | --- |
 | Kestrel | 30 | 85 ms interval, 250 ms aim, 2.50 s reload or 3.25 s from empty | 56 to 42 on body or limbs, 78 to 58 on head |
-| Alder | 5 | 250 ms aim in, 400 ms out, 31 frames at 30 Hz for bolt or reload | 441 on head, neck or torso, 98 on limbs |
+| Alder | 5 | 250 ms aim in, 400 ms out, 31 frames at 30 Hz for the bolt, 2.40 s reload | 441 on head, neck or torso, 98 on limbs |
 
 Kestrel base damage declines linearly from 40 at 38.10 m to 30 at 50.80 m.
 Headshots multiply it by 1.4. Alder starts at 70 with a 4.5 multiplier on
