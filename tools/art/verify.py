@@ -259,6 +259,25 @@ def check_contacts(samples, bind, first_person):
         close(samples[clip][-1], samples["Idle"][0], f"Discontinuous return from {clip}", .01)
 
 
+def check_far(folder, name, parents, bind, near, ceiling):
+    """Decimated levels may open small trims, but must keep the skin and outline."""
+    rig, imported = import_fbx(folder / name[-4:] / f"{name}.fbx", parents)
+    for bone in bind:
+        close(imported[bone], bind[bone], f"{name} rest matrix {bone}")
+    obj, = objects('MESH')
+    mesh = obj.data
+    require(obj.name == name and len(mesh.materials) == 1, f"Unexpected LOD object {obj.name}")
+    require([c.name for c in mesh.color_attributes] == ["FieldWear"], f"{name} lost its dyes")
+    require(0 < len(mesh.polygons) < ceiling, f"{name} is not lighter than the level before")
+    for v in mesh.vertices:
+        total = sum(g.weight for g in v.groups)
+        require(1 <= len(v.groups) <= 4 and abs(total - 1) < 1e-3, f"Bad weights on {name}")
+    points = np.array([tuple(obj.matrix_world @ v.co) for v in mesh.vertices])
+    for edge in (np.min, np.max):
+        close(edge(near, axis=0), edge(points, axis=0), f"{name} bounds", 4)
+    return len(mesh.polygons)
+
+
 def verify(name):
     field = name.startswith("Field")
     folder = SOURCE / ("Characters" if field else "Weapons")
@@ -312,6 +331,9 @@ def verify(name):
             require(len(coords) <= len(uvs), f"Higher poly count in {lod}")
             for edge in (np.min, np.max):
                 close(edge(vertices, axis=0), edge(points, axis=0), f"{lod} bounds", 2)
+            ceiling = len(coords)
+            for level in (2, 3):
+                ceiling = check_far(folder, f"{model}_LOD{level}", parents, bind, vertices, ceiling)
     for (kind, clip), source in sequences.items():
         rig, _ = import_fbx(folder / "Animations" / f"AS_{kind}_{clip}.fbx", parents)
         require(not objects('MESH'), f"Unexpected geometry in {clip}")

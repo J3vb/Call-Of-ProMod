@@ -19,6 +19,8 @@ import operator_mesh
 ART = HERE.parents[1] / "ArtSource"
 GUNS = {"Alder": alder, "Kestrel": kestrel}
 OUTFITS = ("FieldModern", "FieldHeritage")
+# Share of the LOD1 triangles kept at the two far levels.
+FAR = {2: .42, 3: .14}
 
 
 def clear():
@@ -119,15 +121,15 @@ def shade(material, operator):
     link(normal.outputs[0], shader.inputs["Normal"])
 
 
-def assemble(name, material, reduced=False):
-    g = Geometry(reduced)
+def assemble(name, material, reduced=False, kit=None):
+    g = Geometry(reduced, kit)
     rig = skeleton(name)
     if name in GUNS:
         GUNS[name].build(g)
     else:
         modern = name == "FieldModern"
         operator_mesh.build(g, modern)
-        arms.build(g, modern)
+        arms.build(g, modern or g.kit == 'militia')
     meshes = []
     for group in g.parts:
         asset = "SKM_" + (group if name in GUNS else name + "_" + group)
@@ -206,11 +208,37 @@ def build(name):
                                relative_remap=False, compress=True)
 
 
+def thin(source, mesh, name, share):
+    """Collapse edges for a distant level. Skinning and dyes follow the surface."""
+    obj = source.copy()
+    obj.data = mesh.copy()
+    obj.name = obj.data.name = name
+    bpy.context.collection.objects.link(obj)
+    modifier = obj.modifiers.new("Distance", "DECIMATE")
+    modifier.ratio = share
+    modifier.use_collapse_triangulate = True
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.modifier_move_to_index(modifier=modifier.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+    return obj
+
+
 def build_distance(name):
     clear()
     rig, meshes = assemble(name, bpy.data.materials.new("MI_Field"), reduced=True)
     for obj in meshes:
         export(ART / "Characters" / "LOD1" / (obj.name + ".fbx"), [rig, obj])
+        near, stem = obj.data, obj.name.removesuffix("_LOD1")
+        obj.name = near.name = "Source"
+        for level, share in FAR.items():
+            far = thin(obj, near, f"{stem}_LOD{level}", share)
+            export(ART / "Characters" / f"LOD{level}" / (far.name + ".fbx"), [rig, far])
+            print(far.name, len(far.data.polygons), "triangles", flush=True)
+            bpy.data.objects.remove(far)
 
 
 if __name__ == "__main__":
