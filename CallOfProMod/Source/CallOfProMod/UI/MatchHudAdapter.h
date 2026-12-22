@@ -25,6 +25,7 @@ inline FHudInput MakeHudInput(const FMatchSnapshot& Source)
 	switch (Source.Phase)
 	{
 	case EMatchPhase::Waiting: Input.Phase = EHudPhase::Waiting; break;
+	case EMatchPhase::Strategy:
 	case EMatchPhase::Live: Input.Phase = EHudPhase::Live; break;
 	case EMatchPhase::Planted: Input.Phase = EHudPhase::Planted; break;
 	case EMatchPhase::RoundOver: Input.Phase = EHudPhase::RoundOver; break;
