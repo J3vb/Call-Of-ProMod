@@ -349,7 +349,7 @@ def climb(name, t, rest):
 # Final rest of each fall. Angles are (roll, pitch, yaw), positions from the feet.
 LYING = {
     "FallBack": dict(
-        pelvis=(-34, 2, 20), hip=(4, -82, 8), chest=(-4, -86, -12), head=(8, -80, 26),
+        pelvis=(-34, 2, 21.8), hip=(4, -82, 8), chest=(-4, -86, -12), head=(8, -80, 26),
         feet={1: ((40, 24, 9), (18, -68, 22)), -1: ((15, -33, 11), (-38, -48, -30))},
         poles={1: (.25, .5, 1), -1: (.2, -1, .55)},
         hands={1: ((-72, 62, 7), (-.35, 1, .02), (-1, -.3, 0)), -1: ((-41, -52, 7), (.55, -1, .02), (1, .5, 0))},
@@ -386,7 +386,7 @@ def lying(name):
         return -a[0], a[1], -a[2]
     end = LYING["FallLeft"]
     return dict(
-        pelvis=side(end["pelvis"]) - Vector((0, 0, 1.6)), hip=turn(end["hip"]), chest=turn(end["chest"]), head=turn(end["head"]),
+        pelvis=side(end["pelvis"]), hip=turn(end["hip"]), chest=turn(end["chest"]), head=turn(end["head"]),
         feet={s: (side(end["feet"][-s][0]), turn(end["feet"][-s][1])) for s in (1, -1)},
         poles={s: side(end["poles"][-s]) for s in (1, -1)},
         hands={s: tuple(map(side, end["hands"][-s])) for s in (1, -1)},

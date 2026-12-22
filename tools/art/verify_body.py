@@ -85,6 +85,21 @@ def check_motion(rest):
                     previous = spot
 
 
+# Centimetres below the floor. Packs, pouches and coats on the trunk give way under a lying body.
+LIMITS = {"firm": {"Fall": -2.5, "Crawl": -.3, "": -.3}, "soft": {"Fall": -8, "Crawl": -2.5, "": -.3}}
+TRUNK = ("pelvis", "spine", "thigh", "clavicle")
+SOFT = {}
+
+
+def soft_points(obj):
+    """Vertices that hang on the trunk only."""
+    key = obj.data.name
+    if key not in SOFT:
+        trunk = {g.index for g in obj.vertex_groups if g.name.startswith(TRUNK)}
+        SOFT[key] = np.array([all(g.group in trunk for g in v.groups) for v in obj.data.vertices])
+    return SOFT[key]
+
+
 def check_surface(name):
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE / f"{name}.blend"), load_ui=False, use_scripts=False)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -105,14 +120,20 @@ def check_surface(name):
                 data = obj.evaluated_get(graph).data
                 points = np.empty(3 * len(data.vertices), dtype=np.float32)
                 data.vertices.foreach_get("co", points)
-                part = obj.name.split("_")[-1]
-                index = int(points[2::3].argmin())
-                near = obj.data.vertices[index].groups if len(obj.data.vertices) == len(data.vertices) else ()
-                bone = "+".join(obj.vertex_groups[g.group].name for g in near)
-                low[part] = min(low.get(part, (99, 0, "")), (float(points[3 * index + 2]), i, bone))
-        part, (depth, frame, bone) = min(low.items(), key=lambda item: item[1])
+                part, height = obj.name.split("_")[-1], points[2::3]
+                same = len(obj.data.vertices) == len(data.vertices)
+                soft = soft_points(obj) if same else np.zeros(len(height), bool)
+                for kind, chosen in (("firm", ~soft), ("soft", soft)):
+                    if chosen.any():
+                        index = int(np.where(chosen, height, 99).argmin())
+                        near = obj.data.vertices[index].groups if same else ()
+                        bone = "+".join(obj.vertex_groups[g.group].name for g in near)
+                        low[kind] = min(low.get(kind, (99, 0, "", "")), (float(height[index]), i, part, bone))
+        for kind, (depth, frame, part, bone) in low.items():
+            limit = LIMITS[kind]["Fall" if clip.startswith("Fall") else "Crawl" if clip.startswith("Crawl") else ""]
+            expect(depth > limit, f"{name} {clip} {part} {bone} {depth:.2f} cm under the floor at {frame}")
+        depth, frame, part, bone = min(low.values())
         print(f"{name} {clip:9s} lowest {depth:6.2f} cm ({part}, {bone}, frame {frame})", flush=True)
-        expect(depth > (-2.5 if clip.startswith("Fall") else -.3), f"{name} {clip} {part} {depth:.2f} cm under the floor at {frame}")
         # A head module such as FieldModern_Sniper has no body to touch the floor with.
         expect(depth < 1.5 or "_" in name, f"{name} {clip} floats")
 
