@@ -17,6 +17,9 @@
 6. The same page switches your [team](../match/README.md#teams-start-and-next-match)
    and lets the host remove a player with two presses on their row.
 
+If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
+of the host and of the player with the problem.
+
 | Development console command | Game |
 | --- | --- |
 | `ProMod.Host Wawa DM OFF` | One-on-one Deathmatch |

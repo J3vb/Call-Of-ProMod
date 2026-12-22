@@ -1,6 +1,7 @@
 #include "Servers/ProModLanServers.h"
 
 #include "CallOfProMod.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetDriver.h"
@@ -89,6 +90,15 @@ namespace
 			|| (Ip >> 16) == 0xC0A8 || (Ip >> 16) == 0xA9FE;
 	}
 
+	bool IsLocalHost(const FString& Host)
+	{
+		TArray<FString> Parts;
+		Host.ParseIntoArray(Parts, TEXT("."));
+		uint32 Ip = 0;
+		for (const FString& Part : Parts) Ip = Ip << 8 | (uint32(FCString::Atoi(*Part)) & 255u);
+		return Parts.Num() == 4 && IsLocalAddress(Ip);
+	}
+
 	// Home routers mostly use 192.168. The 172.16 block is typical for virtual adapters.
 	int32 LanRank(uint32 Ip)
 	{
@@ -144,6 +154,8 @@ void UProModLanServers::Initialize(FSubsystemCollectionBase& Collection)
 		LastError.Reset();
 		Travel = ETravel::Joining;
 		Status = TEXT("Connecting...");
+		NoteMatchLog(FString::Printf(TEXT("connecting to %s address, UDP port %d"),
+			IsLocalHost(Pending->URL.Host) ? TEXT("a LAN") : TEXT("an internet or VPN"), Pending->URL.Port));
 	});
 	FGameModeEvents::OnGameModePreLoginEvent().AddWeakLambda(this,
 		[this](AGameModeBase* Mode, const FUniqueNetIdRepl&, FString& Error)
@@ -344,12 +356,19 @@ bool UProModLanServers::OpenNextMap()
 	Travel = ETravel::Hosting;
 	HostPreset = Id | Rules;
 	Status = TEXT("Loading the next map...");
+	NoteMatchLog(FString(TEXT("next map ")) + Next.Map);
 	return true;
+}
+
+void UProModLanServers::NoteMatchLog(const FString& Details) const
+{
+	if (auto* Output = GetGameInstance()->GetSubsystem<UProModMatchLog>()) Output->Record(TEXT("server"), Details);
 }
 
 void UProModLanServers::NoteRemoval()
 {
 	LastError = Status = TEXT("Removed by the host.");
+	NoteMatchLog(Status);
 	Travel = ETravel::Idle;
 }
 
@@ -393,6 +412,7 @@ void UProModLanServers::Leave()
 		|| !GetGameInstance()->GetFirstLocalPlayerController()) return;
 	Travel = ETravel::Leaving;
 	Status = TEXT("Leaving server...");
+	NoteMatchLog(World->GetNetMode() == NM_Client ? TEXT("leaving the server") : TEXT("the host stops the match"));
 	StopBeacon();
 	UGameplayStatics::OpenLevel(GetGameInstance(), DefaultLevel(), true);
 }
@@ -420,6 +440,7 @@ void UProModLanServers::OnFailure(const FString& Reason)
 	}
 	LastError = Status;
 	UE_LOG(LogCallOfProMod, Display, TEXT("Server browser: %s"), *Status);
+	NoteMatchLog(Status);
 	Travel = ETravel::Idle;
 }
 
@@ -446,6 +467,7 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 		{
 			HostPreset = 0;
 			LastError = Status = TEXT("Could not start the selected LAN match.");
+			NoteMatchLog(Status);
 			if (World->GetNetMode() == NM_ListenServer)
 			{
 				// Don't leave a mismatched server accepting direct connections.
@@ -470,6 +492,7 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 		if (!HostIp) HostIp = FindLanAddress();
 
 		Status = FString::Printf(TEXT("Direct only, port %u"), HostPort);
+		NoteMatchLog(FString::Printf(TEXT("hosting %s, UDP port %u"), *Summary(*Match, 1, HostPreset), HostPort));
 		if (!IsLocalAddress(HostIp) || !HostPort || (HostIp >> 24) == 127) return;
 		StartBeacon();
 		auto Query = FOnValidQueryPacketDelegate::CreateUObject(this, &UProModLanServers::OnQuery);
@@ -479,6 +502,7 @@ void UProModLanServers::OnMapLoaded(UWorld* World)
 	else if (Completed == ETravel::Joining)
 	{
 		Status = World->GetNetMode() == NM_Client ? TEXT("Connected.") : TEXT("Connection failed.");
+		NoteMatchLog(Status);
 	}
 	else if (Completed == ETravel::Leaving)
 	{
