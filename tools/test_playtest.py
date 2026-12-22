@@ -45,7 +45,8 @@ class FakeGame:
         self.late = []
         self.log.write_text("[2026.12.22-10.00.00:000][  1]LogInit: Display: started\n"
                             "LogNet: Login request: ?Name=My-PC-0976975A401A58E0226902B29D20F9FE userId: "
-                            "NULL:My-PC-0976975A401A58E0226902B29D20F9FE platform: NULL\nLogInit: Computer: My-PC\n", encoding="utf-8")
+                            "NULL:My-PC-0976975A401A58E0226902B29D20F9FE platform: NULL\nLogInit: Computer: My-PC\n"
+                            "LogFileCache: Scanning 'D:/Game/Content/Developers/JosVriend/Collections/' took 0.01s\n", encoding="utf-8")
         self.match_log("started")
 
     def match_log(self, last):
@@ -158,6 +159,8 @@ class FakeGame:
         if self.code is not None or now - self.born < 5:
             return None
         self.step()
+        if "stall" in world.faults and self.name == "SPELER-2" and world.round == 1 and world.until - now > 99:
+            return None
         state = {"t": now, "map": "Lvl_Crash", "net": "host" if self.host else self.net, "page": self.page, "busy": False,
                  "status": "No route", "draws": self.draws, "models": MODELS, "weapons": NAMES, "classes": KINDS, "sidearms": [2]}
         if state["net"] != "alone":
@@ -231,7 +234,7 @@ class FakeMachine:
         for grenade in [entry for entry in self.grenades if self.time >= entry[0]]:
             self.grenades.remove(grenade)
             for game in self.online():
-                if game.body and game is not grenade[2] and math.dist(game.body.at, grenade[2].body.at) < 600:
+                if game.body and game is not grenade[2] and math.dist(game.body.at, grenade[2].body.at) < 900:
                     if grenade[1]:
                         self.hurt(game, 60)
                     else:
@@ -319,6 +322,8 @@ class PlayTestTests(unittest.TestCase):
         log = (self.folder / "verslag/HOST.log").read_text(encoding="utf-8")
         self.assertIn("Name=<pc> userId: NULL:<pc> platform", log)
         self.assertNotIn("My-PC", log)
+        self.assertIn("Content/Developers/<user>/Collections", log)
+        self.assertNotIn("JosVriend", log)
 
     def test_promod_match_without_problems(self):
         test = self.play(promod=True)
@@ -356,10 +361,32 @@ class PlayTestTests(unittest.TestCase):
                  "Ensure condition failed: Slot", "LogTemp: Display: Error: no"]
         self.assertEqual(playtest.log_findings("\n".join(lines)),
                          [(playtest.CAREFUL, "LogNet: Error: lost"), (playtest.WRONG, "Ensure condition failed: Slot")])
-        with patch("platform.node", return_value="Jos-Laptop"):
+        with patch("platform.node", return_value="Jos-Laptop"), patch.dict("os.environ", USERNAME="Jos de Vriend"):
             clean = playtest.private(Path("/x/run"))
         self.assertEqual(clean("Instance: 1 (JOS-LAPTOP-960), JosLaptop"), "Instance: 1 (<pc>-960), <pc>")
         self.assertEqual(clean(f"/X/run/a {Path.home()}/b"), "<test>/a <home>/b")
+
+        self.assertEqual(clean("/Developers/JosdeVriend/x, Jos de Vriend, JosdeVriendin"), "/Developers/<user>/x, <user>, JosdeVriendin")
+
+    def test_grenades_land_before_the_target_in_an_open_yard(self):
+        for (pitch, reach), promod in ((playtest.THROW, False), (playtest.PROMOD_THROW, True)):
+            speed, loft, gravity = (2387.6, 304.8, 2032) if promod else (1120, 180, 980)
+            angle, dt = math.radians(pitch), .002
+            x, z, vx, vz = 28 * math.cos(angle), 154 + 28 * math.sin(angle), speed * math.cos(angle), speed * math.sin(angle) + loft
+            for _ in range(int(1.45 / dt)):
+                vz -= gravity * dt
+                x, z = x + vx * dt, z + vz * dt
+                if z < 6 and vz < 0:
+                    z, vx, vz = 6, vx * .5, vz * -.4
+                    if math.hypot(vx, vz) < 70:
+                        break
+            self.assertTrue(200 < reach - x < 320 and x > 350, (promod, x))
+
+    def test_standing_still_is_no_missing_player(self):
+        self.play("stall")
+        self.assertEqual(len(self.texts), 1, self.texts)
+        self.assertIn("Het langst bij SPELER-2, 6 seconden in ronde 1", self.texts[0])
+        self.assertEqual(self.code, 0)
 
     def test_command_line_keeps_spaces_in_values(self):
         line = playtest.command_line("C:/My UE/Game.exe", ["C:/My Game/Game.uproject", "-game", "-PlayTest=C:/My Game/x"])

@@ -30,6 +30,12 @@ DIGITS = dict(zip("0123456789.:", "Zero One Two Three Four Five Six Seven Eight 
 # An open strip of Crash and the attackers' start, both as a pawn centre in cm with a yaw.
 RANGE = (3700, -2246, 110)
 AWAY = (3975, -2246, 110, 180)
+# The open yard behind that start. Flat, and nothing solid within three metres of the thrower or on the way to the target.
+YARD = (5200, -2200, 110)
+# Aim down, so that the grenade stops about three metres before the target: pitch and distance to the target in cm.
+THROW, PROMOD_THROW = (-55, 650), (-65, 850)
+# A game that reports nothing for this long stands still. The report mentions the longer ones.
+STALL, LONG_STALL = 1, 2
 WRONG, CAREFUL = "fout", "let op"
 BASICS = ("Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag")
 STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Klaar melden", "Alle wapens",
@@ -49,6 +55,7 @@ class Player:
         self.game = None
         self.state = {}
         self.heard = 0.
+        self.stall = 0.
         self.seat = None
         self.away = False
         self.guns = []
@@ -106,6 +113,8 @@ class PlayTest:
         self.gun_count = 0
         self.stopping = False
         self.gathering = True
+        self.stalled = 0.
+        self.stalls = []
         self.without_model = []
 
     # Report
@@ -137,13 +146,19 @@ class PlayTest:
     # Time
 
     def tick(self):
+        before = self.machine.now()
         self.machine.sleep(.1)
         now = self.machine.now()
+        if any(player.state and player.game and now - player.heard > STALL for player in self.players):
+            self.stalled += now - before
         for player in list(self.players):
             if not player.game:
                 continue
             state = player.game.poll()
             if state:
+                # Loading a map takes a while too, but then the player was not in a match yet.
+                if player.match and now - player.heard > LONG_STALL:
+                    self.stalls.append((now - player.heard, player.name, self.round))
                 player.state, player.heard = state, now
             code = player.game.exit_code()
             if code is not None and not self.stopping:
@@ -173,9 +188,10 @@ class PlayTest:
             self.tick()
 
     def until(self, test, seconds):
-        end = self.machine.now() + seconds
+        """The time in which a game stands still does not count, so a busy PC is no error of the game."""
+        end = self.machine.now() - self.stalled + seconds
         while not test():
-            if self.machine.now() >= end:
+            if self.machine.now() - self.stalled >= end:
                 return False
             yield
         return True
@@ -540,9 +556,10 @@ class PlayTest:
             self.say(f"{'Frag' if frag else 'Flash'} overgeslagen: niet van elk team staat iemand in het veld.")
             return
         name, key, field = ("Frag", "Four", "frags") if frag else ("Flash", "Five", "flashes")
-        yield from self.place(thrower, *RANGE, 180)
-        yield from self.place(victim, RANGE[0] - 450, *RANGE[1:], 0)
-        thrower.look(-30, 180)
+        pitch, reach = PROMOD_THROW if self.promod else THROW
+        yield from self.place(thrower, *YARD, 180)
+        yield from self.place(victim, YARD[0] - reach, *YARD[1:], 0)
+        thrower.look(pitch, 180)
         victim.look(0, 0)
         yield from self.pause(.4)
         if not thrower.me.get(field):
@@ -563,7 +580,7 @@ class PlayTest:
         hit = (lambda: not victim.alive or victim.me["health"] < health) if frag else (lambda: victim.me.get("blind", 0) > .15)
         if not (yield from self.until(hit, 5)):
             good = False
-            self.problem(f"merkt niets van een {name.lower()} op ongeveer 4 meter. Kijk op de beelden of de worp raar rolde.", victim, CAREFUL)
+            self.problem(f"merkt niets van een {name.lower()} die ongeveer 3 meter voor de voeten hoort te stoppen. Kijk op de beelden waar die bleef.", victim, CAREFUL)
         self.picture(f"{name} van {thrower.name} naar {victim.name}.", victim)
         yield from self.pause(.5)
         self.step(name, good)
@@ -818,6 +835,11 @@ class PlayTest:
 
     def close(self):
         self.stopping = True
+        if self.stalls:
+            seconds, name, at = max(self.stalls)
+            self.problem(f"het spel stond {len(self.stalls)} keer langer dan {LONG_STALL} seconden stil. Het langst bij {name}, "
+                         f"{seconds:.0f} seconden in ronde {at}. Dat komt door een drukke pc of door een hapering in het spel. "
+                         "Test nog eens terwijl de pc niets anders doet.", level=CAREFUL)
         good = True
         running = [player for player in reversed(self.players) if player.game]
         # Give the last pictures a moment.
@@ -933,10 +955,14 @@ def private(folder):
     places = {str(folder): "<test>", str(unreal.ROOT): "<game>", str(Path.home()): "<home>"}
     places.update({name.replace("\\", "/"): mark for name, mark in places.items()})
 
-    computer = platform.node()
-    # Unreal can leave out or replace the punctuation of the computer name.
-    names = {computer, os.environ.get("COMPUTERNAME", ""), *(re.sub(r"[^A-Za-z0-9]", mark, computer) for mark in ("", "_"))}
-    names = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True) if name)
+    def spellings(*names):
+        """Unreal can leave out or replace the punctuation of a name. A name of one or two letters is also part of other text."""
+        found = {spelling for name in names for spelling in (name, *(re.sub(r"[^A-Za-z0-9]", mark, name) for mark in ("", "_")))}
+        found = "|".join(re.escape(name) for name in sorted(found, key=len, reverse=True) if len(name) > 2)
+        return re.compile(rf"(?<![A-Za-z0-9])(?:{found})(?![A-Za-z0-9])", re.IGNORECASE) if found else None
+
+    names = ((spellings(platform.node(), os.environ.get("COMPUTERNAME", "")), "<pc>"),
+             (spellings(Path.home().name, os.environ.get("USERNAME", "")), "<user>"))
 
     def clean(text):
         for place in sorted(places, key=len, reverse=True):
@@ -944,7 +970,11 @@ def private(folder):
         # A player without an account is called after the computer, with an ID behind it.
         text = re.sub(r"(Name=|NULL:)[^\s?&:,]+-[0-9A-Fa-f]{32}", r"\1<pc>", text)
         text = re.sub(r"(LogInit: (?:Computer|User): |(?:MachineId|LoginId|DeviceId|EpicAccountId)=)[^\r\n]+", r"\1<pc>", text)
-        return re.sub(rf"(?<![A-Za-z0-9])(?:{names})(?![A-Za-z0-9])", "<pc>", text, flags=re.IGNORECASE) if names else text
+        # The editor has a folder per Windows user in the project.
+        text = re.sub(r"(Content[/\\]Developers[/\\])[^/\\'\"\r\n]+", r"\1<user>", text)
+        for pattern, mark in names:
+            text = pattern.sub(mark, text) if pattern else text
+        return text
     return clean
 
 
