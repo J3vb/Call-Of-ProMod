@@ -4,19 +4,25 @@
 
 namespace FieldFaction
 {
+FTransform FBack::Place() const
+{
+	const FRotator Turn(90. - Tilt, 0., 0.);
+	return FTransform(Turn, FVector(0., 0., Height) + Turn.RotateVector(FVector(0., 0., Depth)));
+}
+
 const FSpec& Spec(int32 Id)
 {
 	static const FSpec Specs[] = {
-		{ TEXT("MARINES"), TEXT("FieldModern"),
+		{ TEXT("MARINES"), TEXT("FieldModern"), { 120, 21, 12 },
 			{ TEXT("Helmet"), TEXT("HelmetSpecOps"), TEXT("HelmetDemolitions"), TEXT("HelmetSniper") } },
-		{ TEXT("OPFOR"), TEXT("FieldHeritage"),
+		{ TEXT("OPFOR"), TEXT("FieldHeritage"), { 128, 16, 6 },
 			{ TEXT("HelmetAssault"), TEXT("Helmet"), TEXT("HelmetBeret"), TEXT("HelmetBeret") } },
-		{ TEXT("RAVEN"), TEXT("FieldRaven") },
-		{ TEXT("TAIGA"), TEXT("FieldTaiga") },
-		{ TEXT("US RANGERS"), TEXT("FieldRanger") },
-		{ TEXT("GERMANY"), TEXT("FieldGrenadier") },
-		{ TEXT("BRITAIN"), TEXT("FieldTommy") },
-		{ TEXT("USSR"), TEXT("FieldGuards") }
+		{ TEXT("RAVEN"), TEXT("FieldRaven"), { 120, 24, 0 } },
+		{ TEXT("TAIGA"), TEXT("FieldTaiga"), { 126, 28.5, 8 } },
+		{ TEXT("US RANGERS"), TEXT("FieldRanger"), { 126, 28.5, 12 } },
+		{ TEXT("GERMANY"), TEXT("FieldGrenadier"), { 118, 20, 24 } },
+		{ TEXT("BRITAIN"), TEXT("FieldTommy"), { 128, 25.5, 0 } },
+		{ TEXT("USSR"), TEXT("FieldGuards"), { 126, 19.3, -2 } }
 	};
 	static_assert(UE_ARRAY_COUNT(Specs) == Count);
 	return Specs[Id >= 0 && Id < Count ? Id : Marines];

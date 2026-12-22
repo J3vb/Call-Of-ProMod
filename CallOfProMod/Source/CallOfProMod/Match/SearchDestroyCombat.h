@@ -175,6 +175,7 @@ public:
 	float GetSwing() const;
 	/** The body that other players see, or null while there is none. */
 	UFieldPoseDriver* GetBody() const;
+	uint8 GetFaction() const { return Pose.Faction; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */

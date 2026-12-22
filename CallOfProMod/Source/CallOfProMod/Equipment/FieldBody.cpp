@@ -29,11 +29,11 @@ void UFieldPoseDriver::SetBoots(const double (&Yaw)[2], const double (&Lift)[2])
 
 void UFieldPoseDriver::Wear(USceneComponent& Item, const FTransform& Place)
 {
-	if (Item.GetAttachParent() == this) return;
 	const FName Chest(TEXT("spine_03"));
 	const FTransform Bind(GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(Chest));
-	Item.AttachToComponent(this, FAttachmentTransformRules::KeepWorldTransform, Chest);
-	Item.SetRelativeTransform(Place * GetRelativeTransform().Inverse() * Bind.Inverse());
+	const FTransform Hang = Place * GetRelativeTransform().Inverse() * Bind.Inverse();
+	if (Item.GetAttachParent() != this) Item.AttachToComponent(this, FAttachmentTransformRules::KeepWorldTransform, Chest);
+	if (!Item.GetRelativeTransform().Equals(Hang)) Item.SetRelativeTransform(Hang);
 }
 
 void UFieldPoseDriver::SetCarriage(float InLean, float InKick, float InRelease)

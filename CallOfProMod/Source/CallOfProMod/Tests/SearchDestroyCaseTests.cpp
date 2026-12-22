@@ -204,7 +204,12 @@ class FSession final : public IAutomationLatentCommand
 			if (Body)
 			{
 				const double Gap = FVector::Dist(At, Body->GetSocketLocation(TEXT("spine_03")));
-				Test.TestTrue(FString::Printf(TEXT("%scase %.1f cm from the chest bone"), *Context, Gap), Gap > 20. && Gap < 28.);
+				const auto* Combat = Body->GetOwner()->FindComponentByClass<USearchDestroyCombat>();
+				if (Test.TestNotNull(Context + TEXT("carrier"), Combat))
+				{
+					const FVector Place = FieldFaction::Spec(Combat->GetFaction()).Back.Place().GetLocation();
+					Test.TestNearlyEqual(Context + TEXT("case to the chest bone"), Gap, FVector::Dist(Place, FVector(0, 0, 130)), 1.);
+				}
 			}
 		}
 		if (bHand)
