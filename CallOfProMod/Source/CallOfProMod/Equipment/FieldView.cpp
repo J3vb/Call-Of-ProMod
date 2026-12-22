@@ -177,7 +177,7 @@ void UFieldPoseDriver::FitArms()
 	}
 }
 
-void UFieldPoseDriver::Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment)
+void UFieldPoseDriver::Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment, float Fade)
 {
 	auto* Instance = GetSingleNodeInstance();
 	if (!Instance) return;
@@ -187,12 +187,13 @@ void UFieldPoseDriver::Sample(UAnimSequence* Sequence, float Time, float DeltaSe
 		{
 			PreviousPose = LevelPose.IsEmpty() ? GetComponentSpaceTransforms() : LevelPose;
 			Blend = 0.f;
+			FadeSeconds = Fade;
 		}
 		SetAnimation(Sequence);
 	}
 	// The presentation clock owns time, including stopped endpoints and reversible ADS.
 	SetPosition(Time, false);
-	Blend = FMath::Min(1.f, Blend + DeltaSeconds / .105f);
+	Blend = FMath::Min(1.f, Blend + DeltaSeconds / FadeSeconds);
 	Compensation = Adjustment;
 }
 
@@ -222,12 +223,12 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 		}
 		LevelPose.Reset();
 		// A falling body lets go of its aim.
-		const double Weight = 1. - FMath::SmoothStep(0.f, .2f, FallTime);
-		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f))
-		{
-			LevelPose.Append(Pose);
-			ApplyAim(Weight);
-		}
+		const double Weight = 1. - FMath::SmoothStep(0.f, .2f, FMath::Max(FallTime, Release));
+		const bool bAim = Weight > 0. && (AimPitch != 0. || CrouchLean + UprightLean != 0.f || ProneLean != 0.f);
+		const bool bPlaced = HasPlacement();
+		if (bAim || bPlaced) LevelPose.Append(Pose);
+		if (bPlaced) ApplyPlacement();
+		if (bAim) ApplyAim(Weight);
 		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}
 	Super::FinalizeBoneTransform();
@@ -405,6 +406,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	using namespace FieldPose;
 	if (!IsValid(Driver) || !IsValid(Weapon) || !Weapons.IsValidIndex(Slot)) return;
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
+	if (State.bActive) Motion = Idle; // PlaceBody adds the stance and the stride below.
 	// Field's handling sequences are standing full-body takes. Never stand the
 	// owner's shadow up through cover to play one. The FP hands still perform it.
 	const bool bKeepStance = !bViewArms && (Motion == Crouch || Motion == Prone);
@@ -476,7 +478,8 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const FVector Eye(9,0,164);
 		Driver->SetRelativeLocationAndRotation(Lift.RotateVector(-Eye) - FVector(2.7 * Kick,0,0), Lift * Alignment);
 	}
-	Driver->Sample(Clip, Time, Dt, Adjustment);
+	if (State.bActive) PlaceBody(Dt, Clip, Time, bHandling || bReload, Aim, Kick);
+	else Driver->Sample(Clip, Time, Dt, Adjustment);
 	if (const auto* Action = Mechanics[Mounted].Get())
 	{
 		Weapon->SetPosition(bReload ? Time / Length * Action->GetPlayLength() : 0.f, false);
@@ -485,6 +488,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 
 void UFieldView::UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down)
 {
+	if (PlaceFall(DeltaSeconds, Stagger, Side, Down)) return;
 	Driver->SetReaction(Stagger, Side, Down);
 	// Stop the breathing clock on death. The fall has its own timeline.
 	Update(Down > 0.f ? 0.f : DeltaSeconds, Slot, 0.f, 0.f, 0.f, FieldPose::Idle);
@@ -503,6 +507,9 @@ void UFieldView::Clear()
 		if (IsValid(Part)) Part->DestroyComponent();
 	}
 	Followers.Reset();
+	if (IsValid(Take)) Take->DestroyComponent();
+	Take = nullptr;
+	State = FFieldBodyState();
 	if (IsValid(Driver)) Driver->DestroyComponent();
 	Driver = nullptr;
 	Weapons.Reset();

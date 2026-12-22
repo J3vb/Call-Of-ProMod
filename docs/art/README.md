@@ -8,7 +8,7 @@ The [Lockyard front end](../ui/artwork.md) sets the lighting reference. Look for
 
 Field is one masked operator with two wardrobes and paired world and first-person motions. The left silhouette reads through a flared steel brim, twin goggle cups, wool coat and belt pouches. The right uses a close helmet, continuous visor, high carrier and knee protection. Amber eye protection, a dark cuff and a small analog watch carry across eras. Keep the two kits recognizable in backlight and at the size of a distant player.
 
-[Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
+[Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [World-body movement](Body.md) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
 
 ## Inspect both operators in Blender
 

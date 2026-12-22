@@ -431,6 +431,7 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	if (View && BodyView)
 	{
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
+		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 	}
 	for (AFieldPracticeTarget* Target : Targets)

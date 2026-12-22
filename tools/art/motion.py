@@ -467,11 +467,15 @@ def field_pose(name, t, rest, first_person=False):
     return deltas
 
 
-def create_actions(rig, kind):
-    """Return one independent Action per clip, without mutating the current pose."""
+def create_actions(rig, kind, source=None):
+    """Return one independent Action per clip, without mutating the current pose.
+
+    A source module such as body_motion supplies its own DURATIONS and pose().
+    """
     rest = {b.name: b.matrix_local for b in rig.data.bones}
     field = kind in ("Field", "FieldFP")
-    clips = DURATIONS if field else ["Reload" + kind]
+    durations = source.DURATIONS if source else DURATIONS
+    clips = durations if field else ["Reload" + kind]
     actions = {}
     for name in clips:
         action = bpy.data.actions.new(f"AN_{kind}_{name}")
@@ -479,9 +483,9 @@ def create_actions(rig, kind):
         actions[name] = action
         curves = {}
         previous = {}
-        for step in range(DURATIONS[name] + 1):
-            t = step / DURATIONS[name]
-            deltas = field_pose(name, t, rest, kind == "FieldFP") if field else reload_parts(name, t)
+        for step in range(durations[name] + 1):
+            t = step / durations[name]
+            deltas = source.pose(name, t, rest) if source else field_pose(name, t, rest, kind == "FieldFP") if field else reload_parts(name, t)
             deltas["root"] = Matrix.Identity(4)
             for key, delta in deltas.items():
                 bone = rig.pose.bones[key]
@@ -502,7 +506,7 @@ def create_actions(rig, kind):
                     for i, value in enumerate(components):
                         if (path, i) not in curves:
                             curve = action.fcurves.new(path, index=i, action_group=key)
-                            curve.keyframe_points.add(DURATIONS[name] + 1)
+                            curve.keyframe_points.add(durations[name] + 1)
                             curves[path, i] = curve
                         point = curves[path, i].keyframe_points[step]
                         point.co = (step + 1, value)

@@ -116,7 +116,9 @@ class FSession final : public IAutomationLatentCommand
 				const bool bOrange = PS->Slot == 6;
 				const FName ExpectedBody = bOrange ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
 				const FName ExpectedArms = bOrange ? TEXT("SKM_FieldHeritage_Arms") : TEXT("SKM_FieldModern_Arms");
-				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				// The undrawn take that only feeds the hands of the world body.
+				Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
 				int32 Bodies = 0, Arms = 0;
 				for (const auto* Driver : Drivers)

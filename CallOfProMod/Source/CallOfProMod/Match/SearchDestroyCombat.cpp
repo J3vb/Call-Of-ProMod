@@ -571,7 +571,9 @@ int32 USearchDestroyCombat::GetHealth() const
 void USearchDestroyCombat::Wounded(FVector Point)
 {
 	Pose.WoundAt = GetWorld()->GetTimeSeconds();
-	Pose.WoundSide = GetOwner()->GetActorTransform().InverseTransformPosition(Point).Y >= 0. ? 1.f : -1.f;
+	const FVector Side = GetOwner()->GetActorTransform().InverseTransformPosition(Point);
+	Pose.WoundSide = Side.Y >= 0. ? 1.f : -1.f;
+	Pose.WoundYaw = float(FMath::RadiansToDegrees(FMath::Atan2(Side.Y, Side.X)));
 }
 
 void USearchDestroyCombat::Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer)
@@ -779,6 +781,8 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		if (!bShowingFall)
 		{
 			bShowingFall = true;
+			const FVector Pace = Character.GetActorRotation().UnrotateVector(LastGait.Velocity);
+			Body->SetFall(FieldStride::Fall(LastGait.Mode, Pose.WoundYaw, Pace.X));
 			if (Flash) Flash->DestroyComponent();
 			Flash = nullptr;
 			if (Arms) Arms->Clear();
@@ -844,7 +848,8 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 
 	const float Reload = Pose.ActionEnd > Pose.ActionStart ? float(FMath::Clamp(
 		(Now - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
-	// The world clip for aiming stands still. Keep the stride of a walking operator.
-	Body->Update(Dt, Pose.Slot, Motion == TEXT("Idle") ? Aim : 0.f, Reload, Kick, Motion, Pose.bCycling);
+	LastGait = FFieldGait::Of(Character);
+	Body->Move(LastGait);
+	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);
 	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f), Motion, Pose.bCycling);
 }

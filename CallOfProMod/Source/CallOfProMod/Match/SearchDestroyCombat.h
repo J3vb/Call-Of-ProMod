@@ -7,6 +7,7 @@
 #include "InputCoreTypes.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
@@ -31,6 +32,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() bool bCycling = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() float WoundYaw = 0.f;
 	UPROPERTY() bool bAiming = false;
 
 	const FieldTuning::FWeaponSpec& Spec() const { return FieldTuning::Spec(Slot); }
@@ -230,6 +232,7 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	FFieldGait LastGait;
 	double FallDistance = 0.;
 
 	UPROPERTY(Transient)
