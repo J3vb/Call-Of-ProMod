@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Effects/SkyLightCheck.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -326,6 +327,9 @@ public:
 				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
 					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
 					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+				// Joined players once kept a dark sky light for the whole match.
+				const auto* Sky = Clients[I]->GetWorld()->GetSubsystem<USkyLightCheck>();
+				Test.TestTrue(TEXT("Joined player captures the sky light again"), Sky && Sky->GetCaptures() > 0);
 			}
 			int32 Exposed = 0;
 			for (int32 Attacker = 1; Attacker <= 5; ++Attacker)

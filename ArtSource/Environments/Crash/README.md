@@ -22,7 +22,7 @@ The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at 
 - `Crash.blend` contains the editable scene with packed textures, linked mesh data for repeated objects, nine street and interior cameras, an aerial camera and a plan camera. Select a camera in the Outliner and use **View → Cameras → Set Active Object as Camera** to change views.
 - `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
 - `studio.py` builds the Blender assets, exports each model and its collision boxes, assembles the scene, and saves the packed file. Local interchange files go to `CallOfProMod/Saved/Crash/Export`. The placement and asset manifest is `layout.json`.
-- `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors.
+- `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors. Rooms without a lamp, such as the one at bomb site A, depend on the sky light. The engine captures that light once while loading, and `Effects/SkyLightCheck.cpp` captures it again three times in the first 14 seconds of every map.
 
 ## Update the included level
 
@@ -70,18 +70,6 @@ Copy-Item ArtSource/Environments/Crash/unreal_detail.py -Destination $detail
 `microtiles.py` synthesizes four repeating pairs of textures for asphalt, masonry, plaster and wood. The sources use seeded noise and height fields without external images. They stay in `Saved/TexturePass` alongside the scale and hash manifest. The Unreal pass uses the original metre-calibrated UVs and keeps the larger features such as tyre tracks and soot. Each surface adds two samples, a tangent normal blended with the original relief and a linear mask containing roughness multiplier, half-strength colour multiplier and occlusion in RGB. The four pairs at 1.45–1.95 mm per texel cost approximately 3.5 MiB at full resolution with BC1/BC5 mip chains. This additional layer is specific to Unreal.
 
 Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run with identical sources should report `saved=0`. Use a fresh base import when changing the sources. The pass rejects unexpected base graphs and mismatched texture hashes.
-
-## Lamps at bomb site A
-
-The room at site A has windows and doors but had no light of its own. It depended on Lumen's bounced light, which every running copy of the game builds up by itself. In packaged matches the host saw a lit room while a joined player saw a dark one for a whole round. Why Lumen failed there is not known. `unreal_lamps.py` places three ceiling lamps, so the room stays readable without any bounced light. Run it on the included level with the editor closed, or after the two passes above when rebuilding. Set `$editor` and `$project` as above.
-
-```powershell
-$lamps = Join-Path $env:TEMP ("Lamps_" + [guid]::NewGuid().ToString("N") + ".py")
-Copy-Item ArtSource/Environments/Crash/unreal_lamps.py -Destination $lamps
-& $editor $project "-ExecutePythonScript=$lamps" -EnablePlugins=PythonScriptPlugin -unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
-```
-
-Check for `CRASH LAMPS READY 3 lamps`. Only `Lvl_Crash.umap` changes. A second run adds nothing. `CallOfProMod.Crash.Traversal` checks that a lamp reaches five places in the room, and `-CrashScreens` takes two pictures of it.
 
 ## Minimap and traversal
 
