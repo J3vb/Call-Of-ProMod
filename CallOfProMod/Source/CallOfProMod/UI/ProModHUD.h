@@ -77,6 +77,7 @@ private:
 	void ChooseTeam();
 	void DrawTeams();
 	void DrawLoadouts();
+	void DrawClasses();
 	UFUNCTION()
 	void OnLoadoutPawnChanged(APawn* Previous, APawn* Current);
 	void SavePreferences();
