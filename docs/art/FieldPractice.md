@@ -73,9 +73,9 @@ Kestrel base damage declines linearly from 40 at 38.10 m to 30 at 50.80 m.
 Headshots multiply it by 1.4. Alder starts at 70 with a 4.5 multiplier on
 vital hits at any distance. Both profiles include one 1.4 bullet multiplier
 before truncation. Range targets use upright capsule bands and lateral shot
-offset for arms. Player capsules use the gameplay eye for head and neck
-height. These zones approximate the silhouette and do not follow
-individual limbs. The original Field skeleton drives both outfits, including
+offset for arms. These zones approximate the silhouette and do not follow
+individual limbs. Network matches use the [body shapes](../match/Combat.md#shot-handling)
+instead. The original Field skeleton drives both outfits, including
 the hit, knee bend, shoulder fall and rifle release. No physics asset is needed.
 
 ## Reuse in round play

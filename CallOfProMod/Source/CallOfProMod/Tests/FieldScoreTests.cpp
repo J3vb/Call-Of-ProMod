@@ -7,12 +7,14 @@
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
+#include "Equipment/FieldShot.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/FieldScore.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -125,18 +127,19 @@ class FSession final : public IAutomationLatentCommand
 
 	void Hit(APawn* From, APawn* To, float Damage = 0.f)
 	{
-		const auto Eye = From->GetPawnViewLocation();
-		const auto End = To->GetPawnViewLocation();
-		FHitResult Trace;
-		From->GetWorld()->LineTraceSingleByChannel(Trace, Eye, End, ECC_Visibility,
-			FCollisionQueryParams(NAME_None, false, From));
-		if (!Test.TestTrue(TEXT("Clear server lane at head height"), Trace.GetActor() == To)) return;
+		FieldHitbox::FPose Body;
+		const auto* Combat = To->FindComponentByClass<USearchDestroyCombat>();
+		if (!Test.TestTrue(TEXT("Living body on the server"), Combat &&
+			Combat->GetHitPose(USearchDestroyCombat::ShotDelay(*From), Body))) return;
+		const FVector Direction = (Body.At(FieldHitbox::Head) - From->GetPawnViewLocation()).GetSafeNormal();
+		const auto Shot = FieldShot::Resolve(*From, Direction);
+		if (!Test.TestTrue(TEXT("Clear server lane at head height"), Shot.Hit.GetActor() == To)) return;
 		if (!Damage)
 		{
-			Damage = FieldTuning::BulletDamage(0, Trace.Distance, FieldTuning::HitZone(Trace));
+			Damage = float(Shot.Damage(0));
 			if (!Test.TestEqual(TEXT("Close Kestrel headshot"), Damage, 78.f)) return;
 		}
-		UGameplayStatics::ApplyPointDamage(To, Damage, (End - Eye).GetSafeNormal(), Trace, From->GetController(), From, nullptr);
+		UGameplayStatics::ApplyPointDamage(To, Damage, Direction, Shot.Hit, From->GetController(), From, nullptr);
 	}
 
 public:

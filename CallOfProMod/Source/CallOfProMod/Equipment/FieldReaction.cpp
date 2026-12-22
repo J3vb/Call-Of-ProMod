@@ -10,6 +10,68 @@ void UFieldPoseDriver::SetReaction(float Stagger, float Side, float Down)
 	FallTime = Down;
 }
 
+void UFieldPoseDriver::SetAim(double Pitch, float InCrouchLean, float InProneLean)
+{
+	AimPitch = Pitch;
+	CrouchLean = InCrouchLean;
+	ProneLean = InProneLean;
+}
+
+void UFieldPoseDriver::ApplyAim(double Weight)
+{
+	auto& Pose = GetEditableComponentSpaceTransforms();
+	const auto& Rig = GetSkeletalMeshAsset()->GetRefSkeleton();
+	const auto& Bones = FillComponentSpaceTransformsRequiredBones;
+	auto Bone = [&](FName Name)
+	{
+		const int32 Index = Rig.FindBoneIndex(Name);
+		return Pose.IsValidIndex(Index) && Bones.Contains(FBoneIndexType(Index)) ? Index : INDEX_NONE;
+	};
+	const int32 Waist = Bone(TEXT("spine_01"));
+	const int32 Ribs = Bone(TEXT("spine_03"));
+	const int32 Neck = Bone(TEXT("neck_01"));
+	const int32 Left = Bone(TEXT("clavicle_l"));
+	const int32 Right = Bone(TEXT("clavicle_r"));
+	const int32 LeftArm = Bone(TEXT("upperarm_l"));
+	const int32 RightArm = Bone(TEXT("upperarm_r"));
+	for (const int32 Index : { Waist, Ribs, Neck, Left, Right, LeftArm, RightArm })
+	{
+		if (Index == INDEX_NONE) return;
+	}
+
+	// Turn whole branches in the frame of the feet. FieldHitbox::Bend repeats these exact steps.
+	const FQuat ToRig = GetRelativeRotation().Quaternion().Inverse();
+	auto Move = [&](int32 Root, const FRotator& Turn, const FVector Pivot)
+	{
+		const FQuat Rotation = ToRig * Turn.Quaternion() * ToRig.Inverse();
+		const FTransform Delta(Rotation, Pivot - Rotation.RotateVector(Pivot));
+		for (const int32 Index : Bones)
+		{
+			if (Index == Root || Rig.BoneIsChildOf(Index, Root)) Pose[Index] *= Delta;
+		}
+	};
+	auto MoveArms = [&](const FRotator& Turn)
+	{
+		const FVector Pivot = (Pose[LeftArm].GetLocation() + Pose[RightArm].GetLocation()) * .5;
+		Move(Left, Turn, Pivot);
+		Move(Right, Turn, Pivot);
+	};
+	if (CrouchLean != 0.f || ProneLean != 0.f)
+	{
+		Move(Waist, FRotator(0., 30. * ProneLean * Weight, 30. * CrouchLean * Weight), Pose[Waist].GetLocation());
+		const FRotator Level(0., -30. * ProneLean * Weight, -22.5 * CrouchLean * Weight);
+		MoveArms(Level);
+		Move(Neck, Level, Pose[Neck].GetLocation());
+	}
+	if (AimPitch != 0.)
+	{
+		const FRotator Half(.5 * AimPitch * Weight, 0., 0.);
+		Move(Ribs, Half, Pose[Ribs].GetLocation());
+		MoveArms(Half);
+		Move(Neck, Half, Pose[Neck].GetLocation());
+	}
+}
+
 void UFieldPoseDriver::ApplyReaction()
 {
 	// Work on the freshly evaluated world rig before the followers and weapon socket read it.

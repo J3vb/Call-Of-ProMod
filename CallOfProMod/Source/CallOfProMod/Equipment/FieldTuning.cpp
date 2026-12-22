@@ -4,8 +4,20 @@
 #include "Engine/HitResult.h"
 #include "GameFramework/Pawn.h"
 
+FName FieldTuning::ZoneName(EZone Zone)
+{
+	static const FName Names[] = {
+		TEXT("FieldHead"), TEXT("FieldNeck"), TEXT("FieldTorso"), TEXT("FieldLimb")
+	};
+	return Names[int32(Zone)];
+}
+
 FieldTuning::EZone FieldTuning::HitZone(const FHitResult& Hit)
 {
+	for (const EZone Zone : { EZone::Head, EZone::Neck, EZone::Torso, EZone::Limb })
+	{
+		if (Hit.BoneName == ZoneName(Zone)) return Zone;
+	}
 	const auto* Capsule = Cast<UCapsuleComponent>(Hit.GetComponent());
 	if (!Capsule) return EZone::Torso;
 	const double Half = Capsule->GetScaledCapsuleHalfHeight();
