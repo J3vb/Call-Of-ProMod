@@ -10,7 +10,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 RATE = 48000
-PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu")
+PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu", "impact")
 
 
 def policy():

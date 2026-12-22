@@ -71,7 +71,7 @@ class MixTests(unittest.TestCase):
     def test_overlapping_buses(self):
         scene = Scene(1, self.settings)
         loudest = round(self.settings[0][-1] * 32767)
-        for profile in ("fire", "step", "objective", "ambience", "menu"):
+        for profile in ("fire", "step", "objective", "ambience", "menu", "impact"):
             voices = int(self.settings[1][profile][-1])
             for _ in range(voices):
                 scene.add(0, [loudest, loudest], 2, profile)
