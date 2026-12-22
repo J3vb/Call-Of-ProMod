@@ -6,6 +6,7 @@
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/TextEntry.h"
+#include "UI/WeaponMarks.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
