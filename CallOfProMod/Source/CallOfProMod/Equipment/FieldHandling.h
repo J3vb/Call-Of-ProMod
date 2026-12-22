@@ -1,36 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldWeapons.h"
 
 class APlayerController;
 
 namespace FieldTuning
 {
-	/**
-	 * Hip spread as half angles in degrees, for standing, crouched and prone. A hot weapon spreads
-	 * from Rest towards Full. Shots and walking add heat, waiting takes it away.
-	 */
-	struct FSpread
-	{
-		float Rest[3];
-		float Full[3];
-		float Shot;
-		float Move;
-		float Cool;
-		float Aimed;
-	};
-
-	/** View kick in degrees per second, slowed down by Brake. Right is positive. */
-	struct FKick
-	{
-		float UpMin, UpMax;
-		float RightMin, RightMax;
-		float Brake;
-	};
-
-	CALLOFPROMOD_API const FSpread& Spread(int32 Slot, bool bProMod);
-	CALLOFPROMOD_API const FKick& Kick(int32 Slot, bool bAimed);
-
 	/** A direction inside the cone. Turn and Reach run from 0 to 1 and pick the point in it. */
 	CALLOFPROMOD_API FVector Scatter(const FVector& Direction, double ConeDegrees, double Turn, double Reach);
 

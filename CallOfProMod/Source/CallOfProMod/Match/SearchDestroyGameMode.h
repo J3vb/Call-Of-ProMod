@@ -30,6 +30,7 @@ public:
 
 	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
+	void SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm);
 	// 0 is the smaller team, 1 Blue, 2 Orange. A later change costs the current life, never a score.
 	bool ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Team);
 	// Competitive only. The pause begins before the next round.
@@ -91,6 +92,7 @@ private:
 	void SpawnSlot(int32 Index, bool bOpening = false);
 	FTransform SafeSpawn(int32 Index) const;
 	void Equip(ASearchDestroyPlayerState& PS, const APawn& Pawn);
+	void EquipEarly(ASearchDestroyPlayerState& PS);
 	void UpdateHold(uint64 Now);
 	FVector CaseStart() const;
 	void Explode();
