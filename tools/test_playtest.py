@@ -19,7 +19,7 @@ STRATEGY = 5
 MODELS = [0, 1, 2, 3, 5]
 NAMES = ["GUN A", "GUN B", "PISTOL C", "GUN D", "GUN E", "GUN F"]
 KINDS = [[0, 1], [3], [4], [5]]
-SITES = {"a": [185, 2500, 8], "b": [-4775, -1110, 0]}
+SITES = {"a": [185, 2500, 8], "b": [-4690, -1040, 0]}
 
 
 class Body:
@@ -100,7 +100,7 @@ class FakeGame:
 
     def press(self, key):
         world, body = self.machine, self.body
-        if self.page == "home" and key == "Enter" and self.index == 2:
+        if self.page == "home" and key == "Enter" and self.index == 3:
             self.page, self.index = "servers", 0
         elif self.page == "servers" and key in playtest.DIGITS.values() and self.typed is not None:
             self.typed += next(letter for letter, name in playtest.DIGITS.items() if name == key)

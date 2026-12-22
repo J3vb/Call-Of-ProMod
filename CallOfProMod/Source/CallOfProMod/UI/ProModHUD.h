@@ -58,6 +58,8 @@ private:
 	void Activate(int32 Direction = 1);
 	int32 ItemCount() const;
 	int32 BackItem() const;
+	/** The row behind a number key on the open page, or INDEX_NONE. */
+	int32 DigitItem(const FKey& Key) const;
 	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
@@ -79,6 +81,8 @@ private:
 	void UpdateTeamMenu(const ProMod::FTeamMenu& State);
 	void ChooseTeam();
 	void DrawTeams();
+	void DrawFront();
+	void DrawSupport();
 	void DrawLoadouts();
 	void DrawClasses();
 	UFUNCTION()

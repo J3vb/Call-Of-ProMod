@@ -23,7 +23,7 @@ bool OffersTimeout(const AHUD& Hud)
 
 const TCHAR* TeamLabel(bool bBlue)
 {
-	return bBlue ? TEXT("BLUE") : TEXT("ORANGE");
+	return bBlue ? TEXT("Blue") : TEXT("Orange");
 }
 
 // Only the listen host has this list. A dedicated or remote server never shares its authority.
@@ -48,18 +48,18 @@ int32 AProModHUD::LobbyItems() const
 
 FString AProModHUD::LobbyLabel(int32 Item) const
 {
-	if (CanChangeTeam(*this) && Item-- == 0) return TEXT("CHANGE TEAM");
+	if (CanChangeTeam(*this) && Item-- == 0) return TEXT("Change team");
 	if (OffersTimeout(*this) && Item-- == 0)
 	{
 		const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 		const auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
-		if (State->TimeoutTeam) return FString::Printf(TEXT("%s TIMEOUT CALLED"), TeamLabel(State->TimeoutTeam == 1));
-		return State->Timeouts & (Player->IsBlue() ? 1 : 2) ? TEXT("CALL TIMEOUT") : TEXT("NO TIMEOUT LEFT THIS HALF");
+		if (State->TimeoutTeam) return FString::Printf(TEXT("%s team called a timeout"), TeamLabel(State->TimeoutTeam == 1));
+		return State->Timeouts & (Player->IsBlue() ? 1 : 2) ? TEXT("Call a timeout") : TEXT("No timeout left this half");
 	}
 	const auto Players = RemovablePlayers(*this);
 	if (!Players.IsValidIndex(Item)) return FString();
 	const std::string Name = ProMod::HudName(TCHAR_TO_UTF8(*Players[Item]->GetPlayerName()), Players[Item]->Slot);
-	const FString Action = Players[Item] == Removal.Get() ? TEXT("PRESS AGAIN TO REMOVE  ") : TEXT("REMOVE  ");
+	const FString Action = Players[Item] == Removal.Get() ? TEXT("Press again to remove ") : TEXT("Remove ");
 	return Action + UTF8_TO_TCHAR(Name.c_str());
 }
 

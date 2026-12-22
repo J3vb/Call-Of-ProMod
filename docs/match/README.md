@@ -2,7 +2,7 @@
 
 ## Play
 
-From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select a host row with Up and Down. Switch the **ProMod** rules profile with Left or Right or click its toggle. Press Enter to host. Other players use **Server Browser** and the host's address and port (normally UDP 7777). All players must run the same game build. Use a trusted LAN. **Play Solo** still starts the regular practice range.
+From Home, choose **Multiplayer** or press **2**. Select a host row with Up and Down. Switch the **ProMod** rules profile with Left or Right or click its row. Press Enter to host. A number key hosts that row at once. Other players use **Server Browser** and the host's address and port (normally UDP 7777). All players must run the same game build. Use a trusted LAN. **Play Solo** still starts the regular practice range.
 
 | Map | Mode | Players | Win condition |
 | --- | --- | --- | --- |
