@@ -9,6 +9,8 @@ from math import cos, degrees, pi, radians, sin, sqrt, tau
 
 from mathutils import Matrix, Vector
 
+import digits
+import grips
 from motion import GRIP, PAD, at, ease, field_pose, foot_pose, pulse, solve, translate
 
 COMPASS = {"F": 0, "FL": 45, "L": 90, "BL": 135, "B": 180, "BR": -135, "R": -90, "FR": -45}
@@ -107,19 +109,28 @@ def legs(deltas, rest, feet, poles, floor=None):
         deltas[foot] = at(ankle, angles, rest[foot].translation)
 
 
-def arms(deltas, rest, gun, poles, free=None, floor=None):
-    """Both hands close on the weapon unless a free wrist transform is given."""
-    free = free or {}
+HOLD = {side: (grips.hand(grips.SHARED, key), grips.read(grips.SHARED, key)[1]) for side, key in ((1, "l"), (-1, "r"))}
+# Closed round a ladder rung of 6.2 cm, whose middle is 8.1 cm ahead of the wrist and 4.7 cm below the palm.
+RUNG_GRIP = {"index": (41, 46, 27, 0), "middle": (46, 50, 30, 0), "ring": (39, 47, 28, 0), "pinky": (23, 36, 25, 0),
+             "thumb": (49, 54, 50, 0, 26)}
+
+
+def arms(deltas, rest, gun, poles, free=None, floor=None, fingers=None):
+    """Both hands close on the weapon unless a free wrist transform and finger pose are given."""
+    free, fingers = free or {}, fingers or {}
     for side, suffix in ((1, "_l"), (-1, "_r")):
         arm, elbow, hand = [key + suffix for key in ("upperarm", "lowerarm", "hand")]
-        palm = free.get(side, gun)
+        palm = free[side] if side in free else gun @ HOLD[side][0]
+        shape = grips.fingers(suffix[1], fingers.get(side, HOLD[side][1]))
         if floor:
-            tips = [rest[digit + "_03" + suffix].translation for digit in ("thumb", "index", "middle", "pinky")]
+            tips = [shape[key] @ rest[key].translation for key in shape if "_03" in key]
             palm = above(palm, tips, 3)
         deltas[arm] = deltas["clavicle" + suffix]
         goal = palm @ rest[hand].translation
         reach = bend(deltas, rest, (arm, elbow, hand), goal, poles[side], floor)
         deltas[hand] = translate(reach - goal) @ palm
+        for key, delta in shape.items():
+            deltas[key] = deltas[hand] @ delta
     deltas["weapon_r"] = gun
     return deltas
 
@@ -308,7 +319,7 @@ def climb(name, t, rest):
     deltas = trunk(rest, pelvis, (4 * cos(phase - .4), 4, 6 * cos(phase - .4)),
                    (-3 * cos(phase - .4), 13, -5 * cos(phase - .4)), (0, -14, -3 * cos(phase - .4)),
                    shrug=4 * cos(phase - .4), reach=(-4, 4), lift=(9, -9))
-    feet, poles, free = {}, {}, {}
+    feet, poles, free, fingers = {}, {}, {}, {}
 
     def rung(offset, first, hold):
         """Height of a contact that skips one rung each cycle, relative to the climbing feet."""
@@ -324,12 +335,13 @@ def climb(name, t, rest):
         feet[side] = Vector((RUNG_X - 15 - 9 * away, 15 * side, z + 3.1 + 9 + 2 * away)), (0, 14 * away, 14 * side)
         poles[side] = (.7, 1.1 * side, .1)
         z, away = rung(.5 if side > 0 else 0, 5, .64)
-        wrist = Vector((RUNG_X - 9.5 - 7 * away, 19 * side, z + 1.5 + 3 * away))
-        free[side] = palm(rest, side, wrist, (1, 0, .16), (0, side, 0))
+        wrist = Vector((RUNG_X - 9.2 - 7 * away, 19 * side, z + 1.9 + 3 * away))
+        free[side] = palm(rest, side, wrist, (.951, 0, .309), (0, side, 0))
+        fingers[side] = digits.mix(RUNG_GRIP, digits.POSES["open"], away)
     legs(deltas, rest, feet, poles)
     # The rifle hangs across the back, muzzle down to the left.
     gun = deltas["spine_03"] @ at((-27, -9, 137), (90, 58, 90), GRIP + Vector((8, 0, 4)))
-    return arms(deltas, rest, gun, {1: (-.5, .9, -1), -1: (-.5, -.9, -1)}, free)
+    return arms(deltas, rest, gun, {1: (-.5, .9, -1), -1: (-.5, -.9, -1)}, free, fingers=fingers)
 
 
 # ---------------------------------------------------------------- falls
@@ -449,17 +461,18 @@ def fall(name, t, rest):
         # Drop the rifle clear of the face and the legs.
         clear = {"FallBack": (24, -20, 0), "FallFront": (16, -8, 0)}.get(name, (18, 0, 0))
         gun.translation += Vector(clear) * sin(pi * let_go)
-    free = {}
+    free, fingers = {}, {}
     for side, suffix in ((1, "_l"), (-1, "_r")):
         wrist, along, across = end["hands"][side]
         loose = palm(rest, side, wrist, along, across)
         loose.translation.z += 5 * settle
-        free[side] = blend(held, loose, limbs, rest["hand" + suffix].translation)
+        free[side] = blend(held @ HOLD[side][0], loose, limbs, rest["hand" + suffix].translation)
+        fingers[side] = digits.mix(HOLD[side][1], digits.POSES["open"], let_go)
         # Swing around the chest instead of through it.
         free[side].translation += deltas["spine_03"].to_3x3() @ Vector((9, 7 * side, 0)) * sin(pi * limbs) * (not prone)
     gun = above(gun, [GRIP + Vector(p) for p in ((-24, 3, 0), (-24, -3, 8), (40, 3, 5), (40, -3, 9), (12, 3, -14), (12, -3, -14))], .5)
     return arms(deltas, rest, gun, {1: Vector((-.3, .8, -1)).lerp(Vector((-.2, 1, .25)), limbs),
-                                    -1: Vector((-.3, -.8, -1)).lerp(Vector((-.2, -1, .25)), limbs)}, free, floor=7)
+                                    -1: Vector((-.3, -.8, -1)).lerp(Vector((-.2, -1, .25)), limbs)}, free, floor=7, fingers=fingers)
 
 
 def pose(name, t, rest):

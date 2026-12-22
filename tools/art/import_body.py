@@ -18,7 +18,7 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
-def options(skeleton):
+def options(skeleton, rate):
     ui = ue.FbxImportUI()
     for key, value in dict(automated_import_should_detect_type=False, import_as_skeletal=True, import_mesh=False,
                            mesh_type_to_import=ue.FBXImportType.FBXIT_ANIMATION, import_animations=True,
@@ -27,16 +27,17 @@ def options(skeleton):
         ui.set_editor_property(key, value)
     data = ui.get_editor_property("anim_sequence_import_data")
     for key, value in dict(convert_scene=True, force_front_x_axis=False, convert_scene_unit=True,
-                           import_uniform_scale=1.0, use_default_sample_rate=True).items():
+                           import_uniform_scale=1.0, use_default_sample_rate=rate == 30,
+                           custom_sample_rate=rate).items():
         data.set_editor_property(key, value)
     return ui
 
 
-def clip(path, skeleton):
+def clip(path, skeleton, rate=30):
     task = ue.AssetImportTask()
     for key, value in dict(filename=str(path), destination_path=ANIM, destination_name=path.stem, automated=True,
                            replace_existing=True, save=False, factory=ue.FbxFactory(),
-                           options=options(skeleton)).items():
+                           options=options(skeleton, rate)).items():
         task.set_editor_property(key, value)
     TOOLS.import_asset_tasks([task])
     asset = EDITOR.load_asset(f"{ANIM}/{path.stem}")

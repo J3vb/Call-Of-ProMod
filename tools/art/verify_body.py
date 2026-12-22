@@ -113,7 +113,8 @@ def check_surface(name):
         part, (depth, frame, bone) = min(low.items(), key=lambda item: item[1])
         print(f"{name} {clip:9s} lowest {depth:6.2f} cm ({part}, {bone}, frame {frame})", flush=True)
         expect(depth > (-2.5 if clip.startswith("Fall") else -.3), f"{name} {clip} {part} {depth:.2f} cm under the floor at {frame}")
-        expect(depth < 1.5, f"{name} {clip} floats")
+        # A head module such as FieldModern_Sniper has no body to touch the floor with.
+        expect(depth < 1.5 or "_" in name, f"{name} {clip} floats")
 
 
 def check_files():
