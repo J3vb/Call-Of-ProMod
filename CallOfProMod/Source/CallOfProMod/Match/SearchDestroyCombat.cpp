@@ -689,6 +689,12 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
+		Audio->BulletPath(Shooter, ShotSlot, Impact.Surface ? FVector(Impact.Point) :
+			Shooter.GetPawnViewLocation() + Shooter.GetBaseAimRotation().Vector() * 12000.);
+	}
 	if (Shooter.IsLocallyControlled() && !Shooter.HasAuthority())
 	{
 		if (Predicted.Report()) return;

@@ -29,11 +29,14 @@ const TCHAR* StepSurface(const FHitResult& Hit)
 	if (Material)
 	{
 		using FieldImpacts::EFinish;
-		switch (FieldImpacts::Finish(Material->GetName(), Mesh.ToString(), Hit.ImpactNormal.Z))
+		const FString Name = Material->GetName();
+		if (Name.Contains(TEXT("snow"))) return TEXT("Snow");
+		if (Name.Contains(TEXT("gravel")) || Name.Contains(TEXT("rubble"))) return TEXT("Gravel");
+		switch (FieldImpacts::Finish(Name, Mesh.ToString(), Hit.ImpactNormal.Z))
 		{
 		case EFinish::Wood: return TEXT("Wood");
 		case EFinish::Metal: return TEXT("Metal");
-		case EFinish::Earth: return TEXT("Gravel");
+		case EFinish::Earth: return Name.Contains(TEXT("sand")) ? TEXT("Sand") : TEXT("Dirt");
 		case EFinish::Stone: return TEXT("Concrete");
 		default: break;
 		}
@@ -50,12 +53,17 @@ const TCHAR* StepSurface(const FHitResult& Hit)
 		TEXT("SM_OpenBin"), TEXT("SM_CoveredBin"), TEXT("SM_SteelBin"), TEXT("SM_SteelSkip")};
 	if (Wood.Contains(Mesh)) return TEXT("Wood");
 	if (Metal.Contains(Mesh)) return TEXT("Metal");
-	if (Hit.ImpactNormal.Z > .5 && (Mesh == TEXT("SM_Court") || Mesh == TEXT("SM_SandBasket"))) return TEXT("Gravel");
+	if (Hit.ImpactNormal.Z > .5 && (Mesh == TEXT("SM_Court") || Mesh == TEXT("SM_SandBasket"))) return TEXT("Sand");
 	return TEXT("Concrete");
 }
 
 namespace
 {
+// A foot takes every other rung.
+constexpr double RungCm = 62.;
+// Falls hurt from this height.
+constexpr double HardDropCm = 355.6;
+
 void Contact(ACallOfProModCharacter& Pawn, FVector Feet, const TCHAR* Action, EProfile Profile, FFootsteps::FEmit Emit)
 {
 	// Resolve the face only on a real contact. Keep a little clearance for the occlusion ray.
@@ -81,7 +89,7 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 	{
 		if (!Pawn.HasActorBegunPlay() || Pawn.IsHidden() || !Pawn.GetActorEnableCollision()) return;
 		const auto& Move = *Pawn.GetClassicMovement();
-		if (!Move.bUseClassicMovement || !Move.IsActive() || (!Move.IsMovingOnGround() && !Move.IsFalling())) return;
+		if (!Move.bUseClassicMovement || !Move.IsActive() || (!Move.IsMovingOnGround() && !Move.IsFalling() && !Move.IsClimbing())) return;
 		const auto* Health = Pawn.FindComponentByClass<UFieldHealthComponent>();
 		if (Health && !Health->IsAlive()) return;
 
@@ -89,7 +97,8 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 		const FVector Feet = Move.GetActorFeetLocation();
 		const FVector Previous = Track.Feet;
 		const FVector Delta = Feet - Previous;
-		const bool bGrounded = Move.IsMovingOnGround();
+		const bool bClimbing = Move.IsClimbing();
+		const bool bGrounded = Move.IsMovingOnGround() || bClimbing;
 		const bool bWasGrounded = Track.bGrounded;
 		const bool bNew = !bWasGrounded && Track.AirSeconds == 0.f;
 		// New listeners, spawn drops and discontinuities must first establish ground.
@@ -98,12 +107,31 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 			Track = FTrack{};
 			Track.bObserved = true;
 			Track.bGrounded = bGrounded;
+			Track.bClimbing = bClimbing;
 			Track.Feet = Feet;
+			Track.Top = Feet.Z;
 			return;
 		}
 		Track.bObserved = true;
 		Track.bGrounded = bGrounded;
 		Track.Feet = Feet;
+		const bool bMounts = bClimbing && !Track.bClimbing;
+		Track.bClimbing = bClimbing;
+		if (bClimbing)
+		{
+			// Hands and feet on the rungs, up and down alike. Hanging still is silent.
+			Track.AirSeconds = Track.PendingSeconds = Track.Phase = 0.f;
+			Track.Rung = bMounts ? 0. : Track.Rung + FMath::Abs(Delta.Z);
+			if (bMounts) Emit(Pawn, TEXT("Movement.Ladder.Mount"), EProfile::Step, Feet + FVector(0,0,6));
+			else if (Track.Rung >= RungCm)
+			{
+				Track.Rung = FMath::Fmod(Track.Rung, RungCm);
+				Emit(Pawn, TEXT("Movement.Ladder.Rung"), EProfile::Step, Feet + FVector(0,0,6));
+			}
+			return;
+		}
+		if (bGrounded) Track.Top = FMath::Max(Track.Top, Feet.Z);
+		else Track.Top = bWasGrounded ? FMath::Max(Previous.Z, Feet.Z) : FMath::Max(Track.Top, Feet.Z);
 		if (!bGrounded)
 		{
 			Track.AirSeconds += DeltaTime;
@@ -114,6 +142,8 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 		if (!bWasGrounded)
 		{
 			if (Track.AirSeconds >= .12f) Contact(Pawn, Feet, TEXT("Land"), EProfile::Heavy, Emit);
+			if (Track.Top - Feet.Z >= HardDropCm)
+				Emit(Pawn, TEXT("Movement.Body.HardLand"), EProfile::Heavy, Feet + FVector(0,0,6));
 			Track.AirSeconds = Track.PendingSeconds = Track.Phase = 0.f;
 			return;
 		}
