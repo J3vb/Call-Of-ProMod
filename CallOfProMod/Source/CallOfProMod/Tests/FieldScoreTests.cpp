@@ -209,6 +209,9 @@ public:
 			{
 				auto* World = Clients[Viewer];
 				bSynced &= Agrees(World, Round);
+				const auto& Lines = World->GetGameState<ASearchDestroyGameState>()->Kills;
+				bSynced &= Lines.Num() == Round && Lines.Last().KillerSlot == 1 && Lines.Last().VictimSlot == 6 &&
+					FieldTuning::IsWeapon(Lines.Last().Cause) && !Lines.Last().Killer.IsEmpty() && !Lines.Last().Victim.IsEmpty();
 				for (uint32 Slot : {1u, 2u, 6u})
 				{
 					const auto* Other = Find(World, Slot);
@@ -237,7 +240,7 @@ public:
 			if (!bSynced || !bSawKill || !bSawAssist) return false;
 			if (Round == 2)
 			{
-				Test.AddInfo(TEXT("Three clients agree on 2-0 and 10/3/0 personal points after recovery"));
+				Test.AddInfo(TEXT("Three clients agree on 2-0, 10/3/0 personal points after recovery and the kill list"));
 				return true;
 			}
 			bSawKill = false;

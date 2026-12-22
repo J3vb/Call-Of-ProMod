@@ -35,7 +35,7 @@ The runner requires successful processes and a fresh, complete report. A failed,
 | Group | Required evidence |
 | --- | --- |
 | `rules` | Safe indexed paths, config, Enhanced Input, maps, agents and project files. When GameVersion.txt or its build dependency is present, validate the full four-part ASCII version against the index. Reserve a unique increasing fourth field for each distributed build. |
-| `assets` | Exact Git LFS filters and pointers, playable maps, weapons and preview art, asset pipeline tests and the Crash source collision route including ten starts |
+| `assets` | Exact Git LFS filters and pointers, playable maps, weapons and preview art, asset pipeline tests and the Crash source collision route including ten starts and room for the case at both sites |
 | `match` | Compile and run MatchRulesTests with warnings as errors, including 3,432 score paths |
 | `ui` | Compile and run HUD, match integration and preview, parse the three SVG modes |
 | `automation` | Compare tracked Unreal declarations against `REQUIRED_TESTS` in both directions |

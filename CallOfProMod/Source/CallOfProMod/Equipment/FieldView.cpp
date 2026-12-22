@@ -593,7 +593,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		Free = Pulse(Phase, 0.f, .12f, .84f, 1.f);
 	}
 	else if (!bViewArms && State.bActive && State.Gait.Mode == FFieldGait::EMode::Mantle &&
-		Clips.Contains(State.Gait.bOver ? TEXT("Vault") : TEXT("Mantle")))
+		Clips.Contains(FName(State.Gait.bOver ? TEXT("Vault") : TEXT("Mantle"))))
 	{
 		// Others see the body clip put this hand on the edge and bring it back to the weapon.
 		Free = FMath::Min(1.f, FreeHand + Dt / .1f);

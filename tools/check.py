@@ -140,6 +140,11 @@ def check_playable_assets(paths):
     required = {f"CallOfProMod/Resources/FrontEnd/{name}.png"
                 for name in ("Crash", "Wawa", "Training", "Lockyard", "Wordmark",
                              "RadarCrash", "RadarWawa", "RadarTraining")}
+    arsenal = Path("CallOfProMod/Source/CallOfProMod/Equipment/FieldWeapons.h").read_text(encoding="utf-8")
+    rows = re.findall(r'\.Model = TEXT\("(\w+)"\)(?:(?!\.Model = ).)*?(?:\.ScopePart = TEXT\("(\w+)"\)|\.Standard)', arsenal, re.S)
+    require(rows, "No weapons found in FieldWeapons.h")
+    required.update(f"CallOfProMod/Resources/FrontEnd/Weapons/{scope or model}.png" for model, scope in rows)
+    required.update(f"CallOfProMod/Resources/FrontEnd/Weapon{name}.png" for name in ("Marks", "Small"))
     crash = "CallOfProMod/Content/ProMod/Maps/Crash"
     required.add(f"{crash}/Meshes/SM_TerraceKitchen.uasset")
     required.update(f"{crash}/Textures/T_Detail_{kind}_{layer}.uasset"
