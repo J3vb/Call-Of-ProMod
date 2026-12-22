@@ -101,7 +101,10 @@ bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
 		const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
 		if (!Combat || It->IsLocallyControlled() || !It->GetPlayerState()) continue;
 		Swing = Combat->GetSwing();
-		const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+		TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+		// The hidden pose source behind the body does not count.
+		Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
+		const auto* Body = Drivers.IsEmpty() ? nullptr : Drivers[0];
 		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
 		return Body || !FApp::CanEverRender();
 	}
