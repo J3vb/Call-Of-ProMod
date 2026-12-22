@@ -1,6 +1,6 @@
 """Falcon, a rifle with a curved magazine that rocks in and a handle on the right of the bolt."""
 
-from family import Magazine, rifle, right_handle
+from family import TILT, Magazine, rifle, right_handle
 
 NAME = "Falcon"
 MODELS = ["Service4/Masters/Falcon.blend"]
