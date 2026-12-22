@@ -582,7 +582,7 @@ bool USearchDestroyCombat::GetHitPose(double SecondsAgo, FieldHitbox::FPose& Out
 bool USearchDestroyCombat::IsWeaponDown(const ACallOfProModCharacter& Shooter) const
 {
 	const auto& Move = *Shooter.GetClassicMovement();
-	return Move.IsSprinting() || (Pose.bProMod && Move.IsClimbing());
+	return Move.IsSprinting() || Move.IsMantling() || (Pose.bProMod && Move.IsClimbing());
 }
 
 bool USearchDestroyCombat::IsWeaponReady(const ACallOfProModCharacter& Shooter) const
@@ -927,7 +927,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	if (Flash && Kick < .6f) Flash->SetVisibility(false);
 
 	FName Motion = TEXT("Idle");
-	if (Move->IsFalling()) Motion = TEXT("Jump");
+	if (Move->IsFalling() || Move->IsMantling()) Motion = TEXT("Jump");
 	else if (Move->IsProne()) Motion = TEXT("Prone");
 	else if (Character.bIsCrouched) Motion = TEXT("Crouch");
 	else if (Move->GetLeanDirection()) Motion = Move->GetLeanDirection() < 0 ? TEXT("LeanL") : TEXT("LeanR");
@@ -938,5 +938,6 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		(Now - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
 	// The world clip for aiming stands still. Keep the stride of a walking operator.
 	Body->Update(Dt, Pose.Slot, Motion == TEXT("Idle") ? Aim : 0.f, Reload, Kick, Motion, Pose.bCycling);
-	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f), Motion, Pose.bCycling);
+	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f),
+		Move->IsMantling() ? FName(TEXT("Sprint")) : Motion, Pose.bCycling);
 }

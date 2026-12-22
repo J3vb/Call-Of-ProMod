@@ -260,7 +260,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		if (Impact.IsValid()) Impact->SetVisibility(false);
 	}
 
-	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting();
+	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting() || Pawn->GetClassicMovement()->IsMantling();
 	RaiseTime = FMath::Max(RaiseTime - DT, bSprint ? .1f : 0.f);
 	// Carry sub-frame cadence across automatic shots. Never burst through a stall.
 	if (RaiseTime > 0.f || Reload > 0.f || !Mag.Loaded) Burst = 0;

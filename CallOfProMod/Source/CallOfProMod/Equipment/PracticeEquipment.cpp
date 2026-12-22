@@ -402,6 +402,11 @@ bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 FName UPracticeEquipment::MovementPose(const ACallOfProModCharacter& Character, float Dt)
 {
 	const auto* Move = Character.GetClassicMovement();
+	if (Move->IsMantling())
+	{
+		bInAir = true;
+		return TEXT("Sprint");
+	}
 	if (Move->IsFalling())
 	{
 		bInAir = true;

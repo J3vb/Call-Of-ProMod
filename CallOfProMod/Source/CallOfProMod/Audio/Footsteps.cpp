@@ -81,12 +81,23 @@ void FFootsteps::Update(UWorld& World, float DeltaTime, FEmit Emit)
 	{
 		if (!Pawn.HasActorBegunPlay() || Pawn.IsHidden() || !Pawn.GetActorEnableCollision()) return;
 		const auto& Move = *Pawn.GetClassicMovement();
-		if (!Move.bUseClassicMovement || !Move.IsActive() || (!Move.IsMovingOnGround() && !Move.IsFalling())) return;
+		if (!Move.bUseClassicMovement || !Move.IsActive() ||
+			(!Move.IsMovingOnGround() && !Move.IsFalling() && !Move.IsMantling())) return;
 		const auto* Health = Pawn.FindComponentByClass<UFieldHealthComponent>();
 		if (Health && !Health->IsAlive()) return;
 
 		FTrack& Track = Tracks.FindOrAdd(&Pawn);
 		const FVector Feet = Move.GetActorFeetLocation();
+		if (Move.IsMantling())
+		{
+			// One scrape against the wall. The end of the climb sounds like a landing.
+			if (Track.bGrounded) Contact(Pawn, Track.Feet, TEXT("Jump"), EProfile::Step, Emit);
+			Track.bObserved = true;
+			Track.bGrounded = false;
+			Track.AirSeconds = .12f;
+			Track.Feet = Feet;
+			return;
+		}
 		const FVector Previous = Track.Feet;
 		const FVector Delta = Feet - Previous;
 		const bool bGrounded = Move.IsMovingOnGround();
