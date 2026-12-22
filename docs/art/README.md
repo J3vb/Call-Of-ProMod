@@ -58,7 +58,7 @@ Open the file at frame 29 and press F12 to render the lit portrait. The solid vi
 | [Materials](../../ArtSource/Materials/) | Three shared 4096² RGB sources with no dependencies on external libraries of artwork |
 | [Tools](../../tools/art/) | Procedural sources, Blender export and review, editor helper and validation |
 
-Use `SKM_Field{Modern,Heritage}_{Body,Arms,Helmet,Vest,Gear}`. Body includes the masked head, trousers and boots. Arms includes both sleeves and articulated gloves, so the owner can render only this module. Pick modules independently of weapon and map. Test swapped combinations at the neck, shoulder, belt and pouch interfaces. Matching skeletons permit the swap. They do not guarantee clearance for every combination in motion.
+Use `SKM_Field{Modern,Heritage}_{Body,Arms,Helmet,Vest,Gear}`. Body includes the masked head, trousers and boots. Arms includes both sleeves and articulated gloves, so the owner can render only this module. The game always loads the five modules of one outfit, and the triangle budget only covers complete outfits. If you mix modules, test the combinations at the neck, shoulder, belt and pouch interfaces. Matching skeletons permit the swap. They do not guarantee clearance for every combination in motion.
 
 The authoring frame is centimetres with +X forward, +Y to the operator's left and +Z up. Soles rest on Z 0. Both rigs use the same parent order, joint names and bind transforms. The bent-arm reference pose and reduced hierarchy require retargeting for mannequin animations. Keep the fixed horizontal `root` separate from `pelvis` so importers preserve its vertical travel. Never bake a camera or movement displacement into the root.
 

@@ -10,7 +10,7 @@ Hydrate the LFS files or rebuild the sources. From the repository root run
 blender -b --factory-startup --python-exit-code 1 -P tools/art/budget.py
 ```
 
-The check opens four Blender masters and imports ten distance meshes. It counts triangles, bones, vertex influences and material slots for all 64 choices of five interchangeable outfit modules and one weapon at each detail level. The heaviest mix can exceed either complete outfit.
+The check opens every Blender master and imports the LOD1 meshes. It counts triangles, bones, vertex influences and material slots for each complete outfit with each weapon at both detail levels. The game loads all five modules from one outfit, so mixes of outfits are not counted.
 
 | Component | Near cap | LOD1 cap | Meshes / slots | Rig bones | Weights per vertex |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -21,14 +21,14 @@ The check opens four Blender masters and imports ten distance meshes. It counts 
 | Owner arms with weapon | 41,000 | — | 2 / 2 | 64 + 8 | — |
 | World operator with weapon | 73,000 | 63,000 | 6 / 6 | 64 + 8 | — |
 
-The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 67,988. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
+The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 65,740. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
 
 | Measured triangles | Near | LOD1 |
 | --- | ---: | ---: |
 | Modern, including arms | 45,236 | 35,032 |
 | Heritage, including arms | 44,904 | 33,788 |
-| Peak world loadout with Kestrel | 67,988 | 56,488 |
-| Owner at full detail plus 15 remote operators at the indicated level | 1,059,728 | 887,228 |
+| Peak world loadout with Kestrel | 65,740 | 55,536 |
+| Owner at full detail plus 15 remote operators at the indicated level | 1,026,008 | 872,948 |
 
 Keep one opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Budget a separate local pose evaluation. Verify bone palettes, section splits and compressed animation memory on the target RHI.
 
