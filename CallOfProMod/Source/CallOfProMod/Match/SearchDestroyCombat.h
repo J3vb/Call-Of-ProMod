@@ -30,6 +30,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
+	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
 	UPROPERTY() bool bAiming = false;
@@ -45,12 +46,12 @@ struct FSearchDestroyRifle
 	GENERATED_BODY()
 
 	FSearchDestroyRifle();
-	UPROPERTY() int32 Ammo[6];
-	UPROPERTY() int32 Reserve[6];
+	UPROPERTY() int32 Ammo[50];
+	UPROPERTY() int32 Reserve[50];
 
 	void Fill(bool bProMod);
-	/** Held is the length of this frame while an automatic burst continues, otherwise zero. */
-	bool TryShot(FSearchDestroyGunPose& Pose, double Now, double Held = 0.);
+	/** Held is the length of this frame while the weapon keeps firing, otherwise zero. The last round of a burst pauses. */
+	bool TryShot(FSearchDestroyGunPose& Pose, double Now, double Held = 0., bool bPause = false);
 	void StartReload(FSearchDestroyGunPose& Pose, double Now);
 	/** Stop loading single rounds after the one in hand. */
 	void EndReload(FSearchDestroyGunPose& Pose, double Now);
@@ -78,13 +79,18 @@ struct FSearchDestroyTrigger
 	void Drop();
 	/** Keep a held click alive while the weapon is lowered. */
 	void Delay(double Now);
-	void Fired(bool bAutomatic);
-	void StopBurst() { bHeld = false; }
-	bool IsBurst(bool bAutomatic) const { return bHeld && bAutomatic; }
-	bool Wants(double Now, bool bAutomatic) const { return Now <= ClickUntil || IsBurst(bAutomatic); }
+	void Fired(const FieldTuning::FWeaponSpec& Spec);
+	void Stop();
+	/** Held on an automatic weapon, or halfway a burst that no longer needs the finger. */
+	bool Continues(const FieldTuning::FWeaponSpec& Spec) const { return Burst > 0 || (bHeld && Spec.bAutomatic); }
+	bool Wants(double Now, const FieldTuning::FWeaponSpec& Spec) const { return Now <= ClickUntil || Continues(Spec); }
+	/** The next round ends a burst. */
+	bool Pauses() const { return Burst == 1; }
 
 private:
 	double ClickUntil = -1.;
+	// Rounds that still follow from the last pull.
+	int32 Burst = 0;
 	bool bDown = false;
 	bool bHeld = false;
 };
@@ -149,7 +155,8 @@ class USearchDestroyCombat : public UActorComponent
 
 public:
 	USearchDestroyCombat();
-	void EquipForLife(uint8 Weapon, uint8 Outfit);
+	/** The number keys return to these two weapons where the rules hand out a class. */
+	void EquipForLife(uint8 Weapon, uint8 Outfit, uint8 Sidearm = FieldWeapon::Harrier);
 	bool HandleInput(FKey Key, EInputEvent Event);
 	void CancelInput();
 	void PlayElimination();
@@ -196,9 +203,12 @@ private:
 	void SendInput(ESearchDestroyGunInput Input);
 	void PredictShot(ACallOfProModCharacter& Shooter, double Dt);
 	void PlayShot(ACallOfProModCharacter& Shooter, int32 Slot);
+	int32 PickWeapon(ESearchDestroyGunInput Input) const;
 	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
 	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise(Pose.bProMod); }
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
+	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
@@ -213,6 +223,9 @@ private:
 	UPROPERTY(ReplicatedUsing=OnRep_EliminatedAt)
 	double EliminatedAt = -1.;
 
+	// Server only.
+	uint8 IssuedWeapon = FieldWeapon::Kestrel;
+	uint8 IssuedSidearm = FieldWeapon::Harrier;
 	uint32 TriggerRound = 0;
 	FSearchDestroyTrigger Trigger;
 	bool bAimHeld = false;
