@@ -1,61 +1,64 @@
-"""Fulmar. Under-barrel 40 mm launcher for the modern rifles: ribbed sleeve, long receiver, side catch.
+"""Fulmar. Under-barrel 40 mm launcher for the long rifle: ribbed sleeve, trapezoid housing, wide trigger guard.
 
-Space of the host rifle: X 0 is the rear mount, Z 0 the bore line of the rifle. 38 cm long. No marks or logos.
+A separate part that hangs under a rifle. Space of the host rifle: Z 0 is its bore line, HOSTS says where the origin sits on each host.
+38 cm long, after side views of the real M203. No marks or logos.
 """
 
 from pathlib import Path
 import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from kit import across, rivet, wire
+from kit import across, rivet
 
+HOSTS = dict(heron=(21.2, 0, 8.9))
 SIGHT = 4
 EYE = -30
-AXIS = -5.4
-BONES = dict(bolt=(18, 0, AXIS), magazine=(8, 0, AXIS), trigger=(-2.5, 0, AXIS - 2.5), muzzle=(33, 0, AXIS), support_l=(15, 0, AXIS - 2.4))
+AXIS = -6.1
+BONES = dict(bolt=(18, 0, AXIS), magazine=(8, 0, AXIS), trigger=(-1.6, 0, AXIS - 2), muzzle=(33, 0, AXIS), support_l=(12, 0, AXIS - 2.4))
 
 
-def build(g):
+def build(g, ribs=10, end=33):
     centre = (0, 0, AXIS)
-    tube = g.pipe([(4.5, 2.12), (32.7, 2.12), (33, 2.0)], 1.96, centre, 40, depth=16)
-    g.add(tube, "graphite", "bolt", bevel=0)
-    g.add(g.lathe([(17.1, 1.95), (17.2, 1.95)], centre, 28), "void", "bolt", bevel=0)
-    # Ribbed hand sleeve.
-    rows = [(6.2, 2.3)]
-    for i in range(11):
-        x = 6.5 + i * 1.18
-        rows += [(x, 2.3), (x + .12, 2.56), (x + .22, 2.62), (x + .62, 2.62), (x + .72, 2.56), (x + .84, 2.3)]
-    rows += [(19.6, 2.3)]
-    g.add(g.lathe(rows, centre, 34), "polymer", "bolt", bevel=0)
-    # Receiver rail above the barrel.
-    top = AXIS + 3.85
-    rail = g.meet(g.plate([(-2.6, top - .9, .3), (-2.6, top, .3), (25.5, top, .2), (25.5, top - 1.1, .2), (24.2, top - 2.1, .5), (-2.6, top - 2.1)], 6), g.extrude(across([(1.0, top + .1), (1.42, top - .4), (1.42, top - 3)]), -20, 40, "x"))
+    sleeve = 2.9 + ribs * 1.62
+    g.add(g.pipe([(4, 2.02), (end - .3, 2.02), (end, 1.92)], 1.82, centre, 40, depth=end - 17 if end > 30 else 8), "graphite", "bolt", bevel=0)
+    g.add(g.lathe([(end - 9, 1.81), (end - 8.9, 1.81)], centre, 28), "void", "bolt", bevel=0)
+    # Hand sleeve with round ribs and a plain collar at both ends.
+    rows = [(2.95, 2.02), (3.0, 2.22)]
+    for i in range(ribs):
+        x = 3.3 + i * 1.62
+        rows += [(x, 2.22), (x + .12, 2.4), (x + .3, 2.52), (x + .75, 2.52), (x + .93, 2.4), (x + 1.05, 2.22)]
+    rows += [(sleeve + .3, 2.22), (sleeve + .4, 2.02)]
+    g.add(g.lathe(rows, centre, 36), "polymer", "bolt", bevel=0)
+    # Slide rail between barrel and rifle, with the grooves the barrel runs in.
+    front = end - 9.5
+    rail = g.meet(g.plate([(-2, -4.6), (-2, -3.2, .2), (front, -3.2, .2), (front + 1, -3.7, .2), (front + 1, -4.6, .2)], 6),
+                  g.extrude(across([(1.0, -3.15), (1.25, -3.4), (1.25, -4.7)]), -20, 40, "x"))
     for s in (-1, 1):
-        g.cut(rail, g.box((14, 1.45 * s, top - .75), (18, .3, .22)), g.box((23.2, 1.45 * s, top - 1), (3.4, .16, 1.4)))
-    g.add(rail, "graphite", bevel=.1)
-    catch = g.plate([(12.2, top - 1.6, .2), (15.6, top - 1.6, .2), (15.4, top - .5, .3), (12.4, top - .5, .3)], .5, 1.6)
-    g.cut(catch, *[g.box((12.8 + i * .45, 1.85, top - 1.05), (.14, .2, 2)) for i in range(6)])
+        g.cut(rail, g.box((front / 2 + 1, 1.25 * s, -3.85), (front - 3, .24, .2)))
+    g.add(rail, "phosphate", bevel=.08)
+    # Two clamps that grip the lower rail of the host.
+    for x in (3.4, front - 2.2):
+        for s in (-1, 1):
+            jaw = g.extrude([(.9 * s, -3.6), (1.55 * s, -3.6, .15), (1.55 * s, -2.75, .12), (1.3 * s, -2.45, .1), (.98 * s, -2.75)][::s], x - 1.1, x + 1.1, "x")
+            g.add(jaw, "graphite", bevel=.06)
+        for u in (x - .55, x + .55):
+            g.pin(u, -3.2, 1, 1.52, .3, "steel", slot=True)
+            g.pin(u, -3.2, -1, 1.52, .24, "steel")
+    # Barrel catch on the left.
+    catch = g.plate([(4.3, -4.35, .15), (7.0, -4.35, .15), (6.9, -3.55, .2), (4.5, -3.55, .2)], .5, 1.35)
     g.add(catch, "phosphate", bevel=.07)
-    # Clamp bands around the rifle barrel and quick mount.
-    for x in (1.2, 5.6):
-        band = g.pipe([(x - .7, 1.28), (x + .7, 1.28)], .95, (0, 0, 0), 28, depth=9)
-        g.add(g.join(band, g.box((x, 0, -1.4), (1.4, 1.7, .8))), "graphite", bevel=.07)
-        g.add(g.lathe([(0, .75), (.5, .75), (.65, .6)], (x, .85, -1.45), 20, (0, 0, 90)), "steel", bevel=0)
-        g.pin(x, -1.45, 1, 1.42, .4, "phosphate", slot=True)
-        g.pin(x, -1.45, -1, .8, .35, "steel", slot=True)
-    band = g.pipe([(22.6, 1.22), (24.2, 1.22)], .92, (0, 0, 0), 28, depth=9)
-    g.add(g.join(band, g.box((23.4, 0, -1.35), (1.6, 1.6, .8))), "graphite", bevel=.07)
-    # Rear housing with trigger, guard and safety.
-    house = g.plate([(6.2, top - .8), (6.2, AXIS - 1.7, .4), (4.4, AXIS - 2.5, .6), (2.2, AXIS - 2.5, .5), (.6, AXIS - 1.7, .6), (-3.4, AXIS - 1.5, .5), (-5.0, AXIS - .4, .5), (-5.0, AXIS + 1.9, .5), (-3.6, top - .8, .5)], 4.3)
-    round_ = g.lathe([(-6, 2.5), (8, 2.5)], (0, 0, AXIS + .3), 36)
-    g.join(round_, g.box((1, 0, AXIS + 2), (14, 2.9, 4)))
-    g.meet(house, round_)
-    g.add(house, "graphite", bevel=.12)
+    for i in range(5):
+        g.add(g.box((4.75 + i * .45, 1.62, -3.95), (.18, .16, .56)), "phosphate", bevel=0)
+    # Housing: high in front, cut away towards the rear.
+    side = g.plate([(-5.0, -3.25, .3), (2.95, -3.25, .15), (2.95, AXIS - 2.35, .3), (.7, AXIS - 3.0, .5), (-1.2, AXIS - 2.5, .6), (-4.5, AXIS - .3, .7), (-5.0, AXIS + 1.0, .4)], 6)
+    core = g.loft([g.pill(x, 0, AXIS + .1, w, 3.1, 3.6, 40) for x, w in ((-5.4, 1.5), (-3.5, 1.85), (-1.5, 2.2), (3.2, 2.32))])
+    g.add(g.meet(side, core), "graphite", bevel=.14)
     for s in (-1, 1):
-        for x, z in ((4.6, 1.0), (.2, 1.6), (-3.6, -.2)):
-            rivet(g, x, AXIS + z, s, 2.25 if abs(z) < 1.2 else 1.95, .22, "steel")
-    g.add(g.bar([(-1.4, AXIS - 1.4), (-1.7, AXIS - 2.6, .7), (-2.4, AXIS - 3.6, .8), (-3.5, AXIS - 4.2)], .85, .42), "steel", "trigger", bevel=.1)
-    g.add(g.bar([(4.1, AXIS - 1.9), (3.3, AXIS - 3.9, .8), (1.8, AXIS - 4.9, .8), (-3.8, AXIS - 5.2, .8), (-4.8, AXIS - 4.6, .5), (-4.7, AXIS + .1)], 1.2, .24), "phosphate", bevel=.06)
-    g.add(g.plate([(1.4, AXIS - 2.3), (2.4, AXIS - 2.3), (2.2, AXIS - 3.4, .2), (1.6, AXIS - 3.4, .2)], .5), "steel", bevel=.07)
+        for x, z, y in ((1.9, 1.3, 2.26), (1.9, -1.5, 2.24), (-2.2, 1.3, 2.04), (-3.9, 1.0, 1.75)):
+            rivet(g, x, AXIS + z, s, y, .24, "steel")
+    # Safety, trigger and the wide squared guard.
+    g.add(g.plate([(-.1, AXIS - 2.4), (.8, AXIS - 2.6), (.6, AXIS - 3.6, .2), (.05, AXIS - 3.6, .2)], .5), "steel", bevel=.08)
+    g.add(g.bar([(-2.0, AXIS - 1.4), (-1.9, AXIS - 2.2, .5), (-2.3, AXIS - 3.0, .5), (-3.0, AXIS - 3.5)], .85, .4), "steel", "trigger", bevel=.1)
+    g.add(g.bar([(1.4, AXIS - 2.4), (1.1, AXIS - 3.7, .6), (.2, AXIS - 4.3, .6), (-4.6, AXIS - 4.3, .8), (-5.2, AXIS - 3.6, .6), (-4.7, AXIS + .1)], 1.2, .24), "phosphate", bevel=.06)
     # Loaded round, visible when the barrel slides forward.
-    g.add(g.lathe([(6.4, 2.0), (6.6, 2.0), (6.7, 1.86), (11, 1.86), (11.1, 1.78), (13.2, 1.7), (14.6, 1.1), (15, .3)], centre, 26), "brass", "magazine", bevel=0)
+    g.add(g.lathe([(3.2, 1.78), (3.4, 1.78), (3.5, 1.7), (7.8, 1.7), (7.9, 1.62), (10, 1.54), (11.4, 1.0), (11.8, .3)], centre, 26), "brass", "magazine", bevel=0)

@@ -1,7 +1,7 @@
 """Preview one weapon of this set: python tools/art/service4/preview.py falcon OUT_DIR [size] [views] [samples]
 
 Every view is framed to the weapon. Views: L R Q F T as in service/look.py, B rear right from below, A aim, P held in first person.
-Size 0 skips the bake.
+Size 0 skips the bake. heron+fulmar hangs a launcher under its host, at the place its HOSTS gives.
 """
 
 from pathlib import Path
@@ -11,7 +11,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 import build
 import look
 import pack
@@ -36,12 +36,12 @@ def view(obj, module, path, key, resolution, samples=24):
     look.shoot(path, centre, centre + Vector(EYES[key]), width, resolution, samples)
 
 
-def main(name, folder, size=1024, views="LQ", samples=2):
-    start = time.time()
-    module = pack.module(Path(__file__).resolve().parent / "guns" / f"{name}.py")
-    folder = Path(folder).resolve()
-    build.clear()
-    bpy.context.scene.world = None
+def load(name):
+    here = Path(__file__).resolve().parent
+    return pack.module(next(p for p in (here / "guns" / f"{name}.py", here.parent / "service" / "guns" / f"{name}.py") if p.exists()))
+
+
+def make(name, module, folder, size, samples):
     gun = Gun(name.capitalize())
     module.build(gun)
     obj = gun.assemble()
@@ -51,9 +51,27 @@ def main(name, folder, size=1024, views="LQ", samples=2):
         surface.dress(obj, surface.bake(obj, folder / "maps", size, samples))
     else:
         surface.flat(obj)
+    return obj
+
+
+def main(name, folder, size=1024, views="LQ", samples=2):
+    start = time.time()
+    folder = Path(folder).resolve()
+    build.clear()
+    bpy.context.scene.world = None
+    name, *parts = name.split("+")
+    module = load(name)
+    obj = make(name, module, folder, size, samples)
+    for part in parts:
+        extra = load(part)
+        add = make(part, extra, folder, size, samples)
+        add.data.transform(Matrix.Translation(extra.HOSTS[name]))
+        with bpy.context.temp_override(active_object=obj, selected_editable_objects=[obj, add]):
+            bpy.ops.object.join()
+    title = "+".join([name.capitalize(), *parts])
     for key in views:
-        view(obj, module, folder / f"{gun.name}_{key}.png", key, (1200, 600))
-    print(f"{gun.name}: done in {time.time() - start:.0f} s", flush=True)
+        view(obj, module, folder / f"{title}_{key}.png", key, (1200, 600))
+    print(f"{title}: done in {time.time() - start:.0f} s", flush=True)
 
 
 if __name__ == "__main__":
