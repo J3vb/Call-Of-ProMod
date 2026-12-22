@@ -37,6 +37,7 @@ These rules apply to every network match. The solo range keeps exact hip shots, 
 - **Body shapes.** The server hits a head, neck, chest, stomach, two arms and two legs that follow standing, walking, sprinting, crouching, prone, climbing, both leans and the vertical aim. They change stance as fast as the [visible body](../art/Body.md). A line through an arm into the chest counts as the chest. The capsule only handles movement and blasts.
 - **Delay.** The server keeps 300 ms of body poses per player. It tests a shot against the moment the shooter saw, based on ping, and never blends across a teleport. A player who just reached cover can therefore still be hit for up to 200 ms.
 - **Own shots.** Clients play their own flash, sound and kick at once. Ammunition, hits and impacts wait for the server. Other players see raised sights, vertical aim and low leans on the body.
+- **Sent with a shot.** Before a shot or a throw the client first sends the step that it was still holding back, so the server uses the same position. Both carry the view of that moment. A confirmed hit is resent when its packet gets lost.
 
 ## ProMod values
 

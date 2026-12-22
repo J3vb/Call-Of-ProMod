@@ -406,6 +406,8 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 void USearchDestroyCombat::SendInput(ESearchDestroyGunInput Input)
 {
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	// The server must stand where this input was given. A delayed move would arrive after it.
+	CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement()->FlushServerMoves();
 	ServerInput(State ? State->Snapshot().Round : 0, Input,
 		FSearchDestroyView::Pack(CastChecked<APawn>(GetOwner())->GetControlRotation()));
 }

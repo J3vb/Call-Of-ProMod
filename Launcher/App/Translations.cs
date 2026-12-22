@@ -96,6 +96,7 @@ public static class Translations
         ["Check disk space, folder permissions and whether another launcher is running."] = "Controleer de vrije schijfruimte, de maprechten en of de launcher al openstaat.",
         ["Windows could not locate your local application data."] = "Windows kan de map met lokale appgegevens niet vinden.",
         ["Windows could not start the game. Check your system requirements."] = "Windows kan het spel niet starten. Controleer of je pc aan de systeemeisen voldoet.",
+        ["Install the Microsoft Visual C++ runtime (x64) and try again. Download it from {0}"] = "Installeer de Microsoft Visual C++-runtime (x64) en probeer het opnieuw. Download die van {0}",
         ["Game or release data could not be read. Check for updates again."] = "De spel- of versiegegevens zijn onleesbaar. Zoek opnieuw naar updates.",
 
         // Downloads and publisher verification
