@@ -48,7 +48,8 @@ public:
 			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
 			if (World->GetNetMode() != NM_Client || !World->GetGameState<ASearchDestroyGameState>()) continue;
 			auto* PC = World->GetFirstPlayerController();
-			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && PS->bPickTeam) PS->RequestTeam(0);
 			if (!PS || !PS->Slot || PS->Slot > 10 || Clients[PS->Slot]) continue;
 			Clients[PS->Slot] = PC;
 			++Connected;
@@ -66,9 +67,24 @@ public:
 			const auto* Remote = Clients[2]->GetWorld()->GetGameState<ASearchDestroyGameState>();
 			if (Step == 15)
 			{
-				if (!GS->IsBetweenRounds() || !Remote->IsBetweenRounds()) return false;
-				Test.TestTrue(TEXT("Nine ready players cannot start the next round"),
-					Remote->Snapshot().Round == 2 && Remote->Snapshot().OrangeScore == 2);
+				const auto View = Remote->Snapshot();
+				if (View.Round != 3 || View.Phase != EMatchPhase::Live ||
+					!Clients[2]->GetPlayerState<ASearchDestroyPlayerState>()->bCarrier) return false;
+				Test.TestTrue(TEXT("Four against five start the next round"),
+					View.OrangeScore == 2 && !View.Players[0].bAlive && View.Players[1].bAlive && View.Players[9].bAlive);
+				Clients[10]->GetPlayerState<ASearchDestroyPlayerState>()->RequestTeam(1);
+				Deadline = FPlatformTime::Seconds() + 15.;
+				++Step;
+				return Test.HasAnyErrors();
+			}
+			if (Step == 16)
+			{
+				if (Clients[10] || !Clients[1]) return false;
+				const auto* Changed = Clients[1]->GetPlayerState<ASearchDestroyPlayerState>();
+				const auto View = GS->Snapshot();
+				Test.TestTrue(TEXT("A team change costs the current life and keeps an open class"),
+					Changed->IsBlue() && Changed->bReadyForSpawn && Changed->SelectedClass == 0 &&
+					!View.Players[0].bAlive && !View.Players[9].bAlive && View.Phase == EMatchPhase::Live);
 				return true;
 			}
 			if (!Remote->bDropped) return false;
@@ -189,15 +205,17 @@ public:
 				!Player(3)->CanSelectClass(3) && !Player(10)->CanSelectClass(1));
 			Player(3)->RequestClass(3);
 			Player(10)->RequestClass(1);
+			Player(2)->RequestTeam(2);
 			Player(2)->RequestLoadout(1, 1);
 			Player(2)->RequestClass(0);
 			break;
 		case 2:
-			if (!Player(2)->bClassRejected || !Player(3)->bClassRejected || !Player(10)->bClassRejected)
+			if (!Player(2)->bClassRejected || !Player(3)->bClassRejected || !Player(10)->bClassRejected || !Player(2)->RefusedTeam)
 			{
 				--Step;
 				return false;
 			}
+			Test.TestTrue(TEXT("A full team refuses a change"), Player(2)->RefusedTeam == 2 && Player(2)->Slot == 2);
 			Test.TestTrue(TEXT("Server rejects a second sniper, third Spec Ops and a class change"),
 				Player(2)->SelectedClass == 3 && Player(3)->SelectedClass == 255 && Player(10)->SelectedClass == 255 &&
 				!Player(3)->bReadyForSpawn && !Player(10)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);

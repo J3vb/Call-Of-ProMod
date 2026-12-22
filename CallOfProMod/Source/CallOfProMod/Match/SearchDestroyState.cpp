@@ -24,6 +24,7 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bPractice);
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
+	DOREPLIFETIME(ASearchDestroyGameState, StartsAt);
 	DOREPLIFETIME(ASearchDestroyGameState, bDropped);
 	DOREPLIFETIME(ASearchDestroyGameState, CaseLocation);
 }
@@ -41,6 +42,14 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	Status.Site = uint8(View.ActiveSite);
 	Status.Winner = uint8(View.Winner);
 	Status.WinnerId = uint8(View.WinnerId);
+	if (View.Phase != EMatchPhase::MatchOver && !FinalNames.IsEmpty())
+	{
+		FinalNames.Reset();
+		FinalDeaths.Reset();
+		FinalScores.Reset();
+		FinalAssists.Reset();
+		Status.Kills.Reset();
+	}
 	if (Mode == EFieldMode::FreeForAll && View.Phase != EMatchPhase::MatchOver)
 	{
 		Status.Kills.Reset();
@@ -86,6 +95,11 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 bool ASearchDestroyGameState::IsBetweenRounds() const
 {
 	return EMatchPhase(Status.Phase) == EMatchPhase::RoundOver && GetServerWorldTimeSeconds() >= Status.Deadline;
+}
+
+int32 ASearchDestroyGameState::SecondsToStart() const
+{
+	return StartsAt > 0. ? FMath::Max(0, FMath::CeilToInt32(StartsAt - GetServerWorldTimeSeconds())) : INDEX_NONE;
 }
 
 FMatchSnapshot ASearchDestroyGameState::Snapshot() const
@@ -144,6 +158,8 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Slot);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bPickTeam, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, RefusedTeam, COND_OwnerOnly);
 	DOREPLIFETIME(ASearchDestroyPlayerState, SelectedClass);
 	DOREPLIFETIME(ASearchDestroyPlayerState, bReadyForSpawn);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bClassRejected, COND_OwnerOnly);
@@ -222,13 +238,12 @@ int32 ASearchDestroyPlayerState::ClassCount(uint8 Id) const
 {
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!GS || !Slot) return 0;
-	const bool bTeam = GS->Mode == EFieldMode::SearchDestroy || GS->Mode == EFieldMode::TeamDeathmatch;
 	int32 Count = 0;
 	for (const APlayerState* Other : GS->PlayerArray)
 	{
 		const auto* Player = Cast<ASearchDestroyPlayerState>(Other);
 		if (!Player || !Player->Slot || Player->SelectedClass != Id) continue;
-		if (bTeam ? Player->IsBlue() == IsBlue() : Player == this) ++Count;
+		if (GS->HasTeams() ? Player->IsBlue() == IsBlue() : Player == this) ++Count;
 	}
 	return Count;
 }
@@ -243,7 +258,7 @@ bool ASearchDestroyPlayerState::CanSelectClass(uint8 Id) const
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!GS || !GS->bProMod || !Slot || SelectedClass != 255) return false;
 	if (!ClassAvailable(Id)) return false;
-	return GS->Mode == EFieldMode::Duel || GS->Mode == EFieldMode::FreeForAll || ClassCount(Id) < TeamLimit(Id);
+	return !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
 }
 
 void ASearchDestroyPlayerState::RequestClass_Implementation(uint8 Id)
@@ -262,4 +277,9 @@ void ASearchDestroyPlayerState::RequestLoadout_Implementation(uint8 Weapon, uint
 	NextWeapon = Weapon;
 	NextOutfit = Outfit;
 	LoadoutDeadline = 0.;
+}
+
+void ASearchDestroyPlayerState::RequestTeam_Implementation(uint8 Team)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->ChooseTeam(this, Team);
 }

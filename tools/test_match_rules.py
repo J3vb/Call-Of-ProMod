@@ -12,10 +12,16 @@ MODULE = ROOT / "CallOfProMod/Source/CallOfProMod"
 
 @unittest.skipUnless(sys.platform == "linux", "The portable CI build uses Linux c++")
 class MatchRuleTests(unittest.TestCase):
-    def test_match_rules(self):
+    def run_suite(self, suite, *sources):
         with tempfile.TemporaryDirectory() as output:
             binary = Path(output) / "match-tests"
             subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                            "-I", MODULE, MODULE / "Match/MatchRules.cpp", ROOT / "docs/match/MatchRulesTests.cpp",
-                            "-o", binary], check=True, timeout=90)
+                            "-I", MODULE, *(MODULE / "Match" / source for source in sources),
+                            ROOT / "docs/match" / suite, "-o", binary], check=True, timeout=90)
             subprocess.run([binary], check=True, timeout=15)
+
+    def test_match_rules(self):
+        self.run_suite("MatchRulesTests.cpp", "MatchRules.cpp")
+
+    def test_lobby_rules(self):
+        self.run_suite("LobbyRulesTests.cpp", "LobbyRules.cpp", "MatchRules.cpp")

@@ -17,7 +17,7 @@ Use A–Z, digits, spaces, hyphens and underscores. Letters become uppercase. Le
 
 Each preset saves one [Field weapon](../art/FieldPractice.md) and either outfit. All six weapons work in solo practice on Training, Crash and Wawa. Two presets can share gear and still have different names. Existing weapon IDs are preserved.
 
-Crash solo shows the player and squad in Modern kit. In Search and Destroy and Team Deathmatch each player sees their own side in Modern kit and opponents in Heritage, even after a side switch. These display rules preserve the saved outfit for Deathmatch and solo Training or Wawa.
+Crash solo shows the player and squad in Modern kit. In Search and Destroy and Team Deathmatch Blue wears Modern kit and Orange wears Heritage for every viewer, even after a side switch. These rules preserve the saved outfit for Deathmatch and solo Training or Wawa.
 
 The first **Play** equips the active choice. During play it applies on a new spawn or a fresh Field map. **Resume** and choosing the current map leave the live weapon, outfit, magazine and reserve alone. The regular gameplay bindings still work and do not rewrite a preset.
 
