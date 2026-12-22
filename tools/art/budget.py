@@ -2,13 +2,16 @@
 
 from itertools import product
 from pathlib import Path
+import sys
 
 import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from factions import OUTFITS
 
 ART = Path(__file__).resolve().parents[2] / "ArtSource"
 MAPS = {ART / "Materials" / f"T_Field_{key}.png" for key in ("BC", "N", "ORM")}
 MODULES = ("Body", "Helmet", "Vest", "Gear", "Arms")
-OUTFITS = ("FieldModern", "FieldHeritage")
 WEAPONS = {"Alder": 17_000, "Kestrel": 23_000}
 
 

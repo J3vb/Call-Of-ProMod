@@ -12,6 +12,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from factions import OUTFITS
 from motion import DURATIONS
 
 SOURCE = HERE.parents[1] / "ArtSource"
@@ -346,13 +347,14 @@ def verify(name):
 
 
 if __name__ == "__main__":
-    modern = verify("FieldModern")
-    heritage = verify("FieldHeritage")
-    require(modern[0] == heritage[0], "Inconsistent Field hierarchy")
-    for joint in modern[1]:
-        close(modern[1][joint], heritage[1][joint], f"Outfit mismatch at {joint}")
+    outfits = [verify(name) for name in OUTFITS]
+    modern = outfits[0]
+    for other in outfits[1:]:
+        require(modern[0] == other[0], "Inconsistent Field hierarchy")
+        for joint in modern[1]:
+            close(modern[1][joint], other[1][joint], f"Outfit mismatch at {joint}")
     for name in ("Alder", "Kestrel"):
         gun = verify(name)
-        for actor in (modern, heritage):
+        for actor in outfits:
             check_reload(actor, gun, name)
     print("Field source and FBX checks passed.")

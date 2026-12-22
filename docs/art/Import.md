@@ -40,8 +40,8 @@ Copy-Item tools/art/update_field.py -Destination $copy
 & $editor $project -run=pythonscript "-script=$copy" -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
-Check for `FIELD UPDATED 13 packages`. Nothing is saved if a check fails.
-Follow any warning about screen sizes by hand. Commit only the 13 packages.
+Check for `FIELD UPDATED 13 packages`, plus five for each extra faction. Nothing is saved if a check fails.
+Follow any warning about screen sizes by hand. Commit only those packages.
 
 ## Manual import
 

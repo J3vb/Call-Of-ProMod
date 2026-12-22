@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE))
 
 import alder
 import arms
+import factions
 from geometry import Geometry
 import kestrel
 import motion
@@ -18,7 +19,7 @@ import operator_mesh
 
 ART = HERE.parents[1] / "ArtSource"
 GUNS = {"Alder": alder, "Kestrel": kestrel}
-OUTFITS = ("FieldModern", "FieldHeritage")
+OUTFITS = factions.OUTFITS
 # Share of the LOD1 triangles kept at the two far levels.
 FAR = {2: .42, 3: .14}
 
@@ -126,6 +127,8 @@ def assemble(name, material, reduced=False, kit=None):
     rig = skeleton(name)
     if name in GUNS:
         GUNS[name].build(g)
+    elif name in factions.EXTRA:
+        factions.build(name, g)
     else:
         modern = name == "FieldModern"
         operator_mesh.build(g, modern)
@@ -169,7 +172,7 @@ def build(name):
             rig.animation_data.action = action
             scene.frame_end = int(action.frame_range[1])
             scene.frame_set(1)
-            if name != "FieldHeritage":  # Same hierarchy and tracks as FieldModern.
+            if name in GUNS or name == "FieldModern":  # Every outfit shares these tracks.
                 export(folder / "Animations" / f"AS_{kind}_{clip}.fbx", [rig], animated=True)
     shade(material, name not in GUNS)
     default = "AN_" + name + "_Reload" + name if name in GUNS else "AN_Field_Idle"
@@ -242,9 +245,10 @@ def build_distance(name):
 
 
 if __name__ == "__main__":
+    chosen = [name for name in OUTFITS if name in sys.argv] or OUTFITS
     if "distance" not in sys.argv:
-        targets = OUTFITS if "characters" in sys.argv else (*GUNS, *OUTFITS)
-        for asset in targets:
+        single = "characters" in sys.argv or chosen is not OUTFITS
+        for asset in chosen if single else (*GUNS, *OUTFITS):
             build(asset)
-    for asset in OUTFITS:
+    for asset in chosen:
         build_distance(asset)

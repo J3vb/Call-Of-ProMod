@@ -11,6 +11,7 @@ import unreal as ue
 
 HERE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).parent / "tools/art"
 sys.path.insert(0, str(HERE))
+from factions import OUTFITS
 from import_field import CHAR, EDITOR, SOURCE, SURFACE, TOOLS, set_source
 
 RIGS = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
@@ -54,7 +55,9 @@ def options(skeleton):
 
 
 def module(name):
-    old = EDITOR.load_asset(f"{CHAR}/{name}")
+    # A new faction borrows the skeleton and material from the Modern module.
+    known = EDITOR.does_asset_exist(f"{CHAR}/{name}")
+    old = EDITOR.load_asset(f"{CHAR}/{name if known else 'SKM_FieldModern_' + name.split('_')[-1]}")
     require(isinstance(old, ue.SkeletalMesh), f"Missing {name}")
     skeleton = old.get_editor_property("skeleton")
     finish = old.get_editor_property("materials")[0].get_editor_property("material_interface")
@@ -94,7 +97,7 @@ def main():
             for name, value in keep.items():
                 new.set_editor_property(name, value)
             changed.append(new)
-        for outfit in ("FieldModern", "FieldHeritage"):
+        for outfit in OUTFITS:
             for part in ("Body", "Arms", "Helmet", "Vest", "Gear"):
                 changed.append(module(f"SKM_{outfit}_{part}"))
         # Save only after every module passed its checks.
