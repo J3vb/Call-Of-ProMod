@@ -27,8 +27,8 @@ A reload therefore needs one standing world clip. It does not need a version for
 Standing still, the boots stay planted until the view has turned 35 degrees and then take a step. A fall goes
 away from the shot. Without the clips in this table the body keeps the original set.
 
-Hits use the shapes in `FieldHitbox`, not these poses. Keep the head and the chest of a new clip close to them.
-`verify_body.py` prints the difference.
+Hits use the averages of these poses in `FieldHitbox`. Update that table and its stance times after a change to a
+clip or a fade. `verify_body.py` prints the difference.
 
 ## Change a clip
 

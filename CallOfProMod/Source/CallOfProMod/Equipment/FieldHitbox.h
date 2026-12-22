@@ -9,8 +9,8 @@
  */
 namespace FieldHitbox
 {
-	enum class EStance : uint8 { Stand, Walk, Sprint, Crouch, Prone, LeanLeft, LeanRight };
-	inline constexpr int32 StanceCount = 7;
+	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb };
+	inline constexpr int32 StanceCount = 10;
 
 	enum EJoint : int32
 	{
@@ -49,7 +49,7 @@ namespace FieldHitbox
 	/** First contact within range. A line through an arm into the chest counts as the chest. */
 	CALLOFPROMOD_API bool Trace(const FPose& Pose, const FVector& Start, const FVector& Direction, double Range, FImpact& Out);
 
-	/** Changes stance over the length of the visible clip. */
+	/** Changes stance over the length or the fade of the visible clip. */
 	struct CALLOFPROMOD_API FMotion
 	{
 		void Advance(EStance Next, double DeltaSeconds);
@@ -58,6 +58,7 @@ namespace FieldHitbox
 	private:
 		FPose From = Rest(EStance::Stand);
 		EStance Stance = EStance::Stand;
+		double Length = .1;
 		double Age = 1.;
 	};
 

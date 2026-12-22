@@ -233,6 +233,7 @@ private:
 	FieldHitbox::FHistory HitHistory;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	float UprightLean = 0.f;
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
