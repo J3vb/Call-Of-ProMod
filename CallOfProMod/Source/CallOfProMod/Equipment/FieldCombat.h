@@ -38,6 +38,9 @@ struct FFieldCombat
 	int32 ShotCount = 0;
 	int32 HitCount = 0;
 
+	/** Single rounds in the running reload, or one for a magazine. */
+	int32 GetLoads() const { return FMath::Max(1, Loads); }
+
 private:
 	struct FMagazine
 	{

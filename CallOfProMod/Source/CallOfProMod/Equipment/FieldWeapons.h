@@ -182,6 +182,10 @@ namespace FieldTuning
 		float MagazineX = 10.6f;
 		float MagazineY = 0.f;
 		float MagazineZ = -15.7f;
+		// Centimetres that the owner holds the weapon further to the right and lower until it is aimed or reloaded.
+		// For a magazine or sight that stands in the view.
+		float CarryRight = 0.f;
+		float CarryDown = 0.f;
 		FRules Standard = {};
 		FRules Match = {}; // Left out for weapons that no ProMod class carries.
 	};
@@ -591,6 +595,7 @@ namespace FieldTuning
 		{
 			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"),
 			.StandIn = FieldWeapon::Kestrel, .Feed = EFeed::Above, .MagazineX = 15.7f, .MagazineY = -3.3f, .MagazineZ = 17.f,
+			.CarryRight = 7.f, .CarryDown = 9.f,
 			.Standard = {
 				.Spec = { 30, .12f, .38f, .35f, 2.8f, 3.5f, .72f, 1.f, true, 2.f }, .Reserve = 120,
 				.Bullet = { 50., 42., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
@@ -631,6 +636,7 @@ namespace FieldTuning
 		{
 			.Slot = FieldWeapon::Starling, .Label = "STARLING", .Type = "SMG", .Model = TEXT("Starling"),
 			.StandIn = FieldWeapon::Shrike, .Feed = EFeed::Left, .MagazineX = 26.5f, .MagazineY = -14.f, .MagazineZ = 5.8f,
+			.CarryRight = 5.f, .CarryDown = 6.f,
 			.Standard = {
 				.Spec = { 32, .11f, .18f, .2f, 2.3f, 3.f, .76f, .66f, true, 1.5f }, .Reserve = 128,
 				.Bullet = { 30., 18., 1100., 3000., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
