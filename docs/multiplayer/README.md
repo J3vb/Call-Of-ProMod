@@ -29,7 +29,9 @@ of the host and of the player with the problem.
 | `ProMod.Host Crash TDM OFF` | Team Deathmatch |
 | `ProMod.Host Crash DM ON` | Deathmatch |
 
-Use `ON` or `OFF` with any row. ProMod defaults to off. This setting selects
+Use `ON` or `OFF` with any row. ProMod defaults to off. A number from 1 to 5
+after it selects the [factions](../match/README.md#factions), such as
+`ProMod.Host Crash SD ON 3`. This setting selects
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 

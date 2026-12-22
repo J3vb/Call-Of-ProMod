@@ -142,6 +142,11 @@ AFieldGrenade::AFieldGrenade()
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFlash.SM_FieldFlash"));
 		FlashModel = Prop.Object;
 	}
+	if (FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Weapons/Field/SM_Eider")))
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_Eider.SM_Eider"));
+		SmokeModel = Prop.Object;
+	}
 	Visual = CreateDefaultSubobject<USceneComponent>(TEXT("Visual"));
 	Visual->SetupAttachment(Collision);
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
@@ -191,10 +196,12 @@ void AFieldGrenade::Dress()
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
-	if (UStaticMesh* Model = bFrag ? FragModel.Get() : bSmoke ? nullptr : FlashModel.Get())
+	if (UStaticMesh* Model = bFrag ? FragModel : bSmoke ? SmokeModel : FlashModel)
 	{
 		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
 		Body->SetStaticMesh(Model);
+		// The smoke model has its real size. Enlarge it like the other two, to read at a distance.
+		if (bSmoke) Body->SetRelativeScale3D(FVector(1.3));
 		Body->SetUsingAbsoluteRotation(true);
 		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
 		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));

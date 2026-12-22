@@ -5,6 +5,7 @@
 #include "Diagnostics/ProModMatchLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldTuning.h"
@@ -63,6 +64,8 @@ void ASearchDestroyGameMode::InitGameState()
 	bObjectiveMode = GS->Mode == EFieldMode::SearchDestroy;
 	GS->bPractice = bObjectiveMode && UGameplayStatics::ParseOption(OptionsString, TEXT("Practice")) == TEXT("1");
 	GS->bProMod = UGameplayStatics::ParseOption(OptionsString, TEXT("ProModRules")) == TEXT("1");
+	const int32 Pairing = UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModTeams"), 0);
+	GS->Pairing = uint8(FieldFaction::IsInstalled(Pairing) ? Pairing : 0);
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	OpenRules();
@@ -594,7 +597,8 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 	PS.LifeClass = PS.SelectedClass;
 	// Each team is one faction with one look, the same for every viewer.
 	const uint8 Outfit = State()->HasTeams() ? uint8(!PS.IsBlue()) : PS.NextOutfit;
-	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon, Outfit, PS.NextSidearm);
+	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon,
+		FieldFaction::Side(State()->Pairing, Outfit == 0), PS.NextSidearm);
 	if (auto* Kit = Pawn.FindComponentByClass<UFieldGrenadeComponent>()) Kit->Issue(PS.bNextSmoke);
 }
 

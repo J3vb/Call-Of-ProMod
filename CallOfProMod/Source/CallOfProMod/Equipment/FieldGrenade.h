@@ -71,6 +71,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
 	UPROPERTY() TObjectPtr<UStaticMesh> FragModel;
 	UPROPERTY() TObjectPtr<UStaticMesh> FlashModel;
+	UPROPERTY() TObjectPtr<UStaticMesh> SmokeModel;
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	UPROPERTY(Replicated) bool bSmoke = false;

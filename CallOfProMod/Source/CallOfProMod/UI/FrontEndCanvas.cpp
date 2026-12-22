@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Equipment/PracticeEquipment.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldHealthComponent.h"
@@ -334,6 +335,10 @@ struct FFrontLayout
 			{
 				return FBox2D(FVector2D(Left + 246, Top + 174), FVector2D(Left + 424, Top + 212));
 			}
+			if (I == ProMod::TeamsShortcut)
+			{
+				return FBox2D(FVector2D(Left + 434, Top + 174), FVector2D(Left + 760, Top + 212));
+			}
 			Width = 424;
 			Y = Top + 249 + I * 41 + (I >= 4 ? 12 : 0) + (I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? 8 : 0);
 			Height = 37;
@@ -516,6 +521,10 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 	if (Page == EFrontPage::SearchDestroy && Layout.Row(Page, ProMod::RulesShortcut).IsInside(Point / Layout.S))
 	{
 		return ProMod::RulesShortcut;
+	}
+	if (Page == EFrontPage::SearchDestroy && Layout.Row(Page, ProMod::TeamsShortcut).IsInside(Point / Layout.S))
+	{
+		return ProMod::TeamsShortcut;
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
@@ -795,9 +804,14 @@ void AProModHUD::DrawHUD()
 			{
 				P.Line((Toggle.GetCenter().X+Sign*70)*S,(T+193+DY)*S,(Toggle.GetCenter().X+Sign*75)*S,(T+193)*S,2*S,Tint);
 			}
+			const auto Teams = Layout.Row(Page, ProMod::TeamsShortcut);
+			const bool bTeams = !bGamepad && PointerItem() == ProMod::TeamsShortcut;
+			P.Rect(Teams.Min.X*S,Teams.Min.Y*S,Teams.GetSize().X*S,Teams.GetSize().Y*S,bTeams ? C::Accent : C::Tile);
+			Text(Teams.GetCenter().X,T+193,300,17,bTeams ? C::Panel : C::Ink,
+				TCHAR_TO_UTF8(*FieldFaction::Label(Preferences.HostTeams)),true,1,true);
 		}
-		Text(X,T+226,420,17,C::Ink,bHost ? "Host LAN   /   Left or right toggles ProMod rules." :
-			"Host a LAN match or practice the objective.");
+		Text(X,T+226,420,17,C::Ink,!bHost ? "Host a LAN match or practice the objective." :
+			bGamepad ? "D-pad left or right: ProMod rules   /   X: teams" : "Left or right: ProMod rules   /   T: teams");
 		P.Fade(X*S,(T+242)*S,424*S,1,0x96D5DDE5);
 		P.Fade(X*S,(T+417)*S,424*S,1,0x96D5DDE5);
 		if (!Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil)
@@ -1192,7 +1206,12 @@ void AProModHUD::DrawLoadouts()
 	{
 		return Id == FieldWeapon::AlderScoped ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
 	};
-	const TCHAR* Outfits[] = { TEXT("MODERN"), TEXT("HERITAGE") };
+	// A match without teams dresses each player in the uniform of one side.
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	const TCHAR* Outfits[] = {
+		Match ? FieldFaction::Spec(FieldFaction::Side(Match->Pairing, true)).Label : TEXT("MODERN"),
+		Match ? FieldFaction::Spec(FieldFaction::Side(Match->Pairing, false)).Label : TEXT("HERITAGE")
+	};
 
 	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
 	Box(82, 54, 1114, 612, 0xEA0C141C);
@@ -1345,7 +1364,8 @@ void AProModHUD::DrawTeams()
 		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
 			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
 	};
-	const TCHAR* Factions[] = { TEXT("MARINES"), TEXT("OPFOR") };
+	const TCHAR* Factions[] = { FieldFaction::Spec(FieldFaction::Side(TeamMenu.Pairing, true)).Label,
+		FieldFaction::Spec(FieldFaction::Side(TeamMenu.Pairing, false)).Label };
 	const TCHAR* Sides[] = { TEXT("BLUE TEAM"), TEXT("ORANGE TEAM") };
 	const unsigned Colors[] = { C::Blue, C::Orange };
 
