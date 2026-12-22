@@ -1,0 +1,762 @@
+{
+ "materials": {
+  "black": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "blue": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "brick": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "cement": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "chalk": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "clay": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "cream": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "date": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "dry_leaf": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "dustyglass": {
+   "bump": false,
+   "rough": 0.28,
+   "two_sided": false
+  },
+  "ground": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "kiln_red": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "metal": {
+   "bump": true,
+   "rough": 0.64,
+   "two_sided": false
+  },
+  "mud": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "mud_dark": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "mud_light": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "ochre": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "olive": {
+   "bump": true,
+   "rough": 0.64,
+   "two_sided": false
+  },
+  "plaster": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "red": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "rust": {
+   "bump": true,
+   "rough": 0.64,
+   "two_sided": false
+  },
+  "sail": {
+   "bump": false,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "sea_paint": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "silt": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": true
+  },
+  "teal": {
+   "bump": true,
+   "rough": 0.64,
+   "two_sided": false
+  },
+  "water": {
+   "bump": false,
+   "rough": 0.28,
+   "two_sided": false
+  },
+  "wood": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": false
+  },
+  "wood_dark": {
+   "bump": true,
+   "rough": 0.9,
+   "two_sided": false
+  }
+ },
+ "assets": {
+  "Zandstad_HuisKoepel": {
+   "slots": [
+    "mud",
+    "mud_dark",
+    "mud_light",
+    "wood_dark",
+    "cement",
+    "teal",
+    "metal",
+    "rust",
+    "black",
+    "plaster",
+    "dustyglass",
+    "silt",
+    "wood",
+    "brick"
+   ],
+   "size": [
+    6.71,
+    6.14,
+    5.66
+   ],
+   "lo": [
+    -3.3529999999999998,
+    -3.07,
+    -0.06499999999999995
+   ],
+   "hi": [
+    3.3529999999999998,
+    3.07,
+    5.6
+   ],
+   "tris": 2921,
+   "boxes": 7,
+   "repaired": false
+  },
+  "Zandstad_HuisTerras": {
+   "slots": [
+    "mud_light",
+    "mud_dark",
+    "mud",
+    "chalk",
+    "cement",
+    "wood_dark",
+    "wood",
+    "metal",
+    "rust",
+    "black",
+    "plaster",
+    "silt",
+    "dustyglass",
+    "teal",
+    "ochre",
+    "cream",
+    "sea_paint",
+    "dry_leaf",
+    "brick"
+   ],
+   "size": [
+    9.69,
+    8.03,
+    7.09
+   ],
+   "lo": [
+    -5.335,
+    -4.155,
+    -0.06499999999999995
+   ],
+   "hi": [
+    4.353000000000001,
+    3.87,
+    7.027406653966702
+   ],
+   "tris": 5017,
+   "boxes": 29,
+   "repaired": false
+  },
+  "Zandstad_HuisOpen_Muren": {
+   "slots": [
+    "mud",
+    "wood_dark",
+    "wood",
+    "cement",
+    "brick"
+   ],
+   "size": [
+    8.16,
+    6.16,
+    3.2
+   ],
+   "lo": [
+    -4.08,
+    -3.08,
+    0.0
+   ],
+   "hi": [
+    4.08,
+    3.08,
+    3.2
+   ],
+   "tris": 619,
+   "boxes": 20,
+   "repaired": false
+  },
+  "Zandstad_HuisOpen_Vloer": {
+   "slots": [
+    "cement",
+    "red",
+    "cream",
+    "blue"
+   ],
+   "size": [
+    7.3,
+    5.3,
+    0.14
+   ],
+   "lo": [
+    -3.65,
+    -2.65,
+    -0.039999999999999994
+   ],
+   "hi": [
+    3.65,
+    2.65,
+    0.09999999999999999
+   ],
+   "tris": 66,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_HuisOpen_Dak": {
+   "slots": [
+    "mud_light",
+    "mud",
+    "wood_dark"
+   ],
+   "size": [
+    8.0,
+    6.84,
+    0.94
+   ],
+   "lo": [
+    -4.0,
+    -3.42,
+    3.0123521099819137
+   ],
+   "hi": [
+    4.0,
+    3.42,
+    3.9520836542662936
+   ],
+   "tris": 1220,
+   "boxes": 5,
+   "repaired": false
+  },
+  "Zandstad_Windtoren": {
+   "slots": [
+    "mud",
+    "mud_dark",
+    "mud_light",
+    "black",
+    "cement",
+    "wood_dark",
+    "wood",
+    "metal",
+    "rust",
+    "plaster",
+    "dustyglass",
+    "silt",
+    "brick"
+   ],
+   "size": [
+    4.2,
+    4.37,
+    9.37
+   ],
+   "lo": [
+    -2.1,
+    -2.1950000000000003,
+    -0.06499999999999995
+   ],
+   "hi": [
+    2.1,
+    2.17,
+    9.3
+   ],
+   "tris": 1891,
+   "boxes": 5,
+   "repaired": false
+  },
+  "Zandstad_BoogPoort": {
+   "slots": [
+    "mud_light",
+    "sea_paint",
+    "mud",
+    "wood_dark",
+    "ochre"
+   ],
+   "size": [
+    6.4,
+    3.8,
+    5.6
+   ],
+   "lo": [
+    -3.2,
+    -1.9000000000000001,
+    0.0
+   ],
+   "hi": [
+    3.2,
+    1.9000000000000001,
+    5.6
+   ],
+   "tris": 956,
+   "boxes": 27,
+   "repaired": false
+  },
+  "Zandstad_BoogMuur": {
+   "slots": [
+    "mud",
+    "chalk"
+   ],
+   "size": [
+    4.0,
+    0.52,
+    3.1
+   ],
+   "lo": [
+    -2.0,
+    -0.26,
+    0.0
+   ],
+   "hi": [
+    2.0,
+    0.26,
+    3.0999999999999996
+   ],
+   "tris": 228,
+   "boxes": 10,
+   "repaired": false
+  },
+  "Zandstad_BoogRij": {
+   "slots": [
+    "mud_light",
+    "ochre",
+    "mud_dark",
+    "chalk"
+   ],
+   "size": [
+    10.05,
+    0.6,
+    3.8
+   ],
+   "lo": [
+    -5.025,
+    -0.3,
+    0.0
+   ],
+   "hi": [
+    5.025,
+    0.3,
+    3.8
+   ],
+   "tris": 704,
+   "boxes": 30,
+   "repaired": false
+  },
+  "Zandstad_Muur_4m": {
+   "slots": [
+    "mud",
+    "mud_dark",
+    "cement",
+    "brick"
+   ],
+   "size": [
+    4.02,
+    0.44,
+    2.18
+   ],
+   "lo": [
+    -2.01,
+    -0.22,
+    0.0
+   ],
+   "hi": [
+    2.01,
+    0.22,
+    2.1821954042319724
+   ],
+   "tris": 270,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Muur_Hoek": {
+   "slots": [
+    "mud",
+    "chalk",
+    "mud_light"
+   ],
+   "size": [
+    0.84,
+    0.84,
+    2.92
+   ],
+   "lo": [
+    -0.42,
+    -0.42,
+    0.0
+   ],
+   "hi": [
+    0.42,
+    0.42,
+    2.92
+   ],
+   "tris": 142,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Trap_2m": {
+   "slots": [
+    "mud",
+    "chalk"
+   ],
+   "size": [
+    1.62,
+    3.01,
+    2.02
+   ],
+   "lo": [
+    -0.81,
+    -1.5050000000000001,
+    0.0
+   ],
+   "hi": [
+    0.81,
+    1.5049999999999997,
+    2.0225
+   ],
+   "tris": 240,
+   "boxes": 10,
+   "repaired": false
+  },
+  "Zandstad_KraamFruit": {
+   "slots": [
+    "wood",
+    "wood_dark",
+    "cream",
+    "red",
+    "ochre",
+    "olive",
+    "date"
+   ],
+   "size": [
+    3.1,
+    1.75,
+    2.62
+   ],
+   "lo": [
+    -1.55,
+    -1.0,
+    0.0
+   ],
+   "hi": [
+    1.55,
+    0.75,
+    2.62
+   ],
+   "tris": 4760,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_KraamPotten": {
+   "slots": [
+    "wood",
+    "wood_dark",
+    "cream",
+    "blue",
+    "kiln_red",
+    "black",
+    "sea_paint",
+    "clay"
+   ],
+   "size": [
+    3.1,
+    1.75,
+    2.62
+   ],
+   "lo": [
+    -1.55,
+    -1.0,
+    0.0
+   ],
+   "hi": [
+    1.55,
+    0.75,
+    2.62
+   ],
+   "tris": 4144,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_KraamKruiden": {
+   "slots": [
+    "wood",
+    "wood_dark",
+    "cream",
+    "ochre",
+    "red",
+    "date",
+    "sea_paint"
+   ],
+   "size": [
+    3.1,
+    1.75,
+    2.62
+   ],
+   "lo": [
+    -1.55,
+    -1.0,
+    0.0
+   ],
+   "hi": [
+    1.55,
+    0.75,
+    2.62
+   ],
+   "tris": 1088,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Fontein": {
+   "slots": [
+    "cement",
+    "chalk",
+    "ochre",
+    "sea_paint",
+    "water",
+    "metal"
+   ],
+   "size": [
+    5.5,
+    5.5,
+    2.48
+   ],
+   "lo": [
+    -2.75,
+    -2.75,
+    0.0
+   ],
+   "hi": [
+    2.75,
+    2.75,
+    2.4800000000000004
+   ],
+   "tris": 1320,
+   "boxes": 9,
+   "repaired": false
+  },
+  "Zandstad_Waterput": {
+   "slots": [
+    "cement",
+    "mud_dark",
+    "chalk",
+    "black",
+    "wood_dark",
+    "wood",
+    "cream"
+   ],
+   "size": [
+    2.6,
+    1.97,
+    2.38
+   ],
+   "lo": [
+    -1.3,
+    -0.984621238258724,
+    -0.018993545138448344
+   ],
+   "hi": [
+    1.3,
+    0.9846212382587238,
+    2.3600000000000003
+   ],
+   "tris": 964,
+   "boxes": 3,
+   "repaired": false
+  },
+  "Zandstad_Oven": {
+   "slots": [
+    "mud_dark",
+    "mud",
+    "black"
+   ],
+   "size": [
+    2.7,
+    2.7,
+    3.2
+   ],
+   "lo": [
+    -1.35,
+    -1.35,
+    -1.1
+   ],
+   "hi": [
+    1.35,
+    1.35,
+    2.1
+   ],
+   "tris": 704,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Kruiken": {
+   "slots": [
+    "clay",
+    "black",
+    "kiln_red",
+    "sea_paint"
+   ],
+   "size": [
+    1.69,
+    1.03,
+    0.95
+   ],
+   "lo": [
+    -0.8451519999999999,
+    -0.4965454670958557,
+    0.0
+   ],
+   "hi": [
+    0.8417600000000001,
+    0.534472747353369,
+    0.954
+   ],
+   "tris": 1480,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Handkar": {
+   "slots": [
+    "wood",
+    "wood_dark",
+    "cream",
+    "ochre"
+   ],
+   "size": [
+    2.66,
+    1.29,
+    1.28
+   ],
+   "lo": [
+    -1.7550522656190028,
+    -0.645,
+    -0.018222323581916847
+   ],
+   "hi": [
+    0.9,
+    0.645,
+    1.26
+   ],
+   "tris": 1512,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Tapijtrek": {
+   "slots": [
+    "wood_dark",
+    "wood",
+    "red",
+    "ochre",
+    "blue",
+    "cream"
+   ],
+   "size": [
+    2.9,
+    0.78,
+    1.81
+   ],
+   "lo": [
+    -1.45,
+    -0.3882398188350876,
+    -0.007647963767017525
+   ],
+   "hi": [
+    1.45,
+    0.3882398188350876,
+    1.7974999999999999
+   ],
+   "tris": 664,
+   "boxes": 1,
+   "repaired": false
+  },
+  "Zandstad_Schaduwdoek": {
+   "slots": [
+    "wood_dark",
+    "sail"
+   ],
+   "size": [
+    4.94,
+    4.14,
+    3.2
+   ],
+   "lo": [
+    -2.4657784834550136,
+    -2.0689365427108544,
+    0.0
+   ],
+   "hi": [
+    2.4699999999999998,
+    2.0689365427108544,
+    3.2
+   ],
+   "tris": 528,
+   "boxes": 4,
+   "repaired": false
+  }
+ }
+}
