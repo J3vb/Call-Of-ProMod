@@ -90,6 +90,24 @@ class Sheet:
         return [self.P(*p) for p in points]
 
 
+def spread(obj, loose, back=False):
+    """Stand loose reload parts clear of the weapon and of each other for the bake."""
+    names = {g.index: g.name for g in obj.vertex_groups}
+    moves = {key: (0, 40 + 12 * i, 0) for i, key in enumerate(loose)}
+    if back:
+        moves = {key: tuple(a - b for a, b in zip(loose[key], moves[key])) for key in loose}
+    for vert in obj.data.vertices if loose else ():
+        move = moves.get(names[vert.groups[0].group])
+        if move:
+            vert.co = [a + b for a, b in zip(vert.co, move)]
+    obj.data.update()
+
+
+def park(obj, loose):
+    """After spread: hide the loose parts inside the weapon."""
+    spread(obj, loose, back=True)
+
+
 class Gun:
     def __init__(self, name):
         self.name = name
