@@ -651,10 +651,24 @@ void AProModHUD::DrawHUD()
 		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
 			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
-			else for (float Sign : {-1.f, 1.f})
+			else
 			{
-				P.Line(W / 2 + Sign * S * 3, H / 2, W / 2 + Sign * S * 8, H / 2, S * 1.5f, C::Ink);
-				P.Line(W / 2, H / 2 + Sign * S * 3, W / 2, H / 2 + Sign * S * 8, S * 1.5f, C::Ink);
+				float Gap = 3 * S;
+				if (const auto* Weapon = Match ? PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+				{
+					// Project the edge of the shot cone, so the cross also fits an ultrawide view.
+					FVector Eye;
+					FRotator View;
+					PC->GetPlayerViewPoint(Eye, View);
+					const FVector Edge = Eye + 1000. * (View.Vector() +
+						FRotationMatrix(View).GetUnitAxis(EAxis::Y) * FMath::Tan(FMath::DegreesToRadians(Weapon->GetSpread())));
+					Gap = FMath::Max(Gap, float(Canvas->Project(Edge).X) - W / 2);
+				}
+				for (float Sign : {-1.f, 1.f})
+				{
+					P.Line(W / 2 + Sign * Gap, H / 2, W / 2 + Sign * (Gap + 5 * S), H / 2, S * 1.5f, C::Ink);
+					P.Line(W / 2, H / 2 + Sign * Gap, W / 2, H / 2 + Sign * (Gap + 5 * S), S * 1.5f, C::Ink);
+				}
 			}
 		}
 		return;
