@@ -40,7 +40,7 @@ Document author, source, applicable license, permitted redistribution, modificat
 
 ## Project audio
 
-[Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. External samples, recordings and Epic template sounds are excluded. This reference grants no additional rights.
+[Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. The Match and Interface banks use third-party recordings under CC0 1.0, each listed with its maker and source in those records. Recordings under other terms, sounds of other games and Epic template sounds are excluded. This reference grants no additional rights.
 
 ## Field collection
 
