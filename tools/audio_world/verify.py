@@ -82,7 +82,7 @@ def preview(clips, folder, write):
         steps.at += .8
     for name, count, pause in (("Ladder.Mount", 1, .7), ("Ladder.Rung", 6, .45), ("Stance.Crouch", 2, .8), ("Stance.Prone", 2, 1.2),
                                ("Stance.Crawl", 4, .6), ("Stance.Rise", 2, .8), ("Gear.Shift", 2, .7), ("Body.Hit", 3, .5),
-                               ("Body.Fall", 2, 1.2), ("Body.HardLand", 2, 1.)):
+                               ("Body.Fall", 2, 1.2), ("Body.HardLand", 2, 1.), ("Melee.Swing", 3, .8)):
         play(moves, "Movement", name, count, pause)
     for name in ("Stone", "Metal", "Wood", "Sand", "Glass", "Fabric", "Snow"):
         play(hits, "Environment", f"{name}.Impact", 4, .6)

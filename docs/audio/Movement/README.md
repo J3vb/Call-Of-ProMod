@@ -10,6 +10,7 @@
 | Stance | Crouch 4, Prone 4, Rise 4, Crawl 6 |
 | Gear | Shift 6, cloth and pouches at the start of a sprint |
 | Body | Hit 6, Fall 5, HardLand 3 |
+| Melee | Swing 4, a knife attack, heard within 12 m |
 
 All cues are mono one-shots at 48 kHz. `Stop` is in the bank but the game does not play it yet.
 

@@ -1,0 +1,484 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Components/StaticMeshComponent.h"
+#include "Editor.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Equipment/FieldGrenade.h"
+#include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldMelee.h"
+#include "Equipment/FieldSmoke.h"
+#include "Equipment/FieldView.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
+#include "InputKeyEventArgs.h"
+#include "Match/SearchDestroyCombat.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "PlayInEditorDataTypes.h"
+#include "Scalability.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
+#include "UnrealClient.h"
+
+namespace SmokeMeleeTests
+{
+void Tap(APlayerController* PC, FKey Key)
+{
+	if (const auto* HUD = Cast<AProModHUD>(PC->GetHUD())) Key = HUD->GetDesktopControls().KeyForAction(Key);
+	PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+	PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+}
+
+template<class T>
+T* Part(APlayerController* PC)
+{
+	return PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<T>() : nullptr;
+}
+
+const AFieldGrenade* Smoke(UWorld* World)
+{
+	const AFieldGrenade* Found = nullptr;
+	for (TActorIterator<AFieldGrenade> It(World); It; ++It) if (It->IsSmoke()) Found = *It;
+	return Found;
+}
+
+struct FPatch
+{
+	double Mean[3] = {};
+	double Contrast = 0.;
+
+	/** Area in percent of the picture. */
+	void Read(const TArray<FColor>& Pixels, FIntPoint Size, FIntRect Area)
+	{
+		*this = {};
+		double Light = 0., Square = 0.;
+		int32 Count = 0;
+		for (int32 Y = Size.Y * Area.Min.Y / 100; Y < Size.Y * Area.Max.Y / 100; ++Y)
+		{
+			for (int32 X = Size.X * Area.Min.X / 100; X < Size.X * Area.Max.X / 100; ++X, ++Count)
+			{
+				const FColor& Pixel = Pixels[Y * Size.X + X];
+				Mean[0] += Pixel.R;
+				Mean[1] += Pixel.G;
+				Mean[2] += Pixel.B;
+				const double Value = (Pixel.R + Pixel.G + Pixel.B) / 3.;
+				Light += Value;
+				Square += Value * Value;
+			}
+		}
+		if (!Count) return;
+		for (double& Value : Mean) Value /= Count;
+		Contrast = FMath::Sqrt(FMath::Max(0., Square / Count - FMath::Square(Light / Count)));
+	}
+	double Difference(const FPatch& Other) const
+	{
+		double Largest = 0.;
+		for (int32 I = 0; I < 3; ++I) Largest = FMath::Max(Largest, FMath::Abs(Mean[I] - Other.Mean[I]));
+		return Largest;
+	}
+};
+
+struct FPicture
+{
+	FString Name;
+	// The strip where the opponent stands, beside the crosshair, and the player's own weapon.
+	FPatch Opponent;
+	FPatch Weapon;
+};
+
+/** The hand with the weapon of the other player, as this client sees it. */
+bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
+{
+	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
+	{
+		const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
+		if (!Combat || It->IsLocallyControlled() || !It->GetPlayerState()) continue;
+		Swing = Combat->GetSwing();
+		const auto* Body = It->FindComponentByClass<UFieldPoseDriver>();
+		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
+		return Body || !FApp::CanEverRender();
+	}
+	return false;
+}
+
+class FSession final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SmokeScreens"));
+	const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
+	double Deadline = FPlatformTime::Seconds() + 120.;
+	double Next = 0.;
+	int32 Step = 0;
+	int32 Level = 0;
+	bool bLevelSet = false;
+	bool bPlaced = false;
+	bool bMeleeShown = false;
+	TArray<FPicture> Views;
+	FPicture Seen;
+	bool bSeen = false;
+	FVector Spot = FVector::ZeroVector;
+	FVector RestHand = FVector::ZeroVector;
+	FString Pending;
+	FDateTime Previous;
+
+	// Arm the request during this client's draw only, as in the combat view test.
+	void Capture(APlayerController* PC, const FString& Name)
+	{
+		UGameViewportClient* Game = PC->GetWorld()->GetGameViewport();
+		if (!Test.TestTrue(TEXT("Client viewport ready"), Game && Game->Viewport &&
+			!FScreenshotRequest::IsScreenshotRequested())) return;
+		Pending = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SmokeMelee") / Name);
+		auto& Files = IFileManager::Get();
+		Files.MakeDirectory(*FPaths::GetPath(Pending), true);
+		Previous = Files.GetTimeStamp(*Pending);
+		bSeen = false;
+		Seen.Name = Name;
+		const FDelegateHandle Handle = UGameViewportClient::OnViewportRendered().AddLambda([this, Game](FViewport* Viewport)
+		{
+			if (Viewport != Game->Viewport) return;
+			TArray<FColor> Pixels;
+			const FIntPoint Size = Viewport->GetSizeXY();
+			bSeen = Viewport->ReadPixels(Pixels) && Size.X > 0 && Pixels.Num() == Size.X * Size.Y;
+			if (bSeen)
+			{
+				Seen.Opponent.Read(Pixels, Size, FIntRect(44, 56, 54, 72));
+				Seen.Weapon.Read(Pixels, Size, FIntRect(70, 68, 84, 80));
+			}
+			FScreenshotRequest::RequestScreenshot(Pending, false, false);
+		});
+		Game->Viewport->Draw(false);
+		UGameViewportClient::OnViewportRendered().Remove(Handle);
+		Test.TestTrue(TEXT("Read the picture"), bSeen);
+	}
+
+	/** The pictures decide, not the state of a component. */
+	void CompareViews(const FPicture& Clear)
+	{
+		Test.TestTrue(TEXT("The opponent stands out without smoke"), Clear.Opponent.Contrast > 10.);
+		for (const FPicture& View : Views)
+		{
+			const bool bInside = View.Name == TEXT("Inside.png");
+			Test.AddInfo(FString::Printf(TEXT("%s: opponent contrast %.1f, clear %.1f, colour %.0f %.0f %.0f, weapon contrast %.1f, clear %.1f"),
+				*View.Name, View.Opponent.Contrast, Clear.Opponent.Contrast, View.Opponent.Mean[0], View.Opponent.Mean[1],
+				View.Opponent.Mean[2], View.Weapon.Contrast, Clear.Weapon.Contrast));
+			Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), *View.Name), View.Opponent.Contrast < Clear.Opponent.Contrast * .35);
+			if (bInside) continue;
+			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 12.);
+			Test.TestTrue(FString::Printf(TEXT("%s keeps the own weapon clear"), *View.Name),
+				View.Weapon.Contrast > Clear.Weapon.Contrast * .5);
+		}
+	}
+
+public:
+	explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+	virtual ~FSession() override
+	{
+		if (bScreens) Scalability::SetQualityLevels(Quality);
+	}
+
+	virtual bool Update() override
+	{
+		if (FPlatformTime::Seconds() > Deadline)
+		{
+			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d"), Step));
+			return true;
+		}
+		if (!Pending.IsEmpty())
+		{
+			auto& Files = IFileManager::Get();
+			if (FScreenshotRequest::IsScreenshotRequested() || Files.GetTimeStamp(*Pending) == Previous ||
+				Files.FileSize(*Pending) < 3000) return false;
+			Pending.Reset();
+		}
+		UWorld* Server = nullptr;
+		APlayerController* Client[2] = {};
+		APlayerController* Owner[2] = {};
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			UWorld* World = Context.World();
+			if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay()) continue;
+			if (World->GetNetMode() == NM_DedicatedServer) Server = World;
+			if (World->GetNetMode() != NM_Client) continue;
+			auto* PC = World->GetFirstPlayerController();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && (PS->Slot == 1 || PS->Slot == 6)) Client[PS->Slot == 1 ? 0 : 1] = PC;
+		}
+		if (!Server || !Client[0] || !Client[1] || Server->GetTimeSeconds() < Next) return false;
+		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
+		{
+			auto* PC = It->Get();
+			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			if (PS && (PS->Slot == 1 || PS->Slot == 6)) Owner[PS->Slot == 1 ? 0 : 1] = PC;
+		}
+		const auto* State = Server->GetGameState<ASearchDestroyGameState>();
+		if (!State || !Owner[0] || !Owner[1]) return false;
+		const double Now = Server->GetTimeSeconds();
+		UWorld* const Worlds[] = { Server, Client[0]->GetWorld(), Client[1]->GetWorld() };
+		auto* Attacker = Client[0]->GetPlayerState<ASearchDestroyPlayerState>();
+		auto* Victim = Client[1]->GetPlayerState<ASearchDestroyPlayerState>();
+		const auto Place = [&](int32 I, const FVector& At, const FRotator& Look)
+		{
+			APawn* Pawn = Owner[I]->GetPawn();
+			Test.TestTrue(TEXT("Open Wawa floor"), Pawn->TeleportTo(At, FRotator(0, Look.Yaw, 0)));
+			Owner[I]->SetControlRotation(Look);
+			Owner[I]->ClientSetLocation(Pawn->GetActorLocation(), Look);
+			Client[I]->SetControlRotation(Look);
+		};
+		if (Step > 2 && Step < 10)
+		{
+			for (int32 I = 0; I < 2; ++I) if (!Owner[I]->GetPawn() || !Client[I]->GetPawn()) return false;
+		}
+		switch (Step)
+		{
+		case 0:
+			if (!Attacker->CanSelectClass(0) || !Victim->CanSelectClass(0)) return false;
+			if (!Test.TestTrue(TEXT("ProMod duel"), State->Mode == EFieldMode::Duel && State->bProMod)) return true;
+			for (auto* World : Worlds) World->GetWorldSettings()->MaxUndilatedFrameTime = .05f;
+			// Let both menus send the saved choice of this PC first.
+			Next = Now + .5;
+			break;
+		case 1:
+			Attacker->RequestSpecial(true);
+			Victim->RequestSpecial(false);
+			Attacker->RequestClass(0);
+			Victim->RequestClass(0);
+			break;
+		case 2:
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const auto* HUD = Cast<AProModHUD>(Client[I]->GetHUD());
+				if (!Owner[I]->GetPawn() || !Part<UFieldGrenadeComponent>(Client[I]) || !HUD || HUD->GetPage() != ProMod::EFrontPage::Play ||
+					Client[I]->GetWorld()->GetGameState<ASearchDestroyGameState>()->Snapshot().Phase != ProMod::EMatchPhase::Live) return false;
+			}
+			// This line is free of cover over the whole yard.
+			Place(0, FVector(-700, -345, 105), FRotator(-80, 0, 0));
+			Place(1, FVector(300, -345, 105), FRotator(0, 180, 0));
+			Next = Now + (bScreens ? 2. : .8);
+			break;
+		case 3:
+		{
+			const auto* Mine = Part<UFieldGrenadeComponent>(Client[0]);
+			const auto* Other = Part<UFieldGrenadeComponent>(Client[1]);
+			Test.TestTrue(TEXT("The choice reaches the new life"), Mine->CarriesSmoke() && !Other->CarriesSmoke() &&
+				Mine->GetFlashCount() == 1 && Other->GetFlashCount() == 1 && Mine->GetFragCount() == 1);
+			Tap(Client[0], EKeys::Five);
+			Tap(Client[0], EKeys::Five);
+			break;
+		}
+		case 4:
+		{
+			FVector Origin[3];
+			double Age[3];
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const auto* Can = Smoke(Worlds[I]);
+				if (!Can || !Can->GetCloud(Origin[I], Age[I]) || Age[I] < FieldSmoke::GrowSeconds + .2) return false;
+			}
+			int32 Count = 0;
+			for (TActorIterator<AFieldGrenade> It(Server); It; ++It) ++Count;
+			Test.TestEqual(TEXT("One smoke per life"), Count, 1);
+			Test.TestEqual(TEXT("The charge is gone"), Part<UFieldGrenadeComponent>(Client[0])->GetFlashCount(), 0);
+			for (int32 I = 0; I < 3; ++I)
+			{
+				Test.TestTrue(TEXT("Same cloud in every world"), Origin[I].Equals(Origin[0], .01) && FMath::Abs(Age[I] - Age[0]) < .25);
+				const FVector Side(0, 700, 100);
+				Test.TestTrue(TEXT("Smoke blocks the view through the middle"),
+					FieldSmoke::Hides(*Worlds[I], Origin[0] - Side, Origin[0] + FVector(0, 700, 100)));
+				Test.TestFalse(TEXT("The view beside the cloud stays free"),
+					FieldSmoke::Hides(*Worlds[I], Origin[0] + FVector(700, -700, 100), Origin[0] + FVector(700, 700, 100)));
+			}
+			if (FApp::CanEverRender())
+			{
+				for (int32 I = 1; I < 3; ++I)
+				{
+					TArray<UStaticMeshComponent*> Meshes;
+					Smoke(Worlds[I])->GetComponents(Meshes);
+					const UStaticMeshComponent* Haze = nullptr;
+					for (const auto* Mesh : Meshes)
+					{
+						const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage) Haze = Mesh;
+					}
+					Test.TestTrue(TEXT("Every client draws the full cloud"), Haze && Haze->IsRegistered() && Haze->IsVisible() &&
+						Haze->GetComponentScale().Equals(FVector(FieldSmoke::CubeScale), .01) && Haze->Bounds.SphereRadius > 400.);
+				}
+			}
+			Test.AddInfo(FString::Printf(TEXT("Cloud opened at %s"), *Origin[0].ToCompactString()));
+			Level = 0;
+			bLevelSet = false;
+			if (bScreens)
+			{
+				// Look from outside at an opponent in the middle of the cloud.
+				Spot = Origin[0];
+				Place(0, FVector(Spot.X - 50, -345, 105), FRotator::ZeroRotator);
+				Place(1, FVector(Spot.X + 650, -345, 105), FRotator(0, 180, 0));
+			}
+			break;
+		}
+		case 5:
+			if (bScreens && Level < 6)
+			{
+				FVector Origin;
+				double Age;
+				const auto* Can = Smoke(Client[1]->GetWorld());
+				if (!Test.TestTrue(TEXT("The cloud lasts for all pictures"), Can && Can->GetCloud(Origin, Age) &&
+					Age < FieldSmoke::Seconds - FieldSmoke::FadeSeconds)) return true;
+				if (!bLevelSet)
+				{
+					bLevelSet = true;
+					Next = Now + .5;
+					if (Level < 4)
+					{
+						// The same view on Low, Medium, High and Epic.
+						Scalability::FQualityLevels Levels;
+						Levels.SetFromSingleQualityLevel(Level);
+						Scalability::SetQualityLevels(Levels, true);
+					}
+					// Then the whole cloud from 15 m, and the view from within.
+					else Place(1, FVector(Spot.X + (Level == 4 ? FMath::Min(1500., 1150. - Spot.X) : 150.), -345, 105), FRotator(0, 180, 0));
+					return false;
+				}
+				const FString Name = Level < 4 ? FString::Printf(TEXT("Smoke%d.png"), Level) : Level == 4 ? TEXT("Wide.png") : TEXT("Inside.png");
+				Capture(Client[1], Name);
+				if (Level != 4) Views.Add(Seen);
+				else Test.AddInfo(FString::Printf(TEXT("Wide.png from %.1f m"), (Client[1]->GetPawn()->GetActorLocation() - Spot).Size2D() / 100.));
+				++Level;
+				bLevelSet = false;
+				return Test.HasAnyErrors();
+			}
+			break;
+		case 6:
+			for (auto* World : Worlds) if (Smoke(World)) return false;
+			if (bScreens && !bPlaced)
+			{
+				// The first view again, now without smoke.
+				bPlaced = true;
+				Place(1, FVector(Spot.X + 650, -345, 105), FRotator(0, 180, 0));
+				Next = Now + .6;
+				return false;
+			}
+			if (bScreens)
+			{
+				Capture(Client[1], TEXT("Clear.png"));
+				CompareViews(Seen);
+			}
+			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
+			Place(1, FVector(-50, -345, 105), FRotator(0, 180, 0));
+			Next = Now + .6;
+			break;
+		case 7:
+		{
+			float Swing = 0.f;
+			if (!FindHand(Client[1], RestHand, Swing)) return false;
+			Test.TestEqual(TEXT("At rest before the attack"), Swing, 0.f);
+			Tap(Client[0], EKeys::V);
+			break;
+		}
+		case 8:
+		{
+			// Wait for the full stretch on the screen of the opponent.
+			FVector Hand = RestHand;
+			float Swing = 0.f;
+			if (!FindHand(Client[1], Hand, Swing) || Swing < .85f) return false;
+			const double Travel = FVector::Dist(Hand, RestHand);
+			if (FApp::CanEverRender() && Travel < 20.) return false;
+			Test.AddInfo(FString::Printf(TEXT("The opponent sees the weapon hand move %.0f cm"), Travel));
+			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
+			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
+			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
+			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
+			Tap(Client[0], EKeys::V);
+			Tap(Client[0], EKeys::LeftMouseButton);
+			Next = Now + .25;
+			break;
+		}
+		case 9:
+			Test.TestEqual(TEXT("No second attack or shot before the first is over"),
+				Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
+			Next = Now + 1.;
+			break;
+		case 10:
+			Tap(Client[0], EKeys::V);
+			Next = Now + .1;
+			break;
+		default:
+			if (bScreens && !bMeleeShown)
+			{
+				bMeleeShown = true;
+				Capture(Client[0], TEXT("Melee.png"));
+				return Test.HasAnyErrors();
+			}
+			if (Attacker->Kills != 1 || Victim->Deaths != 1) return false;
+			Test.TestTrue(TEXT("One attack within reach kills and scores"), State->Snapshot().BlueScore == 1 &&
+				State->Snapshot().OrangeScore == 0);
+			Test.AddInfo(TEXT("Dedicated Wawa ProMod duel: smoke choice, shared cloud, reach, pace and kill of the knife"));
+			return true;
+		}
+		++Step;
+		Deadline = FPlatformTime::Seconds() + 45.;
+		return Test.HasAnyErrors();
+	}
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSmokeMeleeTest, "CallOfProMod.Field.SmokeMelee",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSmokeMeleeTest::RunTest(const FString& Parameters)
+{
+	using namespace FieldSmoke;
+	const FVector Origin(100, 200, 300);
+	const FVector Left = Origin + FVector(0, -900, 120), Right = Origin + FVector(0, 900, 120);
+	TestTrue(TEXT("A grown cloud is opaque and the same in both directions"), Depth(Origin, 5., Left, Right) > 5.f &&
+		FMath::IsNearlyEqual(Depth(Origin, 5., Left, Right), Depth(Origin, 5., Right, Left), .001f));
+	TestTrue(TEXT("Two halves add up to the whole view"), FMath::IsNearlyEqual(Depth(Origin, 5., Left, Right),
+		Depth(Origin, 5., Left, Origin + FVector(0, 40, 120)) + Depth(Origin, 5., Origin + FVector(0, 40, 120), Right), .001f));
+	TestTrue(TEXT("Nothing before the start, after the end, above or in front"), Depth(Origin, 0., Left, Right) == 0.f &&
+		Depth(Origin, Seconds, Left, Right) == 0.f &&
+		Depth(Origin, 5., Left + FVector(0, 0, 600), Right + FVector(0, 0, 600)) == 0.f &&
+		Depth(Origin, 5., Left, Left + FVector(0, 200, 0)) == 0.f && Depth(Origin, 5., Left, Left) == 0.f);
+	TestTrue(TEXT("The cloud grows, stays and fades"), Growth(.3) < Growth(1.) && Growth(GrowSeconds) == 1.f && Density(5.) == 1.f &&
+		Density(Seconds - 1.) < 1.f && Density(Seconds - 1.) > 0.f && Density(Seconds) == 0.f);
+
+	bool bFits = true;
+	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius < 50. * CubeScale;
+	TestTrue(TEXT("The drawn cube holds the whole cloud"), bFits);
+
+	FVector Rays[5];
+	FieldMelee::Directions(FVector::ForwardVector, Rays);
+	bool bNarrow = Rays[0] == FVector::ForwardVector;
+	for (const FVector& Ray : Rays) bNarrow &= Ray.IsNormalized() && Ray.X > .99;
+	TestTrue(TEXT("A knife attack is a narrow bundle"), bNarrow);
+	TestTrue(TEXT("The swing starts and ends at rest"), FieldMelee::Swing(0.) == 0.f && FieldMelee::Swing(.13) > .95f &&
+		FieldMelee::Swing(.6) == 0.f && FieldMelee::Swing(FieldMelee::Seconds) == 0.f);
+
+	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SmokeScreens"));
+	if (bScreens && !TestTrue(TEXT("Capture needs a renderer"), FApp::CanEverRender())) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa.Lvl_Wawa");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_Client);
+	P.EditorPlaySettings->SetPlayNumberOfClients(2);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17967);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = bScreens ? 1280 : 640;
+	P.EditorPlaySettings->NewWindowHeight = bScreens ? 720 : 360;
+	P.AdditionalUrlOptions = TEXT("?ProModMode=DM?MaxPlayers=2?ProModRules=1");
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(SmokeMeleeTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+#endif

@@ -42,6 +42,7 @@ void FLoadouts::Load(const FString& Ini)
 		return Id < Limit ? Id : Fallback;
 	};
 	Active = ReadId(TEXT("Active"), Count, 0);
+	bSmoke = ReadId(TEXT("Smoke"), 2, 0) == 1;
 	for (int32 I = 0; I < Count; ++I)
 	{
 		FLoadoutPreset& Preset = Presets[I];
@@ -66,6 +67,7 @@ void FLoadouts::Save(const FString& Ini) const
 {
 	if (!GConfig || Ini.IsEmpty()) return;
 	GConfig->SetInt(LoadoutSection, TEXT("Active"), Active >= 0 && Active < Count ? Active : 0, Ini);
+	GConfig->SetInt(LoadoutSection, TEXT("Smoke"), bSmoke ? 1 : 0, Ini);
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const FLoadoutPreset& Preset = Presets[I];

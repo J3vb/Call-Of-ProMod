@@ -67,6 +67,8 @@ private:
 	void RefreshLoadoutRules();
 	void UpdateClassMenu(const ProMod::FClassMenu& State);
 	void ChooseClass();
+	void ToggleSpecial();
+	void RequestSpecial();
 	void RequestLoadout();
 	void ChangeArms(int32 Step);
 	void RequestArms(int32 Id);
@@ -146,6 +148,7 @@ private:
 	double TeamDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	TWeakObjectPtr<APlayerState> SpecialOwner;
 	TWeakObjectPtr<APlayerState> ArmsOwner;
 	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;

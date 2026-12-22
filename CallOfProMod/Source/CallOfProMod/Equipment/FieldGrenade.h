@@ -10,6 +10,19 @@ class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+
+/** Everything a client needs to draw the same cloud as everybody else. */
+USTRUCT()
+struct FFieldCloud
+{
+	GENERATED_BODY()
+
+	/** Server time, or negative while the canister is closed. */
+	UPROPERTY() double At = -1.;
+	UPROPERTY() FVector Origin = FVector::ZeroVector;
+};
 
 UENUM()
 enum class EFieldBounce : uint8 { Hard, Metal, Wood, Loose };
@@ -34,6 +47,9 @@ class CALLOFPROMOD_API AFieldGrenade : public AActor
 public:
 	AFieldGrenade();
 	bool IsFrag() const { return bFrag; }
+	bool IsSmoke() const { return bSmoke; }
+	/** False without an open smoke cloud. Age is in seconds on the server clock. */
+	bool GetCloud(FVector& Origin, double& Age) const;
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
 	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
@@ -50,6 +66,8 @@ private:
 	void Detonate();
 	void Affect(AActor& Target);
 	void Dress();
+	bool IsSettled() const;
+	void UpdateCloud();
 	void Tumble();
 
 	UFUNCTION()
@@ -58,6 +76,9 @@ private:
 	void OnRep_Bounce();
 	UFUNCTION()
 	void Bounced(const FHitResult& Hit, const FVector& Velocity);
+
+	UFUNCTION()
+	void OnRep_Cloud();
 
 	UPROPERTY() TObjectPtr<USphereComponent> Collision;
 	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
@@ -69,10 +90,17 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
 	UPROPERTY() TObjectPtr<UStaticMesh> FragModel;
 	UPROPERTY() TObjectPtr<UStaticMesh> FlashModel;
+	UPROPERTY() TObjectPtr<UStaticMesh> SmokeModel;
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	UPROPERTY(ReplicatedUsing=OnRep_Bounce) FFieldBounce Bounce;
 	double BouncedAt = -1.;
+	UPROPERTY(Replicated) bool bSmoke = false;
+	UPROPERTY(ReplicatedUsing=OnRep_Cloud) FFieldCloud Cloud;
+	UPROPERTY() TObjectPtr<UStaticMesh> Cube;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SmokeMaterial;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Haze;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HazeLook;
 	uint32 ThrowRound = 0;
 	uint32 Thrower = 0;
 	bool bProMod = false;
