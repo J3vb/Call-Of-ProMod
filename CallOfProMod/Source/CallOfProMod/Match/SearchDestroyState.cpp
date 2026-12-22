@@ -198,6 +198,25 @@ bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float R
 		ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(SearchDestroyReach), true, Pawn));
 }
 
+bool ASearchDestroyGameState::FindCaseWork(const APawn& Pawn, FVector& Floor) const
+{
+	const auto* Worker = Pawn.GetPlayerState<ASearchDestroyPlayerState>();
+	if (Mode != EFieldMode::SearchDestroy || !Worker || !Worker->Slot) return false;
+	// The server knows who holds. A client only knows what its own player can see.
+	const auto* PC = GetWorld()->GetFirstPlayerController();
+	const auto* Viewer = HasAuthority() ? Worker : PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!Viewer || (HasAuthority() && !Worker->bHolding)) return false;
+	const auto Phase = EMatchPhase(Status.Phase);
+	if (Phase == EMatchPhase::Planted)
+	{
+		Floor = CaseLocation;
+		return HasAuthority() || Viewer->VisibleDefuser == Worker->Slot;
+	}
+	if (Phase != EMatchPhase::Live || Viewer->VisibleCarrier != Worker->Slot || !Viewer->PlacementSite) return false;
+	Floor = Viewer->PlacementSite == uint8(ESite::A) ? SiteA : SiteB;
+	return true;
+}
+
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -214,6 +233,7 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, Popup, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, PlacementSite, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleDefuser, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bHolding, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, HoldStart, COND_OwnerOnly);

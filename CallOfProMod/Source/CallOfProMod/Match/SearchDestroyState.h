@@ -79,6 +79,8 @@ public:
 	bool IsCaseViewActive() const { return bCaseView; }
 	bool CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const;
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
+	/** The case that a player works on, as far as the local viewer may know. */
+	bool FindCaseWork(const APawn& Pawn, FVector& Floor) const;
 	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
 	void AddKill(const class ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause);
 
@@ -185,6 +187,7 @@ public:
 	// Before arming, only a viewer with a clear server sight line gets a prop.
 	UPROPERTY(Replicated) uint8 VisibleCarrier = 0;
 	UPROPERTY(Replicated) uint8 PlacementSite = 0;
+	UPROPERTY(Replicated) uint8 VisibleDefuser = 0;
 	UPROPERTY(Replicated) bool bCarrier = false;
 	UPROPERTY(Replicated) bool bHolding = false;
 

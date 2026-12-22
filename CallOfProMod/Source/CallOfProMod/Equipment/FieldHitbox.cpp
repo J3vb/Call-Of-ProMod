@@ -66,7 +66,11 @@ namespace FieldHitbox
 			// Vault
 			{ {40,-27,87}, {30,-23,75}, {18,-12,68}, {1,14,48},
 				{13,-33,65}, {17,-37,34}, {34,-21,11}, {37,-4,72}, {34,26,65}, {20,8,46},
-				{25,20,67}, {6,32,32}, {37,37,73}, {27,53,36}, {1,10,51}, {16,-11,67} }
+				{25,20,67}, {6,32,32}, {37,37,73}, {27,53,36}, {1,10,51}, {16,-11,67} },
+			// Kneel
+			{ {36,5,96}, {25,5,85}, {10,4,74}, {-14,2,48},
+				{20,-14,78}, {19,-25,48}, {34,-12,21}, {21,24,77}, {26,21,47}, {34,12,20},
+				{26,-17,50}, {17,-15,9}, {-4,23,7}, {-43,15,21}, {-12,2,52}, {10,4,74} }
 		};
 
 		struct FShape
@@ -98,6 +102,7 @@ namespace FieldHitbox
 		double Seconds(EStance From, EStance To)
 		{
 			const bool bWasLow = From == EStance::Crouch || From == EStance::CrouchWalk;
+			if (To == EStance::Kneel || From == EStance::Kneel) return .3;
 			if (To == EStance::Prone) return bWasLow ? .34 : .5;
 			if (From == EStance::Prone) return .34;
 			if (To != EStance::Haul && (From == EStance::Ledge || From == EStance::Vault)) return .22;
@@ -171,7 +176,7 @@ namespace FieldHitbox
 			Pose.Joints[I] = FVector(Point[0], Point[1], Point[2]);
 		}
 		Pose.Stride = Stance == EStance::Walk || Stance == EStance::WalkBack || Stance == EStance::Sprint ||
-			Stance == EStance::CrouchWalk || Stance >= EStance::Climb ? 3. : 0.;
+			Stance == EStance::CrouchWalk || (Stance >= EStance::Climb && Stance != EStance::Kneel) ? 3. : 0.;
 		return Pose;
 	}
 

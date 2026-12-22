@@ -639,7 +639,7 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 		Respawn.AdvanceTo(Now);
 	}
 	const auto After = Current();
-	if (After.CarrierId && GetWorld()->GetTimeSeconds() >= NextSightCheck) UpdateCaseSight(After);
+	if ((After.CarrierId || After.Phase == EMatchPhase::Planted) && GetWorld()->GetTimeSeconds() >= NextSightCheck) UpdateCaseSight(After);
 	bool bChanged = Before.Phase != After.Phase || Before.HolderId != After.HolderId;
 	if (IsRoundRunning(After.Phase))
 	{
@@ -671,6 +671,9 @@ void ASearchDestroyGameMode::UpdateCaseSight(const FMatchSnapshot& View)
 	NextSightCheck = GetWorld()->GetTimeSeconds() + .1;
 	auto* CarrierController = View.CarrierId ? Seats[View.CarrierId - 1].Get() : nullptr;
 	const APawn* Carrier = CarrierController ? CarrierController->GetPawn().Get() : nullptr;
+	const uint32 Holder = View.Phase == EMatchPhase::Planted ? View.HolderId : 0;
+	auto* HolderController = Holder ? Seats[Holder - 1].Get() : nullptr;
+	const APawn* Defuser = HolderController ? HolderController->GetPawn().Get() : nullptr;
 	for (const auto& Seat : Seats)
 	{
 		auto* PS = Seat.IsValid() ? Seat->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
@@ -678,9 +681,11 @@ void ASearchDestroyGameMode::UpdateCaseSight(const FMatchSnapshot& View)
 		const bool bVisible = Carrier && State()->CanSeeCarrier(Seat->GetPawn(), Carrier, uint8(View.HoldSite));
 		const uint8 Id = bVisible ? View.CarrierId : 0;
 		const uint8 Site = bVisible ? uint8(View.HoldSite) : 0;
-		if (Id == PS->VisibleCarrier && Site == PS->PlacementSite) continue;
+		const uint8 Defusing = Defuser && State()->CanSeeCarrier(Seat->GetPawn(), Defuser, 0) ? uint8(Holder) : 0;
+		if (Id == PS->VisibleCarrier && Site == PS->PlacementSite && Defusing == PS->VisibleDefuser) continue;
 		PS->VisibleCarrier = Id;
 		PS->PlacementSite = Site;
+		PS->VisibleDefuser = Defusing;
 		PS->ForceNetUpdate();
 	}
 }

@@ -7,7 +7,7 @@ class ACallOfProModCharacter;
 /** Which way a world operator moves, read from the movement component. Presentation only. */
 struct CALLOFPROMOD_API FFieldGait
 {
-	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb, Mantle };
+	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb, Mantle, Kneel };
 
 	EMode Mode = EMode::Stand;
 	FVector Velocity = FVector::ZeroVector; // World space.
