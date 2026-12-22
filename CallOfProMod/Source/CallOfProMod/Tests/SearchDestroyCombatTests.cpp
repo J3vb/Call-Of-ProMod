@@ -60,7 +60,10 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	Rifle.Update(Pose, 12.1);
 	TestTrue(TEXT("Queued reload after bolt"), !Pose.bCycling && Pose.ActionEnd > 0.);
 	TestEqual(TEXT("Cycling never grants ammo"), Rifle.Ammo[1], 4);
-	Rifle.Update(Pose, 13.2);
+	Rifle.Update(Pose, 13.3);
+	TestEqual(TEXT("Alder rounds not in yet"), Rifle.Ammo[1], 4);
+	Rifle.Update(Pose, 13.5);
+	TestTrue(TEXT("Alder rounds count before the bolt closes"), Pose.ActionEnd > 0.);
 	TestEqual(TEXT("Alder replenished"), Rifle.Ammo[1], 5);
 	TestEqual(TEXT("Alder reserve debited"), Rifle.Reserve[1], 29);
 	Rifle.Select(Pose, 0, 14.);
@@ -78,14 +81,17 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	FSearchDestroyRifle Rack;
 	FSearchDestroyGunPose Draw;
 	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5, 5, 30, 30, 30, 15, 30, 32, 8, 30, 71, 8,
-		20, 30, 50, 12, 7, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15};
+		20, 30, 50, 12, 7, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15,
+		5, 30, 6, 35, 6, 8, 10, 5, 10};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount);
 	const TArray<int32> Automatic = { FieldWeapon::Kestrel, FieldWeapon::Shrike, FieldWeapon::Falcon, FieldWeapon::Swift,
 		FieldWeapon::Raven, FieldWeapon::Sparrow, FieldWeapon::Rook, FieldWeapon::Bittern, FieldWeapon::Ibis,
 		FieldWeapon::Petrel, FieldWeapon::Twite, FieldWeapon::Dipper, FieldWeapon::Grouse, FieldWeapon::Ptarmigan,
-		FieldWeapon::Cormorant, FieldWeapon::Bustard, FieldWeapon::Crane, FieldWeapon::Starling };
+		FieldWeapon::Cormorant, FieldWeapon::Bustard, FieldWeapon::Crane, FieldWeapon::Starling,
+		FieldWeapon::Pipit, FieldWeapon::Dunlin };
 	const TArray<int32> Cycling = { FieldWeapon::Alder, FieldWeapon::Osprey, FieldWeapon::AlderScoped, FieldWeapon::Merlin,
-		FieldWeapon::Linnet, FieldWeapon::Lark, FieldWeapon::Plover };
+		FieldWeapon::Linnet, FieldWeapon::Lark, FieldWeapon::Plover, FieldWeapon::Lapwing, FieldWeapon::Gannet,
+		FieldWeapon::LarkScoped, FieldWeapon::PloverScoped };
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
 		const double Now = 1. + Slot;
@@ -117,6 +123,30 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Independent reserve"), Rack.Reserve[Slot], FieldTuning::Reserve(Slot) - 1);
 	}
 	TestTrue(TEXT("No free reload of sidearm or SMG"), Rack.Ammo[2] == 11 && Rack.Ammo[3] == 31);
+
+	// The Magpie loads faster and earlier from empty, because no clip has to come out.
+	FSearchDestroyRifle Clip;
+	FSearchDestroyGunPose Holder;
+	Clip.Select(Holder, FieldWeapon::Magpie, 0.);
+	TestTrue(TEXT("Magpie shot"), Clip.TryShot(Holder, 1.));
+	Clip.StartReload(Holder, 2.);
+	TestTrue(TEXT("Magpie reload with rounds left"), !Holder.bEmptyReload && FMath::IsNearlyEqual(Holder.ActionEnd, 5.1, .001));
+	Clip.Update(Holder, 3.7);
+	TestEqual(TEXT("Old clip still coming out"), Clip.Ammo[FieldWeapon::Magpie], 7);
+	Clip.Update(Holder, 3.9);
+	TestEqual(TEXT("New clip in"), Clip.Ammo[FieldWeapon::Magpie], 8);
+	Clip.Update(Holder, 5.2);
+	Clip.Ammo[FieldWeapon::Magpie] = 0;
+	Clip.StartReload(Holder, 6.);
+	TestTrue(TEXT("Magpie reload from empty"), Holder.bEmptyReload && FMath::IsNearlyEqual(Holder.ActionEnd, 8.4, .001));
+	Clip.Update(Holder, 7.1);
+	TestEqual(TEXT("Clip not in yet"), Clip.Ammo[FieldWeapon::Magpie], 0);
+	Clip.Update(Holder, 7.2);
+	TestEqual(TEXT("Clip in"), Clip.Ammo[FieldWeapon::Magpie], 8);
+	Clip.Update(Holder, 7.3);
+	TestTrue(TEXT("Loaded rounds do not shorten the reload"), Holder.bEmptyReload && Holder.ActionEnd > 8.);
+	Clip.Interrupt(Holder);
+	TestTrue(TEXT("Cutting the end short keeps the rounds"), Clip.Ammo[FieldWeapon::Magpie] == 8 && Holder.ActionEnd == 0.);
 	return !HasAnyErrors();
 }
 
@@ -130,9 +160,11 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 	Pose.bProMod = true;
 	Rifle.Fill(true);
 	constexpr int32 Capacities[] = {30, 5, 7, 30, 7, 5, 5, 30, 30, 30, 15, 30, 32, 8, 30, 71, 8,
-		20, 30, 50, 12, 8, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15};
+		20, 30, 50, 12, 8, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15,
+		5, 30, 6, 35, 6, 8, 10, 5, 10};
 	constexpr int32 Reserves[] = {180, 30, 42, 180, 56, 30, 40, 180, 180, 180, 90, 180, 128, 64, 120, 284, 48,
-		120, 180, 150, 72, 64, 120, 40, 40, 32, 30, 120, 192, 40, 200, 200, 200, 100, 120, 60, 60, 40, 30, 128, 90};
+		120, 180, 150, 72, 64, 120, 40, 40, 32, 30, 120, 192, 40, 200, 200, 200, 100, 120, 60, 60, 40, 30, 128, 90,
+		30, 120, 24, 140, 36, 48, 40, 30, 40};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount && UE_ARRAY_COUNT(Reserves) == FieldTuning::WeaponCount);
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{

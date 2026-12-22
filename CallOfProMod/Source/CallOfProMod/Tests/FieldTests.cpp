@@ -323,7 +323,7 @@ namespace FieldPracticeTests
 				CheckModel(*Kit, 1, TEXT("SKM_Alder"));
 				Test.TestTrue(TEXT("Interrupted reload grants no ammo"), C.Ammo == 4 && C.Reserve == 30);
 				Tap(EKeys::R);
-				Delay = 1.3f;
+				Delay = FieldTuning::Spec(FieldWeapon::Alder).Reload + .3f;
 				break;
 			case 26:
 				Test.TestTrue(TEXT("Alder topped up from reserve"), C.Ammo == 5 && C.Reserve == 29);
@@ -750,12 +750,12 @@ namespace FieldPracticeTests
 				break;
 			case 8:
 				Tap(EKeys::R);
-				Delay = Spec.Reload * .45f;
+				Delay = Spec.ReloadSeconds(false) * .45f;
 				break;
 			case 9:
 				Test.TestTrue(TEXT("Manual reload"), C.Reload > 0 && !C.bCycling);
 				Capture(TEXT("Reload"));
-				Delay = Spec.Reload * .55f + .3f;
+				Delay = Spec.ReloadSeconds(false) * .55f + .3f;
 				break;
 			case 10:
 				Test.TestTrue(TEXT("One round transferred"), C.Ammo == Spec.Capacity &&

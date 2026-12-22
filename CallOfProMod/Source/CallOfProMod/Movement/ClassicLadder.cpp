@@ -20,6 +20,11 @@ namespace TerraceLadder
 	constexpr double FloorGap = 2.15;
 }
 
+bool UClassicMovementComponent::IsClimbing() const
+{
+	return bUseClassicMovement && MovementMode == MOVE_Custom && CustomMovementMode == TerraceLadder::Mode;
+}
+
 void UClassicMovementComponent::TryMountLadder()
 {
 	using namespace TerraceLadder;

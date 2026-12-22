@@ -147,3 +147,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/art/preview.py -- tur
 ```
 
 5. Stage explicit paths, inspect `git lfs status`, run `git diff --cached --check` and `python tools/check.py`, then review from a hydrated checkout. Unreal import, PIE, further LOD reduction and frame-time measurements remain separate Windows checks. Keep source-only changes out of maps and runtime code.
+
+## Raven and Taiga
+
+`FieldRaven` and `FieldTaiga` are two further modern teams with original designs, built in [modern_teams.py](../../tools/art/modern_teams.py). Raven wears dark petrol blue, a helmet with headset and pale bands on the arms and back. Taiga wears a pale hooded smock, an ochre face cloth and a field pack with an ochre bedroll. They use the shared atlas and are not selectable in the game yet.

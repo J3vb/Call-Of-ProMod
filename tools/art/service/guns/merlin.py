@@ -5,7 +5,11 @@ from solid import Sheet
 S = Sheet([(0, -33.4), (25, -31), (335, -1.5), (440, 5), (560, 16), (930, 52), (1250, 81)], [(408, 7), (600, 7 - 192 / 10.94)])
 X, Z, P, L = S.X, S.Z, S.P, S.L
 RIGHT = -1
-BONES = {"muzzle": (81, 0, 7)}
+# One loose cartridge for the reload, placed by its middle in the open action. It parks on the follower.
+BONES = {"muzzle": (81, 0, 7), "round": (8.8, 0, 7)}
+LOOSE = {"round": (0, 0, -2.4)}
+CASE = [(0, .5), (.03, .56), (.06, .598), (.13, .598), (.16, .52), (.24, .52), (.34, .595), (3.9, .575), (4.3, .435), (5.1, .43), (5.11, .39)]
+NOSE = [(5.0, .39), (5.2, .39), (5.6, .38), (6.0, .33), (6.4, .25), (6.75, .15), (7.0, .06), (7.05, 0)]
 
 
 def build(g):
@@ -16,7 +20,7 @@ def build(g):
     g.meet(stock, g.extrude([(-30, -2.1, .8), (-12, -2.1, 3), (-3.5, -1.75, 3), (2, -2.35, 2), (8, -2.6, 3), (46, -2.75, 3), (53, -2.2, 1),
                              (53, 2.2, 1), (46, 2.75, 3), (8, 2.6, 3), (2, 2.35, 2), (-3.5, 1.75, 3), (-12, 2.1, 3), (-30, 2.1, .8)], -20, 20, "z"))
     g.soften(stock, .62, 5200)
-    g.cut(stock, g.lathe([(17, 1.3), (60, 1.3)], (0, 0, 7), 28))
+    g.cut(stock, g.lathe([(2, 1.25), (17, 1.25), (17.1, 1.3), (60, 1.3)], (0, 0, 7), 28), g.box((8.8, 0, 5.3), (7.9, 1.4, 3.3)))
     g.add(stock, "olive", bevel=0)
     pad = g.plate(L((18, 436, .5), (44, 432, .1), (44, 588, .1), (20, 586, .5)), 4.4)
     g.add(g.soften(pad, .4, 1200), "rubber", bevel=0)
@@ -37,8 +41,17 @@ def build(g):
         g.pin(X(890), Z(442), s, 2.72, .4, "black")
     # Barrelled action.
     action = g.lathe([(-1.6, 1.35), (-1.4, 1.62), (16.6, 1.62), (17.2, 1.75), (18.4, 1.75)], (0, 0, 7), 36)
-    g.cut(action, g.box((8.7, RIGHT * 1.5, 7.55), (7.4, 1.9, 1.7)))
+    # Bored for the bolt, with a chamber in front, the port on the right and the magazine below.
+    g.cut(action, g.lathe([(-3, 1.04), (14.2, 1.04), (14.5, .62), (17.6, .62)], (0, 0, 7), 32), g.box((8.7, RIGHT * 1.5, 7.55), (7.4, 1.9, 1.7)),
+          g.box((8.8, 0, 5.4), (7.8, 1.32, 3.2)))
     g.add(action, "black", bevel=.05)
+    g.add(g.lathe([(17.3, .7), (17.4, .7)], (0, 0, 7), 20), "void", bevel=0)
+    well = g.box((8.8, 0, 4.75), (8.0, 1.56, 2.3))
+    g.cut(well, g.box((8.8, 0, 5.2), (7.7, 1.26, 2.6)))
+    g.add(well, "black", bevel=0)
+    g.add(g.box((8.8, 0, 3.85), (7.6, 1.24, .28)), "satin", bevel=.04)
+    x, y, z = BONES["round"]
+    g.cartridge(CASE, NOSE, (x - 3.525, y, z), "round")
     barrel = g.lathe([(18.2, 1.62), (24, 1.55), (34, 1.32), (80.4, 1.12), (81, .95)], (0, 0, 7), 36)
     g.cut(barrel, g.lathe([(78, .42), (80.7, .42), (81.2, .75)], (0, 0, 7), 20))
     g.add(barrel, "black", bevel=.03)

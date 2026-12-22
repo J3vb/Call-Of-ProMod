@@ -44,6 +44,7 @@ public:
 	bool WantsProne() const;
 	bool IsSprinting() const;
 	bool IsProne() const;
+	bool IsClimbing() const;
 	int8 GetLeanDirection() const;
 
 	virtual float GetMaxSpeed() const override;
