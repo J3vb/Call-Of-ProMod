@@ -190,7 +190,7 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
-	UFUNCTION(Client, Unreliable)
+	UFUNCTION(Client, Reliable)
 	void ClientHit();
 
 	void Wounded(FVector Point);
