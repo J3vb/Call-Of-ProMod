@@ -1,14 +1,16 @@
-"""Measure hydrated Field sources in Blender and check every modular loadout."""
+"""Measure hydrated Field sources in Blender and check every outfit with every weapon."""
 
-from itertools import product
 from pathlib import Path
+import sys
 
 import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from factions import OUTFITS
 
 ART = Path(__file__).resolve().parents[2] / "ArtSource"
 MAPS = {ART / "Materials" / f"T_Field_{key}.png" for key in ("BC", "N", "ORM")}
 MODULES = ("Body", "Helmet", "Vest", "Gear", "Arms")
-OUTFITS = ("FieldModern", "FieldHeritage")
 WEAPONS = {"Alder": 17_000, "Kestrel": 23_000}
 
 
@@ -74,12 +76,12 @@ def distance_meshes(name):
 
 
 def loadouts(sources, tier, arm_cap, body_cap, total_cap):
-    # Choose the era of each module independently. One base-pass section per slot.
+    # FieldView loads all five modules of one outfit. One base-pass section per slot.
     fp, tp, count = 0, 0, 0
-    for selection in product(OUTFITS, repeat=len(MODULES)):
-        parts = {key: sources[era][key] for key, era in zip(MODULES, selection)}
+    for outfit in OUTFITS:
+        parts = sources[outfit]
         require(parts["Arms"] <= arm_cap and sum(parts.values()) <= body_cap,
-                f"Character triangle budget exceeded by {selection}")
+                f"Character triangle budget exceeded by {outfit}")
         for gun in WEAPONS:
             count += 1
             fp = max(fp, parts["Arms"] + sources[gun][gun])

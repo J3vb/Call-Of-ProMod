@@ -26,6 +26,23 @@ leave partial packages. Inspect those in Content Browser before continuing
 manually or retry in a fresh copy. The script does not delete or overwrite
 assets.
 
+## Update the included packages
+
+[update_field.py](../../tools/art/update_field.py) replaces the three textures
+and ten operator meshes at their existing paths. It attaches LOD1 to LOD3 and
+keeps the skeleton, clips, weapons and material instances. Close the editor,
+set `$editor` and `$project` as in the
+[Crash guide](../../ArtSource/Environments/Crash/README.md), then run
+
+```powershell
+$copy = Join-Path $env:TEMP ("Field_" + [guid]::NewGuid().ToString("N") + ".py")
+Copy-Item tools/art/update_field.py -Destination $copy
+& $editor $project -run=pythonscript "-script=$copy" -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+```
+
+Check for `FIELD UPDATED 13 packages`, plus five for each extra faction. Nothing is saved if a check fails.
+The meshes keep Unreal's default LOD screen sizes. To tune them, use the LOD settings of the Skeletal Mesh Editor. Commit only those packages.
+
 ## Manual import
 
 Use the same scene conversion for meshes and animation. Sources use centimetres
@@ -90,10 +107,10 @@ Open each of the ten operator meshes in the Skeletal Mesh Editor. Select
 use `SKM_FieldModern_Arms_LOD1.fbx` on `SKM_FieldModern_Arms`. Keep the
 same import scale, normals, vertex colors, skeleton and single material slot.
 These files belong to the existing meshes. Importing them as new Content
-Browser assets would leave the original meshes without an LOD1.
+Browser assets would leave the original meshes without distance levels.
 
-Preview the transition on the assembled character. Inspect the scarf,
-coat hem, sleeves and glove seams in motion. Confirm that vertex shading
+Preview the transition on the assembled character. Repeat for LOD 2 and LOD 3.
+Inspect the scarf, sleeves and glove seams in motion. Confirm that vertex shading
 remains visible and attachments stay aligned when all modules switch.
 Keep the local first-person component at LOD0. See the [performance
 plan](Performance.md#scaling-in-unreal) for thresholds and later reductions.

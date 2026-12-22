@@ -10,7 +10,7 @@ Hydrate the LFS files or rebuild the sources. From the repository root run
 blender -b --factory-startup --python-exit-code 1 -P tools/art/budget.py
 ```
 
-The check opens four Blender masters and imports ten distance meshes. It counts triangles, bones, vertex influences and material slots for all 64 choices of five interchangeable outfit modules and one weapon at each detail level. The heaviest mix can exceed either complete outfit.
+The check opens every Blender master and imports the LOD1 meshes. It counts triangles, bones, vertex influences and material slots for each complete outfit with each weapon at both detail levels. The game loads all five modules from one outfit, so mixes of outfits are not counted.
 
 | Component | Near cap | LOD1 cap | Meshes / slots | Rig bones | Weights per vertex |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -21,29 +21,29 @@ The check opens four Blender masters and imports ten distance meshes. It counts 
 | Owner arms with weapon | 41,000 | — | 2 / 2 | 64 + 8 | — |
 | World operator with weapon | 73,000 | 63,000 | 6 / 6 | 64 + 8 | — |
 
-The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 69,852. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
+The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 65,740. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
 
 | Measured triangles | Near | LOD1 |
 | --- | ---: | ---: |
-| Modern, including arms | 49,348 | 38,584 |
-| Heritage, including arms | 43,788 | 33,192 |
-| Peak world loadout, Modern with Kestrel | 69,852 | 59,088 |
-| Owner at full detail plus 15 remote operators at the indicated level | 1,087,688 | 926,228 |
+| Modern, including arms | 45,236 | 35,032 |
+| Heritage, including arms | 44,904 | 33,788 |
+| Peak world loadout with Kestrel | 65,740 | 55,536 |
+| Owner at full detail plus 15 remote operators at the indicated level | 1,026,008 | 872,948 |
 
 Keep one opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Budget a separate local pose evaluation. Verify bone palettes, section splits and compressed animation memory on the target RHI.
 
 ## Scaling in Unreal
 
-Keep owner arms and sights at LOD0. [Import the supplied LOD1](Import.md#world-detail-levels) on each world module. It reduces garment cross sections while retaining the joints, finger sweeps, fasteners, scarf fringe and thin visor. Some modules already have minimal geometry and keep their original count. For a competitive preset, try LOD1 as the nearest world level and keep the full-detail owner view.
+Keep owner arms and sights at LOD0. [Import the supplied levels](Import.md#world-detail-levels) on each world module. LOD1 reduces garment cross sections while retaining the joints, finger sweeps, fasteners, scarf fringe and thin visor. Some modules already have minimal geometry and keep their original count. For a competitive preset, try LOD1 as the nearest world level and keep the full-detail owner view.
 
-Use the Skeletal Mesh Editor reduction tool to build subsequent levels. The following screen sizes are starting points for the whole character. Synchronize body and attachments. Map both first world levels to the full weapon mesh, then reduce the weapon too. Independent bounds can switch small pieces too early.
+LOD2 and LOD3 are thinned from LOD1 to about 14,700 and 4,900 triangles per operator. Use the Skeletal Mesh Editor reduction tool for LOD4. The following screen sizes are starting points for the whole character. Synchronize body and attachments. Map both first world levels to the full weapon mesh, then reduce the weapon too. Independent bounds can switch small pieces too early.
 
 | World LOD | Switch down below screen size | Source | Equipped triangle cap |
 | --- | ---: | --- | ---: |
 | 0 | — | Supplied, close | 73,000 |
 | 1 | 0.65 | Supplied, gameplay | 63,000 |
-| 2 | 0.40 | Editor target | 31,500 |
-| 3 | 0.18 | Editor target | 12,600 |
+| 2 | 0.40 | Supplied, weapon by editor | 31,500 |
+| 3 | 0.18 | Supplied, weapon by editor | 12,600 |
 | 4 | 0.08 | Editor target | 5,040 |
 
 Use hysteresis and inspect transitions in motion. Preserve trim borders, the helmet outline, hand contact, muzzle and socket bones. Check prone and reload silhouettes from both sides. Retain the same collision and simulation timing across quality levels.

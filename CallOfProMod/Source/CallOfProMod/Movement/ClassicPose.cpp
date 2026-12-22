@@ -25,6 +25,22 @@ void UClassicPoseMesh::FinalizeBoneTransform()
 	Super::FinalizeBoneTransform();
 }
 
+void UClassicPoseMesh::BeginPlay()
+{
+	Super::BeginPlay();
+	// Play starts with the tick enabled, even when the mesh was hidden earlier.
+	SetComponentTickEnabled(GetVisibleFlag());
+}
+
+void UClassicPoseMesh::OnVisibilityChanged()
+{
+	Super::OnVisibilityChanged();
+	// The Field operator replaces this mesh in matches and practice. The Blueprint
+	// always refreshes bones, so a hidden mannequin would still animate every frame.
+	// Movement keeps updating the component transform, including network smoothing.
+	SetComponentTickEnabled(GetVisibleFlag());
+}
+
 void UClassicPoseMesh::ApplyClassicPose(const UClassicMovementComponent& Movement, float DeltaTime)
 {
 	const float Blend = 1.f - FMath::Exp(-18.f * DeltaTime);

@@ -69,6 +69,67 @@ bool FAudioPresentation::RunTest(const FString& Parameters)
 	View.RemainingMs = 2000;
 	Update(17);
 	TestTrue(TEXT("No objective in a respawn mode"), Heard.Num() == 1 && Heard[0] == TEXT("Match.TeamDeathmatch.Start"));
+	Heard.Reset();
+	for (const bool bAlive : {false, true, false, true})
+	{
+		View.Alive = bAlive;
+		Update(18);
+		Update(18.1);
+	}
+	TestTrue(TEXT("Respawn cue only after a death"), Heard.Num() == 1 && Heard[0] == TEXT("Match.Respawn.Ready"));
+
+	Heard.Reset();
+	Events = {};
+	View = {};
+	View.Round = 1;
+	View.Phase = EMatchPhase::Live;
+	View.bCarrier = true;
+	View.Alive = true;
+	View.Kills = 2;
+	Update(20);
+	Update(20.1);
+	TestTrue(TEXT("Assigned case and earlier kills are silent"), Heard.IsEmpty());
+	View.bCarrier = false;
+	Update(21); // The public drop can arrive after the private carrier flag.
+	View.bDropped = true;
+	Update(22);
+	Update(22.1);
+	View.bDropped = false;
+	View.bCarrier = true;
+	Update(23);
+	View.LocalHold = .05f;
+	Update(24);
+	View.LocalHold = -1.f;
+	Update(25);
+	Update(25.1);
+	View.Kills = 3;
+	Update(26);
+	Update(26.1);
+	TestEqual(TEXT("Own case and elimination cues play once"), FString::Join(Heard,TEXT(" ")),
+		FString(TEXT("Match.Case.Drop Match.Case.Pickup Match.Case.Cancel Match.Combat.Elimination")));
+
+	Heard.Reset();
+	View.LocalHold = .97f;
+	Update(27);
+	View.LocalHold = -1.f;
+	View.bCarrier = false;
+	Update(28); // A finished plant can clear the private flags before the phase changes.
+	View.Phase = EMatchPhase::Planted;
+	Update(29);
+	TestEqual(TEXT("A finished plant is no drop or cancel"), FString::Join(Heard,TEXT(" ")),
+		FString(TEXT("Match.Case.Key04 Match.Case.Armed")));
+	View.LocalHold = .98f;
+	Update(30);
+	Heard.Reset();
+	View.LocalHold = -1.f;
+	Update(31); // The same order at the end of a defuse.
+	View.Alive = false;
+	View.Round = 2;
+	View.Phase = EMatchPhase::Live;
+	View.bCarrier = true;
+	View.Kills = 4;
+	Update(32);
+	TestTrue(TEXT("New rounds start without private cues"), Heard.Num() == 1 && Heard[0] == TEXT("Match.Round.Start"));
 	return true;
 }
 #endif

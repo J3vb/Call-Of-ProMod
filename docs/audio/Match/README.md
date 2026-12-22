@@ -1,6 +1,6 @@
 # Match sound cues
 
-This is a source bank and an offline listening guide. It installs no runtime hooks. The [manifest](../../../ArtSource/Audio/Match/manifest.json) contains 52 short mono one-shots. See the [source notice](../../../ArtSource/Audio/Match/README.md) for authorship and terms.
+This is a source bank and an offline listening guide. The [runtime audio](../Runtime.md) plays every family in it. The [manifest](../../../ArtSource/Audio/Match/manifest.json) contains 52 short mono one-shots. See the [source notice](../../../ArtSource/Audio/Match/README.md) for authorship and terms.
 
 ## Audition
 
@@ -34,7 +34,7 @@ Keep 48 kHz PCM16 mono on import, no automatic gain, pitch randomization or loop
 | `Case.Tick`, `Case.Urgent` | 3 each | The only spatial cues. After public confirmation, emit once from the fixed planted case. Never attach to a carrier or defender. |
 | `Deathmatch.Start`, `TeamDeathmatch.Start` | 2 each | 2D on entry into Live. Use Deathmatch for individual play and duel. No objective cues in respawn modes. |
 | `Respawn.Ready` | 2 | Local owner only on confirmed re-entry into play after death in a respawn mode. |
-| `Combat.Hit`, `Combat.Elimination` | 4, 3 | Shooter only on confirmed enemy damage. One per shot. A confirmed credited elimination replaces the hit. No extra cue per pellet, target part or score change. |
+| `Combat.Hit`, `Combat.Elimination` | 4, 3 | Shooter only on confirmed enemy damage. One per shot. A confirmed credited elimination follows the hit. No extra cue per pellet, target part or score change. |
 | `Combat.Damage` | 4 | Injured owner only on a confirmed health decrease in the same life. No direction, attacker identity, damage tier, healing or respawn cue here. |
 | `Result.Win`, `Result.Loss` | 2 each | Local 2D outcome on MatchOver, replacing Round.End. Compare stable team to Winner, or participant to WinnerId in free-for-all. Use a neutral end for observers. A tied clock alone settles nothing. |
 
@@ -46,7 +46,7 @@ The design follows the game-mode and KITE 07 work in progress. The [portable mat
 - Schedule from the synchronized public deadline only while Planted. Try one tick every five seconds above ten remaining, one per second at ten through six, then one double pulse at five through one. Skip missed boundaries. Stop on phase exit, reset or travel. Never infer a result at zero. Try full level inside 1 m and a smooth falloff to silence by 9 m with occlusion. Suppress the sound if the public location is unavailable.
 - Deduplicate on session, round, event or hold token, and beat. Use one listener path for host and remote presentation. Multiple property notifications for one snapshot must converge before firing. Initialize silently on join or resync. Keep private confirmations away from spectators, other clients and dedicated servers. Do not replay old events on possession changes.
 - Keep other players' footsteps at full level. Limit key, damage and hit playback to one voice per action per listener with short release on replacement. Space accepted damage cues at least 85 ms apart. Reserve about 0.75 s after a case result before the ending marker. Drop queued markers when the phase advances.
-- In the proposed gameplay bridge, owner-only carrier and hold fields can drive private presentation. A flag change on its own cannot prove the reason a hold or carry ended. If ambiguous, suppress the cue. The current proposed `ClientHit` also covers lethal shots. Until the server provides an owner-only credited result for that shot, use only Hit. Never derive new intel from a multicast, an animation, a scoreboard delta or a client trace.
+- In the proposed gameplay bridge, owner-only carrier and hold fields can drive private presentation. A flag change on its own cannot prove the reason a hold or carry ended. If ambiguous, suppress the cue. The current proposed `ClientHit` also covers lethal shots. The elimination cue follows the listener's own kill count, which the roster already shows to that player. Never derive new intel from a multicast, an animation, another player's scoreboard delta or a client trace.
 
 ## Checks and limits
 

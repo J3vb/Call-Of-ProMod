@@ -2,9 +2,11 @@
 
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldGrenadeTuning.h"
+#include "Equipment/FieldTuning.h"
 #include "GameFramework/GameSession.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
@@ -173,6 +175,8 @@ void ASearchDestroyGameMode::HandleStartingNewPlayer_Implementation(APlayerContr
 {
 	auto* PS = NewPlayer->GetPlayerState<ASearchDestroyPlayerState>();
 	if (!PS || PS->Slot || PS->IsOnlyASpectator()) return;
+	UProModMatchLog::Note(this, TEXT("join"), UProModMatchLog::Describe(PS) +
+		(NewPlayer->IsLocalPlayerController() ? TEXT(" is the host") : TEXT(" joined")));
 	if (State()->HasTeams() && !State()->bPractice)
 	{
 		// Without a choice there is no seat, so an idle arrival never holds up a match.
@@ -194,6 +198,7 @@ void ASearchDestroyGameMode::TakeSeat(APlayerController& PC, ASearchDestroyPlaye
 	Wounds.Leave(PS.Slot);
 	PS.ResetStandings();
 	PS.NextOutfit = PS.IsBlue() ? 0 : 1;
+	UProModMatchLog::Note(this, TEXT("team"), UProModMatchLog::Describe(&PS) + TEXT(" takes a seat"));
 	// Give the joining HUD time to submit its validated first-life preset.
 	if (!State()->bProMod) PS.LoadoutDeadline = GetWorld()->GetTimeSeconds() + 3.;
 	Publish();
@@ -214,18 +219,26 @@ bool ASearchDestroyGameMode::ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Tea
 	const int32 Index = Team ? Lobby.FreeSeat(Taken, Team == 1) : Lobby.FreeSeat(Taken);
 	PS->RefusedTeam = Index < 0 ? Team : 0;
 	PS->ForceNetUpdate();
-	if (Index < 0) return false;
+	if (Index < 0)
+	{
+		UProModMatchLog::Note(this, TEXT("team"), UProModMatchLog::Describe(PS) +
+			(Team == 1 ? TEXT(" cannot join Blue, it is full") : Team == 2 ? TEXT(" cannot join Orange, it is full") :
+				TEXT(" finds no free seat")));
+		return false;
+	}
 	if (bJoining)
 	{
 		TakeSeat(*PC, *PS, Index);
 		return true;
 	}
 	PS->NextTeamChange = Now + 2.;
+	const FString Before = UProModMatchLog::Describe(PS);
 	Vacate(*PS, PC->GetPawn());
 	// Between rounds the previous pawn is still standing without a life to lose.
 	if (APawn* Pawn = PC->GetPawn()) Pawn->Destroy();
 	Seats[Index] = PC;
 	PS->Slot = Index + 1;
+	UProModMatchLog::Note(this, TEXT("team"), Before + TEXT(" changes to ") + UProModMatchLog::Describe(PS));
 	Wounds.Leave(PS->Slot);
 	if (State()->bProMod && PS->ClassCount(PS->SelectedClass) > ASearchDestroyPlayerState::TeamLimit(PS->SelectedClass))
 	{
@@ -243,6 +256,7 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 	if (!PS || PS->Slot > Capacity || !PS->CanSelectClass(Id) || Seats[PS->Slot - 1].Get() != PS->GetOwner() ||
 		Current().Phase == EMatchPhase::MatchOver) return false;
 	PS->SelectedClass = Id;
+	UProModMatchLog::Note(this, TEXT("class"), UProModMatchLog::Describe(PS) + TEXT(" picks ") + UProModMatchLog::ClassLabel(Id));
 	PS->NextWeapon = uint8(FieldTuning::ClassWeapon(Id));
 	PS->NextOutfit = PS->IsBlue() ? 0 : 1;
 	// Nobody has used a weapon before the round goes live. Later choices wait for the next life.
@@ -267,7 +281,10 @@ void ASearchDestroyGameMode::AssignClasses()
 		auto* PS = Seat.IsValid() ? Seat->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 		if (!PS || PS->SelectedClass != 255) continue;
 		// Assault can fill a whole team.
-		SelectClass(PS, 0);
+		if (SelectClass(PS, 0))
+		{
+			UProModMatchLog::Note(this, TEXT("class"), UProModMatchLog::Describe(PS) + TEXT(" made no choice in time"));
+		}
 		PS->ForceNetUpdate();
 	}
 }
@@ -276,6 +293,7 @@ bool ASearchDestroyGameMode::RemovePlayer(ASearchDestroyPlayerState* PS)
 {
 	auto* PC = PS ? Cast<APlayerController>(PS->GetOwner()) : nullptr;
 	if (!PC || PC->IsLocalPlayerController()) return false;
+	UProModMatchLog::Note(this, TEXT("leave"), UProModMatchLog::Describe(PS) + TEXT(" is removed by the host"));
 	// The session destroys the pawn first. Drop a carried case where the player stood.
 	Eliminate(PC->GetPawn(), nullptr);
 	return GameSession->KickPlayer(PC, FText::GetEmpty());
@@ -305,6 +323,11 @@ void ASearchDestroyGameMode::RefreshSeats()
 void ASearchDestroyGameMode::Logout(AController* Exiting)
 {
 	auto* PS = Exiting->GetPlayerState<ASearchDestroyPlayerState>();
+	if (PS)
+	{
+		UProModMatchLog::Note(this, TEXT("leave"), FString::Printf(TEXT("%s left, last ping %d ms"),
+			*UProModMatchLog::Describe(PS), FMath::RoundToInt32(PS->GetPingInMilliseconds())));
+	}
 	if (PS && PS->Slot && Seats[PS->Slot - 1].Get(true) == Exiting)
 	{
 		Vacate(*PS, Exiting->GetPawn());
@@ -565,6 +588,7 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 	if (!bSolo && !bTimeout && Before.Phase != EMatchPhase::Waiting && Before.Phase != EMatchPhase::MatchOver &&
 		Lobby.IsAbandoned(SeatMask(true), Now))
 	{
+		UProModMatchLog::Note(this, TEXT("round"), TEXT("one side stayed empty, the match resets"));
 		ResetMatch(false);
 		return;
 	}
@@ -667,6 +691,7 @@ void ASearchDestroyGameMode::Publish()
 	{
 		NextRoundAt = GetWorld()->GetTimeSeconds() + ASearchDestroyGameState::IntermissionSeconds;
 	}
+	UProModMatchLog::Watch(*GS, View);
 }
 
 bool ASearchDestroyGameMode::CanFight(const APawn* Pawn, uint32 Round)
@@ -755,6 +780,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		Respawn.Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs(), bBody);
 	if (bAccepted)
 	{
+		NoteKill(Slot, Victim, Killer);
 		Spawned[Slot - 1] = false;
 		if (Before.CarrierId == Slot) DropAt(Victim);
 		// Eliminate is the only commit point for a kill, including lethal headshots.
@@ -780,6 +806,33 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		RefreshSpectators();
 	}
 	Publish();
+}
+
+void ASearchDestroyGameMode::NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const
+{
+	if (GetNetMode() == NM_Standalone) return;
+	const auto Find = [this](uint32 Id)
+	{
+		const auto* PC = Id ? Seats[Id - 1].Get(true) : nullptr;
+		return PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	};
+	const auto* To = Find(Slot);
+	const auto* From = Find(Killer);
+	if (!To) return;
+	if (!From)
+	{
+		UProModMatchLog::Note(this, TEXT("kill"), UProModMatchLog::Describe(To) + TEXT(" lost a life"));
+		return;
+	}
+	// A grenade can land after its owner died or changed weapons, so this is the weapon in hand.
+	const APawn* Shooter = From->GetPawn();
+	const auto* Combat = Shooter ? Shooter->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+	UProModMatchLog::Note(this, TEXT("kill"), FString::Printf(TEXT("%s killed %s%s, holding %s, %.0f m, ping %d and %d ms"),
+		*UProModMatchLog::Describe(From), *UProModMatchLog::Describe(To),
+		State()->HasTeams() && From->IsBlue() == To->IsBlue() ? TEXT(" of the same team") : TEXT(""),
+		UTF8_TO_TCHAR(FieldTuning::Label(Combat ? Combat->GetWeaponIndex() : INDEX_NONE)),
+		Shooter && Victim ? FVector::Dist(Shooter->GetActorLocation(), Victim->GetActorLocation()) * .01 : 0.,
+		FMath::RoundToInt32(From->GetPingInMilliseconds()), FMath::RoundToInt32(To->GetPingInMilliseconds())));
 }
 
 void ASearchDestroyGameMode::Fall(APawn& Victim)
@@ -809,7 +862,11 @@ void ASearchDestroyGameMode::Explode()
 			!FieldGrenadeTuning::HasBlastPath(*GetWorld(), Origin, Pawn->GetActorLocation()) ||
 			!Rules.Blast(View.Round, I + 1)) continue;
 		Spawned[I] = false;
-		if (auto* PS = Seats[I]->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
+		if (auto* PS = Seats[I]->GetPlayerState<ASearchDestroyPlayerState>())
+		{
+			++PS->Deaths;
+			UProModMatchLog::Note(this, TEXT("kill"), UProModMatchLog::Describe(PS) + TEXT(" died in the explosion"));
+		}
 		Fall(*Pawn);
 	}
 	RefreshSpectators();
@@ -859,7 +916,12 @@ void ASearchDestroyGameMode::Objective(APlayerController* PC, uint32 Round, bool
 	if (Pause.IsOpen())
 	{
 		// A player without a class cannot spawn, so the first choice comes before the mark.
-		if (bPressed && !bDrop && PS->bReadyForSpawn && Pause.Toggle(PS->Slot - 1)) Publish();
+		if (bPressed && !bDrop && PS->bReadyForSpawn && Pause.Toggle(PS->Slot - 1))
+		{
+			Publish();
+			UProModMatchLog::Note(this, TEXT("ready"), UProModMatchLog::Describe(PS) +
+				(PS->bReadyUp ? TEXT(" is ready") : TEXT(" is no longer ready")));
+		}
 		return;
 	}
 	if (!Pawn) return;

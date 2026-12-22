@@ -3,7 +3,7 @@
 [Source and provenance](../../../ArtSource/Audio/Interface/README.md) ·
 [Manifest](../../../ArtSource/Audio/Interface/manifest.json)
 
-These are source assets. Nothing in this bank starts playback or changes the game.
+These are source assets. The [front end](../Runtime.md) plays the menu effects. The game does not play the music.
 Every file is a non-spatial 48 kHz PCM16 one-shot. The menu effects are mono.
 The optional stereo miniature has a separate music control in the proposed mix.
 

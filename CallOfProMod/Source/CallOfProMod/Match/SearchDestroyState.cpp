@@ -1,5 +1,6 @@
 #include "Match/SearchDestroyState.h"
 
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/World.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Pawn.h"
@@ -291,6 +292,11 @@ void ASearchDestroyPlayerState::RequestClass_Implementation(uint8 Id)
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
 		bClassRejected = !Mode->SelectClass(this, Id);
+		if (bClassRejected)
+		{
+			UProModMatchLog::Note(this, TEXT("class"), UProModMatchLog::Describe(this) + TEXT(" cannot pick ") +
+				UProModMatchLog::ClassLabel(Id));
+		}
 		ForceNetUpdate();
 	}
 }

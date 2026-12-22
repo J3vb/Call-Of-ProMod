@@ -30,7 +30,7 @@ The runner requires successful processes and a fresh, complete report. A failed,
 
 ## Public checks
 
-[Checks](../.github/workflows/checks.yml) runs on every push, pull request and merge group on GitHub-hosted Ubuntu and Windows. Each test job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce an Ubuntu job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
+[Checks](../.github/workflows/checks.yml) runs on every pull request, merge group and push to `main` on GitHub-hosted Ubuntu and Windows. A branch without a pull request has no hosted run. A newer commit in a pull request cancels the run of the older one. Each test job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce an Ubuntu job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
 
 | Group | Required evidence |
 | --- | --- |
