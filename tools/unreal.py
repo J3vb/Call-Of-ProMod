@@ -32,6 +32,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Movement.StrafeJump",
     "CallOfProMod.Movement.PawnIntegration",
     "CallOfProMod.Objective.Case",
+    "CallOfProMod.Equipment.ClassHeadgear",
     "CallOfProMod.Equipment.FieldBurst",
     "CallOfProMod.Equipment.FieldDamage",
     "CallOfProMod.Equipment.FieldFeedback",

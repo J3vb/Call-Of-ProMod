@@ -25,6 +25,7 @@ struct FSearchDestroyGunPose
 
 	UPROPERTY() int32 Slot = 0;
 	UPROPERTY() bool bHeritage = false;
+	UPROPERTY() uint8 Class = 0; // Headgear only.
 	UPROPERTY() double ReadyAt = 0.;
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
@@ -161,6 +162,7 @@ public:
 	void PlayElimination();
 	int32 GetHealth() const;
 	int32 GetWeaponIndex() const { return Pose.Slot; }
+	int32 GetClassId() const { return Pose.Class; }
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
@@ -255,6 +257,7 @@ private:
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
 	double FallDistance = 0.;
+	int32 ShownClass = INDEX_NONE;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldView> Body;
