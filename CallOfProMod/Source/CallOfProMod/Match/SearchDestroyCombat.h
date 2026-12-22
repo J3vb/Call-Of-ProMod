@@ -164,6 +164,9 @@ public:
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
+	bool IsEliminated() const { return EliminatedAt >= 0.; }
+	/** Server time of the last wound of this life, or below zero. Everybody sees the reaction to it. */
+	double GetWoundAt() const { return Pose.WoundAt; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */

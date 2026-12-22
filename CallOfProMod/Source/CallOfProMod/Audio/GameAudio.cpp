@@ -41,6 +41,7 @@ void UGameAudio::ResetVoices()
 	Bed.NextAttempt = 0.;
 	Hands.Reset();
 	Footsteps.Reset();
+	Surrounding.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
 }
@@ -58,6 +59,7 @@ void UGameAudio::ChangePawn()
 	}
 	Hands.Reset();
 	Footsteps.Reset();
+	Surrounding.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
 }
@@ -82,9 +84,21 @@ APlayerController* UGameAudio::ResolveListener()
 		ResetVoices();
 		Rounds = {};
 		const FString Map = UGameplayStatics::GetCurrentLevelName(World, true);
-		if (Map == TEXT("Lvl_FirstPerson")) Bed.Family = TEXT("Environment.Training.Room");
-		else if (Map == TEXT("Lvl_Crash")) Bed.Family = TEXT("Environment.Rooftops.Traffic");
-		else if (Map == TEXT("Lvl_Wawa")) Bed.Family = TEXT("Environment.Courtyard.Air");
+		if (Map == TEXT("Lvl_FirstPerson"))
+		{
+			Bed.Family = TEXT("Environment.Training.Room");
+			Surrounding.Detail = TEXT("Environment.Training.Vent");
+		}
+		else if (Map == TEXT("Lvl_Crash"))
+		{
+			Bed.Family = TEXT("Environment.Rooftops.Traffic");
+			Surrounding.Detail = TEXT("Environment.Rooftops.Canvas");
+		}
+		else if (Map == TEXT("Lvl_Wawa"))
+		{
+			Bed.Family = TEXT("Environment.Courtyard.Air");
+			Surrounding.Detail = TEXT("Environment.Courtyard.Bird");
+		}
 		if (!Bank && GEngine && GEngine->UseSound())
 		{
 			Bank = MakeUnique<FCueBank>();
@@ -149,6 +163,7 @@ void UGameAudio::Tick(float DeltaSeconds)
 	if (!bPlaying)
 	{
 		Footsteps.Reset();
+		Surrounding.Reset();
 		Health = 0.f;
 		CancelHandling();
 		return;
@@ -174,6 +189,11 @@ void UGameAudio::Tick(float DeltaSeconds)
 		if (!bOwn && GIsAutomationTesting) ++RemoteContacts.FindOrAdd(Family);
 #endif
 		Play(EStream::Movement, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Others3D, Point, bOwn);
+	});
+	Surrounding.Update(*GetWorld(), *PC, bAmbience,
+		[this](const FString& Family, EProfile Profile, FVector Point, const APawn* Source)
+	{
+		WorldSound(Family, Profile, Point, Source);
 	});
 }
 
@@ -305,21 +325,46 @@ void UGameAudio::CancelHandling(const APawn* Source)
 	if (Mix && (!Source || Source == Controlled.Get())) Mix->StopStream(uint64(EStream::Handling));
 }
 
-void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)
+void UGameAudio::SceneryImpact(const FString& Material, FieldImpacts::EFinish Finish, FVector Origin, float Glance)
 {
-	const auto* PC = ResolveListener();
+	auto* PC = ResolveListener();
 	if (!PC || !PC->GetPawn()) return;
-	using FieldImpacts::EFinish;
-	const TCHAR* Family = Finish == EFinish::Wood ? TEXT("Environment.Wood.Impact") :
-		Finish == EFinish::Metal ? TEXT("Environment.Metal.Impact") :
-		Finish == EFinish::Earth ? TEXT("Environment.Sand.Impact") : TEXT("Environment.Stone.Impact");
+	const FString Family = ImpactFamily(Material, Finish);
 	Play(EStream::Impact, Family, EProfile::Impact, ERoute::Public3D, Origin);
+	const bool bHard = Family == TEXT("Environment.Stone.Impact") || Family == TEXT("Environment.Metal.Impact");
+	if (bHard && Glance < .5f && FMath::FRand() < .4f)
+	{
+		Play(EStream::Impact, TEXT("Environment.Bullet.Ricochet"), EProfile::Impact, ERoute::Public3D, Origin);
+	}
+}
+
+void UGameAudio::BulletPath(const APawn& Shooter, int32 Slot, FVector End)
+{
+	auto* PC = ResolveListener();
+	if (!PC || !PC->GetPawn() || PC->GetPawn() == &Shooter || !FieldTuning::IsWeapon(Slot)) return;
+	FVector Ear, Front, Right, Point;
+	PC->GetAudioListenerPosition(Ear, Front, Right);
+	if (!PassesBy(Shooter.GetPawnViewLocation(), End, Ear, Point)) return;
+	// Pistol bullets and pellets are slow, and further away the crack is gone too.
+	const auto& Row = FieldTuning::Weapon(Slot);
+	const bool bCrack = Row.Action != FieldTuning::EAction::Pistol && Row.Pellets == 1 && FVector::Dist(Ear, Point) < 200.;
+	WorldSound(bCrack ? TEXT("Environment.Bullet.Crack") : TEXT("Environment.Bullet.Whiz"), EProfile::PassBy, Point);
+}
+
+void UGameAudio::Blast(bool bFrag, FVector Origin)
+{
+	auto* PC = ResolveListener();
+	if (!PC) return;
+	FVector Ear, Front, Right;
+	PC->GetAudioListenerPosition(Ear, Front, Right);
+	WorldSound(FString::Printf(TEXT("Environment.%s.%s"), bFrag ? TEXT("Frag") : TEXT("Flash"),
+		FVector::Dist(Ear, Origin) > 3500. ? TEXT("Far") : TEXT("Burst")), EProfile::Fire, Origin);
 }
 
 void UGameAudio::WorldSound(const FString& Family, EProfile Profile, FVector Origin, const APawn* Source)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn()) return;
+	if (!PC) return;
 	const bool bOwn = Source && Source == PC->GetPawn();
 	Play(EStream::World, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Public3D, Origin, bOwn);
 }
