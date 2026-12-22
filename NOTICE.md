@@ -34,6 +34,10 @@ The three `Radar*.png` HUD plates in `CallOfProMod/Resources/FrontEnd/` are gene
 
 `Crash.png`, `Wawa.png` and `Training.png` in `CallOfProMod/Resources/FrontEnd/` are unmodified Unreal captures of the local levels. Training shows the Epic template content described above. These captures are separate from the two original front-end illustrations. No additional rights are granted for the depicted designs or Epic content.
 
+## Sluisdorp asset set
+
+The [Sluisdorp](ArtSource/Environments/Sluisdorp/README.md) village models and textures are original works, authored procedurally in Blender for this project. They contain no material from other games, photographs or asset libraries. No license for the models has been chosen yet.
+
 ## Further imports
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.
