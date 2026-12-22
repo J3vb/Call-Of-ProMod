@@ -42,6 +42,22 @@ void UGameAudio::ResetVoices()
 	LastDamage = -1.;
 }
 
+// Stop only sounds that belong to the previous body. A round, menu or ambience
+// sound can start in the same frame as a respawn and has to finish.
+void UGameAudio::ChangePawn()
+{
+	if (Mix)
+	{
+		for (EStream Personal : {EStream::Movement, EStream::LocalShot, EStream::Handling, EStream::Feedback})
+		{
+			Mix->StopStream(uint64(Personal));
+		}
+	}
+	Footsteps.Reset();
+	Health = 0.f;
+	LastDamage = -1.;
+}
+
 APlayerController* UGameAudio::ResolveListener()
 {
 	UWorld* World = GetWorld();
@@ -74,7 +90,7 @@ APlayerController* UGameAudio::ResolveListener()
 	else if (Controlled.IsStale() || Controlled.Get() != PC->GetPawn())
 	{
 		Controlled = PC->GetPawn();
-		ResetVoices();
+		ChangePawn();
 	}
 	return PC;
 }
@@ -218,7 +234,7 @@ void UGameAudio::ConfirmedHit(APawn& Shooter)
 void UGameAudio::UpdateRound(APlayerController& PC)
 {
 	// Listen to the same public snapshot on hosts and clients.
-	// Never inspect a remote player state.
+	// Never inspect a remote player state. Self is the listener's own.
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!State) return;
 	const auto Snapshot = State->Snapshot();
@@ -238,9 +254,13 @@ void UGameAudio::UpdateRound(APlayerController& PC)
 	{
 		View.PublicCase = State->CaseLocation + FVector(0,0,10);
 	}
+	View.bDropped = State->bDropped;
 	const auto* Self = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (Self && Self->Slot && Self->Slot <= Snapshot.Players.size())
 	{
+		View.bCarrier = Self->bCarrier;
+		View.Alive = Snapshot.Players[Self->Slot - 1].bAlive;
+		View.Kills = Self->Kills;
 		if (PC.GetPawn() && Self->bHolding && Snapshot.Players[Self->Slot - 1].bAlive &&
 			Self->bCarrier == (View.Phase == ProMod::EMatchPhase::Live)) View.LocalHold = Self->HoldProgress();
 		if (State->Mode == EFieldMode::FreeForAll)

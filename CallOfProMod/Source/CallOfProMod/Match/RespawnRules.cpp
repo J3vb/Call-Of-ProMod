@@ -58,7 +58,7 @@ bool FRespawnRules::SetConnected(std::uint32_t Slot, bool bConnected, std::uint6
 	return true;
 }
 
-bool FRespawnRules::Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs)
+bool FRespawnRules::Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs, bool bBlast)
 {
 	if (!AdvanceTo(NowMs) || State.Phase != EMatchPhase::Live || !Victim || Victim > State.Players.size()
 		|| Killer > State.Players.size()) return false;
@@ -69,7 +69,7 @@ bool FRespawnRules::Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::u
 	if (bScoring)
 	{
 		const auto& Shooter = State.Players[Killer - 1];
-		if (!Shooter.bAlive || (!bIndividual && Shooter.Team == Player.Team)) return false;
+		if ((!Shooter.bAlive && !(bBlast && Shooter.Id)) || (!bIndividual && Shooter.Team == Player.Team)) return false;
 		auto Score = ++State.Kills[Killer - 1];
 		if (!bIndividual)
 		{

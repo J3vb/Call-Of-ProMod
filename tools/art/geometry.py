@@ -9,6 +9,7 @@ import bpy
 from mathutils import Euler, Vector
 
 import cloth
+import wardrobe
 from distance import reduce_panels
 
 SURFACES = (
@@ -40,8 +41,10 @@ def bounds(vertices):
 
 
 class Geometry:
-    def __init__(self, reduced=False):
+    def __init__(self, reduced=False, kit=None):
         self.reduced = reduced
+        self.kit = kit
+        self.dye = {}
         self.parts = defaultdict(list)
 
     def part(self, group, bone):
@@ -52,7 +55,8 @@ class Geometry:
         faces = list(faces)
         if self.reduced:
             verts, faces, ring_size = reduce_panels(verts, faces, smooth, ring_size)
-        self.parts[self.group].append((verts, faces, self.bone, SURFACES.index(mat), smooth, ring_size))
+        self.parts[self.group].append((verts, faces, self.bone, SURFACES.index(mat), smooth, ring_size,
+                                       self.dye.get(mat, wardrobe.UNDYED)))
 
     def loft(self, mat, axis, sections, n=16, power=1.0):
         vertices = []
@@ -120,9 +124,9 @@ class Geometry:
 
     def bind(self, group, name, rig, material):
         """One section per module. Keep overlaps intentional inside each trim tile."""
-        verts, faces, weights, patches = [], [], [], []
+        verts, faces, weights, patches, dyes = [], [], [], [], []
         operator = name.startswith("SKM_Field")
-        for vertices, polygons, bind, surface, smooth, ring in self.parts[group]:
+        for vertices, polygons, bind, surface, smooth, ring, dye in self.parts[group]:
             offset = len(verts)
             verts.extend(vertices)
             layout = None
@@ -130,6 +134,7 @@ class Geometry:
                 layout = cloth.unwrap(vertices, ring, offset)
             patch = surface, bounds(vertices), smooth, layout
             patches.extend([patch] * len(vertices))
+            dyes.extend([dye] * len(vertices))
             faces.extend([tuple(i + offset for i in f) for f in polygons])
             weights.extend(bind(*v) if callable(bind) else {bind: 1.0} for v in vertices)
 
@@ -171,7 +176,7 @@ class Geometry:
         bm.free()
         data.update()
         if operator:
-            cloth.shade_folds(data, [SURFACES[p[0]] for p in patches])
+            cloth.shade_folds(data, [SURFACES[p[0]] for p in patches], dyes)
         obj = bpy.data.objects.new(name, data)
         bpy.context.collection.objects.link(obj)
         obj.parent = rig

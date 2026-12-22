@@ -33,7 +33,10 @@ class Finish(Geometry):
         super().mesh(tile, verts, faces, smooth, ring_size)
 
     def bind(self, rig, material):
-        obj = super().bind("Shrike", "SKM_Shrike", rig, material)
+        return self.wrap("Shrike", "SKM_Shrike", rig, material)
+
+    def wrap(self, group, name, rig, material):
+        obj = super().bind(group, name, rig, material)
         mesh = obj.data
         layer = mesh.color_attributes.new(name="FieldWear", type='FLOAT_COLOR', domain='CORNER')
         indices = np.empty(len(mesh.loops), dtype=np.int32)

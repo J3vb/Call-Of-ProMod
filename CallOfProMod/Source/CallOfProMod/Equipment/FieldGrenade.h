@@ -21,6 +21,8 @@ public:
 	bool IsFrag() const { return bFrag; }
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
+	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
+	uint32 GetThrower() const { return Thrower; }
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -33,19 +35,27 @@ private:
 	void Detonate();
 	void Affect(AActor& Target);
 	void Dress();
+	void Tumble();
 
 	UFUNCTION()
 	void OnRep_Burst();
 
 	UPROPERTY() TObjectPtr<USphereComponent> Collision;
 	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
+	/** Parent of everything visible, so presentation can move apart from collision. */
+	UPROPERTY() TObjectPtr<USceneComponent> Visual;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Band;
 	UPROPERTY() TObjectPtr<UStaticMesh> Sphere;
 	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
+	UPROPERTY() TObjectPtr<UStaticMesh> FragModel;
+	UPROPERTY() TObjectPtr<UStaticMesh> FlashModel;
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	uint32 ThrowRound = 0;
+	uint32 Thrower = 0;
+	bool bProMod = false;
 	bool bApplying = false;
 	float PulseAge = 0.f;
+	FVector LastLocation = FVector::ZeroVector;
 };

@@ -11,13 +11,13 @@ From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select
 | Crash | Deathmatch | 2 to 10 | First individual to 20 kills |
 | Wawa | Deathmatch | 1 vs 1 | First individual to 10 kills |
 
-Wawa waits for both players and resets the duel if one leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Standard team modes block friendly damage. ProMod allows it. A team kill costs a life and earns no score. Every respawn picks a clear point with distance and cover from live opponents. Final standings retain departed players. To leave or close a host use **M** and **Server Browser**.
+Wawa waits for both players and resets the duel if one leaves before the end. Respawn games have a ten-minute clock and a three-second respawn delay. A tie at expiry continues until one leader emerges. Individual Deathmatch has no team damage filter. Standard team modes block friendly damage. ProMod allows it. A team kill costs a life and earns no score. ProMod also has its own [weapon, grenade and fall damage](Combat.md#promod-values) and [movement](../movement.md#promod-matches). Every respawn picks a clear point with distance and cover from live opponents. Final standings retain departed players. To leave or close a host use **M** and **Server Browser**.
 
 ProMod defaults to off. Choose one of the six personal presets in **Loadout**. In standard play use **1** for Kestrel, **2** for the iron-sight Alder and **6–9** for Harrier, Shrike, Osprey or the scoped Alder. Changing the preset affects the next spawn. In ProMod, choose a class first. Another choice applies from the next spawn if your team has room for that class. A team change keeps your class unless the new team is full for it. Press **1** for the class weapon and **2** for Harrier. Assault carries Kestrel. Spec Ops, Demolitions and Sniper carry Shrike, Osprey and scoped Alder. The team limits for those three classes are two, one and one respectively. Assault can fill the team. Individual modes have no shared class quota. Requests cannot edit the six local presets.
 
 ## Teams, start and next match
 
-In Search & Destroy and Team Deathmatch each player joins a team first. **Blue** always plays in the light Marines kit and **Orange** in the dark OpFor kit, for every viewer and after the side switch. Until the team screen lands, the game puts a new player on the smaller team. Change teams from **M** and **Server Browser** with **Switch to Blue Team** or **Switch to Orange Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
+In Search & Destroy and Team Deathmatch each player joins a team first. **Blue** always plays in the light Marines kit and **Orange** in the dark OpFor kit, for every viewer and after the side switch. The [Choose Team](../ui/loadouts.md#choose-team) screen opens on joining. To change later, press **M** and select **Server Browser**, then **Change Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
 
 - A match starts 20 seconds after both teams have a ready player. A new arrival keeps at least ten seconds on the clock. Ten ready players start at once. Free-for-all needs any two players.
 - In ProMod a player is ready after choosing a class. When only missing choices hold up the start for 30 seconds, the server gives those players an open class.
@@ -35,7 +35,7 @@ In Search & Destroy and Team Deathmatch each player joins a team first. **Blue**
 | Tab | Hold the scoreboard |
 | M | Open the menu and cancel held inputs |
 
-Look for the plus and **ALLY** or cross and **FOE** on visible players. These labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
+Visible teammates carry a green name with a plus and **ALLY**. An opponent shows a red name with a cross and **FOE** only while your crosshair is on them. Both labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
 ## Crash starts
 

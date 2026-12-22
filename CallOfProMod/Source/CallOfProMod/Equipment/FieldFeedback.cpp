@@ -60,7 +60,7 @@ namespace FieldFeedback
 		Wave->Duration = float(PCM.Num()) / BreathRate;
 		Wave->bLooping = false;
 		Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()), PCM.Num() * sizeof(int16));
-		Voice = UGameplayStatics::SpawnSound2D(&Listener, Wave, .48f);
+		Voice = UGameplayStatics::SpawnSound2D(&Listener, Wave, .08f);
 		if (Voice.IsValid()) Voice->StopDelayed(Wave->Duration + .02f);
 		NextBreath = World->GetTimeSeconds() + Wave->Duration + .19f;
 	}

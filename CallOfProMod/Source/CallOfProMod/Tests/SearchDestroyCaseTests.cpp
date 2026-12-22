@@ -4,7 +4,9 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Audio/GameAudio.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "Editor.h"
+#include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -17,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Misc/FileHelper.h"
 #include "Objective/ObjectiveCase.h"
 #include "PlayInEditorDataTypes.h"
 #include "Servers/ProModLanServers.h"
@@ -84,6 +87,19 @@ class FSession final : public IAutomationLatentCommand
 	int32 PlantKeys = 0;
 	TWeakObjectPtr<UProModLanServers> Removed;
 	double RemovedAt = 0.;
+
+	void CheckMatchLog(const UGameInstance& Game, std::initializer_list<const TCHAR*> Expected)
+	{
+		const auto* Output = Game.GetSubsystem<UProModMatchLog>();
+		FString Text;
+		if (!Test.TestTrue(TEXT("Match log is readable during play"), Output && FFileHelper::LoadFileToString(
+			Text, *Output->GetPath(), FFileHelper::EHashOptions::None, FILEREAD_AllowWrite))) return;
+		for (const TCHAR* Part : Expected)
+		{
+			Test.TestTrue(FString::Printf(TEXT("Match log holds: %s"), Part), Text.Contains(Part, ESearchCase::CaseSensitive));
+		}
+		Test.TestFalse(TEXT("No address in the match log"), Text.Contains(TEXT("127.0.0.1")));
+	}
 
 	bool RemoveGuest(UWorld* Host, APlayerController* Guest)
 	{
@@ -214,6 +230,13 @@ public:
 			if (Host->GetTimeSeconds() < RemovedAt + 1.) return false;
 			Test.TestTrue(TEXT("A removed player leaves with a clear reason"), !Local[2] && Local[6] &&
 				Removed->GetLastError().Contains(TEXT("Removed by the host")));
+			CheckMatchLog(*Host->GetGameInstance(), {TEXT("Lvl_Crash, Search and Destroy, ProMod OFF, practice"),
+				TEXT(" is the host"), TEXT(" joined"), TEXT(" takes a seat"), TEXT("on the ground"), TEXT(" has the case"),
+				TEXT(" starts to plant at A"), TEXT(" stops"), TEXT("armed at A by [01]"), TEXT(" starts to defuse"),
+				TEXT("won by Orange by defuse of [06]"), TEXT(" killed [01]"), TEXT("won by Blue by explosion, Blue 1 - 1 Orange"),
+				TEXT(" is removed by the host"), TEXT(" left, last ping"), TEXT(" ms, packets lost in "), TEXT("this PC ")});
+			CheckMatchLog(*Removed->GetGameInstance(), {TEXT("are [02]"), TEXT("armed at A"),
+				TEXT("won by Orange by defuse, Blue 0 - 1 Orange"), TEXT(" ms, packets lost in "), TEXT("Removed by the host.")});
 			return true;
 		}
 		// Slot two can join after the two-player practice round has already begun.
@@ -433,6 +456,9 @@ public:
 					const int32 Ticks = Cues(Id,TEXT("Match.Case.Tick"));
 					Test.AddInfo(FString::Printf(TEXT("Slot %d armed %d defused %d keys %d ticks %d"), Id, Armed, Defused, Keys, Ticks));
 					Test.TestEqual(TEXT("No expiry on defuse"), Cues(Id, TEXT("Match.Case.Expired")), 0);
+					Test.TestTrue(TEXT("Drop, pickup and cancel stay with the player who acted"),
+						Cues(Id, TEXT("Match.Case.Drop")) == int32(Id == 1) && Cues(Id, TEXT("Match.Case.Pickup")) == int32(Id == 1) &&
+						Cues(Id, TEXT("Match.Case.Cancel")) == int32(Id != 2));
 					Test.TestTrue(TEXT("One public result and only private defuse keys"), Armed == 1 && Defused == 1 &&
 						(Id == 6 ? Keys >= 8 : Keys == (Id == 1 ? PlantKeys : 0)) && (Id == 2 || Ticks > 0));
 				}
@@ -500,6 +526,7 @@ public:
 				Test.AddInfo(FString::Printf(TEXT("Slot %d expired %d"), Id, Expired));
 				Test.TestTrue(TEXT("Fresh fuse emits one expiry"), Expired == 1 &&
 					Cues(Id, TEXT("Match.Case.Armed")) == 2 && Cues(Id, TEXT("Match.Case.Defused")) == 1);
+				Test.TestEqual(TEXT("Only the shooter hears an elimination"), Cues(Id, TEXT("Match.Combat.Elimination")), int32(Id == 6));
 			}
 			return true;
 		}

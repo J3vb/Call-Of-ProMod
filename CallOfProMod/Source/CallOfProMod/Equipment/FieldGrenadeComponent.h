@@ -31,6 +31,7 @@ private:
 	bool CanFight(uint32 Round) const;
 	void Expose(float Strength);
 	float CurrentAlpha() const;
+	bool IsProMod() const;
 
 	UPROPERTY(Replicated) bool bHasFrag = true;
 	UPROPERTY(Replicated) bool bHasFlash = true;
