@@ -67,14 +67,14 @@ def upper(g):
     g.add(g.lathe([(-.4, .72), (1.35, .72), (1.45, .64)], seat, 24, turn), "phosphate", bevel=0)
     g.add(g.lathe([(1.4, .42), (1.75, .42), (1.75, .62), (2.15, .62), (2.25, .5)], seat, 18, turn), "worn", bevel=.03)
     # Charging handle: a T bar above the stock.
-    g.add(g.plate(L((222, 44.5), (240, 44.5), (240, 48.5), (222, 48.5)), 1.1), "phosphate", "bolt", bevel=.05)
+    g.add(g.plate(L((222, 44.5), (240, 44.5), (240, 48.5), (222, 48.5)), 1.1), "phosphate", bevel=.05)
     bar = g.extrude([(-3.0, X(221), .3), (3.1, X(221), .3), (3.1, X(229), .3), (1.4, X(230), .3),
                      (-1.4, X(230), .3), (-3.0, X(229), .3)], Z(48.5), Z(44.5), "z")
     # The contour above is (y, x): swap into gun space.
     for vert in bar.data.vertices:
         vert.co.x, vert.co.y = vert.co.y, vert.co.x
     bar.data.flip_normals()
-    g.add(bar, "phosphate", "bolt", bevel=.06)
+    g.add(bar, "phosphate", bevel=.06)
     # Rail on the upper receiver under the handle.
     g.add(g.plate(comb(X(228), X(374), Z(47), Z(45.2), Z(42.8), 1.02), 2.05), "phosphate", bevel=.03, segments=1)
 

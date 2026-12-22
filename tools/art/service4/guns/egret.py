@@ -15,7 +15,7 @@ X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = 15.6
 EYE = -14
 BONES = dict(bolt=(0, 0, 10), magazine=(15, 0, 5), trigger=(5, 0, 4), sight=(0, 0, SIGHT), support_l=(31, 0, 7),
-             muzzle=(72.2, 0, 10))
+             muzzle=(72.2, 0, 10), handle=(38.67, 2.4, 13.75))
 FAR = 90
 
 
@@ -94,10 +94,10 @@ def front(g):
     tube = g.lathe([(X(375), .8), (X(229), .8)], (0, 0, high), 28)
     g.cut(tube, g.plate(L((272, 41.8), (318, 41.8), (318, 44), (272, 44)), 1.4, 1.0))
     g.add(tube, "moss", bevel=.03)
-    g.add(g.rod((X(299), .3, high + .2), (X(299), 1.7, high + .9), .3, 16), "worn", "bolt", bevel=.03)
+    g.add(g.rod((X(299), .3, high + .2), (X(299), 1.7, high + .9), .3, 16), "worn", "handle", bevel=.03)
     g.add(g.loft([g.pill(y, X(299), z, a, b, 2.4, 18) for y, z, a, b in
                   ((1.4, high + .85, .55, .42), (1.8, high + 1.0, .9, .52), (2.7, high + 1.3, .95, .52), (3.0, high + 1.4, .75, .38))], "y"),
-          "polymer", "bolt", bevel=.06)
+          "polymer", "handle", bevel=.06)
     guard = D.skin(g, [(374, 46.6, 63, 1.9), (366, 46.4, 63.4, 2.08), (300, 46.4, 63, 2.04), (242, 46.8, 62.4, 1.95), (236, 47.4, 61.6, 1.8)], 4, 32)
     for s in (-1, 1):
         for i in range(4):

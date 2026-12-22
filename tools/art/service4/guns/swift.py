@@ -13,7 +13,7 @@ from kit import Plan, across, between, rivet, smooth
 SIGHT = 15.2
 EYE = -14
 BONES = dict(bolt=(0, 0, 10), magazine=(13, 0, 4), trigger=(5, 0, 4), sight=(0, 0, 15.2), support_l=(22, 0, 6.5),
-             muzzle=(37.3, 0, 10))
+             muzzle=(37.3, 0, 10), handle=(24.38, 2.2, 13.56))
 D = Plan(425, 98, 14.6, bore=10)
 X, Z, P, L = D.x, D.z, D.p, D.path
 FAR = 60
@@ -117,9 +117,9 @@ def front(g):
     tube = g.lathe([(X(650), .7), (X(893), .7), (X(897), .6)], (0, 0, Z(58)), 28)
     g.cut(tube, g.plate(L((706, 50, .1), (800, 50, .1), (800, 57, .1), (706, 57, .1)), 1.4, .9))
     g.add(tube, "moss", bevel=.03)
-    g.add(g.rod((X(781), .3, Z(54)), (X(781), 1.5, Z(49)), .28, 16), "worn", "bolt", bevel=.03)
+    g.add(g.rod((X(781), .3, Z(54)), (X(781), 1.5, Z(49)), .28, 16), "worn", "handle", bevel=.03)
     g.add(g.loft([g.pill(y, X(781), Z(v), a, b, 2.4, 18) for y, v, a, b in
-                  ((1.3, 50, .5, .4), (1.7, 48, .85, .5), (2.5, 45, .9, .5), (2.8, 44, .7, .36))], "y"), "polymer", "bolt", bevel=.06)
+                  ((1.3, 50, .5, .4), (1.7, 48, .85, .5), (2.5, 45, .9, .5), (2.8, 44, .7, .36))], "y"), "polymer", "handle", bevel=.06)
     rows = [(652, 72, 140, 1.55), (668, 70, 147, 1.86), (700, 70, 147, 1.98), (780, 70, 142, 1.94), (850, 70, 130, 1.72),
             (886, 72, 121, 1.5), (892, 74, 117, 1.35)]
     guard = D.skin(g, rows, 3, 28)

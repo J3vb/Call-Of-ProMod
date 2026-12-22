@@ -14,7 +14,7 @@ X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = Z(-8)
 EYE = -12
 BONES = dict(bolt=(0, 0, 11.5), magazine=(12.5, 1.2, 3), trigger=(4, 0, 4), sight=(0, 0, SIGHT), support_l=(27, 0, 5), muzzle=(68.5, 0, 11.5),
-             cover=(18.7, 0, 14.6))
+             cover=(18.7, 0, 14.6), handle=(15.4, -3.6, 9.08))
 FAR = 90
 
 
@@ -88,7 +88,7 @@ def receiver(g):
             g.pin(X(u), Z(v), s, 2.0, r, "steel", slot=True)
     # Pull handle on the right.
     g.add(g.rod((X(316), -1.9, Z(33)), (X(352), -1.9, Z(33)), .28, 14), "steel", bevel=0)
-    g.add(g.loft([g.pill(-1.7, X(320), Z(33), .8, .6, 3, 20), g.pill(-2.7, X(320), Z(34), .7, .5, 3, 20), g.pill(-4.4, X(318), Z(36), .62, .62, 2.4, 20), g.pill(-4.7, X(318), Z(36), .45, .45, 2.2, 20)], "y"), "polymer", "bolt", bevel=.05)
+    g.add(g.loft([g.pill(-1.7, X(320), Z(33), .8, .6, 3, 20), g.pill(-2.7, X(320), Z(34), .7, .5, 3, 20), g.pill(-4.4, X(318), Z(36), .62, .62, 2.4, 20), g.pill(-4.7, X(318), Z(36), .45, .45, 2.2, 20)], "y"), "polymer", "handle", bevel=.05)
 
 
 def lower(g):

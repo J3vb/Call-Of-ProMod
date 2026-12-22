@@ -13,7 +13,7 @@ D = Plan(1044, 295, 34.2)
 X, Z, P, L = D.x, D.z, D.p, D.path
 SIGHT = 15.7
 EYE = -14
-BONES = dict(magazine=(-2, 0, 9.7), sight=(0, 0, SIGHT), support_l=(12, 0, 2), muzzle=(21, 0, 7))
+BONES = dict(magazine=(-2, 0, 9.7), sight=(0, 0, SIGHT), support_l=(12, 0, 2), muzzle=(21, 0, 7), handle=(11.99, 0, 6.8))
 FAR = 40
 
 
@@ -101,7 +101,7 @@ def details(g):
         g.add(g.plate(L((1128, 272, .1), (1482, 272, .1), (1482, 318, .1), (1128, 318, .1)), .16, 2.86 * s), "bare", bevel=.05)
         loop = g.plate(L((1396, 280, .3), (1450, 276, .5), (1500, 284, .7), (1512, 302, .6), (1500, 324, .7), (1450, 332, .5), (1396, 322, .3)), .5, 3.08 * s)
         g.cut(loop, g.plate(L((1440, 292, .3), (1484, 294, .4), (1488, 308, .3), (1480, 316, .3), (1440, 316, .3)), 1, 3.4 * s))
-        g.add(loop, "bare", "bolt", bevel=.09)
+        g.add(loop, "bare", "handle", bevel=.09)
         g.pin(X(1420), Z(302), s, 3.3, .2, "phosphate")
     # Barrel, muzzle device with round ports.
     g.add(g.lathe([(X(1600), .72), (X(1660), .72)], (0, 0, 7), 24), "gunmetal", bevel=0)
