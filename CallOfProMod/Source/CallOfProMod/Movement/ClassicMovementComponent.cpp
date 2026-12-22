@@ -40,6 +40,7 @@ public:
 		FSavedMove_Character::SetMoveFor(Character, MoveDelta, NewAccel, ClientData);
 		Requests = Movement(Character).RequestFlags;
 		Stamina = Movement(Character).Stamina;
+		if (Movement(Character).IsHeldInPlace()) bPressedJump = false;
 	}
 
 	virtual void PrepMoveFor(ACharacter* Character) override
