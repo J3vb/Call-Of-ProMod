@@ -962,6 +962,15 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 
 	const float Reload = Pose.ActionEnd > Pose.ActionStart ? float(FMath::Clamp(
 		(Now - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
+	FFieldAction Action;
+	Action.Seconds = float(FMath::Max(0., Pose.ActionEnd - Pose.ActionStart));
+	Action.bFromEmpty = Pose.bEmptyReload;
+	// Only the server and the owner know the magazine.
+	if (Character.HasAuthority()) Action.bEmpty = !GetAmmo();
+	else if (Arms) Action.bEmpty = !GetAmmo() || (EchoSlot == Pose.Slot && Predicted.Left() <= 0);
+	Action.Rounds = Spec.Rounds;
+	Body->SetAction(Action);
+	if (Arms) Arms->SetAction(Action);
 	LastGait = FFieldGait::Of(Character);
 	Body->Move(LastGait);
 	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);

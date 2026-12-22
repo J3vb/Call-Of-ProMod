@@ -38,6 +38,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Equipment.FieldDamage",
     "CallOfProMod.Equipment.FieldFeedback",
     "CallOfProMod.Equipment.FieldHandling",
+    "CallOfProMod.Equipment.FieldHands",
     "CallOfProMod.Equipment.FieldHitbox",
     "CallOfProMod.Equipment.FieldShot",
     "CallOfProMod.Equipment.FieldStride",

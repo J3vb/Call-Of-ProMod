@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Equipment/FieldHands.h"
 #include "Equipment/FieldStride.h"
 #include "FieldView.generated.h"
 
@@ -42,6 +43,12 @@ public:
 	/** Degrees between each boot and the view, and the height of a boot during a step. */
 	void SetBoots(const double (&Yaw)[2], const double (&Lift)[2]);
 	void SetCarriage(float InLean, float InKick, float InRelease);
+	/** Lays the hands of a weapon's own clip over this pose, see FieldHands.cpp. Facing turns the rig forward. */
+	void SetHands(const FieldHands::FMoment& Moment, const FQuat& Facing, float Weight, bool bView);
+	bool BuildHandRig() { return HandRig.Build(*GetSkeletalMeshAsset()); }
+	const FieldHands::FRig& GetHandRig() const { return HandRig; }
+	void SetGrasp(float Weight) { GraspWeight = Weight; }
+	float GetGrasp() const { return GraspWeight; }
 	virtual void FinalizeBoneTransform() override;
 
 private:
@@ -50,6 +57,12 @@ private:
 	void ApplyAim(double Weight);
 	bool HasPlacement() const;
 	void ApplyPlacement();
+	void ApplyHands();
+	FieldHands::FRig HandRig;
+	FieldHands::FMoment HandPose;
+	FQuat HandsFacing = FQuat::Identity;
+	float GraspWeight = 0.f;
+	bool bViewHands = false;
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
@@ -97,6 +110,8 @@ public:
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
+	/** The running reload and the state of the magazine. Call it before Update. */
+	void SetAction(const FFieldAction& Now) { HandAction = Now; }
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
 	/** Clip for the next fall. Without one the body sits down backwards. */
@@ -113,7 +128,12 @@ private:
 	void Mount(int32 Slot);
 	void PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool bBusy, float Aim, float Kick);
 	bool PlaceFall(float Dt, float Stagger, float Side, float Down);
-	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling);
+	bool HasHands(float Reload, bool bCycling);
+	const FFieldClips& LoadHands(int32 Slot);
+	void UpdateHands(float Dt, float Aim, float Phase, float Kick, bool bCycling, bool bActive);
+	void ShowGunClip(UAnimSequence* Clip, float Time);
+	void TakeInHand();
+	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling, bool bHands);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldPoseDriver> Driver;
@@ -148,6 +168,11 @@ private:
 	FQuat Alignment = FQuat::Identity;
 	FQuat GripBasis = FQuat::Identity;
 	FFieldBodyState State;
+	/** By table row. Filled when a weapon is first taken in hand. */
+	UPROPERTY(Transient)
+	TArray<FFieldClips> HandClips;
+	FFieldAction HandAction;
+	FFieldHandState HandState;
 	FName ActiveClip;
 	float ClipTime = 0.f;
 	int32 Requested = INDEX_NONE;

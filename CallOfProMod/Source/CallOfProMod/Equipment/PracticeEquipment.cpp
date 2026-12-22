@@ -430,6 +430,17 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	const FName Motion = MovementPose(*Character,Dt);
 	if (View && BodyView)
 	{
+		FFieldAction Action;
+		if (FieldTuning::IsWeapon(EquippedIndex))
+		{
+			const auto& Spec = FieldTuning::Spec(EquippedIndex);
+			Action.Seconds = Spec.ReloadSeconds(Combat.bEmptyReload, Combat.GetLoads());
+			Action.Rounds = Spec.Rounds;
+			Action.bFromEmpty = Combat.bEmptyReload;
+			Action.bEmpty = !Combat.Ammo;
+		}
+		View->SetAction(Action);
+		BodyView->SetAction(Action);
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);

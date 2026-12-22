@@ -28,6 +28,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -563,6 +564,16 @@ namespace FieldPracticeTests
 			auto* Gun = View && View->GetWeapon() ? View->GetWeapon()->GetSingleNodeInstance() : nullptr;
 			auto* Arms = View && View->GetDriver() ? View->GetDriver()->GetSingleNodeInstance() : nullptr;
 			if (!Test.TestTrue(TEXT("Both animation players present"), Gun && Arms)) return;
+			const bool bKestrel = Kit.GetEquippedIndex() == 0;
+			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_%s_Hold"), bKestrel ? TEXT("Kestrel") : TEXT("Alder"))))
+			{
+				// Imported clips of this weapon replace the shared reload.
+				Test.TestEqual(TEXT("Own mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()),
+					FName(bKestrel ? TEXT("AS_Kestrel_Reload") : TEXT("AS_Alder_Cycle")));
+				Test.TestTrue(TEXT("Hands on the weapon"), Kit.GetCombat().Reload > 0 && Gun->GetCurrentTime() > 0 &&
+					View->GetDriver()->GetGrasp() > .99f);
+				return;
+			}
 			Test.TestEqual(TEXT("Mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()), GunClip);
 			const FName Clip = Kit.GetEquippedIndex() == 0 ? TEXT("AS_FieldFP_ReloadKestrel") : TEXT("AS_FieldFP_ReloadAlder");
 			Test.TestEqual(TEXT("Matching arms pose"), GetFNameSafe(Arms->GetCurrentAsset()), Clip);
