@@ -43,6 +43,12 @@ The owner never sees the shoulders. Each one slides so that its arm keeps an eas
 stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
 and says so in the log. Meshes and clips from different versions of the hand do not mix.
 
+## Climbing
+
+`AS_FieldFP_Mantle` belongs to all weapons. The left hand takes the edge, pushes down and returns, while the right hand
+keeps the hold of the weapon. [mantle_motion.py](../../tools/art/mantle_motion.py) writes it, `build_body.py` exports it.
+The game stretches it over the climb with `UFieldView::SetMantle`. Without the clip the weapon is only lowered.
+
 ## Import
 
 1. Run `tools/art/update_field.py` for the operators. It also renews the reference pose of the skeleton.

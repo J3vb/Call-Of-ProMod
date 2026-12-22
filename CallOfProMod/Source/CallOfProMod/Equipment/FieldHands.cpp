@@ -238,15 +238,16 @@ void UFieldPoseDriver::ApplyHands()
 	auto& Pose = GetEditableComponentSpaceTransforms();
 	const int32 Grip = HandRig.Grip;
 	if (!HandRig.IsValid() || !Pose.IsValidIndex(Grip)) return;
+	float Weight = GraspWeight;
 	const auto Placed = [&](int32 Bone, const FTransform& Goal)
 	{
-		if (GraspWeight >= 1.f)
+		if (Weight >= 1.f)
 		{
 			Pose[Bone] = Goal;
 			return;
 		}
 		const FTransform Current = Pose[Bone];
-		Pose[Bone].Blend(Current, Goal, GraspWeight);
+		Pose[Bone].Blend(Current, Goal, Weight);
 	};
 	const FTransform Held = HandPose.Gun * Pose[Grip];
 	// The artist's axes in the space of the imported rig.
@@ -256,6 +257,8 @@ void UFieldPoseDriver::ApplyHands()
 	{
 		const auto& Arm = HandRig.Arms[Side];
 		const bool bLeft = Side == 0;
+		Weight = bLeft ? GraspWeight * (1.f - FreeHand) : GraspWeight;
+		if (Weight <= 0.f) continue;
 		const FTransform Hand = HandPose.Hands[Side] * Held;
 		const FVector Goal = Hand.GetLocation();
 		FVector Base = Pose[Arm.Shoulder].GetLocation();
@@ -320,6 +323,7 @@ void UFieldPoseDriver::ApplyHands()
 		Placed(Arm.Hand, Wrist);
 		for (int32 I = 0; I < FieldHands::FingerBones; ++I) Placed(Arm.Fingers[I], Fingers[I]);
 	}
+	Weight = GraspWeight;
 	Placed(Grip, Held);
 }
 

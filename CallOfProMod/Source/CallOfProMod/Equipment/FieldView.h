@@ -48,6 +48,8 @@ public:
 	bool BuildHandRig() { return HandRig.Build(*GetSkeletalMeshAsset()); }
 	const FieldHands::FRig& GetHandRig() const { return HandRig; }
 	void SetGrasp(float Weight) { GraspWeight = Weight; }
+	/** Share of the left hand that follows this pose instead of the weapon, for a clip that takes it away. */
+	void SetFreeHand(float Weight) { FreeHand = Weight; }
 	float GetGrasp() const { return GraspWeight; }
 	virtual void FinalizeBoneTransform() override;
 
@@ -62,6 +64,7 @@ private:
 	FieldHands::FMoment HandPose;
 	FQuat HandsFacing = FQuat::Identity;
 	float GraspWeight = 0.f;
+	float FreeHand = 0.f;
 	bool bViewHands = false;
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
@@ -112,6 +115,8 @@ public:
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
 	void SetAction(const FFieldAction& Now) { HandAction = Now; }
+	/** Owner's view, for the motion Mantle. Seconds until the climb ends, so that the clip fits every height. */
+	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
 	/** Clip for the next fall. Without one the body sits down backwards. */
@@ -175,6 +180,9 @@ private:
 	FFieldHandState HandState;
 	FName ActiveClip;
 	float ClipTime = 0.f;
+	float MantleTime = 0.f;
+	float MantleLeft = 0.f;
+	float FreeHand = 0.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;
 	bool bViewArms = false;

@@ -69,6 +69,18 @@ bool FFieldHandsTest::RunTest(const FString& Parameters)
 	const auto* Operator = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/ProMod/Characters/Field/SKM_FieldModern_Arms.SKM_FieldModern_Arms"));
 	FRig Rig;
 	if (!TestNotNull(TEXT("Operator arms"), Operator) || !TestTrue(TEXT("Two complete hands"), Rig.Build(*Operator))) return false;
+	// The climb takes the left hand off the weapon and brings it back.
+	const auto* Climb = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_Mantle.AS_FieldFP_Mantle"));
+	if (TestNotNull(TEXT("Climb of the owner"), Climb) && TestTrue(TEXT("The climb fits the operator"), Rig.Fits(*Climb)))
+	{
+		const FTransform Start = Rig.GripOf(*Climb, 0.f);
+		FMoment Moments[3];
+		for (int32 I = 0; I < 3; ++I) Rig.Sample(*Climb, Climb->GetPlayLength() * .5f * I, Start, Moments[I]);
+		const auto Place = [&](int32 I, int32 Side) { return Moments[I].Hands[Side].GetTranslation(); };
+		TestTrue(TEXT("The right hand keeps the weapon"), Place(0, 1).Equals(Place(1, 1), .1));
+		TestTrue(TEXT("The left hand leaves the weapon"), FVector::Dist(Place(0, 0), Place(1, 0)) > 15.);
+		TestTrue(TEXT("The left hand returns"), Place(0, 0).Equals(Place(2, 0), .1) && Moments[2].Gun.Equals(FTransform::Identity, .1));
+	}
 	int32 Weapons = 0, Count = 0;
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{

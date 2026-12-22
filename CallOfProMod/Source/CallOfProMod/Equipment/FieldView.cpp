@@ -10,6 +10,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldWeapons.h"
 #include "GameFramework/Pawn.h"
+#include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
 
 namespace FieldPose
@@ -23,6 +24,7 @@ namespace FieldPose
 	const FName Prone(TEXT("Prone"));
 	const FName LeanLeft(TEXT("LeanL"));
 	const FName LeanRight(TEXT("LeanR"));
+	const FName Mantle(TEXT("Mantle"));
 	const FName ReloadAlder(TEXT("ReloadAlder"));
 	const FName ReloadKestrel(TEXT("ReloadKestrel"));
 	// All clips hold a weapon with its sight line and its fore-end where the Kestrel has them.
@@ -302,6 +304,12 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 		}
 		Clips.Add(Name, Clip);
 	}
+	// Until this clip is imported a climb only lowers the weapon.
+	if (bViewArms && FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_Mantle")))
+	{
+		auto* Clip = Asset<UAnimSequence>(TEXT("Animations"), TEXT("AS_FieldFP_Mantle"));
+		if (Clip && Clip->GetSkeleton() == Mesh->GetSkeleton() && Clip->GetPlayLength() > 0.f) Clips.Add(Mantle, Clip);
+	}
 
 	Driver = NewObject<UFieldPoseDriver>(Owner, NAME_None, RF_Transient);
 	Driver->SetupAttachment(Parent);
@@ -510,7 +518,7 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 	}
 	// The world clip raises the Kestrel sight line to the eye.
 	if (!bViewArms) GripDelta.Z += (ClipSight - Rig.Sight.Z) * Aim;
-	Driver->SetGripOffsets(GripBasis, GripDelta, SupportDelta);
+	Driver->SetGripOffsets(GripBasis, GripDelta, SupportDelta * (1. - FreeHand));
 	const FQuat ToRig = Alignment.Inverse();
 	Weapon->SetTravel(ToRig.RotateVector(Bolt), ToRig.RotateVector(Magazine), ToRig.RotateVector(Pump));
 }
@@ -520,6 +528,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	using namespace FieldPose;
 	if (!IsValid(Driver) || !IsValid(Weapon) || !Weapons.IsValidIndex(Slot)) return;
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
+	if (Motion == Mantle && !Clips.Contains(Mantle)) Motion = TEXT("Sprint");
 	if (State.bActive) Motion = Idle; // PlaceBody adds the stance and the stride below.
 	// Field's handling sequences are standing full-body takes. Never stand the
 	// owner's shadow up through cover to play one. The FP hands still perform it.
@@ -566,12 +575,25 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	{
 		ActiveClip = Next;
 		ClipTime = 0.f;
+		MantleTime = 0.f;
 	}
 	auto* Clip = Clips[ActiveClip].Get();
 	const float Length = Clip->GetPlayLength();
 	const bool bLoop = ActiveClip == Idle || ActiveClip == TEXT("Walk") || ActiveClip == TEXT("Sprint");
 	if (bLoop) ClipTime = FMath::Fmod(ClipTime, Length);
 	if (bAiming || (bReload && Next != Idle)) ClipTime = Length * FMath::Clamp(bAiming ? Aim : Reload, 0.f, 1.f);
+	float Free = 0.f;
+	if (ActiveClip == Mantle)
+	{
+		MantleTime += Dt;
+		const float Whole = MantleTime + FMath::Max(0.f, MantleLeft);
+		const float Phase = FMath::Max((ClipTime - Dt) / Length, Whole > 0.f ? MantleTime / Whole : 0.f);
+		ClipTime = Length * FMath::Clamp(Phase, 0.f, 1.f);
+		Free = Pulse(Phase, 0.f, .12f, .84f, 1.f);
+	}
+	// A climb that stops early gives the hand back as fast as the clips blend.
+	FreeHand = Free > 0.f ? Free : FMath::Max(0.f, FreeHand - Dt / .105f);
+	Driver->SetFreeHand(FreeHand);
 	const float Time = FMath::Min(ClipTime, Length);
 	const float AimWeight = bAiming ? FMath::SmoothStep(0.f, 1.f, Aim) : 0.f;
 	const float ActionPhase = !bHandling && (bReload || bOwnHandling)
@@ -586,7 +608,8 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const double Reach = Action == EAction::Pistol ? 7. - 9. * AimWeight : 0.;
 		// A sight beside the barrel comes to the middle while aiming.
 		const FVector& Sight = Rigs[Mounted].Sight;
-		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z)));
+		// The edge of a climb has the same place for every weapon.
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * (1. - FreeHand)));
 		// Only the owner sees through the optic. Leave world shadows and the external
 		// visibility flag (objective interactions) independent of the HUD's scope mask.
 		const bool bMask = FieldTuning::HasScope(Slot) && Aim >= .95f;
@@ -649,7 +672,7 @@ void UFieldView::Clear()
 	HandAction = FFieldAction();
 	Rigs.Reset();
 	Clips.Reset();
-	ClipTime = 0.f;
+	ClipTime = MantleTime = MantleLeft = FreeHand = 0.f;
 	ActiveClip = NAME_None;
 	Requested = Mounted = INDEX_NONE;
 }
