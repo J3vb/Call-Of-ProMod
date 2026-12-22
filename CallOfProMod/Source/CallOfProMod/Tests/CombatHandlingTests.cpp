@@ -108,7 +108,10 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 			for (int32 Stance = 0; Stance < 3; ++Stance)
 			{
 				TestEqual(TEXT("Cold hip spread"), Spread.Cone(Spec, Stance, 0.f), Spec.Rest[Stance]);
-				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bProMod && FieldTuning::Weapon(Slot).Pellets > 1 ? 5.5f : 0.f);
+				// Only the shotguns of the ProMod classes spread behind raised sights.
+				const auto& Row = FieldTuning::Weapon(Slot);
+				const bool bWide = bProMod && Row.Pellets > 1 && Row.Match.Spec.Capacity > 0;
+				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bWide ? 5.5f : 0.f);
 				TestTrue(TEXT("Lower stances are at least as steady"), !Stance || Spec.Rest[Stance] <= Spec.Rest[Stance - 1]);
 			}
 			for (int32 I = 0; I < 20; ++I) Spread.Shot(Spec);
