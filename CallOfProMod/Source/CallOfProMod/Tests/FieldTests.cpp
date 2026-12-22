@@ -371,7 +371,7 @@ namespace FieldPracticeTests
 					Count(TEXT("Shots.Alder.Local"), 1);
 					// One stroke after the shot and one full reload. The interrupted reload stops before this.
 					Count(TEXT("Weapons.Alder.BoltClosed"), 2);
-					Count(TEXT("Weapons.Common.RoundsIn"), 1);
+					Count(TEXT("Weapons.Alder.RoundsIn"), 1);
 					Count(TEXT("Match.Combat.Hit"), C.HitCount);
 					Count(bCrash ? TEXT("Environment.Rooftops.Traffic") :
 						bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);

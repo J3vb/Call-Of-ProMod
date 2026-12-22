@@ -92,6 +92,15 @@ TArray<FContact> PlanHandling(const FHandling& Action)
 	return Plan;
 }
 
+TArray<FContact> PlanDraw(bool bSwitch)
+{
+	constexpr float Handover = 7.f / 30.f;
+	TArray<FContact> Plan;
+	if (bSwitch) Plan.Add({ EContact::Holster, ContactLead });
+	Plan.Add({ EContact::Draw, ContactLead + (bSwitch ? Handover : 0.f) });
+	return Plan;
+}
+
 bool ThrowsClip(int32 Slot)
 {
 	const auto* Row = FieldTuning::IsWeapon(Slot) ? FindClip(FieldTuning::Weapon(Slot).Model, EHandlingClip::FireLast) : nullptr;
@@ -102,11 +111,17 @@ FString ContactFamily(const FCueBank& Bank, int32 Slot, EContact Sound)
 {
 	static const TCHAR* Names[] = { TEXT("MagazineOut"), TEXT("MagazineIn"), TEXT("BoltOpen"), TEXT("BoltClosed"),
 		TEXT("ClipIn"), TEXT("ClipOut"), TEXT("RoundIn"), TEXT("RoundsIn"), TEXT("BoxOut"), TEXT("BoxIn"),
-		TEXT("CoverOpen"), TEXT("CoverShut"), TEXT("BarrelOpen"), TEXT("CasesOut"), TEXT("BarrelShut") };
+		TEXT("CoverOpen"), TEXT("CoverShut"), TEXT("BarrelOpen"), TEXT("CasesOut"), TEXT("BarrelShut"),
+		TEXT("Draw"), TEXT("Holster") };
 	static_assert(UE_ARRAY_COUNT(Names) == int32(EContact::Count));
 	const TCHAR* Name = Names[int32(Sound)];
-	const TCHAR* Voice = FieldTuning::Weapon(FieldTuning::Weapon(Slot).StandIn).Model;
-	const FString Own = FString::Printf(TEXT("Weapons.%s.%s"), Voice, Name);
-	return Bank.Has(Own) ? Own : FString::Printf(TEXT("Weapons.Common.%s"), Name);
+	const auto& Weapon = FieldTuning::Weapon(Slot);
+	// Without clips of its own a weapon moves like its stand-in and can need a sound that it does not have.
+	for (const TCHAR* Voice : { Weapon.Model, FieldTuning::Weapon(Weapon.StandIn).Model })
+	{
+		const FString Own = FString::Printf(TEXT("Weapons.%s.%s"), Voice, Name);
+		if (Bank.Has(Own)) return Own;
+	}
+	return FString::Printf(TEXT("Weapons.Common.%s"), Name);
 }
 }

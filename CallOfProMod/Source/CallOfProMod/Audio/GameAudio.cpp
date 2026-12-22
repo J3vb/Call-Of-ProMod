@@ -39,7 +39,7 @@ void UGameAudio::ResetVoices()
 	if (Mix) Mix->Reset(++Epoch);
 	Bed.bPlaying = false;
 	Bed.NextAttempt = 0.;
-	Contacts.Reset();
+	Hands.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
@@ -56,7 +56,7 @@ void UGameAudio::ChangePawn()
 			Mix->StopStream(uint64(Personal));
 		}
 	}
-	Contacts.Reset();
+	Hands.Reset();
 	Footsteps.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
@@ -202,12 +202,16 @@ void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 		return;
 	}
 	if (!bOwn || !Bank) return;
-	CancelHandling();
-	// Drawing a weapon still borrows the cloth and grip of one of the first weapons.
-	const FString Family = Action == EWeapon::Dry ? ShotSounds(*Bank, Slot).Dry :
-		FString::Printf(TEXT("Weapons.%s.%s"), FieldTuning::Weapon(FieldTuning::Weapon(Slot).StandIn).Model,
-			Action == EWeapon::Equip ? TEXT("Equip") : TEXT("Switch"));
-	Play(EStream::Handling, Family, EProfile::Handling, ERoute::Owner2D);
+	CancelHandling(&Source);
+	if (Action == EWeapon::Dry)
+	{
+		Play(EStream::Handling, ShotSounds(*Bank, Slot).Dry, EProfile::Handling, ERoute::Owner2D);
+		return;
+	}
+	FHands& Held = Hands.FindOrAdd(&Source);
+	Held.Contacts = PlanDraw(Action == EWeapon::Switch);
+	Held.Slot = Slot;
+	Held.Start = GetWorld()->GetTimeSeconds();
 }
 
 void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn)
@@ -237,30 +241,50 @@ void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Sl
 void UGameAudio::Handle(APawn& Source, const FHandling& Action, bool bNewLength)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || PC->GetPawn() != &Source || Source.GetWorld() != GetWorld()) return;
-	if (!bNewLength)
-	{
-		CancelHandling();
-		LastContact = Action.Elapsed;
-	}
-	HandledSlot = Action.Slot;
-	HandlingStart = GetWorld()->GetTimeSeconds() - Action.Elapsed;
-	Contacts = PlanHandling(Action);
-	Contacts.RemoveAll([this](const FContact& Contact) { return Contact.At <= LastContact; });
+	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld()) return;
+	const bool bGoesOn = bNewLength && Hands.Contains(&Source);
+	if (!bGoesOn) CancelHandling(&Source);
+	FHands& Held = Hands.FindOrAdd(&Source);
+	if (!bGoesOn) Held.Last = Action.Elapsed;
+	Held.Slot = Action.Slot;
+	Held.Start = GetWorld()->GetTimeSeconds() - Action.Elapsed;
+	Held.Contacts = PlanHandling(Action);
+	Held.Contacts.RemoveAll([&Held](const FContact& Contact) { return Contact.At <= Held.Last; });
 }
 
 void UGameAudio::UpdateHandling()
 {
-	// Start early, so that the slide before a contact is heard and the contact itself falls on its moment.
-	const double Now = GetWorld()->GetTimeSeconds() - HandlingStart + ContactLead;
-	while (Bank && !Contacts.IsEmpty() && Now >= Contacts[0].At)
+	constexpr float OthersGain = .6f;
+	for (auto It = Hands.CreateIterator(); It; ++It)
 	{
-		const FContact Next = Contacts[0];
-		Contacts.RemoveAt(0);
-		LastContact = Next.At;
-		// Behind by a frame, or by the way from the server. Leave out that part of the slide.
-		Play(EStream::Handling, ContactFamily(*Bank, HandledSlot, Next.Sound), EProfile::Handling, ERoute::Owner2D,
-			FVector::ZeroVector, true, float(Now - Next.At));
+		const APawn* Source = It.Key().Get();
+		if (!Source)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		FHands& Held = It.Value();
+		if (Held.Contacts.IsEmpty() || !Bank) continue;
+		const bool bOwn = Source == Controlled.Get();
+		const auto* Body = Source->FindComponentByClass<UFieldHealthComponent>();
+		if (!bOwn && Body && !Body->IsAlive())
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		// Start early, so that the slide before a contact is heard and the contact itself falls on its moment.
+		const double Now = GetWorld()->GetTimeSeconds() - Held.Start + ContactLead;
+		while (!Held.Contacts.IsEmpty() && Now >= Held.Contacts[0].At)
+		{
+			const FContact Next = Held.Contacts[0];
+			Held.Contacts.RemoveAt(0);
+			Held.Last = Next.At;
+			// Behind by a frame, or by the way from the server. Leave out that part of the slide.
+			const float Skip = float(Now - Next.At);
+			const FString Family = ContactFamily(*Bank, Held.Slot, Next.Sound);
+			if (bOwn) Play(EStream::Handling, Family, EProfile::Handling, ERoute::Owner2D, FVector::ZeroVector, true, Skip);
+			else Play(EStream::OtherHandling, Family, EProfile::Handling, ERoute::Others3D, Source->GetPawnViewLocation(), false, Skip, OthersGain);
+		}
 	}
 }
 
@@ -273,10 +297,12 @@ void UGameAudio::LastShot(APawn& Source, int32 Slot)
 		FVector::ZeroVector, true, ContactLead);
 }
 
-void UGameAudio::CancelHandling()
+void UGameAudio::CancelHandling(const APawn* Source)
 {
-	Contacts.Reset();
-	if (Mix) Mix->StopStream(uint64(EStream::Handling));
+	// A short contact of somebody else rings out. Only the ones to come are dropped.
+	if (Source) Hands.Remove(Source);
+	else Hands.Reset();
+	if (Mix && (!Source || Source == Controlled.Get())) Mix->StopStream(uint64(EStream::Handling));
 }
 
 void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)

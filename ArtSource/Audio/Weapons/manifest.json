@@ -1,122 +1,20 @@
 {
   "cues": [
     {
-      "id": "Weapons.Kestrel.Switch01",
-      "file": "Kestrel/Switch01.wav",
+      "id": "Weapons.Common.Holster01",
+      "file": "Common/Holster01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Kestrel.Switch02",
-      "file": "Kestrel/Switch02.wav",
+      "id": "Weapons.Common.Holster02",
+      "file": "Common/Holster02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Kestrel.Equip01",
-      "file": "Kestrel/Equip01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Kestrel.Equip02",
-      "file": "Kestrel/Equip02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Alder.Switch01",
-      "file": "Alder/Switch01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Alder.Switch02",
-      "file": "Alder/Switch02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Alder.Equip01",
-      "file": "Alder/Equip01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Alder.Equip02",
-      "file": "Alder/Equip02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.Switch01",
-      "file": "Harrier/Switch01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.Switch02",
-      "file": "Harrier/Switch02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.Equip01",
-      "file": "Harrier/Equip01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.Equip02",
-      "file": "Harrier/Equip02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Shrike.Switch01",
-      "file": "Shrike/Switch01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Shrike.Switch02",
-      "file": "Shrike/Switch02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Shrike.Equip01",
-      "file": "Shrike/Equip01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Shrike.Equip02",
-      "file": "Shrike/Equip02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Osprey.Switch01",
-      "file": "Osprey/Switch01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Osprey.Switch02",
-      "file": "Osprey/Switch02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Osprey.Equip01",
-      "file": "Osprey/Equip01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Osprey.Equip02",
-      "file": "Osprey/Equip02.wav",
+      "id": "Weapons.Common.Holster03",
+      "file": "Common/Holster03.wav",
       "spatial": true,
       "loop": false
     },
@@ -133,12 +31,6 @@
       "loop": false
     },
     {
-      "id": "Weapons.Kestrel.MagazineOut03",
-      "file": "Kestrel/MagazineOut03.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
       "id": "Weapons.Kestrel.MagazineIn01",
       "file": "Kestrel/MagazineIn01.wav",
       "spatial": true,
@@ -147,30 +39,6 @@
     {
       "id": "Weapons.Kestrel.MagazineIn02",
       "file": "Kestrel/MagazineIn02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Kestrel.MagazineIn03",
-      "file": "Kestrel/MagazineIn03.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Kestrel.BoltOpen01",
-      "file": "Kestrel/BoltOpen01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Kestrel.BoltOpen02",
-      "file": "Kestrel/BoltOpen02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Kestrel.BoltOpen03",
-      "file": "Kestrel/BoltOpen03.wav",
       "spatial": true,
       "loop": false
     },
@@ -187,152 +55,122 @@
       "loop": false
     },
     {
-      "id": "Weapons.Kestrel.BoltClosed03",
-      "file": "Kestrel/BoltClosed03.wav",
+      "id": "Weapons.Kestrel.Draw01",
+      "file": "Kestrel/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineOut01",
-      "file": "Alder/MagazineOut01.wav",
+      "id": "Weapons.Kestrel.Draw02",
+      "file": "Kestrel/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineOut02",
-      "file": "Alder/MagazineOut02.wav",
+      "id": "Weapons.Heron.MagazineOut01",
+      "file": "Heron/MagazineOut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineOut03",
-      "file": "Alder/MagazineOut03.wav",
+      "id": "Weapons.Heron.MagazineOut02",
+      "file": "Heron/MagazineOut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineIn01",
-      "file": "Alder/MagazineIn01.wav",
+      "id": "Weapons.Heron.MagazineIn01",
+      "file": "Heron/MagazineIn01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineIn02",
-      "file": "Alder/MagazineIn02.wav",
+      "id": "Weapons.Heron.MagazineIn02",
+      "file": "Heron/MagazineIn02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.MagazineIn03",
-      "file": "Alder/MagazineIn03.wav",
+      "id": "Weapons.Heron.BoltClosed01",
+      "file": "Heron/BoltClosed01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltOpen01",
-      "file": "Alder/BoltOpen01.wav",
+      "id": "Weapons.Heron.BoltClosed02",
+      "file": "Heron/BoltClosed02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltOpen02",
-      "file": "Alder/BoltOpen02.wav",
+      "id": "Weapons.Heron.Draw01",
+      "file": "Heron/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltOpen03",
-      "file": "Alder/BoltOpen03.wav",
+      "id": "Weapons.Heron.Draw02",
+      "file": "Heron/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltClosed01",
-      "file": "Alder/BoltClosed01.wav",
+      "id": "Weapons.Falcon.MagazineOut01",
+      "file": "Falcon/MagazineOut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltClosed02",
-      "file": "Alder/BoltClosed02.wav",
+      "id": "Weapons.Falcon.MagazineOut02",
+      "file": "Falcon/MagazineOut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Alder.BoltClosed03",
-      "file": "Alder/BoltClosed03.wav",
+      "id": "Weapons.Falcon.MagazineIn01",
+      "file": "Falcon/MagazineIn01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineOut01",
-      "file": "Harrier/MagazineOut01.wav",
+      "id": "Weapons.Falcon.MagazineIn02",
+      "file": "Falcon/MagazineIn02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineOut02",
-      "file": "Harrier/MagazineOut02.wav",
+      "id": "Weapons.Falcon.BoltOpen01",
+      "file": "Falcon/BoltOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineOut03",
-      "file": "Harrier/MagazineOut03.wav",
+      "id": "Weapons.Falcon.BoltOpen02",
+      "file": "Falcon/BoltOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineIn01",
-      "file": "Harrier/MagazineIn01.wav",
+      "id": "Weapons.Falcon.BoltClosed01",
+      "file": "Falcon/BoltClosed01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineIn02",
-      "file": "Harrier/MagazineIn02.wav",
+      "id": "Weapons.Falcon.BoltClosed02",
+      "file": "Falcon/BoltClosed02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.MagazineIn03",
-      "file": "Harrier/MagazineIn03.wav",
+      "id": "Weapons.Falcon.Draw01",
+      "file": "Falcon/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Harrier.BoltOpen01",
-      "file": "Harrier/BoltOpen01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.BoltOpen02",
-      "file": "Harrier/BoltOpen02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.BoltOpen03",
-      "file": "Harrier/BoltOpen03.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.BoltClosed01",
-      "file": "Harrier/BoltClosed01.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.BoltClosed02",
-      "file": "Harrier/BoltClosed02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Harrier.BoltClosed03",
-      "file": "Harrier/BoltClosed03.wav",
+      "id": "Weapons.Falcon.Draw02",
+      "file": "Falcon/Draw02.wav",
       "spatial": true,
       "loop": false
     },
@@ -349,12 +187,6 @@
       "loop": false
     },
     {
-      "id": "Weapons.Shrike.MagazineOut03",
-      "file": "Shrike/MagazineOut03.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
       "id": "Weapons.Shrike.MagazineIn01",
       "file": "Shrike/MagazineIn01.wav",
       "spatial": true,
@@ -363,12 +195,6 @@
     {
       "id": "Weapons.Shrike.MagazineIn02",
       "file": "Shrike/MagazineIn02.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
-      "id": "Weapons.Shrike.MagazineIn03",
-      "file": "Shrike/MagazineIn03.wav",
       "spatial": true,
       "loop": false
     },
@@ -385,12 +211,6 @@
       "loop": false
     },
     {
-      "id": "Weapons.Shrike.BoltOpen03",
-      "file": "Shrike/BoltOpen03.wav",
-      "spatial": true,
-      "loop": false
-    },
-    {
       "id": "Weapons.Shrike.BoltClosed01",
       "file": "Shrike/BoltClosed01.wav",
       "spatial": true,
@@ -403,8 +223,830 @@
       "loop": false
     },
     {
-      "id": "Weapons.Shrike.BoltClosed03",
-      "file": "Shrike/BoltClosed03.wav",
+      "id": "Weapons.Shrike.Draw01",
+      "file": "Shrike/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Shrike.Draw02",
+      "file": "Shrike/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.MagazineOut01",
+      "file": "Egret/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.MagazineOut02",
+      "file": "Egret/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.MagazineIn01",
+      "file": "Egret/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.MagazineIn02",
+      "file": "Egret/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.BoltOpen01",
+      "file": "Egret/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.BoltOpen02",
+      "file": "Egret/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.BoltClosed01",
+      "file": "Egret/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.BoltClosed02",
+      "file": "Egret/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.Draw01",
+      "file": "Egret/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Egret.Draw02",
+      "file": "Egret/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.MagazineOut01",
+      "file": "Ibis/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.MagazineOut02",
+      "file": "Ibis/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.MagazineIn01",
+      "file": "Ibis/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.MagazineIn02",
+      "file": "Ibis/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.BoltOpen01",
+      "file": "Ibis/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.BoltOpen02",
+      "file": "Ibis/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.BoltClosed01",
+      "file": "Ibis/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.BoltClosed02",
+      "file": "Ibis/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.Draw01",
+      "file": "Ibis/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Ibis.Draw02",
+      "file": "Ibis/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.MagazineOut01",
+      "file": "Jay/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.MagazineOut02",
+      "file": "Jay/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.MagazineIn01",
+      "file": "Jay/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.MagazineIn02",
+      "file": "Jay/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.BoltOpen01",
+      "file": "Jay/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.BoltOpen02",
+      "file": "Jay/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.BoltClosed01",
+      "file": "Jay/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.BoltClosed02",
+      "file": "Jay/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.Draw01",
+      "file": "Jay/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Jay.Draw02",
+      "file": "Jay/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.MagazineOut01",
+      "file": "Siskin/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.MagazineOut02",
+      "file": "Siskin/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.MagazineIn01",
+      "file": "Siskin/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.MagazineIn02",
+      "file": "Siskin/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.BoltOpen01",
+      "file": "Siskin/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.BoltOpen02",
+      "file": "Siskin/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.BoltClosed01",
+      "file": "Siskin/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.BoltClosed02",
+      "file": "Siskin/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.Draw01",
+      "file": "Siskin/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Siskin.Draw02",
+      "file": "Siskin/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.MagazineOut01",
+      "file": "Buzzard/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.MagazineOut02",
+      "file": "Buzzard/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.MagazineIn01",
+      "file": "Buzzard/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.MagazineIn02",
+      "file": "Buzzard/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.BoltOpen01",
+      "file": "Buzzard/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.BoltOpen02",
+      "file": "Buzzard/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.BoltClosed01",
+      "file": "Buzzard/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.BoltClosed02",
+      "file": "Buzzard/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.Draw01",
+      "file": "Buzzard/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Buzzard.Draw02",
+      "file": "Buzzard/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.MagazineOut01",
+      "file": "Condor/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.MagazineOut02",
+      "file": "Condor/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.MagazineIn01",
+      "file": "Condor/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.MagazineIn02",
+      "file": "Condor/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.BoltOpen01",
+      "file": "Condor/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.BoltOpen02",
+      "file": "Condor/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.BoltClosed01",
+      "file": "Condor/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.BoltClosed02",
+      "file": "Condor/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.Draw01",
+      "file": "Condor/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Condor.Draw02",
+      "file": "Condor/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.MagazineOut01",
+      "file": "Swift/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.MagazineOut02",
+      "file": "Swift/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.MagazineIn01",
+      "file": "Swift/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.MagazineIn02",
+      "file": "Swift/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.BoltOpen01",
+      "file": "Swift/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.BoltOpen02",
+      "file": "Swift/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.BoltClosed01",
+      "file": "Swift/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.BoltClosed02",
+      "file": "Swift/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.Draw01",
+      "file": "Swift/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Swift.Draw02",
+      "file": "Swift/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.MagazineOut01",
+      "file": "Petrel/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.MagazineOut02",
+      "file": "Petrel/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.MagazineIn01",
+      "file": "Petrel/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.MagazineIn02",
+      "file": "Petrel/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.BoltOpen01",
+      "file": "Petrel/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.BoltOpen02",
+      "file": "Petrel/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.BoltClosed01",
+      "file": "Petrel/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.BoltClosed02",
+      "file": "Petrel/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.Draw01",
+      "file": "Petrel/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Petrel.Draw02",
+      "file": "Petrel/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.MagazineOut01",
+      "file": "Twite/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.MagazineOut02",
+      "file": "Twite/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.MagazineIn01",
+      "file": "Twite/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.MagazineIn02",
+      "file": "Twite/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.BoltOpen01",
+      "file": "Twite/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.BoltOpen02",
+      "file": "Twite/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.BoltClosed01",
+      "file": "Twite/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.BoltClosed02",
+      "file": "Twite/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.Draw01",
+      "file": "Twite/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Twite.Draw02",
+      "file": "Twite/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.MagazineOut01",
+      "file": "Dipper/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.MagazineOut02",
+      "file": "Dipper/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.MagazineIn01",
+      "file": "Dipper/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.MagazineIn02",
+      "file": "Dipper/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.BoltOpen01",
+      "file": "Dipper/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.BoltOpen02",
+      "file": "Dipper/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.BoltClosed01",
+      "file": "Dipper/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.BoltClosed02",
+      "file": "Dipper/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.Draw01",
+      "file": "Dipper/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dipper.Draw02",
+      "file": "Dipper/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltOpen01",
+      "file": "Merlin/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltOpen02",
+      "file": "Merlin/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltOpen03",
+      "file": "Merlin/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltOpen04",
+      "file": "Merlin/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltClosed01",
+      "file": "Merlin/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltClosed02",
+      "file": "Merlin/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltClosed03",
+      "file": "Merlin/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.BoltClosed04",
+      "file": "Merlin/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.RoundIn01",
+      "file": "Merlin/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.RoundIn02",
+      "file": "Merlin/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.RoundIn03",
+      "file": "Merlin/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.RoundIn04",
+      "file": "Merlin/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.Draw01",
+      "file": "Merlin/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Merlin.Draw02",
+      "file": "Merlin/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltOpen01",
+      "file": "Linnet/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltOpen02",
+      "file": "Linnet/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltOpen03",
+      "file": "Linnet/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltOpen04",
+      "file": "Linnet/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltClosed01",
+      "file": "Linnet/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltClosed02",
+      "file": "Linnet/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltClosed03",
+      "file": "Linnet/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.BoltClosed04",
+      "file": "Linnet/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.RoundIn01",
+      "file": "Linnet/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.RoundIn02",
+      "file": "Linnet/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.RoundIn03",
+      "file": "Linnet/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.RoundIn04",
+      "file": "Linnet/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.Draw01",
+      "file": "Linnet/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Linnet.Draw02",
+      "file": "Linnet/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltOpen01",
+      "file": "Osprey/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltOpen02",
+      "file": "Osprey/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltOpen03",
+      "file": "Osprey/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltOpen04",
+      "file": "Osprey/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltClosed01",
+      "file": "Osprey/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltClosed02",
+      "file": "Osprey/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltClosed03",
+      "file": "Osprey/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Osprey.BoltClosed04",
+      "file": "Osprey/BoltClosed04.wav",
       "spatial": true,
       "loop": false
     },
@@ -433,242 +1075,1838 @@
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltOpen01",
-      "file": "Osprey/BoltOpen01.wav",
+      "id": "Weapons.Osprey.Draw01",
+      "file": "Osprey/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltOpen02",
-      "file": "Osprey/BoltOpen02.wav",
+      "id": "Weapons.Osprey.Draw02",
+      "file": "Osprey/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltOpen03",
-      "file": "Osprey/BoltOpen03.wav",
+      "id": "Weapons.Nightjar.RoundIn01",
+      "file": "Nightjar/RoundIn01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltClosed01",
-      "file": "Osprey/BoltClosed01.wav",
+      "id": "Weapons.Nightjar.RoundIn02",
+      "file": "Nightjar/RoundIn02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltClosed02",
-      "file": "Osprey/BoltClosed02.wav",
+      "id": "Weapons.Nightjar.RoundIn03",
+      "file": "Nightjar/RoundIn03.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Osprey.BoltClosed03",
-      "file": "Osprey/BoltClosed03.wav",
+      "id": "Weapons.Nightjar.RoundIn04",
+      "file": "Nightjar/RoundIn04.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipIn01",
-      "file": "Common/ClipIn01.wav",
+      "id": "Weapons.Nightjar.Draw01",
+      "file": "Nightjar/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipIn02",
-      "file": "Common/ClipIn02.wav",
+      "id": "Weapons.Nightjar.Draw02",
+      "file": "Nightjar/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipIn03",
-      "file": "Common/ClipIn03.wav",
+      "id": "Weapons.Grouse.CoverOpen01",
+      "file": "Grouse/CoverOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipOut01",
-      "file": "Common/ClipOut01.wav",
+      "id": "Weapons.Grouse.CoverOpen02",
+      "file": "Grouse/CoverOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipOut02",
-      "file": "Common/ClipOut02.wav",
+      "id": "Weapons.Grouse.BoxOut01",
+      "file": "Grouse/BoxOut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.ClipOut03",
-      "file": "Common/ClipOut03.wav",
+      "id": "Weapons.Grouse.BoxOut02",
+      "file": "Grouse/BoxOut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundIn01",
-      "file": "Common/RoundIn01.wav",
+      "id": "Weapons.Grouse.BoxIn01",
+      "file": "Grouse/BoxIn01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundIn02",
-      "file": "Common/RoundIn02.wav",
+      "id": "Weapons.Grouse.BoxIn02",
+      "file": "Grouse/BoxIn02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundIn03",
-      "file": "Common/RoundIn03.wav",
+      "id": "Weapons.Grouse.CoverShut01",
+      "file": "Grouse/CoverShut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundIn04",
-      "file": "Common/RoundIn04.wav",
+      "id": "Weapons.Grouse.CoverShut02",
+      "file": "Grouse/CoverShut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundsIn01",
-      "file": "Common/RoundsIn01.wav",
+      "id": "Weapons.Grouse.BoltOpen01",
+      "file": "Grouse/BoltOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundsIn02",
-      "file": "Common/RoundsIn02.wav",
+      "id": "Weapons.Grouse.BoltOpen02",
+      "file": "Grouse/BoltOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.RoundsIn03",
-      "file": "Common/RoundsIn03.wav",
+      "id": "Weapons.Grouse.BoltClosed01",
+      "file": "Grouse/BoltClosed01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxOut01",
-      "file": "Common/BoxOut01.wav",
+      "id": "Weapons.Grouse.BoltClosed02",
+      "file": "Grouse/BoltClosed02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxOut02",
-      "file": "Common/BoxOut02.wav",
+      "id": "Weapons.Grouse.Draw01",
+      "file": "Grouse/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxOut03",
-      "file": "Common/BoxOut03.wav",
+      "id": "Weapons.Grouse.Draw02",
+      "file": "Grouse/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxIn01",
-      "file": "Common/BoxIn01.wav",
+      "id": "Weapons.Ptarmigan.CoverOpen01",
+      "file": "Ptarmigan/CoverOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxIn02",
-      "file": "Common/BoxIn02.wav",
+      "id": "Weapons.Ptarmigan.CoverOpen02",
+      "file": "Ptarmigan/CoverOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BoxIn03",
-      "file": "Common/BoxIn03.wav",
+      "id": "Weapons.Ptarmigan.BoxOut01",
+      "file": "Ptarmigan/BoxOut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverOpen01",
-      "file": "Common/CoverOpen01.wav",
+      "id": "Weapons.Ptarmigan.BoxOut02",
+      "file": "Ptarmigan/BoxOut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverOpen02",
-      "file": "Common/CoverOpen02.wav",
+      "id": "Weapons.Ptarmigan.BoxIn01",
+      "file": "Ptarmigan/BoxIn01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverOpen03",
-      "file": "Common/CoverOpen03.wav",
+      "id": "Weapons.Ptarmigan.BoxIn02",
+      "file": "Ptarmigan/BoxIn02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverShut01",
-      "file": "Common/CoverShut01.wav",
+      "id": "Weapons.Ptarmigan.CoverShut01",
+      "file": "Ptarmigan/CoverShut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverShut02",
-      "file": "Common/CoverShut02.wav",
+      "id": "Weapons.Ptarmigan.CoverShut02",
+      "file": "Ptarmigan/CoverShut02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CoverShut03",
-      "file": "Common/CoverShut03.wav",
+      "id": "Weapons.Ptarmigan.BoltOpen01",
+      "file": "Ptarmigan/BoltOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelOpen01",
-      "file": "Common/BarrelOpen01.wav",
+      "id": "Weapons.Ptarmigan.BoltOpen02",
+      "file": "Ptarmigan/BoltOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelOpen02",
-      "file": "Common/BarrelOpen02.wav",
+      "id": "Weapons.Ptarmigan.BoltClosed01",
+      "file": "Ptarmigan/BoltClosed01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelOpen03",
-      "file": "Common/BarrelOpen03.wav",
+      "id": "Weapons.Ptarmigan.BoltClosed02",
+      "file": "Ptarmigan/BoltClosed02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CasesOut01",
-      "file": "Common/CasesOut01.wav",
+      "id": "Weapons.Ptarmigan.Draw01",
+      "file": "Ptarmigan/Draw01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CasesOut02",
-      "file": "Common/CasesOut02.wav",
+      "id": "Weapons.Ptarmigan.Draw02",
+      "file": "Ptarmigan/Draw02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.CasesOut03",
-      "file": "Common/CasesOut03.wav",
+      "id": "Weapons.Cormorant.CoverOpen01",
+      "file": "Cormorant/CoverOpen01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelShut01",
-      "file": "Common/BarrelShut01.wav",
+      "id": "Weapons.Cormorant.CoverOpen02",
+      "file": "Cormorant/CoverOpen02.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelShut02",
-      "file": "Common/BarrelShut02.wav",
+      "id": "Weapons.Cormorant.BoxOut01",
+      "file": "Cormorant/BoxOut01.wav",
       "spatial": true,
       "loop": false
     },
     {
-      "id": "Weapons.Common.BarrelShut03",
-      "file": "Common/BarrelShut03.wav",
+      "id": "Weapons.Cormorant.BoxOut02",
+      "file": "Cormorant/BoxOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoxIn01",
+      "file": "Cormorant/BoxIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoxIn02",
+      "file": "Cormorant/BoxIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.CoverShut01",
+      "file": "Cormorant/CoverShut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.CoverShut02",
+      "file": "Cormorant/CoverShut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoltOpen01",
+      "file": "Cormorant/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoltOpen02",
+      "file": "Cormorant/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoltClosed01",
+      "file": "Cormorant/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.BoltClosed02",
+      "file": "Cormorant/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.Draw01",
+      "file": "Cormorant/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Cormorant.Draw02",
+      "file": "Cormorant/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.MagazineOut01",
+      "file": "Wren/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.MagazineOut02",
+      "file": "Wren/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.MagazineIn01",
+      "file": "Wren/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.MagazineIn02",
+      "file": "Wren/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.BoltClosed01",
+      "file": "Wren/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.BoltClosed02",
+      "file": "Wren/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.Draw01",
+      "file": "Wren/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Wren.Draw02",
+      "file": "Wren/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.MagazineOut01",
+      "file": "Martin/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.MagazineOut02",
+      "file": "Martin/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.MagazineIn01",
+      "file": "Martin/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.MagazineIn02",
+      "file": "Martin/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.BoltClosed01",
+      "file": "Martin/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.BoltClosed02",
+      "file": "Martin/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.Draw01",
+      "file": "Martin/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Martin.Draw02",
+      "file": "Martin/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.MagazineOut01",
+      "file": "Dove/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.MagazineOut02",
+      "file": "Dove/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.MagazineIn01",
+      "file": "Dove/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.MagazineIn02",
+      "file": "Dove/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.BoltClosed01",
+      "file": "Dove/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.BoltClosed02",
+      "file": "Dove/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.Draw01",
+      "file": "Dove/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dove.Draw02",
+      "file": "Dove/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.MagazineOut01",
+      "file": "Harrier/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.MagazineOut02",
+      "file": "Harrier/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.MagazineIn01",
+      "file": "Harrier/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.MagazineIn02",
+      "file": "Harrier/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.BoltClosed01",
+      "file": "Harrier/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.BoltClosed02",
+      "file": "Harrier/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.Draw01",
+      "file": "Harrier/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Harrier.Draw02",
+      "file": "Harrier/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltOpen01",
+      "file": "Alder/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltOpen02",
+      "file": "Alder/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltOpen03",
+      "file": "Alder/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltOpen04",
+      "file": "Alder/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltClosed01",
+      "file": "Alder/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltClosed02",
+      "file": "Alder/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltClosed03",
+      "file": "Alder/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.BoltClosed04",
+      "file": "Alder/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.ClipIn01",
+      "file": "Alder/ClipIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.ClipIn02",
+      "file": "Alder/ClipIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundsIn01",
+      "file": "Alder/RoundsIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundsIn02",
+      "file": "Alder/RoundsIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundIn01",
+      "file": "Alder/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundIn02",
+      "file": "Alder/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundIn03",
+      "file": "Alder/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.RoundIn04",
+      "file": "Alder/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.Draw01",
+      "file": "Alder/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Alder.Draw02",
+      "file": "Alder/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltOpen01",
+      "file": "Lark/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltOpen02",
+      "file": "Lark/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltOpen03",
+      "file": "Lark/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltOpen04",
+      "file": "Lark/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltClosed01",
+      "file": "Lark/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltClosed02",
+      "file": "Lark/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltClosed03",
+      "file": "Lark/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.BoltClosed04",
+      "file": "Lark/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.ClipIn01",
+      "file": "Lark/ClipIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.ClipIn02",
+      "file": "Lark/ClipIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundsIn01",
+      "file": "Lark/RoundsIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundsIn02",
+      "file": "Lark/RoundsIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundIn01",
+      "file": "Lark/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundIn02",
+      "file": "Lark/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundIn03",
+      "file": "Lark/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.RoundIn04",
+      "file": "Lark/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.Draw01",
+      "file": "Lark/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lark.Draw02",
+      "file": "Lark/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltOpen01",
+      "file": "Plover/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltOpen02",
+      "file": "Plover/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltOpen03",
+      "file": "Plover/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltOpen04",
+      "file": "Plover/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltClosed01",
+      "file": "Plover/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltClosed02",
+      "file": "Plover/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltClosed03",
+      "file": "Plover/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.BoltClosed04",
+      "file": "Plover/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.ClipIn01",
+      "file": "Plover/ClipIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.ClipIn02",
+      "file": "Plover/ClipIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundsIn01",
+      "file": "Plover/RoundsIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundsIn02",
+      "file": "Plover/RoundsIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundIn01",
+      "file": "Plover/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundIn02",
+      "file": "Plover/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundIn03",
+      "file": "Plover/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.RoundIn04",
+      "file": "Plover/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.Draw01",
+      "file": "Plover/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Plover.Draw02",
+      "file": "Plover/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltOpen01",
+      "file": "Lapwing/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltOpen02",
+      "file": "Lapwing/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltOpen03",
+      "file": "Lapwing/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltOpen04",
+      "file": "Lapwing/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltClosed01",
+      "file": "Lapwing/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltClosed02",
+      "file": "Lapwing/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltClosed03",
+      "file": "Lapwing/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.BoltClosed04",
+      "file": "Lapwing/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.RoundIn01",
+      "file": "Lapwing/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.RoundIn02",
+      "file": "Lapwing/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.RoundIn03",
+      "file": "Lapwing/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.RoundIn04",
+      "file": "Lapwing/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.Draw01",
+      "file": "Lapwing/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Lapwing.Draw02",
+      "file": "Lapwing/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.ClipOut01",
+      "file": "Magpie/ClipOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.ClipOut02",
+      "file": "Magpie/ClipOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.ClipIn01",
+      "file": "Magpie/ClipIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.ClipIn02",
+      "file": "Magpie/ClipIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.RoundsIn01",
+      "file": "Magpie/RoundsIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.RoundsIn02",
+      "file": "Magpie/RoundsIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.BoltOpen01",
+      "file": "Magpie/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.BoltOpen02",
+      "file": "Magpie/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.BoltClosed01",
+      "file": "Magpie/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.BoltClosed02",
+      "file": "Magpie/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.Draw01",
+      "file": "Magpie/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Magpie.Draw02",
+      "file": "Magpie/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.MagazineOut01",
+      "file": "Goshawk/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.MagazineOut02",
+      "file": "Goshawk/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.MagazineIn01",
+      "file": "Goshawk/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.MagazineIn02",
+      "file": "Goshawk/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.BoltOpen01",
+      "file": "Goshawk/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.BoltOpen02",
+      "file": "Goshawk/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.BoltClosed01",
+      "file": "Goshawk/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.BoltClosed02",
+      "file": "Goshawk/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.Draw01",
+      "file": "Goshawk/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Goshawk.Draw02",
+      "file": "Goshawk/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.MagazineOut01",
+      "file": "Curlew/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.MagazineOut02",
+      "file": "Curlew/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.MagazineIn01",
+      "file": "Curlew/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.MagazineIn02",
+      "file": "Curlew/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.BoltOpen01",
+      "file": "Curlew/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.BoltOpen02",
+      "file": "Curlew/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.BoltClosed01",
+      "file": "Curlew/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.BoltClosed02",
+      "file": "Curlew/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.Draw01",
+      "file": "Curlew/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Curlew.Draw02",
+      "file": "Curlew/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.MagazineOut01",
+      "file": "Tern/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.MagazineOut02",
+      "file": "Tern/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.MagazineIn01",
+      "file": "Tern/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.MagazineIn02",
+      "file": "Tern/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.BoltOpen01",
+      "file": "Tern/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.BoltOpen02",
+      "file": "Tern/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.BoltClosed01",
+      "file": "Tern/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.BoltClosed02",
+      "file": "Tern/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.Draw01",
+      "file": "Tern/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Tern.Draw02",
+      "file": "Tern/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.MagazineOut01",
+      "file": "Raven/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.MagazineOut02",
+      "file": "Raven/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.MagazineIn01",
+      "file": "Raven/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.MagazineIn02",
+      "file": "Raven/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.BoltOpen01",
+      "file": "Raven/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.BoltOpen02",
+      "file": "Raven/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.BoltClosed01",
+      "file": "Raven/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.BoltClosed02",
+      "file": "Raven/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.Draw01",
+      "file": "Raven/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Raven.Draw02",
+      "file": "Raven/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.MagazineOut01",
+      "file": "Bustard/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.MagazineOut02",
+      "file": "Bustard/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.MagazineIn01",
+      "file": "Bustard/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.MagazineIn02",
+      "file": "Bustard/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.BoltOpen01",
+      "file": "Bustard/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.BoltOpen02",
+      "file": "Bustard/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.Draw01",
+      "file": "Bustard/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bustard.Draw02",
+      "file": "Bustard/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.MagazineOut01",
+      "file": "Crane/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.MagazineOut02",
+      "file": "Crane/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.MagazineIn01",
+      "file": "Crane/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.MagazineIn02",
+      "file": "Crane/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.BoltOpen01",
+      "file": "Crane/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.BoltOpen02",
+      "file": "Crane/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.Draw01",
+      "file": "Crane/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Crane.Draw02",
+      "file": "Crane/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.MagazineOut01",
+      "file": "Sparrow/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.MagazineOut02",
+      "file": "Sparrow/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.MagazineIn01",
+      "file": "Sparrow/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.MagazineIn02",
+      "file": "Sparrow/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.BoltOpen01",
+      "file": "Sparrow/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.BoltOpen02",
+      "file": "Sparrow/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.Draw01",
+      "file": "Sparrow/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Sparrow.Draw02",
+      "file": "Sparrow/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.MagazineOut01",
+      "file": "Starling/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.MagazineOut02",
+      "file": "Starling/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.MagazineIn01",
+      "file": "Starling/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.MagazineIn02",
+      "file": "Starling/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.BoltOpen01",
+      "file": "Starling/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.BoltOpen02",
+      "file": "Starling/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.Draw01",
+      "file": "Starling/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Starling.Draw02",
+      "file": "Starling/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.MagazineOut01",
+      "file": "Rook/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.MagazineOut02",
+      "file": "Rook/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.MagazineIn01",
+      "file": "Rook/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.MagazineIn02",
+      "file": "Rook/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.BoltOpen01",
+      "file": "Rook/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.BoltOpen02",
+      "file": "Rook/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.Draw01",
+      "file": "Rook/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Rook.Draw02",
+      "file": "Rook/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.MagazineOut01",
+      "file": "Pipit/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.MagazineOut02",
+      "file": "Pipit/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.MagazineIn01",
+      "file": "Pipit/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.MagazineIn02",
+      "file": "Pipit/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.BoltOpen01",
+      "file": "Pipit/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.BoltOpen02",
+      "file": "Pipit/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.Draw01",
+      "file": "Pipit/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Pipit.Draw02",
+      "file": "Pipit/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.MagazineOut01",
+      "file": "Bittern/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.MagazineOut02",
+      "file": "Bittern/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.MagazineIn01",
+      "file": "Bittern/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.MagazineIn02",
+      "file": "Bittern/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.BoltOpen01",
+      "file": "Bittern/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.BoltOpen02",
+      "file": "Bittern/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.Draw01",
+      "file": "Bittern/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Bittern.Draw02",
+      "file": "Bittern/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.MagazineOut01",
+      "file": "Dunlin/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.MagazineOut02",
+      "file": "Dunlin/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.MagazineIn01",
+      "file": "Dunlin/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.MagazineIn02",
+      "file": "Dunlin/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.BoltOpen01",
+      "file": "Dunlin/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.BoltOpen02",
+      "file": "Dunlin/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.Draw01",
+      "file": "Dunlin/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Dunlin.Draw02",
+      "file": "Dunlin/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltOpen01",
+      "file": "Gannet/BoltOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltOpen02",
+      "file": "Gannet/BoltOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltOpen03",
+      "file": "Gannet/BoltOpen03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltOpen04",
+      "file": "Gannet/BoltOpen04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltClosed01",
+      "file": "Gannet/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltClosed02",
+      "file": "Gannet/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltClosed03",
+      "file": "Gannet/BoltClosed03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.BoltClosed04",
+      "file": "Gannet/BoltClosed04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.RoundIn01",
+      "file": "Gannet/RoundIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.RoundIn02",
+      "file": "Gannet/RoundIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.RoundIn03",
+      "file": "Gannet/RoundIn03.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.RoundIn04",
+      "file": "Gannet/RoundIn04.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.Draw01",
+      "file": "Gannet/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Gannet.Draw02",
+      "file": "Gannet/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.MagazineOut01",
+      "file": "Finch/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.MagazineOut02",
+      "file": "Finch/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.MagazineIn01",
+      "file": "Finch/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.MagazineIn02",
+      "file": "Finch/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.BoltClosed01",
+      "file": "Finch/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.BoltClosed02",
+      "file": "Finch/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.Draw01",
+      "file": "Finch/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Finch.Draw02",
+      "file": "Finch/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.MagazineOut01",
+      "file": "Stint/MagazineOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.MagazineOut02",
+      "file": "Stint/MagazineOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.MagazineIn01",
+      "file": "Stint/MagazineIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.MagazineIn02",
+      "file": "Stint/MagazineIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.BoltClosed01",
+      "file": "Stint/BoltClosed01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.BoltClosed02",
+      "file": "Stint/BoltClosed02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.Draw01",
+      "file": "Stint/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Stint.Draw02",
+      "file": "Stint/Draw02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.BarrelOpen01",
+      "file": "Puffin/BarrelOpen01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.BarrelOpen02",
+      "file": "Puffin/BarrelOpen02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.CasesOut01",
+      "file": "Puffin/CasesOut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.CasesOut02",
+      "file": "Puffin/CasesOut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.RoundsIn01",
+      "file": "Puffin/RoundsIn01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.RoundsIn02",
+      "file": "Puffin/RoundsIn02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.BarrelShut01",
+      "file": "Puffin/BarrelShut01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.BarrelShut02",
+      "file": "Puffin/BarrelShut02.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.Draw01",
+      "file": "Puffin/Draw01.wav",
+      "spatial": true,
+      "loop": false
+    },
+    {
+      "id": "Weapons.Puffin.Draw02",
+      "file": "Puffin/Draw02.wav",
       "spatial": true,
       "loop": false
     }

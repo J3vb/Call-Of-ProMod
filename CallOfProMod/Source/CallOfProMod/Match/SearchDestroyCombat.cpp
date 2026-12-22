@@ -778,8 +778,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		{
 			auto* PC = Cast<APlayerController>(Character->GetController());
 			if (PC) Recoil.Tick(*PC, Dt);
-			UpdateHandlingAudio(*Character);
 		}
+		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) UpdateView(*Character, Dt);
@@ -821,7 +821,7 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)
 {
-	// Drive private handling from the same authoritative pose for hosts and owners.
+	// Drive the handling from the same authoritative pose for hosts, owners and players close by.
 	// Repeated replication of the same action (e.g. on injury) never starts it twice.
 	if (LastAudioSlot == Pose.Slot && LastActionEnd == Pose.ActionEnd) return;
 	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
@@ -840,7 +840,7 @@ void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character
 	{
 		Audio->Weapon(Character, Pose.Slot, LastAudioSlot == INDEX_NONE ? EWeapon::Equip : EWeapon::Switch);
 	}
-	else if (LastActionEnd > 0.) Audio->CancelHandling();
+	else if (LastActionEnd > 0.) Audio->CancelHandling(&Character);
 	LastAudioSlot = Pose.Slot;
 	LastActionStart = Pose.ActionStart;
 	LastActionEnd = Pose.ActionEnd;

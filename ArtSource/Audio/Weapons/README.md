@@ -1,24 +1,23 @@
-# Weapon handling sources
+# Reload sounds and their sources
 
-These are the reloads, bolts and switches. The shots come from recordings and have
-[their own bank and source list](../Shots/README.md).
+These are the reloads, bolts, pumps and draws. The shots have [their own bank](../Shots/README.md).
 
-The Call Of ProMod audio team created these original synthetic one-shots
-with Codex for this project. The [generator](../../../tools/audio_weapons/)
-starts from seeded noise, pressure pulses and damped resonances. It layers
-those signals, filters low frequencies, rounds transients, fades edges
-and quantizes directly to mono PCM16 at 48 kHz. The Field animation curves
-inform timing only. No recordings, external samples, game audio, impulse
-responses, map data, voices or private metadata are included.
+The WAVs are built from recordings of real firearms and of cloth. A low tone under the heavier contacts and the ring
+of the Magpie clip are synthetic. Nothing comes from a game, a film or a video.
 
-The authors prepared these WAVs and the [cue inventory](manifest.json)
-for inclusion and review in the Call Of ProMod repository. The existing
-[project notice](../../../NOTICE.md) covers the original generator scripts.
-This note grants no new license to the audio. No third-party sample terms
-or attribution requirements apply. Confirm applicable permissions with the
-project owner before separate redistribution or reuse.
+| | Guns | Sleeves and gloves |
+| --- | --- | --- |
+| Library | The Free Firearm Sound Library | 50 RPG sound effects |
+| Made by | Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney | Kenney Vleugels, kenney.nl |
+| Original page | https://opengameart.org/content/the-free-firearm-sound-library | https://opengameart.org/content/50-rpg-sound-effects |
+| Licence | CC0 1.0 | CC0 1.0, [text of the pack](Recordings/License.txt) |
+| Where the build gets it | https://github.com/buddingmonkey/FreeFirearmsSFXLibrary, one fixed commit | The four files in [Recordings](Recordings/) |
 
-Keep the lowercase `.wav` files in Git LFS under the existing root attributes.
-Paths in the manifest are relative to this directory. See the
-[listening guide](../../../docs/audio/Weapons/README.md) for regeneration
-and timing.
+[Sources.csv](Sources.csv) lists every recording in use with its licence, its link and the weapons that use it.
+The build writes that list and a repository check fails when a gun names a recording that is not in it.
+Add another library only when its own page shows a licence that allows a public repository.
+
+CC0 asks for no credit. We name the makers anyway.
+
+The game packs only the WAVs in the [manifest](manifest.json), not the recordings. The
+[guide](../../../docs/audio/Weapons/README.md) explains the clips and the commands.
