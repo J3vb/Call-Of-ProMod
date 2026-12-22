@@ -55,6 +55,48 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 	Trigger.Drop();
 	TestFalse(TEXT("Dropped pull"), Trigger.Wants(3., false) || Trigger.Wants(3., true));
 
+	// The owner shows every round once and on time, also when the server report of one shot gets lost.
+	for (const int32 Lost : {0, 1, 3, 5})
+	{
+		constexpr int32 Rounds = 5;
+		constexpr double Interval = .08, Trip = .15;
+		FSearchDestroyPrediction Predicted;
+		Predicted.Reset(Rounds);
+		TArray<double> Shots;
+		int32 Reports = 0, Repeated = 0;
+		for (double Now = 0.; Now < 1.; Now += .01)
+		{
+			int32 Ammo = Rounds;
+			for (const double At : Shots)
+			{
+				if (Now >= At + Trip) --Ammo;
+			}
+			Predicted.Update(Now, Ammo);
+			while (Reports < Shots.Num() && Now >= Shots[Reports] + Trip)
+			{
+				if (++Reports != Lost && !Predicted.Report()) ++Repeated;
+			}
+			if (Predicted.Left() > 0 && (!Shots.Num() || Now >= Shots.Last() + Interval))
+			{
+				Predicted.Shot(Now);
+				Shots.Add(Now);
+			}
+		}
+		TestTrue(FString::Printf(TEXT("Lost report %d: %d of %d rounds shown, %d twice, last at %.2f s"),
+			Lost, Shots.Num(), Rounds, Repeated, Shots.Last()),
+			Shots.Num() == Rounds && !Repeated && Shots.Last() < (Rounds - 1) * (Interval + .02));
+	}
+	FSearchDestroyPrediction Refused;
+	Refused.Reset(1);
+	Refused.Shot(1.);
+	Refused.Update(1.4, 1);
+	TestEqual(TEXT("Wait for an open shot"), Refused.Left(), 0);
+	Refused.Update(1.6, 1);
+	TestEqual(TEXT("A refused shot gives its round back"), Refused.Left(), 1);
+	TestFalse(TEXT("Show a later report of the server"), Refused.Report());
+	Refused.Update(1.7, 30);
+	TestEqual(TEXT("Full magazine after a reload"), Refused.Left(), 30);
+
 	for (const bool bProMod : {false, true})
 	{
 		for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)

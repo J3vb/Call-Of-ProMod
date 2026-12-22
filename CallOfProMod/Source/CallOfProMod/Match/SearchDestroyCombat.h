@@ -81,6 +81,24 @@ private:
 	bool bHeld = false;
 };
 
+/** Shots that the owner already showed before the server confirmed them. */
+struct FSearchDestroyPrediction
+{
+	void Reset(int32 Ammo);
+	/** The replicated magazine also confirms shots whose report got lost. */
+	void Update(double Now, int32 Ammo);
+	void Shot(double Now);
+	/** One server report. Returns true if that shot was already shown. */
+	bool Report();
+	/** Rounds that the owner may still show. */
+	int32 Left() const { return Magazine - Unpaid.Num(); }
+
+private:
+	TArray<double, TInlineAllocator<8>> Unreported;
+	TArray<double, TInlineAllocator<8>> Unpaid;
+	int32 Magazine = 0;
+};
+
 UENUM()
 enum class ESearchDestroyGunInput : uint8
 {
@@ -192,8 +210,8 @@ private:
 	FFieldSpread Spread;
 	FFieldRecoil Recoil;
 
-	// Shots this owner already showed. The server report of each one only adds the impact.
-	TArray<double, TInlineAllocator<8>> Echoes;
+	// The server report of a shot that this owner already showed only adds the impact.
+	FSearchDestroyPrediction Predicted;
 	int32 EchoSlot = INDEX_NONE;
 	double NextEcho = 0.;
 	double PredictAfter = 0.;

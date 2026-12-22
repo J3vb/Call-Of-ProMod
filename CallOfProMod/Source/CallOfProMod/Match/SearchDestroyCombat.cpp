@@ -124,6 +124,36 @@ void FSearchDestroyTrigger::Fired(bool bAutomatic)
 	bHeld &= bAutomatic;
 }
 
+void FSearchDestroyPrediction::Reset(int32 Ammo)
+{
+	Unreported.Reset();
+	Unpaid.Reset();
+	Magazine = Ammo;
+}
+
+void FSearchDestroyPrediction::Update(double Now, int32 Ammo)
+{
+	const auto IsOld = [Now](double At) { return Now - At > SearchDestroyHandling::EchoSeconds; };
+	Unreported.RemoveAll(IsOld);
+	Unpaid.RemoveAll(IsOld);
+	const int32 Paid = FMath::Clamp(Magazine - Ammo, 0, Unpaid.Num());
+	Unpaid.RemoveAt(0, Paid);
+	Magazine = Ammo;
+}
+
+void FSearchDestroyPrediction::Shot(double Now)
+{
+	Unreported.Add(Now);
+	Unpaid.Add(Now);
+}
+
+bool FSearchDestroyPrediction::Report()
+{
+	if (!Unreported.Num()) return false;
+	Unreported.RemoveAt(0);
+	return true;
+}
+
 FSearchDestroyRifle::FSearchDestroyRifle()
 {
 	static_assert(UE_ARRAY_COUNT(Ammo) == FieldTuning::WeaponCount && UE_ARRAY_COUNT(Reserve) == FieldTuning::WeaponCount);
@@ -290,10 +320,12 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	}
 	else if (bFire)
 	{
+		// On a host the input fires at once, so look at the magazine first.
+		const bool bEmpty = bDown && !GetAmmo() && IsWeaponReady(Shooter);
 		SendInput(bDown ? EInput::Press : EInput::Release);
 		if (bPredict && !bDown) Trigger.Release();
 		if (bPredict && bDown && Trigger.Press(Now)) PredictShot(Shooter, 0.);
-		if (bDown && !GetAmmo() && IsWeaponReady(Shooter))
+		if (bEmpty)
 		{
 			if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 				Audio->Weapon(Shooter, Pose.Slot, ProMod::FieldAudio::EWeapon::Dry);
@@ -506,26 +538,27 @@ void USearchDestroyCombat::PredictShot(ACallOfProModCharacter& Shooter, double D
 {
 	// Cosmetic only. The server decides on ammo, spread and hits when the same input arrives.
 	const double Now = GetWorld()->GetTimeSeconds();
-	Echoes.RemoveAll([Now](double At) { return Now - At > SearchDestroyHandling::EchoSeconds; });
 	if (EchoSlot != Pose.Slot)
 	{
 		if (EchoSlot != INDEX_NONE) Trigger.Drop();
 		EchoSlot = Pose.Slot;
 		NextEcho = 0.;
-		Echoes.Reset();
+		Predicted.Reset(GetAmmo());
 	}
+	Predicted.Update(Now, GetAmmo());
 	if (Shooter.GetClassicMovement()->IsSprinting() || !IsRaised(Now)) Trigger.Delay(Now);
 	const auto& Spec = Pose.Spec();
 	if (!Trigger.Wants(Now, Spec.bAutomatic) || Now < PredictAfter || Now + 1.e-8 < NextEcho ||
 		!IsWeaponReady(Shooter)) return;
-	if (GetAmmo() <= Echoes.Num())
+	if (Predicted.Left() <= 0)
 	{
-		Trigger.StopBurst();
+		// Keep the pull while the server still has rounds. It may refuse a shot that was shown here.
+		if (!GetAmmo()) Trigger.StopBurst();
 		return;
 	}
 	NextEcho = SearchDestroyHandling::NextShot(NextEcho, Now, Spec.Interval, Trigger.IsBurst(Spec.bAutomatic) ? Dt : 0.);
 	Trigger.Fired(Spec.bAutomatic);
-	Echoes.Add(Now);
+	Predicted.Shot(Now);
 	PlayShot(Shooter, Pose.Slot);
 }
 
@@ -587,11 +620,7 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	UFieldImpactSubsystem::Show(Impact.ToHit());
 	if (Shooter.IsLocallyControlled() && !Shooter.HasAuthority())
 	{
-		if (Echoes.Num())
-		{
-			Echoes.RemoveAt(0);
-			return;
-		}
+		if (Predicted.Report()) return;
 		// This shot was not predicted. Count it before the local trigger fires again.
 		const auto& Spec = FieldTuning::Spec(ShotSlot);
 		Trigger.Fired(Spec.bAutomatic);
