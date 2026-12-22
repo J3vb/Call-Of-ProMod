@@ -26,6 +26,8 @@ surface.FINISH.update({
     "oiled": dict(base=(.100, .042, .019), rough=.50, metal=0, edge=(.23, .12, .06), wear=.6, bump="grain", depth=.45),
     "redwood": dict(base=(.300, .105, .030), rough=.42, metal=0, edge=(.36, .18, .08), wear=.6, bump="grain", depth=.45),
     "checkered": dict(base=(.200, .080, .030), rough=.48, metal=0, edge=(.28, .15, .08), wear=.6, bump="checker", depth=.9),
+    "soot": dict(base=(.074, .070, .070), rough=.44, metal=1, edge=(.40, .39, .38), wear=1, bump="fine", depth=.12),
+    "chequer": dict(base=(.026, .025, .026), rough=.46, metal=0, edge=(.10, .10, .10), wear=.6, bump="checker", depth=.9),
     "knurled": dict(base=(.120, .113, .102), rough=.38, metal=1, edge=(.34, .34, .35), wear=.9, bump="checker", depth=.8),
 })
 _wear = surface.wear_graph
