@@ -217,7 +217,7 @@ namespace FieldTuning
 	inline constexpr FWeapon Weapons[] = {
 		{
 			.Slot = FieldWeapon::Kestrel, .Label = "KESTREL", .Type = "AUTOMATIC", .Model = TEXT("Kestrel"),
-			.StandIn = FieldWeapon::Kestrel,
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.2f, .MagazineZ = -11.f,
 			.Standard = {
 				.Spec = { 30, .085f, .25f, .25f, 2.5f, 3.25f, .69f, .80f, true }, .Reserve = 120,
 				.Bullet = { 40., 30., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
@@ -252,7 +252,7 @@ namespace FieldTuning
 		},
 		{
 			.Slot = FieldWeapon::Shrike, .Label = "SHRIKE", .Type = "SMG", .Model = TEXT("Shrike"),
-			.StandIn = FieldWeapon::Shrike, .MagazineX = 13.f, .MagazineZ = -16.f,
+			.StandIn = FieldWeapon::Shrike, .MagazineX = 15.1f, .MagazineZ = -12.f,
 			.Standard = {
 				.Spec = { 32, .068f, .17f, .2f, 1.85f, 2.35f, .76f, .64f, true }, .Reserve = 128,
 				.Bullet = { 24., 13., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
