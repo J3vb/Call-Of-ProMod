@@ -24,7 +24,9 @@
 struct FLoadoutTestAccess
 {
 	static void Present(AProModHUD& HUD, const ProMod::FClassMenu& State) { HUD.UpdateClassMenu(State); }
+	static void Present(AProModHUD& HUD, const ProMod::FTeamMenu& State) { HUD.UpdateTeamMenu(State); }
 	static int32 Pending(const AProModHUD& HUD) { return HUD.PendingClass; }
+	static int32 PendingTeam(const AProModHUD& HUD) { return HUD.PendingTeam; }
 	static const ProMod::FLoadouts& Slots(const AProModHUD& HUD) { return HUD.Preferences.Loadouts; }
 };
 
@@ -370,11 +372,51 @@ namespace LoadoutTests
 				Check(EPage::Classes, 0);
 				Capture(TEXT("Duel.png"));
 				break;
-			default:
+			case 16:
 				CheckSlots(Test, Slots);
 				Test.TestEqual(TEXT("ProMod preserved active preset"), Slots.Active, 1);
 				Press(EKeys::BackSpace);
 				Check(EPage::Home);
+				Press(EKeys::M);
+				Check(EPage::Play);
+				TeamState.bPick = true;
+				for (int32 I = 0; I < PlayersPerTeam; ++I) TeamState.Names[0].Add(FString::Printf(TEXT("MARINE %d"), I + 1));
+				TeamState.Names[1].Add(TEXT("OPFOR 1"));
+				FLoadoutTestAccess::Present(*HUD, TeamState);
+				Check(EPage::Team, FTeamMenu::Blue);
+				Press(EKeys::Enter);
+				Test.TestEqual(TEXT("Full team cannot be requested"), FLoadoutTestAccess::PendingTeam(*HUD), INDEX_NONE);
+				Press(EKeys::Right);
+				Capture(TEXT("Teams.png"));
+				break;
+			default:
+				// Home stays reachable without a team. Resume asks again.
+				Press(EKeys::M);
+				Check(EPage::Home);
+				Press(EKeys::M);
+				Check(EPage::Team, FTeamMenu::Blue);
+				Press(EKeys::Right);
+				Press(EKeys::Enter);
+				Check(EPage::Team, FTeamMenu::Orange);
+				Test.TestEqual(TEXT("Wait for a seat"), FLoadoutTestAccess::PendingTeam(*HUD), int32(FTeamMenu::Orange));
+				TeamState.Refused = 2;
+				FLoadoutTestAccess::Present(*HUD, TeamState);
+				Test.TestEqual(TEXT("A refused team allows another request"), FLoadoutTestAccess::PendingTeam(*HUD), INDEX_NONE);
+				Press(EKeys::Enter);
+				Test.TestEqual(TEXT("Ask for the same team again"), FLoadoutTestAccess::PendingTeam(*HUD), int32(FTeamMenu::Orange));
+				TeamState.Names[1].Init(TEXT("OPFOR"), PlayersPerTeam);
+				FLoadoutTestAccess::Present(*HUD, TeamState);
+				Test.TestEqual(TEXT("A second refusal ends the request"), FLoadoutTestAccess::PendingTeam(*HUD), INDEX_NONE);
+				TeamState.Names[1].SetNum(1);
+				FLoadoutTestAccess::Present(*HUD, TeamState);
+				Press(EKeys::Down);
+				Press(EKeys::Enter);
+				Test.TestEqual(TEXT("Request the smallest team"), FLoadoutTestAccess::PendingTeam(*HUD), int32(FTeamMenu::Automatic));
+				TeamState.bPick = false;
+				TeamState.Refused = 0;
+				TeamState.Current = 2;
+				FLoadoutTestAccess::Present(*HUD, TeamState);
+				Check(EPage::Play);
 				return true;
 			}
 			return Test.HasAnyErrors();
@@ -398,6 +440,7 @@ namespace LoadoutTests
 		FString Expected = TEXT("Lvl_FirstPerson");
 		FPlayViewportCapture Shot;
 		FClassMenu ClassState;
+		FTeamMenu TeamState;
 	};
 
 	class FClients final : public IAutomationLatentCommand
@@ -503,6 +546,16 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Invalid class cannot index the roster"), FClassMenu::HasWeapon(-1) || FClassMenu::HasWeapon(4));
 	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
 
+	FTeamMenu Teams;
+	Teams.bPick = true;
+	TestTrue(TEXT("Server values for each team row"), Teams.Request(Teams.Blue) == 1 && Teams.Request(Teams.Orange) == 2 && !Teams.Request(Teams.Automatic));
+	TestTrue(TEXT("A new player may take any open team"), Teams.CanRequest(Teams.Blue) && Teams.CanRequest(Teams.Orange) && Teams.CanRequest(Teams.Automatic));
+	Teams.Names[0].Init(TEXT("PLAYER"), PlayersPerTeam);
+	TestTrue(TEXT("A full team leaves the other rows open"), !Teams.CanRequest(Teams.Blue) && Teams.CanRequest(Teams.Orange) && Teams.CanRequest(Teams.Automatic));
+	Teams.bPick = false;
+	Teams.Current = 2;
+	TestFalse(TEXT("A seated player cannot rejoin or balance"), Teams.CanRequest(Teams.Orange) || Teams.CanRequest(Teams.Automatic) || Teams.CanRequest(Teams.Back));
+
 	// An optional GUID joins two independent editor processes without accepting an arbitrary file path.
 	FString Token;
 	const bool bKeep = FParse::Value(FCommandLine::Get(), TEXT("LoadoutWrite="), Token);
@@ -524,6 +577,8 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Preferences.Desktop.Sensitivity = 147;
 		Preferences.Primary = 1;
 		Preferences.Volume = 71;
+		Preferences.bProModHost = true;
+		Preferences.ServerAddress = TEXT("192.168.1.5:7777");
 		Preferences.Save();
 		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
 		GConfig->SetString(Section, TEXT("Active"), TEXT("6"), Ini);
@@ -549,7 +604,7 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	Restored.Load();
 	TestTrue(TEXT("Profile, template preview, controls and settings preserved"), Restored.Callsign == TEXT("SCOUT") &&
 		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
-		Restored.Desktop.Sensitivity == 147);
+		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
 	LoadoutTests::StartSession(false);
 	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

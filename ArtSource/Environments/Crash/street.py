@@ -2,6 +2,8 @@
 from math import cos, sin, tau
 from random import Random
 
+PAINTS = {"brasspaint","mintpaint","maroonpaint","firpaint"}
+
 
 def wheel(g, x, s, flat):
     z = .205 if flat else .321
@@ -19,6 +21,52 @@ def wheel(g, x, s, flat):
         g.cyl("metal",(h,s*.882,k),(h,s*.894,k),.012,6)
 
 
+def _skin(g, mat, xs, section, caps=True):
+    """Join mirrored half sections, listed from the lower edge up to the centre line."""
+    rows = []
+    for x in xs:
+        half = section(x)
+        rows.append([(x,y,z) for y,z in half] + [(x,-y,z) for y,z in half[-2::-1]])
+    for a,b in zip(rows,rows[1:]):
+        for j in range(len(a)-1):
+            g.face(mat,(b[j],a[j],a[j+1],b[j+1]))
+    if caps:
+        g.face(mat,rows[0][::-1])
+        g.face(mat,rows[-1])
+
+
+def _wing(g, paint, tail):
+    """Bonnet or boot with real wheel openings and a rolled shoulder."""
+    axle, radius = (1.393 if tail else -1.396), .364
+    x0,x1 = (1.29,2.128) if tail else (-2.146,-.977)
+    arch = [axle+radius*cos(tau*j/24) for j in range(13)]
+    xs = sorted({round(min(x1,max(x0,x)),4) for x in [x0,x1,x1-.03,x0+.03,x1-.1,x0+.1,*arch]})
+
+    def opening(x):
+        span = radius**2-(x-axle)**2
+        return .313+span**.5 if span > 1e-6 else .304
+
+    def section(x):
+        # Tuck the corners into the bumper and drop the panel ahead of the cabin.
+        end = abs(x)-(2.128 if tail else 2.146)
+        round_off = max(0,1+end/.1)**2
+        reach = (abs(x)-.98)/1.16
+        w = .846-.036*round_off-.012*reach
+        top = .874-.028*reach**2-.026*round_off
+        low = opening(x)
+        return [(w-.012,low),(w,max(low+.02,.52)),(w,.71),(w-.008,.763),(w-.036,top-.043),
+                (w-.092,top-.012),(w*.55,top),(0,top+.008)]
+
+    _skin(g,paint,xs,section)
+    for s in (-1,1):
+        # Dark liner behind the opening.
+        for a,b in zip(arch,arch[1:]):
+            if x0 <= min(a,b) and max(a,b) <= x1:
+                g.face("black",[(a,s*.5,opening(a)),(b,s*.5,opening(b)),
+                                (b,s*.834,opening(b)),(a,s*.834,opening(a))])
+    g.box("black",((x0+x1)/2,0,.55),(x1-x0-.05,1.06,.46))
+
+
 def sedan(g, name, paint, wreck=False, burnt=False):
     g.asset(name)
     rng = Random(260)
@@ -30,12 +78,7 @@ def sedan(g, name, paint, wreck=False, burnt=False):
     g.box("black", (0,0,.312), (4.17,1.43,.166))
     # Split the ends from the central tub to leave genuine holes at missing doors.
     for s in (-1,1):
-        x0,x1 = (-2.135,-.977) if s<0 else (1.29,2.117)
-        mid, length = (x0+x1)/2,x1-x0
-        g.box(paint, (mid,0,.549), (length,1.678,.49))
-        g.box(paint, (mid,0,.796), (length-.005,1.639,.113))
-        for side in (-1,1):
-            g.box(stripe, (mid,side*.764,.856), (length-.02,.012,.012))
+        _wing(g,paint,s>0)
         g.box("black", (s*2.135,0,.451), (.173,1.758,.196))
         g.box("black", (s*2.153,0,.66), (.047,1.583,.211))
         g.box("black", (s*2.148,0,.317), (.03,.491,.143))
@@ -44,8 +87,8 @@ def sedan(g, name, paint, wreck=False, burnt=False):
                 g.box("paper",(s*2.166,(i-3)*.061,.321),(.009,.029,.067))
         for x in (-1.396,1.393):
             wheel(g,x,s,wreck and x>0)
-            arc = [(x+.351*cos(tau*j/32),s*.844,.313+.351*sin(tau*j/32)) for j in range(17)]
-            g.tube(paint, arc, .029,6)
+            arc = [(x+.364*cos(tau*j/32),s*.838,.313+.364*sin(tau*j/32)) for j in range(17)]
+            g.tube(paint, arc, .017,6)
         for y in (.491,.786):
             g.box("wire", (-2.188,s*y,.661), (.03,.019,.204))
         for z in (.564,.758):
@@ -85,8 +128,6 @@ def sedan(g, name, paint, wreck=False, burnt=False):
             g.cyl("black",(.18,s*.78,.361),(.11,s*.726,1.361),.032)
             g.cyl(paint,(1.24,s*.816,.363),c,.068)
         else:
-            g.box(paint,(.16,s*.79,.589),(2.282,.097,.482))
-            g.box(paint,(.15,s*.785,.833),(2.299,.099,.063))
             g.tube(paint,(a,b,c,d),.047,8)
             g.face(glass, (a,d,c,b) if s<0 else (a,b,c,d))
             g.cyl(paint,(.173,s*.781,.856),(.15,s*.665,1.405),.037)
@@ -122,7 +163,17 @@ def sedan(g, name, paint, wreck=False, burnt=False):
                 g.box(rng.choice(("rubber","rust","black")),(x,rng.uniform(-.72,.72),.856),
                       (rng.uniform(.04,.235),rng.uniform(.053,.108),.011),rng.uniform(0,90))
     else:
-        g.box(paint,(.22,0,1.422),(1.254,1.353,.072))
+        door = [(.835,.348),(.846,.42),(.846,.71),(.838,.763),(.81,.831),(.735,.866)]
+        for s in (-1,1):
+            side = [[(x,s*y,z) for y,z in door] for x in (-.977,1.29)]
+            for j in range(len(door)-1):
+                a,b,c,d = side[1][j],side[0][j],side[0][j+1],side[1][j+1]
+                g.face(paint,(a,b,c,d) if s>0 else (d,c,b,a))
+        def crown(x):
+            edge = max(0,abs(x-.22)-.5)/.15
+            return [(.7,1.386),(.7,1.414),(.672,1.444-.012*edge),(.5,1.468-.026*edge),
+                    (.25,1.478-.03*edge),(0,1.481-.031*edge)]
+        _skin(g,paint,(-.43,-.36,-.28,.22,.72,.80,.87),crown)
         for x,y in ((-1.043,-.39),(1.376,.834)):
             pts=[(x,-.775,.861),(y,-.666,1.404),(y,.666,1.404),(x,.775,.861)]
             g.face(glass,pts if x<0 else pts[::-1])
@@ -223,15 +274,11 @@ def service_yard(g):
     for name,color in (("WhiteDrum","tinplate"),("BlueDrum","drumblue")):
         g.asset(name)
         g.collider((0,0,.46),(.553,.553,.92))
-        g.cyl(color,(0,0,0),(0,0,.889),.285,24)
+        g.cyl(color,(0,0,0),(0,0,.889),.285,32)
         for z in (.014,.31,.593,.881):
-            g.cyl(color if z<.8 else "wire",(0,0,z-.013),(0,0,z+.013),.3,24)
-        g.cyl("tinplate",(0,0,.894),(0,0,.899),.274,24)
+            g.cyl(color if z<.8 else "wire",(0,0,z-.013),(0,0,z+.013),.3,32)
+        g.cyl("tinplate",(0,0,.894),(0,0,.899),.274,32)
         g.cyl("metal",(.18,0,.899),(.18,0,.921),.036,12)
-        for j in range(10):
-            a = tau*j/10
-            g.cyl("wire",(.284*cos(a),.284*sin(a),.88),
-                  (.285*cos(a),.285*sin(a),.78+.07*cos(a*3)),.014,5,.002)
 
 
 def scatter(g):
@@ -278,7 +325,7 @@ def build(g):
                        ("binsteel","77786b"),("tinplate","c5c6b7"),("drumblue","324672"),
                        ("brasspaint","927449"),("mintpaint","739b80"),("maroonpaint","904a3c"),
                        ("firpaint","28553f"),("carbonised","3f3930")):
-        g.mat(name,"#"+color,"metal",1.3)
+        g.mat(name,"#"+color,"paint" if name in PAINTS else "metal",1.3)
     g.mat("autoglass","#52605f","glass",1.55)
     sedan(g,"GoldSedan","brasspaint")
     sedan(g,"RedSedan","maroonpaint")

@@ -7,6 +7,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputMappingContext.h"
+#include "Input/DigitRow.h"
 #include "CallOfProModCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "CallOfProMod.h"
@@ -32,12 +33,13 @@ ACallOfProModPlayerController::ACallOfProModPlayerController()
 bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
 	FInputKeyEventArgs Routed = Params;
+	const bool bDesktopKey = Params.Event != IE_Axis && !Params.IsGamepad() && !Params.bIsTouchEvent;
+	if (bDesktopKey) Routed.Key = ProMod::FDigitRow::Normalize(Routed.Key);
 	if (AProModHUD* Display = Cast<AProModHUD>(GetHUD()))
 	{
 		// Route both edges through the same map before HUD, equipment and Enhanced Input.
 		// Menu navigation and binding capture always receive the actual physical button.
-		if (Display->GetPage() == ProMod::EFrontPage::Play &&
-			Params.Event != IE_Axis && !Params.IsGamepad() && !Params.bIsTouchEvent)
+		if (Display->GetPage() == ProMod::EFrontPage::Play && bDesktopKey)
 		{
 			if (!Display->GetDesktopControls().Route(Routed.Key)) return true;
 			if (Routed.Event == IE_DoubleClick) Routed.Event = IE_Pressed;

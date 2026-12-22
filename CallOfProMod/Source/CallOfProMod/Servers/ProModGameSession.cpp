@@ -1,5 +1,6 @@
 #include "Servers/ProModGameSession.h"
 
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "Kismet/GameplayStatics.h"
@@ -26,9 +27,9 @@ FString AProModGameSession::ApproveLogin(const FString& Options)
 	// network login (including the first connection) before passing its URL to PreLogin.
 	const bool bLocalStartup = GetNetMode() == NM_ListenServer && !GetWorld()->HasBegunPlay()
 		&& !UGameplayStatics::HasOption(Options, TEXT("SplitscreenCount"));
-	if (GetNetMode() != NM_Standalone && !bLocalStartup && !HasMatchingBuild(Options))
-	{
-		return TEXT("Game build mismatch. Update to ") TEXT(PROMOD_GAME_VERSION) TEXT(".");
-	}
-	return Super::ApproveLogin(Options);
+	const FString Refusal = GetNetMode() != NM_Standalone && !bLocalStartup && !HasMatchingBuild(Options)
+		? FString(TEXT("Game build mismatch. Update to ") TEXT(PROMOD_GAME_VERSION) TEXT("."))
+		: Super::ApproveLogin(Options);
+	if (!Refusal.IsEmpty()) UProModMatchLog::Note(this, TEXT("join"), TEXT("a player is refused: ") + Refusal);
+	return Refusal;
 }

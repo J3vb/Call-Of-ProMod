@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Diagnostics/ProModDiagnostics.h"
+#include "Diagnostics/ProModMatchLog.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -16,6 +17,15 @@ inline void CheckGameDiagnostics(FAutomationTestBase& Test, APlayerController& P
 #if PLATFORM_WINDOWS
 	Test.TestTrue(TEXT("Support log is writable in automation Saved"), Diagnostics->LastWriteSucceeded());
 #endif
+	const auto* MatchLog = PC.GetGameInstance()->GetSubsystem<UProModMatchLog>();
+	Test.TestTrue(TEXT("No match log without a network game"), MatchLog && MatchLog->GetPath().IsEmpty());
+	Test.TestTrue(TEXT("Match log names"), UProModMatchLog::IsLogName(TEXT("Match-2026-12-22-140501.log")) &&
+		UProModMatchLog::IsLogName(TEXT("Match-2026-12-22-140501-2.log")));
+	for (const TCHAR* Other : { TEXT("Game-2026-12-22.log"), TEXT("Match-notes.log"), TEXT("Match-2026-12-22-14050.log"),
+		TEXT("Match-2026-12-22-140501.log.txt"), TEXT("Match-2026-12-22-140501-copy.log") })
+	{
+		Test.TestFalse(TEXT("Clean up match logs only"), UProModMatchLog::IsLogName(Other));
+	}
 	Test.TestNotNull(TEXT("Developer hosting command retained"), IConsoleManager::Get().FindConsoleObject(TEXT("ProMod.Host")));
 	Test.TestFalse(TEXT("F6 cannot replace a gameplay bind"), ProMod::FDesktopControls::CanBind(EKeys::F6));
 	auto Tap = [&PC](FKey Key)
@@ -38,7 +48,8 @@ inline void CheckGameDiagnostics(FAutomationTestBase& Test, APlayerController& P
 	Test.TestTrue(TEXT("Engine command rejected"), Support.Result().StartsWith(TEXT("Unknown command")));
 	Tap(EKeys::Up);
 	Tap(EKeys::Enter);
-	Test.TestTrue(TEXT("Logs displays portable path"), Support.Result().StartsWith(TEXT("%LOCALAPPDATA%\\")));
+	Test.TestTrue(TEXT("Logs displays portable path"), Support.Result().StartsWith(TEXT("%LOCALAPPDATA%\\")) &&
+		Support.Result().Contains(TEXT("Match-")));
 	Tap(EKeys::LeftMouseButton);
 	Tap(EKeys::M);
 	Tap(EKeys::Tab);

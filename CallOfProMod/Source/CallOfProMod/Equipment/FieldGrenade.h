@@ -52,6 +52,7 @@ private:
 	void Dress();
 	bool IsSettled() const;
 	void UpdateCloud();
+	void Tumble();
 
 	UFUNCTION()
 	void OnRep_Burst();
@@ -61,10 +62,14 @@ private:
 
 	UPROPERTY() TObjectPtr<USphereComponent> Collision;
 	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
+	/** Parent of everything visible, so presentation can move apart from collision. */
+	UPROPERTY() TObjectPtr<USceneComponent> Visual;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Band;
 	UPROPERTY() TObjectPtr<UStaticMesh> Sphere;
 	UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
+	UPROPERTY() TObjectPtr<UStaticMesh> FragModel;
+	UPROPERTY() TObjectPtr<UStaticMesh> FlashModel;
 	UPROPERTY(Replicated) bool bFrag = true;
 	UPROPERTY(ReplicatedUsing=OnRep_Burst) bool bBurst = false;
 	UPROPERTY(Replicated) bool bSmoke = false;
@@ -77,4 +82,5 @@ private:
 	bool bProMod = false;
 	bool bApplying = false;
 	float PulseAge = 0.f;
+	FVector LastLocation = FVector::ZeroVector;
 };

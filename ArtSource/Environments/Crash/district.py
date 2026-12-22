@@ -1,5 +1,5 @@
 """Crash local study. The plan coordinates refer to the supplied 675 x 675 overview."""
-from math import sin, cos
+from math import sin, cos, tau
 from random import Random
 
 import geometry
@@ -93,7 +93,8 @@ def services(g):
     g.tube("metal",[(0,0,5.5),(.12,0,5.85),(.44,0,6.12),(1.44,0,6.17)],.051)
     g.box("metal",(1.52,0,6.14),(.76,.42,.13))
     g.ball("cream",(1.52,0,6.08),(.33,.178,.117),12)
-    g.collider((0,0,2.78),(.28,.28,5.56))
+    g.collider((0,0,.38),(.34,.34,.76))
+    g.collider((0,0,3.16),(.17,.17,4.8))
     g.asset("Bollard")
     g.cyl("chalk",(0,0,0),(0,0,.87),.072)
     g.cyl("metal",(0,0,.74),(0,0,.78),.081)
@@ -138,6 +139,19 @@ def plants(g):
                         (i+.135*cos(a),b+.08*sin(a),h+.075),(i+.05*cos(a),b+.043*sin(a),h+.002)])
 
 
+def flame(g, mat, x, y, base, height, turn, radius):
+    """Curling tongue that swells low and closes to a thin tip."""
+    rows = []
+    for t,w in ((0,.55),(.14,.95),(.3,1),(.48,.8),(.66,.52),(.84,.23),(1,.02)):
+        lean = .32*height*t*t
+        u,v = x+lean*cos(turn)+.02*sin(5*t+turn), y+lean*sin(turn)+.02*sin(4*t+2*turn)
+        rows.append([(u+radius*w*cos(tau*k/7),v+radius*w*sin(tau*k/7),base+height*t) for k in range(7)])
+    faces = [(mat,rows[0][::-1]),(mat,rows[-1])]
+    for a,b in zip(rows,rows[1:]):
+        faces.extend((mat,(a[k-1],a[k],b[k],b[k-1])) for k in range(7))
+    g.closed(faces)
+
+
 def impact(g):
     r = Random(612)
     g.asset("Impact")
@@ -161,8 +175,11 @@ def impact(g):
     for i in range(21):
         x,y,h = r.uniform(-.24,.24),r.uniform(-.14,.14),r.uniform(.08,.32)
         g.ball("wire",(x,y,.061),(.086,.098,.061),6)
-        g.ball("coal" if i%2 else "glow",(x,y,.11),(.066,.057,.085),6)
-        g.cyl("glow" if i%2 else "coal",(x,y,.14),(x-.075,y+.04,h+.12),.048,5,.004)
+        g.ball("coal",(x,y,.105),(.043,.036,.026),7)
+        g.box("wire",(x*.9,y*1.1,.035),(r.uniform(.12,.3),.045,.05),r.uniform(0,180))
+    for i in range(7):
+        x,y,h = r.uniform(-.17,.17),r.uniform(-.1,.1),r.uniform(.13,.3)
+        flame(g,"glow" if i%3 else "coal",x,y,.1,h,r.uniform(0,tau),r.uniform(.034,.052))
 
 
 def build():

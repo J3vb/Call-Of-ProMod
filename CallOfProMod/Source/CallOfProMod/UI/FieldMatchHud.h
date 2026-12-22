@@ -219,18 +219,30 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 
 	// Never cache a visibility result across frames. Both torso and head must
 	// be unobstructed. A plus or cross and explicit role work without color.
+	// Teammates always carry their name. An opponent is named only under the
+	// crosshair, so a label never points out someone the player has not found.
+	const auto Aimed = [&](const ACharacter& Target)
+	{
+		const auto* Capsule = Target.GetCapsuleComponent();
+		const FVector Half(0, 0, Capsule->GetScaledCapsuleHalfHeight());
+		FVector OnView, OnTarget;
+		FMath::SegmentDistToSegmentSafe(Eye, Eye + Look.Vector() * 30000., Target.GetActorLocation() - Half,
+			Target.GetActorLocation() + Half, OnView, OnTarget);
+		return FVector::DistSquared(OnView, OnTarget) < FMath::Square(Capsule->GetScaledCapsuleRadius());
+	};
 	for (const APlayerState* Player : State.PlayerArray)
 	{
 		const auto* Other = Cast<ASearchDestroyPlayerState>(Player);
 		if (Other == Local || !Alive(Other)) continue;
 		const auto* Target = Cast<ACharacter>(Other->GetPawn());
 		if (!IsValid(Target) || Target == Pawn || Target->IsHidden()) continue;
+		const bool bAlly = !bFree && Local->IsBlue() == Other->IsBlue();
+		if (!bAlly && !Aimed(*Target)) continue;
 		const FVector Torso = Target->GetActorLocation();
 		const FVector Head = Torso + FVector(0,0,Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * .75);
 		FVector2D Pos;
 		if (!Project(Head, Pos) || !Visible(Torso, Target) || !Visible(Head, Target)) continue;
-		const bool bAlly = !bFree && Local->IsBlue() == Other->IsBlue();
-		const unsigned Tint = bAlly ? 0x9FE5C3 : C::Warning;
+		const unsigned Tint = bAlly ? C::Friend : C::Enemy;
 		const float X = Pos.X, Y = Pos.Y - 27;
 		const auto Name = HudName(TCHAR_TO_UTF8(*Other->GetPlayerName()), Other->Slot);
 		Box(X-94,Y-13,188,26,0xEE0C1218);
@@ -246,7 +258,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 				P.Line((Icon-5)*Scale,(Y+Sign*5)*Scale,(Icon+5)*Scale,(Y-Sign*5)*Scale,2*Scale,Tint);
 		}
 		Text(X-48,Y,43,14,Tint,bAlly ? "ALLY" : "FOE");
-		Text(X+34,Y,108,15,C::Ink,Name);
+		Text(X+34,Y,108,15,Tint,Name);
 	}
 	return Weapon && Weapon->GetAim() < .1f && !Local->bHolding;
 }

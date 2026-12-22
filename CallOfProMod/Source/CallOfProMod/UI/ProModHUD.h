@@ -6,12 +6,13 @@
 #include "UI/HudModel.h"
 #include "UI/LoadoutsMenu.h"
 #include "UI/PlayerPreferences.h"
+#include "UI/TeamMenu.h"
 #include "UI/VideoOptions.h"
 #include "ProModHUD.generated.h"
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -38,7 +39,9 @@ public:
 	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }
 	bool IsFieldRange() const { return bFieldRange; }
 	ProMod::FLoadoutChoice GetActiveLoadout() const { return Preferences.Loadouts.Current().Choice; }
-	bool IsProModHostSelected() const { return bProModHost; }
+	/** Show the team page. Also lets a seated player move to the other team. */
+	void OpenTeams();
+	bool IsProModHostSelected() const { return Preferences.bProModHost; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -66,6 +69,10 @@ private:
 	void ToggleSpecial();
 	void RequestSpecial();
 	void RequestLoadout();
+	bool RefreshTeam(const class ASearchDestroyGameState& Rules, const class ASearchDestroyPlayerState* Player);
+	void UpdateTeamMenu(const ProMod::FTeamMenu& State);
+	void ChooseTeam();
+	void DrawTeams();
 	void DrawLoadouts();
 	UFUNCTION()
 	void OnLoadoutPawnChanged(APawn* Previous, APawn* Current);
@@ -87,10 +94,10 @@ private:
 	int32 LobbyItems() const;
 	FString LobbyLabel(int32 Item) const;
 	void ActivateLobby(int32 Item);
-	void JoinTeam();
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
 	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
+	void PasteDraft(int32 Limit);
 	class UProModLanServers* Servers() const;
 
 	UPROPERTY(Transient)
@@ -117,6 +124,8 @@ private:
 	double NoticeUntil = 0;
 	FString Notice;
 	ProMod::EFrontPage Page = ProMod::EFrontPage::Play;
+	// Page under the previous click. A quick second click only counts on the same page.
+	ProMod::EFrontPage ClickPage = ProMod::EFrontPage::Play;
 	int32 Selection = 0;
 	int32 HomeSelection = 0;
 	bool bEnteredPlay = false;
@@ -126,12 +135,14 @@ private:
 	bool bView = false;
 	bool bEditing = false;
 	bool bHostFromBrowser = false;
-	bool bProModHost = false;
 	bool bFieldRange = false;
 	bool bClassRules = false;
 	ProMod::FClassMenu ClassMenu;
 	int32 PendingClass = INDEX_NONE;
 	double ClassDeadline = 0;
+	ProMod::FTeamMenu TeamMenu;
+	int32 PendingTeam = INDEX_NONE;
+	double TeamDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
 	TWeakObjectPtr<APlayerState> SpecialOwner;
@@ -139,7 +150,6 @@ private:
 	friend struct FLoadoutTestAccess;
 	FString Draft;
 	FString EditError;
-	FString LastAddress;
 	double NextRosterUpdate = 0;
 	FVector2D PreviousPointer = FVector2D(-1, -1);
 };

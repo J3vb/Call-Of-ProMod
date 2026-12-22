@@ -18,6 +18,8 @@ inline constexpr unsigned Blue = 0x91D8FF;
 inline constexpr unsigned Orange = 0xFFA566;
 inline constexpr unsigned Accent = 0xFFB662;
 inline constexpr unsigned Warning = 0xFF9280;
+inline constexpr unsigned Friend = 0x7BE58E;
+inline constexpr unsigned Enemy = 0xFF6257;
 }
 
 // Layout in 720p units. The entire board fits at 130% without scrolling.

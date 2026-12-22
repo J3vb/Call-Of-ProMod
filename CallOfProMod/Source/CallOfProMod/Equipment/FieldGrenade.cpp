@@ -25,6 +25,7 @@
 #include "Movement/MatchMotion.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -73,7 +74,7 @@ namespace FieldGrenadeFX
 		Spatial->Attenuation.AttenuationShapeExtents = FVector(350.);
 		Spatial->Attenuation.FalloffDistance = 2700.f;
 		if (auto* Player = UGameplayStatics::SpawnSoundAtLocation(&Source, Wave, Source.GetActorLocation(),
-			FRotator::ZeroRotator, .65f, 1.f, 0.f, Spatial))
+			FRotator::ZeroRotator, .25f, 1.f, 0.f, Spatial))
 		{
 			Player->StopDelayed(Wave->Duration + .02f);
 #if WITH_DEV_AUTOMATION_TESTS
@@ -130,11 +131,24 @@ AFieldGrenade::AFieldGrenade()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Tube(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Sphere = Ball.Object;
 	Cylinder = Tube.Object;
+	// A checkout without the imported props keeps the plain shapes, without load errors.
+	if (FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFrag")))
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFrag.SM_FieldFrag"));
+		FragModel = Prop.Object;
+	}
+	if (FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFlash")))
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFlash.SM_FieldFlash"));
+		FlashModel = Prop.Object;
+	}
+	Visual = CreateDefaultSubobject<USceneComponent>(TEXT("Visual"));
+	Visual->SetupAttachment(Collision);
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Band = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Band"));
 	for (auto* Mesh : {Body.Get(), Band.Get()})
 	{
-		Mesh->SetupAttachment(Collision);
+		Mesh->SetupAttachment(Visual);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetGenerateOverlapEvents(false);
 		Mesh->SetCanEverAffectNavigation(false);
@@ -174,6 +188,17 @@ void AFieldGrenade::BeginPlay()
 
 void AFieldGrenade::Dress()
 {
+	if (UStaticMesh* Model = bFrag ? FragModel.Get() : bSmoke ? nullptr : FlashModel.Get())
+	{
+		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
+		Body->SetStaticMesh(Model);
+		Body->SetUsingAbsoluteRotation(true);
+		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
+		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
+		LastLocation = GetActorLocation();
+		SetActorTickEnabled(true);
+		return;
+	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
 	Body->SetRelativeScale3D(bFrag ? FVector(.115) : FVector(.078, .078, .115));
 	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(.12f, .15f, .08f) :
@@ -182,6 +207,15 @@ void AFieldGrenade::Dress()
 	Band->SetRelativeScale3D(bFrag ? FVector(.12, .12, .023) : FVector(.086, .086, .05));
 	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(3.f, .75f, .08f) :
 		bSmoke ? FLinearColor(.9f, .9f, .85f) : FLinearColor(.28f, 2.f, 4.f), true);
+}
+
+void AFieldGrenade::Tumble()
+{
+	// Cosmetic. Clients have no velocity, so turn by the distance travelled.
+	const FVector Travel = GetActorLocation() - LastLocation;
+	LastLocation = GetActorLocation();
+	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Travel).GetSafeNormal();
+	if (!Axis.IsZero()) Body->AddWorldRotation(FQuat(Axis, .012 * FMath::Min(Travel.Size(), 100.)));
 }
 
 void AFieldGrenade::Detonate()
@@ -288,6 +322,8 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	FieldGrenadeFX::Play(*this);
 	if (!FApp::CanEverRender()) return;
+	Body->SetUsingAbsoluteRotation(false);
+	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
 	Band->SetStaticMesh(Cylinder);
 	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(11.f, 3.f, .25f) : FLinearColor(5.f, 8.f, 10.f), true);
@@ -298,9 +334,14 @@ void AFieldGrenade::OnRep_Burst()
 void AFieldGrenade::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (bSmoke)
+	if (bSmoke && Cloud.At >= 0.)
 	{
 		UpdateCloud();
+		return;
+	}
+	if (!bBurst)
+	{
+		Tumble();
 		return;
 	}
 	PulseAge += DeltaSeconds;

@@ -30,13 +30,14 @@ def asset_path(name):
     return f"{TARGET}/{name}.{name}"
 
 
-def import_mesh(path, skeletal):
+def import_mesh(path, skeletal, colors=False, skeleton=None, replace=False):
     task = ue.AssetImportTask()
     task.filename = str(path)
     task.destination_path = TARGET
     task.destination_name = path.stem
     task.automated = True
-    task.replace_existing = False
+    # Only a caller that asks for it, or names the current skeleton, may replace a mesh.
+    task.replace_existing = replace or skeleton is not None
     task.save = False
     task.factory = ue.FbxFactory()
     options = ue.FbxImportUI()
@@ -47,7 +48,7 @@ def import_mesh(path, skeletal):
     options.import_mesh = True
     options.import_materials = options.import_textures = options.import_animations = False
     options.set_editor_property("create_physics_asset", False)
-    options.set_editor_property("skeleton", None)
+    options.set_editor_property("skeleton", skeleton)
     data = options.skeletal_mesh_import_data if skeletal else options.static_mesh_import_data
     data.convert_scene = data.convert_scene_unit = True
     data.force_front_x_axis = False
@@ -57,6 +58,8 @@ def import_mesh(path, skeletal):
         data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     else:
         data.auto_generate_collision = False
+        if colors:
+            data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     task.options = options
     ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     meshes = [a for a in task.get_objects() if isinstance(a, (ue.SkeletalMesh, ue.StaticMesh))]

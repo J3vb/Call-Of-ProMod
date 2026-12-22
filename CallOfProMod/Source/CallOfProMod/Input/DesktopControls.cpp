@@ -1,5 +1,7 @@
 #include "Input/DesktopControls.h"
 
+#include "Input/DigitRow.h"
+
 #include "Misc/ConfigCacheIni.h"
 
 namespace ProMod
@@ -153,6 +155,14 @@ void FDesktopControls::Load(const FString& Ini)
 	if (AdsSensitivity < 5 || AdsSensitivity > 200) AdsSensitivity = 100;
 	GConfig->GetBool(DesktopSection, TEXT("InvertY"), bInvertY, Ini);
 
+	const auto FreeDefault = [this]
+	{
+		for (const auto& Action : DesktopActions)
+		{
+			if (!Bindings.Contains(Action.Original)) return Action.Original;
+		}
+		return FKey();
+	};
 	// Validate the full set before accepting it, including swaps and defaults for missing keys.
 	TSet<FKey> Used;
 	for (int32 I = 0; I < Count(); ++I)
@@ -166,14 +176,7 @@ void FDesktopControls::Load(const FString& Ini)
 		{
 			// New actions are appended. If an older profile already uses their
 			// default, keep the saved action and use a free key for the new one.
-			for (const auto& Action : DesktopActions)
-			{
-				if (!Bindings.Contains(Action.Original))
-				{
-					Bindings[I] = Action.Original;
-					break;
-				}
-			}
+			if (const FKey Free = FreeDefault(); Free.IsValid()) Bindings[I] = Free;
 		}
 		if (!CanBind(Bindings[I]) || Used.Contains(Bindings[I]))
 		{
@@ -192,6 +195,16 @@ void FDesktopControls::Load(const FString& Ini)
 		{
 			if (DesktopActions[I].Original == EKeys::V) Rebind(I, EKeys::V);
 		}
+	}
+	// Profiles saved on AZERTY can hold the symbol of a number key. Input now
+	// reports the digit, so move the binding and give a displaced action a free key.
+	for (int32 I = 0; I < Count(); ++I)
+	{
+		const FKey Digit = FDigitRow::Normalize(Bindings[I]);
+		if (Digit == Bindings[I]) continue;
+		const int32 Other = Find(Digit);
+		Bindings[I] = Digit;
+		if (Other != INDEX_NONE) Bindings[Other] = FreeDefault();
 	}
 }
 
