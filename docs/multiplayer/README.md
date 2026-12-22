@@ -19,6 +19,9 @@
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
 
+The launcher puts every version in its own folder, so Windows Firewall asks again after an
+update. Allow the game there. A refusal blocks that version until you change the firewall rule.
+
 If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
 of the host and of the player with the problem.
 
