@@ -24,6 +24,18 @@ The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at 
 - `studio.py` builds the Blender assets, exports each model and its collision boxes, assembles the scene, and saves the packed file. Local interchange files go to `CallOfProMod/Saved/Crash/Export`. The placement and asset manifest is `layout.json`.
 - `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors.
 
+## Update the included level
+
+`ArtSource/Environments/unreal_refresh.py` replaces the textures and meshes of Crash and Wawa at their existing paths. The levels, placements, material slots and Crash's close-up material layer stay as they are. Run both `studio.py` scripts first, close the editor and set `$editor` and `$project` as below.
+
+```powershell
+$refresh = Join-Path $env:TEMP ("Refresh_" + [guid]::NewGuid().ToString("N") + ".py")
+Copy-Item ArtSource/Environments/unreal_refresh.py -Destination $refresh
+& $editor $project "-ExecutePythonScript=$refresh" -EnablePlugins=PythonScriptPlugin -unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+```
+
+This script needs the full editor, a `-run=pythonscript` commandlet has no static mesh tools. It takes about five minutes. Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
+
 ## Rebuild in a disposable copy
 
 Save any manual work separately. Run from the repository root with Blender 5.3 on PATH. The generator replaces the Blender file and local exports. Omit `render` to skip the eleven Cycles images.

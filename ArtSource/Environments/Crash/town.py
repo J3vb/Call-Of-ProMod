@@ -100,19 +100,20 @@ def fences(g):
         yaw = degrees(atan2(v-y,u-x))
         center = ((x+u)/2,(y+v)/2,h/2)
         size = (w+.06,.32,h)
+        # The coping finishes flush with the collision box, so sight and shots agree.
         if g.current is g.parts["Parcels"]:
             # Windows and roof ledges overlook the non-playable surroundings.
             g.collider((center[0],center[1],7), (size[0],size[1],14),yaw)
         else:
             g.collider(center,size,yaw)
-        g.box("brick" if h<3.6 else "plaster",center,size,yaw)
+        g.box("brick" if h<3.6 else "plaster",(*center[:2],h/2-.04),(w+.06,.32,h-.08),yaw)
         count = max(1, round(w/.64))
         for i in range(count):
             t = (i+.5)/count
-            g.box("cement",(x+(u-x)*t,y+(v-y)*t,h+.052),(w/count-.006,.387,.105),yaw)
+            g.box("cement",(x+(u-x)*t,y+(v-y)*t,h-.052),(w/count-.006,.387,.104),yaw)
         for i in range(int(w/4)+1):
             t = i/(int(w/4)+1)
-            g.box("cement",(x+(u-x)*t,y+(v-y)*t,h*.5),(.45,.44,h+.15),yaw)
+            g.box("cement",(x+(u-x)*t,y+(v-y)*t,h*.5+.01),(.45,.44,h+.02),yaw)
     for i,(p1,p2) in enumerate(zip(EDGE,EDGE[1:]+EDGE[:1])):
         run(p1,p2,4.1 if i%4==0 else 3.37)
     g.asset("Gardens")

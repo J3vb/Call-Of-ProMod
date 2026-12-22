@@ -19,10 +19,8 @@ def ensure(ok, text):
 
 
 def nanite(name):
-    # The long perimeter walls, wires and street surfaces span many shadow
-    # pages. Keep these out of the conventional mesh marking queue.
-    return (plan["assets"][name]["group"] in ("Buildings", "Surroundings") or
-            name in ("Roads", "Kerbs", "Parcels", "Gardens", "Lines", "Impact"))
+    # Virtual shadow maps cache Nanite geometry far more cheaply. The sky is unlit.
+    return name != "Sky"
 
 
 def import_file(filename, dest, mesh=False):
@@ -45,6 +43,7 @@ def import_file(filename, dest, mesh=False):
         settings.auto_generate_collision = False
         settings.convert_scene = False
         settings.build_nanite = nanite(Path(filename).stem[3:])
+        settings.normal_import_method = u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
         task.options = ui
     else:
         task.factory = u.TextureFactory()
@@ -57,9 +56,8 @@ def import_file(filename, dest, mesh=False):
 
 def create_surface(key, props):
     material = tools.create_asset("M_"+key, ROOT+"/Surfaces", u.Material, u.MaterialFactoryNew())
-    material.set_editor_property("two_sided", True)
-    if any(nanite(name) and key in spec["slots"] for name, spec in plan["assets"].items()):
-        material.set_editor_property("used_with_nanite", True)
+    material.set_editor_property("two_sided", props["two_sided"])
+    material.set_editor_property("used_with_nanite", not props["sky"])
     def expression(cls, x, y):
         return graph.create_material_expression(material,cls,x,y)
     def channel(suffix, normal, y):
@@ -102,9 +100,8 @@ def part(name,spec):
     ensure(set(slots)==set(spec["slots"]),name+" materials "+str(slots))
     for index,key in enumerate(slots):
         mesh.set_material(index,mats[key])
-    if name == "Gardens":
-        # A map-wide bounding box would otherwise simplify away small leaves
-        # and masonry at the breach when the fallback mesh is used.
+    if name != "Sky":
+        # Shots, footsteps and decals trace the fallback. Keep it identical.
         settings = mesh.get_editor_property("nanite_settings")
         settings.set_editor_property("fallback_target",u.NaniteFallbackTarget.RELATIVE_ERROR)
         settings.set_editor_property("fallback_relative_error",0.0)
