@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldGrenadeTuning.h"
 #include "GameFramework/Actor.h"
 #include "FieldGrenade.generated.h"
 
@@ -58,4 +59,5 @@ private:
 	bool bApplying = false;
 	float PulseAge = 0.f;
 	FVector LastLocation = FVector::ZeroVector;
+	FieldGrenadeTuning::FGlide Glide;
 };

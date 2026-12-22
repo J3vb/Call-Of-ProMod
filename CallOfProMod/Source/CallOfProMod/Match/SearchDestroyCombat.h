@@ -30,6 +30,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
+	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
 	UPROPERTY() float WoundYaw = 0.f;
@@ -46,8 +47,8 @@ struct FSearchDestroyRifle
 	GENERATED_BODY()
 
 	FSearchDestroyRifle();
-	UPROPERTY() int32 Ammo[41];
-	UPROPERTY() int32 Reserve[41];
+	UPROPERTY() int32 Ammo[50];
+	UPROPERTY() int32 Reserve[50];
 
 	void Fill(bool bProMod);
 	/** Held is the length of this frame while the weapon keeps firing, otherwise zero. The last round of a burst pauses. */
@@ -206,6 +207,8 @@ private:
 	void UpdateHandling(ACallOfProModCharacter& Character, float Dt);
 	bool IsRaised(double Now) const { return Now >= SprintedAt + FieldTuning::SprintRaise(Pose.bProMod); }
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
+	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
