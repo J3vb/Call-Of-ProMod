@@ -737,7 +737,7 @@ void USearchDestroyCombat::Eliminated(AActor* Victim, AController* InstigatedBy,
 		(Causer->GetActorLocation() - Victim->GetActorLocation()).Rotation().Yaw - Victim->GetActorRotation().Yaw)) : 0.f;
 	const auto* Grenade = Cast<AFieldGrenade>(Causer);
 	if (Pose.bProMod && (Grenade || Causer == Victim)) Mode->Perish(Pawn, Grenade ? Grenade->GetThrower() : 0);
-	else if (IsValid(InstigatedBy)) Mode->Eliminate(Pawn, InstigatedBy->GetPawn());
+	else if (IsValid(InstigatedBy)) Mode->Eliminate(Pawn, InstigatedBy->GetPawn(), Grenade != nullptr);
 }
 
 void USearchDestroyCombat::Landed(const FHitResult& Hit)
