@@ -88,7 +88,8 @@ def _mask(g, modern):
         _goggles(g)
 
 
-def _visor(g):
+def _visor(g, plain=False):
+    # Plain keeps the frame and the lens without the two inner trims.
     def wrap(u, v, d, a):
         bridge = max(-v, 0) * .86 * exp(-.17 * u * u)
         brow = .29 * exp(-.13 * (abs(u) - 3.84)**2)
@@ -96,6 +97,8 @@ def _visor(g):
                 u, 164.49 + v * (1 - .0023 * u * u) + bridge + brow - .003 * u * u)
 
     for mat, w, h, start, end in (
+        ('rubber', 9.79, 3.69, 9.94, 13.4), ('lens', 9.12, 3.08, 13.2, 13.89)
+    ) if plain else (
         ('rubber', 9.79, 3.69, 9.94, 12.79), ('polymer', 9.42, 3.4, 12.56, 13.27),
         ('black', 9.08, 3.06, 13.15, 13.49), ('lens', 8.86, 2.84, 13.4, 13.89)
     ):
@@ -109,6 +112,8 @@ def _visor(g):
         _rings(g, mat, rings, wrap, n=32, power=.75, band=not lens)
     for s in (-1, 1):
         g.box('glove', (6.2, s * 9.42, 164.75), (4.8, 1.52, 3.6), .41, rot=(0, 0, s * 10))
+        if plain:
+            continue
         g.box('polymer', (7.4, s * 10, 164.8), (1.23, .79, 3.37), .23, rot=(0, 0, s * 10))
         g.rod('black', (7.48, s * 10, 164.8), (7.48, s * 10.52, 164.8), .39, n=8)
 
