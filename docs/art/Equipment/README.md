@@ -47,16 +47,16 @@ The files in `ArtSource/Weapons/Service` replace the older masters as the import
 | SKM_Crane | 37,578 | 16,910 | 5,636 |
 | SKM_Curlew | 32,086 | 14,438 | 4,812 |
 | SKM_Dunlin | 34,496 | 15,522 | 5,174 |
-| SKM_Finch | 20,350 | 9,158 | 3,052 |
-| SKM_Gannet | 37,231 | 16,773 | 5,607 |
-| SKM_Goshawk | 23,946 | 10,776 | 3,592 |
+| SKM_Finch | 20,894 | 9,402 | 3,134 |
+| SKM_Gannet | 37,803 | 17,031 | 5,691 |
+| SKM_Goshawk | 24,278 | 10,924 | 3,642 |
 | SKM_Lapwing | 19,504 | 8,776 | 2,926 |
 | SKM_Lark | 28,452 | 12,793 | 4,258 |
 | SKM_Magpie | 33,148 | 14,916 | 4,972 |
 | SKM_Pelican | 30,210 | 13,594 | 4,532 |
 | SKM_Pipit | 22,808 | 10,264 | 3,420 |
 | SKM_Plover | 24,138 | 10,862 | 3,620 |
-| SKM_Puffin | 22,544 | 10,144 | 3,382 |
+| SKM_Puffin | 33,112 | 14,900 | 4,966 |
 | SKM_Raven | 34,055 | 15,325 | 5,107 |
 | SKM_Rook | 23,355 | 10,509 | 3,503 |
 | SKM_Starling | 22,668 | 10,200 | 3,400 |
@@ -72,7 +72,7 @@ The files in `ArtSource/Weapons/Service` replace the older masters as the import
 | SM_Quail | 8,416 | 3,786 | 1,262 |
 | SM_Snipe | 12,556 | 5,650 | 1,882 |
 
-The weapons use real proportions, so sight height, magazine and muzzle bones differ per weapon. Each module in `tools/art/service2/guns` holds them. Crane has its sights 2.6 cm left of the bore and Pelican 11.5 cm. Magpie, Lark, Plover and Lapwing carry loose reload parts, parked inside the stock until an animation moves them.
+The weapons use real proportions, so sight height, magazine and muzzle bones differ per weapon. Each module in `tools/art/service2/guns` holds them. Crane has its sights 2.6 cm left of the bore and Pelican 11.5 cm. Magpie, Lark, Plover, Lapwing and Gannet carry loose reload parts, parked inside the stock until an animation moves them. Puffin has six rounds and a speed loader in the cylinder. Puffin, Finch, Bustard and Pipit have extra bones for their moving parts.
 
 ```sh
 python tools/art/service/pack.py tools/art/service2/guns ArtSource/Weapons/Heritage --verify
