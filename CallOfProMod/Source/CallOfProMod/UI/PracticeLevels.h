@@ -30,6 +30,7 @@ inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
 // Separate horizontal shortcut. Vertical navigation stays in the original menu.
 inline constexpr int32 MatchShortcut = -2;
 inline constexpr int32 RulesShortcut = -3;
+inline constexpr int32 TeamsShortcut = -4;
 
 struct FPracticeLevel
 {
