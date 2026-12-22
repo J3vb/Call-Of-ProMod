@@ -41,7 +41,10 @@ class GateTests(unittest.TestCase):
         self.assertFalse(passes({**good, "assets": {}}))
 
     def test_public_jobs(self):
-        self.assertIn("on:\n  push:\n  pull_request:\n  merge_group:\n\npermissions:\n  contents: read", CHECKS)
+        self.assertIn("on:\n  push:\n    branches: [main]\n  pull_request:\n  merge_group:\n\n", CHECKS)
+        self.assertIn("\npermissions:\n  contents: read\n\njobs:\n", CHECKS)
+        self.assertIn("concurrency:\n  group: checks-${{ github.event.pull_request.number || github.sha }}\n"
+                      "  cancel-in-progress: true\n", CHECKS)
         for path in WORKFLOWS.glob("*.y*ml"):
             names = re.findall(r"""(?im)^\s*name:\s*['"]?Repository checks['"]?\s*(?:#.*)?$""",
                                path.read_text(encoding="utf-8"))

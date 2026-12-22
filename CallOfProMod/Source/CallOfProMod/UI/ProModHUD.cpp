@@ -114,6 +114,11 @@ void AProModHUD::OpenClasses()
 
 void AProModHUD::SetMenuOpen(bool bOpen)
 {
+	if (!bOpen && Page == EFrontPage::Home && TeamMenu.bPick)
+	{
+		OpenTeams();
+		return;
+	}
 	// An unconfirmed player can reach the server browser and leave. Resume
 	// restores the picker with the existing menu focus until the server replies.
 	if (!bOpen && Page == EFrontPage::Home && bClassRules && ClassMenu.Confirmed == INDEX_NONE)
@@ -358,6 +363,7 @@ int32 AProModHUD::ItemCount() const
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
 	case EFrontPage::Classes: return ProMod::FClassMenu::Count + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
+	case EFrontPage::Team: return ProMod::FTeamMenu::Count;
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
 	// Two context-specific actions are hidden. The reset and back rows replace them.
@@ -395,6 +401,12 @@ void AProModHUD::Back()
 		// Avoid reopening over Home, Settings or Leave while the class is
 		// unconfirmed. OpenClasses refreshes the state and restarts polling.
 		GetWorldTimerManager().ClearTimer(LoadoutTimer);
+	}
+	if (Page == EFrontPage::Team)
+	{
+		// Leave Home, Settings and the server browser usable without a team. Resume asks again.
+		PendingTeam = INDEX_NONE;
+		if (TeamMenu.bPick) GetWorldTimerManager().ClearTimer(LoadoutTimer);
 	}
 	CancelSettingInput();
 	Notice.Reset();
@@ -701,6 +713,10 @@ void AProModHUD::Activate(int32 Direction)
 		if (Selection == BackItem()) Back();
 		else ChooseClass();
 	}
+	else if (Page == EFrontPage::Team)
+	{
+		ChooseTeam();
+	}
 	else if (Page == EFrontPage::Profile && Selection < 2)
 	{
 		if (Selection == 0)
@@ -871,6 +887,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::MouseScrollDown)
 	{
 		Selection = (Selection + 1) % ItemCount();
+	}
+	else if (Page == EFrontPage::Team)
+	{
+		if (bRight) Selection = ProMod::FTeamMenu::Orange;
+		else if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Selection = ProMod::FTeamMenu::Blue;
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
