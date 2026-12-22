@@ -41,7 +41,7 @@ Copy-Item tools/art/update_field.py -Destination $copy
 ```
 
 Check for `FIELD UPDATED 13 packages`, plus five for each extra faction. Nothing is saved if a check fails.
-Follow any warning about screen sizes by hand. Commit only those packages.
+The meshes keep Unreal's default LOD screen sizes. To tune them, use the LOD settings of the Skeletal Mesh Editor. Commit only those packages.
 
 ## Manual import
 

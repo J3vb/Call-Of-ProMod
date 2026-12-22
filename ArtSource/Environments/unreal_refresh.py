@@ -1,6 +1,7 @@
 """Update the existing Crash and Wawa assets in place from the generated exports.
 
-Run in a UE 5.9 Python commandlet after both studio.py scripts. Package paths,
+Run with -ExecutePythonScript in UE 5.9 after both studio.py scripts. A commandlet has
+no static mesh subsystem. Package paths,
 material slots, placements and the two levels stay untouched.
 """
 import json
@@ -19,6 +20,9 @@ ROUGH = ue.MaterialProperty.MP_ROUGHNESS
 def require(ok, message):
     if not ok:
         raise RuntimeError(message)
+
+
+require(MESHES, "Start the full editor with -ExecutePythonScript, not -run=pythonscript")
 
 
 def load(path, kind):

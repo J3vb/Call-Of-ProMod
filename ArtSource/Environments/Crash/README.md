@@ -31,10 +31,10 @@ Ten practice starts are distributed across the two ends of the map without team 
 ```powershell
 $refresh = Join-Path $env:TEMP ("Refresh_" + [guid]::NewGuid().ToString("N") + ".py")
 Copy-Item ArtSource/Environments/unreal_refresh.py -Destination $refresh
-& $editor $project -run=pythonscript "-script=$refresh" -EnablePlugins=PythonScriptPlugin -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
+& $editor $project "-ExecutePythonScript=$refresh" -EnablePlugins=PythonScriptPlugin -unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
-Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
+This script needs the full editor, a `-run=pythonscript` commandlet has no static mesh tools. It takes about five minutes. Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
 
 ## Rebuild in a disposable copy
 

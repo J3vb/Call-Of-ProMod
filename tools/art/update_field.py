@@ -2,6 +2,7 @@
 
 Run in the UE 5.9 editor or a Python commandlet. Skeletons, clips, weapons and
 material instances keep their packages. See docs/art/Import.md.
+Python cannot reach the LOD screen sizes in 5.9, so the engine defaults stay.
 """
 
 from pathlib import Path
@@ -15,7 +16,6 @@ from factions import OUTFITS
 from import_field import CHAR, EDITOR, SOURCE, SURFACE, TOOLS, set_source
 
 RIGS = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
-SCREEN = (1.0, .65, .40, .18)
 
 
 def require(ok, message):
@@ -72,13 +72,6 @@ def module(name):
     slot = slots[0].copy()
     slot.set_editor_property("material_interface", finish)
     mesh.set_editor_property("materials", [slot])
-    try:
-        info = mesh.get_editor_property("lod_info")
-        for entry, size in zip(info, SCREEN):
-            entry.set_editor_property("screen_size", ue.PerPlatformFloat(size))
-        mesh.set_editor_property("lod_info", info)
-    except Exception as error:
-        ue.log_warning(f"{name}: set LOD screen sizes {SCREEN[1:]} by hand ({error})")
     ue.log(f"Field {name}: {[RIGS.get_num_verts(mesh, level) for level in range(4)]} vertices per level")
     return mesh
 
