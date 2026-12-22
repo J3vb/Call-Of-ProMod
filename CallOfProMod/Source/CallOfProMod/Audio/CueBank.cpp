@@ -147,7 +147,16 @@ bool FCueBank::Load()
 		}
 		Catalog = Data;
 		// Share only a complete library, so the next map retries a failed clip.
-		if (bComplete) Shared = Catalog;
+		if (bComplete)
+		{
+			Shared = Catalog;
+#if !WITH_EDITOR
+			// Keep the immutable PCM across map changes instead of reading every bank file again.
+			// The editor still releases it so rebuilt banks load in the next session.
+			static TSharedPtr<const FCatalog> Resident;
+			Resident = Catalog;
+#endif
+		}
 	}
 	for (const auto& Pair : *Catalog)
 	{
