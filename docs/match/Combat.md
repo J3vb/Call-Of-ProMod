@@ -27,6 +27,17 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Frags damage enemies and solo targets, never the thrower. ProMod team modes allow damage to allies, standard team modes do not. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
 - [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes and burst sounds are original runtime placeholders. No hand animation, smoke option, stun, controller throw binding or dedicated result for blast hitmarkers is included.
 
+## Shot handling
+
+These rules apply to every network match. The solo range keeps exact hip shots, its own view kick and the capsule bands of its targets.
+
+- **Fire rate.** A held automatic weapon carries the rest of each frame into the next shot. The magazine empties equally fast on a 30 or a 144 fps host. A click up to 100 ms early still counts. A trigger held during sprint fires 100 ms after the sprint ends. An empty weapon clicks for its owner.
+- **Spread.** [Field handling](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHandling.cpp) lists the hip cone per weapon and stance. Shots and walking widen it, waiting narrows it. Fully raised sights are exact, except for the Osprey in ProMod. ProMod matches use the reference numbers. Standard matches use milder ones, and the Osprey keeps its fixed ring. The server rolls every pellet.
+- **View kick.** ProMod matches push the view up or down and to either side by the reference speeds and let it drift back. Standard matches lift it by the weapon's rise. Only the kick itself is given back, so mouse movement stays with the player.
+- **Body shapes.** The server hits a head, neck, torso, two arms and two legs that follow standing, walking, sprinting, crouching, prone, both leans and the vertical aim. A line through an arm into the chest counts as the chest. The capsule only handles movement and blasts.
+- **Delay.** The server keeps 300 ms of body poses per player. It tests a shot against the moment the shooter saw, based on ping, and never blends across a teleport. A player who just reached cover can therefore still be hit for up to 200 ms.
+- **Own shots.** Clients play their own flash, sound and kick at once. Ammunition, hits and impacts wait for the server. Other players see raised sights, vertical aim and low leans on the body.
+
 ## Automated checks
 
 Run `python tools/check.py --hydrated` and `python tools/unreal.py`. In addition to the health, settings and 5v5 tests, run the editor command executable with the project, `-unattended -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -CombatScreens -ExecCmds="Automation RunTests CallOfProMod.Match.CombatView;Quit"` to save the two-client Wawa sequence under `Saved/CombatView`. Do not commit the screenshots. The automated runs do not establish playback quality. Check breathing, attenuation, throw timing and readability during a live session.

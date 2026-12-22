@@ -49,6 +49,7 @@ class FSession final : public IAutomationLatentCommand
 	const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
 	double Deadline = FPlatformTime::Seconds() + 150.;
 	double Next = 0.;
+	double ShootAt = 0.;
 	int32 Step = 0;
 	FString Pending;
 	FDateTime Previous;
@@ -74,7 +75,7 @@ class FSession final : public IAutomationLatentCommand
 		Rendered.Remove(Handle);
 	}
 
-	void CheckLabels(APlayerController* PC, bool bClear)
+	void CheckLabels(APlayerController* PC, bool bClear, bool bFoe)
 	{
 		const auto* HUD = CastChecked<AProModHUD>(PC->GetHUD());
 		const auto* State = PC->GetWorld()->GetGameState<ASearchDestroyGameState>();
@@ -83,7 +84,7 @@ class FSession final : public IAutomationLatentCommand
 			false, 1.f, 1280.f, 720.f);
 		Test.TestEqual(TEXT("Flash gates the reticle"), bReticle, bClear);
 		// Projecting a positive control requires a rendered client viewport.
-		if (bScreens || !bClear) Test.TestEqual(TEXT("Opponent label follows exposure"), Labels.bFoe, bClear);
+		if (bScreens || !bFoe) Test.TestEqual(TEXT("Opponent label only under a clear crosshair"), Labels.bFoe, bFoe);
 	}
 
 public:
@@ -129,6 +130,21 @@ public:
 		const double Now = Server->GetTimeSeconds();
 		auto* Shooter = Client[0]->GetPlayerState<ASearchDestroyPlayerState>();
 		auto* Target = Client[1]->GetPlayerState<ASearchDestroyPlayerState>();
+		auto Press = [&](FKey Key, bool bDown)
+		{
+			Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(Key);
+			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+		};
+		if (ShootAt > 0.)
+		{
+			if (Now < ShootAt) return false;
+			Press(EKeys::LeftMouseButton, true);
+			Press(EKeys::LeftMouseButton, false);
+			Press(EKeys::RightMouseButton, false);
+			ShootAt = 0.;
+			Next = Now + .15;
+			return false;
+		}
 		if (Step == 0)
 		{
 			if (!Shooter->CanSelectClass(0) || !Target->CanSelectClass(0)) return false;
@@ -186,9 +202,15 @@ public:
 		if (!Gear || !Exposed || !Health) return false;
 		auto Tap = [&](FKey Key)
 		{
-			Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(Key);
-			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
-			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+			if (Key == EKeys::LeftMouseButton)
+			{
+				// Exact zones need raised sights. A hip shot lands anywhere in its cone.
+				Press(EKeys::RightMouseButton, true);
+				ShootAt = Now + .45;
+				return;
+			}
+			Press(Key, true);
+			Press(Key, false);
 		};
 		switch (Step)
 		{
@@ -277,7 +299,9 @@ public:
 		case 2:
 			Test.TestTrue(TEXT("Full health and both grenades"), Health->GetHealth() == 100.f &&
 				Gear->GetFragCount() == 1 && Gear->GetFlashCount() == 1);
-			CheckLabels(Client[1], true);
+			// The first player aims at the second, who looks 25 degrees past the first.
+			CheckLabels(Client[0], true, true);
+			CheckLabels(Client[1], true, false);
 			Capture(Client[0], TEXT("01_Ready.png"));
 			break;
 		case 3:
@@ -291,14 +315,16 @@ public:
 		case 5:
 			if (Exposed->GetFlashAlpha() < .5f) return false;
 			Test.TestTrue(TEXT("Only flash consumed"), !Gear->GetFlashCount() && Gear->GetFragCount());
-			CheckLabels(Client[1], false);
+			CheckLabels(Client[1], false, false);
 			Capture(Client[1], TEXT("02_Flash.png"));
 			Client[0]->SetControlRotation(FRotator::ZeroRotator);
 			break;
 		case 6:
 			if (Gear->GetFlashAlpha() > 0.f || Exposed->GetFlashAlpha() > 0.f ||
 				!Owner[0]->GetControlRotation().Equals(FRotator::ZeroRotator, .1)) return false;
-			CheckLabels(Client[1], true);
+			// The first player aims at the second, who looks 25 degrees past the first.
+			CheckLabels(Client[0], true, true);
+			CheckLabels(Client[1], true, false);
 			Tap(EKeys::LeftMouseButton);
 			Next = Now + .15;
 			break;
@@ -321,6 +347,8 @@ public:
 				Test.AddInfo(TEXT("Direct hit tone only. Both clients started wood and flash audio. Only victim started breathing."));
 			}
 			Capture(Client[1], TEXT("03_Wounded.png"));
+			// The chest is a larger target than the head and enough at 22 HP.
+			Client[0]->SetControlRotation(FRotator(-4, 0, 0));
 			Tap(EKeys::LeftMouseButton);
 			break;
 		}

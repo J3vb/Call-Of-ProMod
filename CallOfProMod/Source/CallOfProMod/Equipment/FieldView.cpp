@@ -195,7 +195,7 @@ void UFieldPoseDriver::Sample(UAnimSequence* Sequence, float Time, float DeltaSe
 	{
 		if (Instance->GetCurrentAsset())
 		{
-			PreviousPose = GetComponentSpaceTransforms();
+			PreviousPose = LevelPose.IsEmpty() ? GetComponentSpaceTransforms() : LevelPose;
 			Blend = 0.f;
 		}
 		SetAnimation(Sequence);
@@ -229,6 +229,14 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 					Transform.Blend(PreviousPose[Index], Current, Alpha);
 				}
 			}
+		}
+		LevelPose.Reset();
+		// A falling body lets go of its aim.
+		const double Weight = 1. - FMath::SmoothStep(0.f, .2f, FallTime);
+		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f))
+		{
+			LevelPose.Append(Pose);
+			ApplyAim(Weight);
 		}
 		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}
