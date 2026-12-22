@@ -75,7 +75,7 @@ class FSession final : public IAutomationLatentCommand
 		Rendered.Remove(Handle);
 	}
 
-	void CheckLabels(APlayerController* PC, bool bClear)
+	void CheckLabels(APlayerController* PC, bool bClear, bool bFoe)
 	{
 		const auto* HUD = CastChecked<AProModHUD>(PC->GetHUD());
 		const auto* State = PC->GetWorld()->GetGameState<ASearchDestroyGameState>();
@@ -84,7 +84,7 @@ class FSession final : public IAutomationLatentCommand
 			false, 1.f, 1280.f, 720.f);
 		Test.TestEqual(TEXT("Flash gates the reticle"), bReticle, bClear);
 		// Projecting a positive control requires a rendered client viewport.
-		if (bScreens || !bClear) Test.TestEqual(TEXT("Opponent label follows exposure"), Labels.bFoe, bClear);
+		if (bScreens || !bFoe) Test.TestEqual(TEXT("Opponent label only under a clear crosshair"), Labels.bFoe, bFoe);
 	}
 
 public:
@@ -299,7 +299,9 @@ public:
 		case 2:
 			Test.TestTrue(TEXT("Full health and both grenades"), Health->GetHealth() == 100.f &&
 				Gear->GetFragCount() == 1 && Gear->GetFlashCount() == 1);
-			CheckLabels(Client[1], true);
+			// The first player aims at the second, who looks 25 degrees past the first.
+			CheckLabels(Client[0], true, true);
+			CheckLabels(Client[1], true, false);
 			Capture(Client[0], TEXT("01_Ready.png"));
 			break;
 		case 3:
@@ -313,14 +315,16 @@ public:
 		case 5:
 			if (Exposed->GetFlashAlpha() < .5f) return false;
 			Test.TestTrue(TEXT("Only flash consumed"), !Gear->GetFlashCount() && Gear->GetFragCount());
-			CheckLabels(Client[1], false);
+			CheckLabels(Client[1], false, false);
 			Capture(Client[1], TEXT("02_Flash.png"));
 			Client[0]->SetControlRotation(FRotator::ZeroRotator);
 			break;
 		case 6:
 			if (Gear->GetFlashAlpha() > 0.f || Exposed->GetFlashAlpha() > 0.f ||
 				!Owner[0]->GetControlRotation().Equals(FRotator::ZeroRotator, .1)) return false;
-			CheckLabels(Client[1], true);
+			// The first player aims at the second, who looks 25 degrees past the first.
+			CheckLabels(Client[0], true, true);
+			CheckLabels(Client[1], true, false);
 			Tap(EKeys::LeftMouseButton);
 			Next = Now + .15;
 			break;

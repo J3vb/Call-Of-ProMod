@@ -184,10 +184,10 @@ namespace FieldShot
 		}
 	}
 
-	int32 FResult::Damage(int32 Slot) const
+	int32 FResult::Damage(int32 Slot, bool bProMod) const
 	{
 		if (!Hit.bBlockingHit) return 0;
-		const int32 Direct = FieldTuning::BulletDamage(Slot, Hit.Distance, FieldTuning::HitZone(Hit));
+		const int32 Direct = FieldTuning::BulletDamage(Slot, Hit.Distance, FieldTuning::HitZone(Hit), bProMod);
 		return ThroughCover() ? FMath::Min(Direct / 2, MaxCoveredDamage) : Direct;
 	}
 
@@ -200,10 +200,10 @@ namespace FieldShot
 		if (!Result.ThroughCover()) return true;
 
 		// A stale direct hit must never carry its original damage through newly inserted wood.
-		if (Shooter.GetWorld()->GetGameState<ASearchDestroyGameState>())
+		if (const auto* Match = Shooter.GetWorld()->GetGameState<ASearchDestroyGameState>())
 		{
 			const auto* Combat = Shooter.FindComponentByClass<USearchDestroyCombat>();
-			return Combat && Damage == Result.Damage(Combat->GetWeaponIndex());
+			return Combat && Damage == Result.Damage(Combat->GetWeaponIndex(), Match->bProMod);
 		}
 		const auto* Controller = Shooter.GetController();
 		const auto* Kit = Controller ? Controller->FindComponentByClass<UPracticeEquipment>() : nullptr;

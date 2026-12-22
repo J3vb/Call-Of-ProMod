@@ -113,28 +113,30 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 			Transmission = OccludedGain;
 	}
 
-	// Keep loops until an explicit stop or reset. Retire the oldest one-shot on a full bus.
+	// Keep loops until an explicit stop or reset. On a full bus retire the oldest
+	// one-shot of the same stream, so gunfire cannot cut a reload or a round cue.
 	Voices.RemoveAll([](const FVoice& Voice) { return !Voice.Player.IsValid() || !Voice.Player->IsPlaying(); });
 	int32 Used = 0;
 	int32 Oldest = INDEX_NONE;
+	int32 OldestSame = INDEX_NONE;
 	for (int32 I = 0; I < Voices.Num(); ++I)
 	{
 		if (Voices[I].Bus != Bus) continue;
 		++Used;
-		if (Oldest == INDEX_NONE && !Voices[I].bLoop) Oldest = I;
+		if (Voices[I].bLoop) continue;
+		if (Oldest == INDEX_NONE) Oldest = I;
+		if (OldestSame == INDEX_NONE && Voices[I].Stream == Event.Stream) OldestSame = I;
 	}
-	// Allow simultaneous contacts from all ten players. Share the original
-	// four-voice gain budget above four, preserving normal step levels.
-	const int32 Limit = Bus == EBus::Movement ? 10 : Settings.Voices;
-	if (Used >= Limit)
+	if (Used >= Settings.Limit)
 	{
-		if (Oldest == INDEX_NONE) return false;
-		Voices[Oldest].Player->Stop();
-		Voices.RemoveAt(Oldest);
+		const int32 Retired = OldestSame != INDEX_NONE ? OldestSame : Oldest;
+		if (Retired == INDEX_NONE) return false;
+		Voices[Retired].Player->Stop();
+		Voices.RemoveAt(Retired);
 		--Used;
 	}
 	const float Gain = VoiceGain(Bus, Used + 1);
-	if (Bus == EBus::Movement)
+	if (Settings.Limit > Settings.Voices)
 	{
 		for (const FVoice& Voice : Voices)
 		{

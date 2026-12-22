@@ -23,14 +23,14 @@ Close this project's editor and Live Coding. Pass `--engine "D:\Engines\UE_5.9"`
 - `CallOfProMod.FirstPerson.DesktopInput` checks the character and controller defaults against Enhanced Input bindings for movement, mouse look and jump.
 - `CallOfProMod.UI.FrontEnd` starts a single-player PIE session and exercises the menu, navigation, input isolation, player profile, equipment switches, settings and gameplay-only scoreboard. The [rendered run](ui/front-end.md#capture-the-interface) also records eleven images.
 - `CallOfProMod.Movement.DesktopKeys` launches a standalone PIE session on the default map, sends simulated key events to the player controller and verifies sprint, focus flush, both leans, crouch, prone, stand and jump. When running it separately, open the default map and stop any existing Play session first.
-- `CallOfProMod.Movement.GroundResponse` and `StrafeJump` exercise the speed and steering rules. `PawnIntegration` uses the real Blueprint pawn in a test world to check displacement at 30–240 Hz, saved movement inputs, collision, the camera, jumping and landing. See the [rendered and network playtest route](movement.md#one-minute-playtest).
+- `CallOfProMod.Movement.GroundResponse` and `StrafeJump` exercise the speed and steering rules. `PawnIntegration` uses the real Blueprint pawn in a test world to check displacement at 30–240 Hz, saved movement inputs, collision, the camera, jumping and landing. `MatchMotion` and `MatchPawn` do the same for the [ProMod movement](movement.md#promod-matches): speeds, tap to sprint, stamina, jump height, landing and the measured drop. See the [rendered and network playtest route](movement.md#one-minute-playtest).
 - `CallOfProMod.UI.LevelSelection`, `Settings` and `TrainingSettings` exercise solo map transitions and options. `Equipment.FieldPractice`, `Wawa.Court`, `Wawa.FieldPractice`, `Crash.FieldPractice`, `Crash.Arsenal` and `Crash.Traversal` exercise the playable maps and practice equipment.
 
 The runner requires successful processes and a fresh, complete report. A failed, missing, skipped, duplicate or incomplete required case fails the run. Check warnings separately. NullRHI cannot verify graphics, audio or perceived responsiveness. Use PIE and multi-client checks where relevant. These commands do not package a game.
 
 ## Public checks
 
-[Checks](../.github/workflows/checks.yml) runs on every push, pull request and merge group on GitHub-hosted Ubuntu and Windows. Each test job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce an Ubuntu job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
+[Checks](../.github/workflows/checks.yml) runs on every pull request, merge group and push to `main` on GitHub-hosted Ubuntu and Windows. A branch without a pull request has no hosted run. A newer commit in a pull request cancels the run of the older one. Each test job has read-only contents access, pinned checkout, no persisted credentials and no secrets. Reproduce an Ubuntu job with `python3 tools/check.py --group GROUP` on Linux with Git and a C++17 compiler named `c++`.
 
 | Group | Required evidence |
 | --- | --- |

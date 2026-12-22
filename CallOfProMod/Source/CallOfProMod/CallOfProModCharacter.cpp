@@ -41,6 +41,8 @@ ACallOfProModCharacter::ACallOfProModCharacter(const FObjectInitializer& ObjectI
 	FirstPersonMesh->SetOnlyOwnerSee(true);
 	FirstPersonMesh->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
 	FirstPersonMesh->SetCollisionProfileName(FName("NoCollision"));
+	// Hidden in matches and never drawn for other players. CalcCamera does not read its head bone.
+	FirstPersonMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 
 	// Create the Camera Component
 	FirstPersonCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("First Person Camera"));
@@ -72,6 +74,8 @@ UClassicMovementComponent* ACallOfProModCharacter::GetClassicMovement() const
 void ACallOfProModCharacter::UseTemplateMovement()
 {
 	GetClassicMovement()->ConfigureClassicMovement(false);
+	// The template camera and weapons follow this pose directly.
+	FirstPersonMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
 }
 
 void ACallOfProModCharacter::PostInitializeComponents()

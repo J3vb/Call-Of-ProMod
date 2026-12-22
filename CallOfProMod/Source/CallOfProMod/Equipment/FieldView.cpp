@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "CallOfProMod.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -36,7 +37,16 @@ namespace FieldPose
 	T* Asset(const TCHAR* Folder, const FString& Name)
 	{
 		const FString Path = FString::Printf(TEXT("/Game/ProMod/%s/Field/%s.%s"), Folder, *Name, *Name);
-		return LoadObject<T>(nullptr, *Path);
+		T* Found = LoadObject<T>(nullptr, *Path);
+		if (!Found) UE_LOG(LogCallOfProMod, Error, TEXT("Field view: missing asset %s"), *Path);
+		return Found;
+	}
+
+	// A loaded asset that does not fit the operator rig fails just as visibly as a missing one.
+	bool Mismatch(const UObject* Found, const TCHAR* Reason)
+	{
+		if (Found) UE_LOG(LogCallOfProMod, Error, TEXT("Field view: %s %s"), *Found->GetPathName(), Reason);
+		return false;
 	}
 
 	void PreparePart(UPrimitiveComponent* Part, bool bView, bool bPlayer)
@@ -244,7 +254,10 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
 	const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
 	auto* Mesh = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + (bViewArms ? TEXT("Arms") : TEXT("Body")));
-	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE) return false;
+	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE)
+	{
+		return Mismatch(Mesh, TEXT("has no weapon grip bone"));
+	}
 
 	constexpr const TCHAR* Models[] = {
 		TEXT("Kestrel"), TEXT("Alder"), TEXT("Harrier"), TEXT("Shrike"), TEXT("Osprey"), TEXT("Alder")
@@ -255,12 +268,18 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 		const TCHAR* Name = Models[Index];
 		auto* Model = Asset<USkeletalMesh>(TEXT("Weapons"), FString(TEXT("SKM_")) + Name);
 		if (!Model || Model->GetRefSkeleton().FindBoneIndex(TEXT("muzzle")) == INDEX_NONE ||
-			Model->GetRefSkeleton().FindBoneIndex(TEXT("sight")) == INDEX_NONE) return false;
+			Model->GetRefSkeleton().FindBoneIndex(TEXT("sight")) == INDEX_NONE)
+		{
+			return Mismatch(Model, TEXT("has no muzzle or sight bone"));
+		}
 		UAnimSequence* Action = nullptr;
 		if (Index < Harrier || Index == ScopedAlder)
 		{
 			Action = Asset<UAnimSequence>(TEXT("Animations"), FString::Printf(TEXT("AS_%s_Reload%s"), Name, Name));
-			if (!Action || Model->GetSkeleton() != Action->GetSkeleton()) return false;
+			if (!Action || Model->GetSkeleton() != Action->GetSkeleton())
+			{
+				return Mismatch(Action, TEXT("does not match the weapon skeleton"));
+			}
 		}
 		Weapons.Add(Model);
 		Mechanics.Add(Action);
@@ -272,7 +291,10 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 		 Crouch, Prone, LeanLeft, LeanRight, Equip, Switch, ReloadAlder, ReloadKestrel, AimDownSights})
 	{
 		auto* Clip = Asset<UAnimSequence>(TEXT("Animations"), Prefix + Name.ToString());
-		if (!Clip || Clip->GetSkeleton() != Mesh->GetSkeleton() || Clip->GetPlayLength() <= 0.f) return false;
+		if (!Clip || Clip->GetSkeleton() != Mesh->GetSkeleton() || Clip->GetPlayLength() <= 0.f)
+		{
+			return Mismatch(Clip, TEXT("is empty or does not match the operator skeleton"));
+		}
 		Clips.Add(Name, Clip);
 	}
 
@@ -296,7 +318,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 			if (!Skin || Skin->GetSkeleton() != Mesh->GetSkeleton())
 			{
 				Clear();
-				return false;
+				return Mismatch(Skin, TEXT("does not match the operator skeleton"));
 			}
 			auto* Part = NewObject<USkeletalMeshComponent>(Owner, NAME_None, RF_Transient);
 			Part->SetupAttachment(Driver);

@@ -7,14 +7,14 @@
 FName FieldTuning::ZoneName(EZone Zone)
 {
 	static const FName Names[] = {
-		TEXT("FieldHead"), TEXT("FieldNeck"), TEXT("FieldTorso"), TEXT("FieldLimb")
+		TEXT("FieldHead"), TEXT("FieldNeck"), TEXT("FieldTorso"), TEXT("FieldStomach"), TEXT("FieldLimb")
 	};
 	return Names[int32(Zone)];
 }
 
 FieldTuning::EZone FieldTuning::HitZone(const FHitResult& Hit)
 {
-	for (const EZone Zone : { EZone::Head, EZone::Neck, EZone::Torso, EZone::Limb })
+	for (const EZone Zone : { EZone::Head, EZone::Neck, EZone::Torso, EZone::Stomach, EZone::Limb })
 	{
 		if (Hit.BoneName == ZoneName(Zone)) return Zone;
 	}

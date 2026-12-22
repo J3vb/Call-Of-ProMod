@@ -16,9 +16,11 @@ struct FPlayerPreferences
 	int32 StartSlot = 0;
 	FLoadouts Loadouts;
 	int32 ScaleIndex = 0;
-	int32 Crosshair = 0;
+	int32 Crosshair = 2;
 	bool bRain = true;
 	int32 Volume = 100;
+	bool bProModHost = false;
+	FString ServerAddress;
 	FDesktopControls Desktop;
 
 	int32 StartingWeapon() const { return StartSlot == 0 ? Primary : StartSlot + 1; }

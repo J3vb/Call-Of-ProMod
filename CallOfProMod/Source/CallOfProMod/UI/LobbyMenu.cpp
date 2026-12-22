@@ -7,29 +7,18 @@
 
 namespace
 {
-int32 TeamSize(const ASearchDestroyGameState& State, bool bBlue)
-{
-	int32 Count = 0;
-	for (const APlayerState* Player : State.PlayerArray)
-	{
-		const auto* Other = Cast<ASearchDestroyPlayerState>(Player);
-		if (IsValid(Other) && Other->Slot && Other->IsBlue() == bBlue) ++Count;
-	}
-	return Count;
-}
-
-// The seated local player in a match where both teams are open to a change.
-ASearchDestroyPlayerState* TeamPlayer(const AHUD& Hud)
+// A seated player in a match where both teams are open to a change.
+bool CanChangeTeam(const AHUD& Hud)
 {
 	const auto* State = Hud.GetWorld()->GetGameState<ASearchDestroyGameState>();
-	auto* Player = Hud.GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
-	return State && State->HasTeams() && !State->bPractice && Player && Player->Slot ? Player : nullptr;
+	const auto* Player = Hud.GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	return State && State->HasTeams() && !State->bPractice && Player && Player->Slot;
 }
 
 bool OffersTimeout(const AHUD& Hud)
 {
 	const auto* State = Hud.GetWorld()->GetGameState<ASearchDestroyGameState>();
-	return State && State->bProMod && State->Mode == EFieldMode::SearchDestroy && State->Snapshot().Round && TeamPlayer(Hud);
+	return State && State->bProMod && State->Mode == EFieldMode::SearchDestroy && State->Snapshot().Round && CanChangeTeam(Hud);
 }
 
 const TCHAR* TeamLabel(bool bBlue)
@@ -52,35 +41,20 @@ TArray<ASearchDestroyPlayerState*> RemovablePlayers(const AHUD& Hud)
 }
 }
 
-void AProModHUD::JoinTeam()
-{
-	// Placeholder for the team screen: let the server pick the smaller side.
-	auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
-	if (Player && Player->bPickTeam) Player->RequestTeam(0);
-}
-
 int32 AProModHUD::LobbyItems() const
 {
-	return (TeamPlayer(*this) ? 1 : 0) + (OffersTimeout(*this) ? 1 : 0) + RemovablePlayers(*this).Num();
+	return (CanChangeTeam(*this) ? 1 : 0) + (OffersTimeout(*this) ? 1 : 0) + RemovablePlayers(*this).Num();
 }
 
 FString AProModHUD::LobbyLabel(int32 Item) const
 {
-	if (const auto* Player = TeamPlayer(*this))
+	if (CanChangeTeam(*this) && Item-- == 0) return TEXT("CHANGE TEAM");
+	if (OffersTimeout(*this) && Item-- == 0)
 	{
-		if (Item == 0)
-		{
-			const TCHAR* Team = TeamLabel(!Player->IsBlue());
-			const bool bFull = TeamSize(*GetWorld()->GetGameState<ASearchDestroyGameState>(), !Player->IsBlue()) >= ProMod::PlayersPerTeam;
-			return bFull ? FString::Printf(TEXT("%s TEAM IS FULL"), Team) : FString::Printf(TEXT("SWITCH TO %s TEAM"), Team);
-		}
-		--Item;
-		if (OffersTimeout(*this) && Item-- == 0)
-		{
-			const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
-			if (State->TimeoutTeam) return FString::Printf(TEXT("%s TIMEOUT CALLED"), TeamLabel(State->TimeoutTeam == 1));
-			return State->Timeouts & (Player->IsBlue() ? 1 : 2) ? TEXT("CALL TIMEOUT") : TEXT("NO TIMEOUT LEFT THIS HALF");
-		}
+		const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+		const auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+		if (State->TimeoutTeam) return FString::Printf(TEXT("%s TIMEOUT CALLED"), TeamLabel(State->TimeoutTeam == 1));
+		return State->Timeouts & (Player->IsBlue() ? 1 : 2) ? TEXT("CALL TIMEOUT") : TEXT("NO TIMEOUT LEFT THIS HALF");
 	}
 	const auto Players = RemovablePlayers(*this);
 	if (!Players.IsValidIndex(Item)) return FString();
@@ -91,21 +65,17 @@ FString AProModHUD::LobbyLabel(int32 Item) const
 
 void AProModHUD::ActivateLobby(int32 Item)
 {
-	if (auto* Player = TeamPlayer(*this))
+	if (CanChangeTeam(*this) && Item-- == 0)
 	{
-		if (Item == 0)
-		{
-			Removal.Reset();
-			Player->RequestTeam(Player->IsBlue() ? 2 : 1);
-			return;
-		}
-		--Item;
-		if (OffersTimeout(*this) && Item-- == 0)
-		{
-			Removal.Reset();
-			Player->RequestTimeout();
-			return;
-		}
+		Removal.Reset();
+		OpenTeams();
+		return;
+	}
+	if (OffersTimeout(*this) && Item-- == 0)
+	{
+		Removal.Reset();
+		GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>()->RequestTimeout();
+		return;
 	}
 	const auto Players = RemovablePlayers(*this);
 	if (!Players.IsValidIndex(Item)) return;
