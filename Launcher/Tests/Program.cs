@@ -20,6 +20,7 @@ static partial class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is ["--local-release", var package, var publicKey, var folder]) return LocalRelease(package, publicKey, folder);
         if (!File.Exists("Launcher/Tests/Tests.csproj"))
             throw new InvalidOperationException("Run the launcher tests from the repository root.");
         if (args.Length != 0) return Writer(args);

@@ -175,7 +175,17 @@ python tools/release.py launcher --public-key <public.der> --out D:/launcher
    `.zip.001`, `.zip.002` and subsequent 1 GiB parts with a shorter final part as needed.
    Limits are 64 GiB compressed, 128 GiB extracted, 40,000 files and an 8 MiB manifest.
    Nothing here publishes. A maintainer must authorize any publication.
-8. Before the first public release, install through the launcher on a PC or Windows Sandbox
+8. Try installing, updating and starting without publishing. The command below opens the real
+   launcher window with a signed package folder in place of GitHub. It breaks the first large
+   download halfway once, to show that it continues. Use a new folder for the test library.
+   Run it again with a newer package and the same folder to test the update.
+
+```powershell
+dotnet publish Launcher/Tests -c Release -r win-x64 --self-contained true -o D:/launcher-trial
+D:/launcher-trial/Tests.exe --local-release D:/release/package <public.der> D:/trial-library
+```
+
+9. Before the first public release, install through the launcher on a PC or Windows Sandbox
    without Visual Studio or Unreal, and play one online match. The launcher has no Windows code
    signing certificate, so SmartScreen warns on first start.
 
