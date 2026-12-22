@@ -10,8 +10,8 @@ class USkyLightComponent;
  * Captures the sky light again after a map has loaded.
  *
  * The engine captures a movable sky light once, on the first frame. For players who joined
- * a match that capture came out too dark, and rooms without a lamp stayed dark for the whole
- * map. Every game world gets its own check, so travelling and rejoining are covered too.
+ * a match that capture held about a third of the light, so rooms without a lamp were far darker
+ * than on the host. Every game world gets its own check, so travelling and rejoining are covered too.
  */
 UCLASS()
 class USkyLightCheck final : public UTickableWorldSubsystem
