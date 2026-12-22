@@ -4,7 +4,7 @@ import csv
 from itertools import combinations
 from math import log10, sqrt
 
-from .bank import CADENCE
+from .bank import CADENCE, CONTACTS, LEAD
 from .synthesis import RATE, frames
 
 
@@ -49,9 +49,12 @@ def verify(bank, directory, preview):
         gap = max(b - a - 1 for a, b in zip(active, active[1:]))
         peak = max(map(abs, samples))
         rms = sqrt(energy(samples) / n)
+        quiet = frames(LEAD) if action in CONTACTS else frames(.025)
         if (peak > .60 or rms < .005 or abs(sum(samples) / n) > .0005 or
-                lead > frames(.025) or tail > frames(.070) or gap > frames(.15)):
+                lead > quiet + 48 or tail > frames(.15 if action in CONTACTS else .070) or gap > frames(.15)):
             raise ValueError(f"{cue} level or silence outside design limits")
+        if action in CONTACTS and max(map(abs, samples[frames(LEAD):frames(LEAD + .025)])) < .95 * peak:
+            raise ValueError(f"{cue} does not strike at its contact")
         groups.setdefault((name, action), []).append(samples)
         rows.append((cue, n / RATE, db(peak), db(rms), lead / 48, gap / 48, tail / 48))
 
@@ -60,15 +63,6 @@ def verify(bank, directory, preview):
         for a, b in combinations(takes, 2):
             dot = sum(x * y for x, y in zip(a, b, strict=True))
             correlations.append(abs(dot / sqrt(energy(a) * energy(b))))
-        if key in (("Alder", "Bolt"), ("Alder", "Reload"), ("Kestrel", "Reload")):
-            length = frames((31 if key[0] == "Alder" else 36) / 30)
-            for samples in takes:
-                if len(samples) != length:
-                    raise ValueError(f"{key} lost sync with clip length")
-                for phase in ((.24, .38, .70, .79) if key[0] == "Alder" else (.25, .72)):
-                    start = round(length * phase)
-                    if max(map(abs, samples[start:start + frames(.013)])) < .105:
-                        raise ValueError(f"{key} missing contact at {phase}")
     if max(correlations) >= .90:
         raise ValueError("Near-duplicate takes")
     preview.mkdir(parents=True, exist_ok=True)

@@ -364,11 +364,14 @@ namespace FieldPracticeTests
 					Count(TEXT("Weapons.Kestrel.ShotWorld"), C.ShotCount - 1);
 					Count(TEXT("Weapons.Kestrel.ShotLocal"), C.ShotCount - 1);
 					Count(TEXT("Weapons.Kestrel.Dry"), 1);
-					Count(TEXT("Weapons.Kestrel.Reload"), 2);
+					Count(TEXT("Weapons.Kestrel.MagazineOut"), 2);
+					Count(TEXT("Weapons.Kestrel.MagazineIn"), 2);
+					Count(TEXT("Weapons.Kestrel.BoltClosed"), 1);
 					Count(TEXT("Weapons.Alder.ShotWorld"), 1);
 					Count(TEXT("Weapons.Alder.ShotLocal"), 1);
-					Count(TEXT("Weapons.Alder.Bolt"), 1);
-					Count(TEXT("Weapons.Alder.Reload"), 2);
+					// One stroke after the shot and one full reload. The interrupted reload stops before this.
+					Count(TEXT("Weapons.Alder.BoltClosed"), 2);
+					Count(TEXT("Weapons.Common.RoundsIn"), 1);
 					Count(TEXT("Match.Combat.Hit"), C.HitCount);
 					Count(bCrash ? TEXT("Environment.Rooftops.Traffic") :
 						bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
