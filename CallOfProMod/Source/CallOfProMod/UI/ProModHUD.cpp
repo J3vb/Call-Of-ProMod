@@ -6,6 +6,7 @@
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/TextEntry.h"
+#include "UI/WeaponMarks.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
@@ -74,6 +75,10 @@ void AProModHUD::BeginPlay()
 	if (const auto* Plate = ProMod::RadarFor(CurrentLevel); Plate && FApp::CanEverRender())
 	{
 		RadarPlate = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / Plate->File);
+	}
+	if (FApp::CanEverRender())
+	{
+		WeaponMarks = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd/WeaponMarks.png"));
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
 	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
@@ -237,6 +242,29 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	if (bDuel) Model.Mode = EHudMode::Duel;
 	else if (bFree) Model.Mode = EHudMode::FreeForAll;
 	else if (State.Mode == EFieldMode::TeamDeathmatch) Model.Mode = EHudMode::TeamDeathmatch;
+	else Model.Target = int32(State.bProMod ? CompetitiveFormat.RoundsPerHalf : FMatchFormat().RoundsPerHalf) + 1;
+
+	const double Now = State.GetServerWorldTimeSeconds();
+	for (const FFieldKill& Kill : State.Kills)
+	{
+		const float Alpha = Kill.Alpha(Now);
+		if (Alpha <= 0.f) continue;
+		const auto Side = [&](uint8 Slot)
+		{
+			return bFree || !Slot ? EHudSide::Unassigned : Slot <= HudSlotsPerSide ? EHudSide::Blue : EHudSide::Orange;
+		};
+		FHudKill& Line = Model.Kills.emplace_back();
+		if (!Kill.Killer.IsEmpty()) Line.Killer = HudName(TCHAR_TO_UTF8(*Kill.Killer), Kill.KillerSlot);
+		Line.Victim = HudName(TCHAR_TO_UTF8(*Kill.Victim), Kill.VictimSlot);
+		Line.KillerSide = Side(Kill.KillerSlot);
+		Line.VictimSide = Side(Kill.VictimSlot);
+		Line.bLocalKiller = LocalId && Kill.KillerSlot == LocalId;
+		Line.bLocalVictim = LocalId && Kill.VictimSlot == LocalId;
+		Line.Alpha = Alpha;
+		if (WeaponMarks && HasWeaponMark(Kill.Cause)) Line.Drawing = Kill.Cause;
+		else Line.Cause = FieldTuning::IsWeapon(Kill.Cause) ? FieldTuning::Label(Kill.Cause) :
+			Kill.Cause == FFieldKill::Knife ? "KNIFE" : Kill.Cause == FFieldKill::Grenade ? "GRENADE" : Kill.Killer.IsEmpty() ? "DIED" : "KILLED";
+	}
 
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
@@ -881,6 +909,15 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (Page == EFrontPage::Classes && Click == INDEX_NONE && (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
 		ChangeArms(bRight ? 1 : -1);
+	}
+	else if (const int32 Digit = Page == EFrontPage::Classes ? ProMod::FClassMenu::FromKey(Key) : INDEX_NONE; Digit != INDEX_NONE)
+	{
+		// One press chooses the class. The page closes when the server agrees.
+		if (PendingClass == INDEX_NONE)
+		{
+			Selection = Digit;
+			ChooseClass();
+		}
 	}
 	else if (Page == EFrontPage::Classes && Click != INDEX_NONE && Direction)
 	{

@@ -1,5 +1,6 @@
 """Regression cases for the release preparation, with an inert package."""
 
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -33,6 +34,35 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(len(exe), (self.source / release.SHIPPING).stat().st_size)
         self.assertNotIn(b"someone", exe.replace(b"\0", b""))
         self.assertIn(b"file.cpp", exe)
+
+    def test_relative_user_folder_is_cleaned(self):
+        path = "../../../Users/someone/Epic Games/UE_5.9/Engine"
+        self.add(release.SHIPPING, b"MZ" + path.encode("utf-16-le") + path.encode())
+        release.prepare(self.source, self.root / "game", self.home)
+        exe = (self.root / "game" / release.SHIPPING).read_bytes()
+        self.assertEqual(len(exe), 2 + 3 * len(path))
+        self.assertNotIn(b"someone", exe.replace(b"\0", b""))
+        self.assertIn(b"/Epic Games/UE_5.9/Engine", exe)
+
+    def test_leftover_user_folder_stops_the_release(self):
+        self.add(release.SHIPPING)
+        for number, text in enumerate((b"x/users/Someone", "C:\\Users\\someone\\x".encode("utf-16-le"), b"C:\\\\Users\\\\someone")):
+            # Place the text across the border of two read blocks.
+            self.add("CallOfProMod/Content/Paks/game.pak", b"\0" * ((16 << 20) - 9) + text)
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "user folder is left"):
+                release.prepare(self.source, self.root / f"game{number}", self.home)
+
+    def test_arm_pc_uses_the_bundled_x64_dotnet(self):
+        dotnet = self.root / "Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe"
+        dotnet.parent.mkdir(parents=True)
+        dotnet.touch()
+        for processor, expected in (("ARMv8 (64-bit) Family 8", str(dotnet.parent)), ("Intel64 Family 6", None)):
+            with self.subTest(processor), patch.dict(os.environ, {"PROCESSOR_IDENTIFIER": processor, "PATH": "before"}):
+                os.environ.pop("UE_DOTNET_DIR", None)
+                with release.bundled_dotnet(self.root):
+                    self.assertEqual(os.environ.get("UE_DOTNET_DIR"), expected)
+                self.assertNotIn("UE_DOTNET_DIR", os.environ)
+                self.assertEqual(os.environ["PATH"], "before")
 
     def test_development_build_is_refused(self):
         self.add("CallOfProMod/Binaries/Win64/CallOfProMod.exe")

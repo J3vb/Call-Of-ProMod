@@ -57,7 +57,7 @@ Every weapon is one row in [FieldWeapons.h](../../CallOfProMod/Source/CallOfProM
 
 A weapon appears in the menus once its own model is imported as `/Game/ProMod/Weapons/Field/SKM_<Name>`. [FieldArsenal](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldArsenal.h) checks this at startup. Until then a ProMod default such as the Falcon or the Merlin still works with its own values and borrows the model of its stand-in, the Kestrel or the scoped Alder. All players need the same build.
 
-The first six weapons lend their sounds and menu drawing to the others. The Merlin, Lapwing, Lark S, Plover S and Goshawk S have a scope of their own, such as `SM_MerlinScope`, and only appear once both parts are imported. The new weapons have no sounds or drawings of their own yet.
+The first six weapons lend their sounds to the others. The Merlin, Lapwing, Lark S, Plover S and Goshawk S have a scope of their own, such as `SM_MerlinScope`, and only appear once both parts are imported. Every weapon has [its own drawing](../ui/artwork.md#weapons).
 
 ## Standard values
 
@@ -137,5 +137,5 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 
 - ProMod also allows silencers. They are not in the game yet.
 - The RPG-7, Panzerschreck, C4, Claymore and grenade launchers need rules of their own and are not in the table.
-- The magazine positions are measured on the models. Hands, aim and reload of the new models still need a look in Unreal, first of all the magazines of the Petrel, the Crane and the Starling, because the hand animation was made for a magazine below the weapon. The Puffin does not open its cylinder.
+- The magazine positions are measured on the models. Every weapon in the table has [clips of its own](../art/WeaponClips.md). Hands, aim and reload still need a look in Unreal, first of all the Petrel, the Crane and the Starling.
 - The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.

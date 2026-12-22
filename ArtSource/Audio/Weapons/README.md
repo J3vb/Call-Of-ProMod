@@ -11,6 +11,7 @@ of the Magpie clip are synthetic. Nothing comes from a game, a film or a video.
 | Made by | Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney | Kenney Vleugels, kenney.nl |
 | Original page | https://opengameart.org/content/the-free-firearm-sound-library | https://opengameart.org/content/50-rpg-sound-effects |
 | Licence | CC0 1.0 | CC0 1.0, [text of the pack](Recordings/License.txt) |
+| Checked | By the project owner on the original page, 2026-12-22 | By the project owner on the original page, 2026-12-22 |
 | Where the build gets it | https://github.com/buddingmonkey/FreeFirearmsSFXLibrary, one fixed commit | The four files in [Recordings](Recordings/) |
 
 [Sources.csv](Sources.csv) lists every recording in use with its licence, its link and the weapons that use it.

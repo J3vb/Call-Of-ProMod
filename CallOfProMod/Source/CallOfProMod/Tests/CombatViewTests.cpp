@@ -38,9 +38,12 @@ struct FLabels
 	bool bFoe = false;
 	void Rect(float, float, float, float, unsigned) {}
 	void Line(float, float, float, float, float, unsigned) {}
-	void Label(float, float, float, float, unsigned, std::string_view Text, bool, bool)
+	void Shade(float, float, float, float, unsigned) {}
+	float LabelRight(float, float, float, float, unsigned, std::string_view) { return 0.f; }
+	float Label(float, float, float, float, unsigned, std::string_view Text, bool, bool)
 	{
 		bFoe |= Text == "FOE";
+		return 0.f;
 	}
 };
 
