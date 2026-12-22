@@ -7,6 +7,7 @@
 #include "InputCoreTypes.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
@@ -33,6 +34,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() float WoundYaw = 0.f;
 	UPROPERTY() bool bAiming = false;
 	UPROPERTY() bool bProMod = false;
 
@@ -246,6 +248,7 @@ private:
 	FieldHitbox::FHistory HitHistory;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	float UprightLean = 0.f;
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
@@ -256,6 +259,7 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	FFieldGait LastGait;
 	double FallDistance = 0.;
 	int32 ShownClass = INDEX_NONE;
 

@@ -10,7 +10,7 @@ Field is one rig with two wardrobes and paired world and first-person motions. E
 
 Both outfits are modelled in [soldiers.py](../../tools/art/soldiers.py), with the head in [anatomy.py](../../tools/art/anatomy.py). Each carries its own 2048 texture set, `T_<Outfit>_BC/N/ORM`, baked from the finishes in [outfit_skin.py](../../tools/art/outfit_skin.py). A faction file opts in with `SKIN = True` and `finishes.baked(g)`. Without that line it shares the atlas and dyes it through the FieldWear vertex colours, see [wardrobe.py](../../tools/art/wardrobe.py). The four Second World War outfits share [period.py](../../tools/art/factions/period.py). Their heads and painted faces come from [visage.py](../../tools/art/visage.py), their hands from the shared [hand_skin.py](../../tools/art/hand_skin.py). Add a faction as `tools/art/factions/Field<Name>.py` with a `build(g)` function. The build, checks and Unreal update find it by file name. The earlier wool coat and brimmed helmet remain there as the `HERITAGE` kit. The portrait, movies and pose stills on this page still show that earlier wardrobe.
 
-[Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
+[Walk and sprint](Stride.mp4) · [Aim transitions with exchanged weapons](Turntable.mp4) · [First-person motion](Handling.mp4) · [World-body movement](Body.md) · [UE import](Import.md) · [Budgets](Performance.md) · [Rights](../../NOTICE.md#field-collection)
 
 ## Inspect both operators in Blender
 

@@ -56,10 +56,11 @@ void UFieldPoseDriver::ApplyAim(double Weight)
 		Move(Left, Turn, Pivot);
 		Move(Right, Turn, Pivot);
 	};
-	if (CrouchLean != 0.f || ProneLean != 0.f)
+	const float Roll = CrouchLean + UprightLean;
+	if (Roll != 0.f || ProneLean != 0.f)
 	{
-		Move(Waist, FRotator(0., 30. * ProneLean * Weight, 30. * CrouchLean * Weight), Pose[Waist].GetLocation());
-		const FRotator Level(0., -30. * ProneLean * Weight, -22.5 * CrouchLean * Weight);
+		Move(Waist, FRotator(0., 30. * ProneLean * Weight, 30. * Roll * Weight), Pose[Waist].GetLocation());
+		const FRotator Level(0., -30. * ProneLean * Weight, -22.5 * Roll * Weight);
 		MoveArms(Level);
 		Move(Neck, Level, Pose[Neck].GetLocation());
 	}
