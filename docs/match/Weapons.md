@@ -57,7 +57,7 @@ Every weapon is one row in [FieldWeapons.h](../../CallOfProMod/Source/CallOfProM
 
 A weapon appears in the menus once its own model is imported as `/Game/ProMod/Weapons/Field/SKM_<Name>`. [FieldArsenal](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldArsenal.h) checks this at startup. Until then a ProMod default such as the Falcon or the Merlin still works with its own values and borrows the model of its stand-in, the Kestrel or the scoped Alder. All players need the same build.
 
-The first six weapons lend their sounds and menu drawing to the others. The Merlin, Lapwing, Lark S, Plover S and Goshawk S have a scope of their own, such as `SM_MerlinScope`, and only appear once both parts are imported. The new weapons have no sounds or drawings of their own yet.
+The first six weapons lend their sounds to the others. The Merlin, Lapwing, Lark S, Plover S and Goshawk S have a scope of their own, such as `SM_MerlinScope`, and only appear once both parts are imported. Every weapon has [its own drawing](../ui/artwork.md#weapons).
 
 ## Standard values
 

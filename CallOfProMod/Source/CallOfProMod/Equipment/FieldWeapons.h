@@ -166,7 +166,7 @@ namespace FieldTuning
 		const char* Label;
 		const char* Type;
 		const TCHAR* Model; // /Game/ProMod/Weapons/Field/SKM_<Model>
-		// One of the first six. It lends its sounds and menu drawing, and its model until the own one is imported.
+		// One of the first six. It lends its sounds, and its model until the own one is imported.
 		int32 StandIn;
 		EAction Action = EAction::Magazine;
 		EFeed Feed = EFeed::Below;

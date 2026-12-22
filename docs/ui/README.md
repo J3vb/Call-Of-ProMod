@@ -16,7 +16,7 @@ The HUD draws straight on the world. Text has a shadow and the corners get a sof
 
 The clock is white, turns amber in the last minute and orange with tenths in the last 30 seconds. A bar marks the own team. Health has no number. The red screen edge shows it. Practice shows the radar and the weapon corner only.
 
-A kill line shows the killer, the weapon and the victim for six seconds, and underlines the local player. The first six weapons have a drawing. Others show their name, the knife shows **KNIFE**, a grenade shows **GRENADE** and a fall or an own grenade shows **DIED**. Leaving or changing teams shows nothing. The server adds a line when it accepts a death and replicates the names with it. The weapon is the one in the hand of the killer at that moment.
+A kill line shows the killer, the weapon and the victim for six seconds, and underlines the local player. Every weapon has [its own mark](artwork.md#weapons). The knife shows **KNIFE**, a grenade shows **GRENADE** and a fall or an own grenade shows **DIED**. Leaving or changing teams shows nothing. The server adds a line when it accepts a death and replicates the names with it. The weapon is the one in the hand of the killer at that moment.
 
 ## Practice
 

@@ -44,6 +44,9 @@ public:
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
 
+	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
+	static FString WeaponArtFile(int32 Weapon);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -115,6 +118,20 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> LevelPreviews;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponMarks;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponSmall;
+
+	// Only the drawing on screen stays in memory.
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponArt;
+
+	int32 WeaponArtId = INDEX_NONE;
+	void DrawWeapon(int32 Weapon, const FBox2D& Area);
+	void DrawSmallWeapon(int32 Weapon, FVector2D Middle, float Scale);
 
 	int32 CurrentLevel = INDEX_NONE;
 	ProMod::FHudModel Model;

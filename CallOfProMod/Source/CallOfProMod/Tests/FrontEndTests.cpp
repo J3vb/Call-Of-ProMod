@@ -4,7 +4,9 @@
 
 #include "Editor.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "ImageUtils.h"
 #include "Equipment/FieldArsenal.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
@@ -21,6 +23,7 @@
 #include "Tests/DiagnosticsTests.h"
 #include "UI/ProModHUD.h"
 #include "UI/FieldRadar.h"
+#include "UI/WeaponMarks.h"
 #include "Tests/PlayViewportCapture.h"
 
 // Exercise the real LAN reply parser without opening sockets in PIE.
@@ -420,6 +423,22 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Camera points along projected movement"),
 				(Delta * Radar->Span).GetSafeNormal().Equals(ProMod::FFieldRadar::Heading(Yaw), 1.e-5));
 		}
+	}
+	TestEqual(TEXT("Every weapon has a mark"), ProMod::WeaponMarkCount, int32(UE_ARRAY_COUNT(FieldTuning::Weapons)));
+	for (int32 Weapon = 0; Weapon < ProMod::WeaponMarkCount; ++Weapon)
+	{
+		const FString Path = AProModHUD::WeaponArtFile(Weapon);
+		TestTrue(*FString::Printf(TEXT("%s is staged"), *Path), IFileManager::Get().FileSize(*Path) > 1024);
+	}
+	const TPair<const TCHAR*, FIntPoint> Sheets[] = {
+		{ TEXT("WeaponMarks.png"), FIntPoint(int32(2*ProMod::FWeaponSheet::MarkWidth), int32(2*ProMod::FWeaponSheet::MarkHeight)) },
+		{ TEXT("WeaponSmall.png"), FIntPoint(int32(2*ProMod::FWeaponSheet::SmallWidth), int32(2*ProMod::FWeaponSheet::SmallHeight)) }
+	};
+	for (const auto& [File, Cell] : Sheets)
+	{
+		const auto* Sheet = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / File);
+		TestTrue(File, Sheet && Sheet->GetSizeX() == Cell.X*ProMod::FWeaponSheet::Columns &&
+			Sheet->GetSizeY() == Cell.Y*ProMod::FWeaponSheet::Rows);
 	}
 	// North is the top of the plate, which is +Y in Unreal. East is -X.
 	for (const TPair<double, double>& Case : { TPair<double, double>(90., 0.), TPair<double, double>(180., 90.),
