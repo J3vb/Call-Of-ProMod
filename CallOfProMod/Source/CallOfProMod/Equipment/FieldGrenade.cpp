@@ -181,6 +181,9 @@ void AFieldGrenade::BeginPlay()
 
 void AFieldGrenade::Dress()
 {
+	LastLocation = GetActorLocation();
+	Glide.Reset(LastLocation);
+	SetActorTickEnabled(true);
 	if (UStaticMesh* Model = bFrag ? FragModel : FlashModel)
 	{
 		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
@@ -188,8 +191,6 @@ void AFieldGrenade::Dress()
 		Body->SetUsingAbsoluteRotation(true);
 		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
 		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
-		LastLocation = GetActorLocation();
-		SetActorTickEnabled(true);
 		return;
 	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
@@ -203,8 +204,8 @@ void AFieldGrenade::Dress()
 void AFieldGrenade::Tumble()
 {
 	// Cosmetic. Clients have no velocity, so turn by the distance travelled.
-	const FVector Travel = GetActorLocation() - LastLocation;
-	LastLocation = GetActorLocation();
+	const FVector Travel = Visual->GetComponentLocation() - LastLocation;
+	LastLocation = Visual->GetComponentLocation();
 	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Travel).GetSafeNormal();
 	if (!Axis.IsZero()) Body->AddWorldRotation(FQuat(Axis, .012 * FMath::Min(Travel.Size(), 100.)));
 }
@@ -297,6 +298,7 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	FieldGrenadeFX::Play(*this);
 	if (!FApp::CanEverRender()) return;
+	Visual->SetRelativeLocation(FVector::ZeroVector);
 	Body->SetUsingAbsoluteRotation(false);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
@@ -311,7 +313,8 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bBurst)
 	{
-		Tumble();
+		if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
+		if (Body->IsUsingAbsoluteRotation()) Tumble();
 		return;
 	}
 	PulseAge += DeltaSeconds;

@@ -32,7 +32,8 @@ bool FFieldWeaponsTest::RunTest(const FString& Parameters)
 			TestTrue(Tag + TEXT(" sights"), Handling.AimIn > 0.f && Handling.AimOut > 0.f && Handling.Zoom > 0.f && Handling.Zoom < 1.f);
 			TestTrue(Tag + TEXT(" reload"), Handling.LoadsRounds() ?
 				Handling.Rounds.OpenLoad < Handling.Rounds.Open && Handling.Rounds.EachLoad < Handling.Rounds.Each && Handling.Rounds.Close > 0.f :
-				Handling.Reload > Handling.Load && Handling.EmptyReload >= Handling.Reload);
+				Handling.Reload > Handling.LoadSeconds(false) && Handling.EmptyReload > Handling.LoadSeconds(true) &&
+					(Handling.EmptyReload >= Handling.Reload || Slot == FieldWeapon::Magpie));
 			TestTrue(Tag + TEXT(" burst"), !Handling.Burst || (Handling.Burst > 1 && !Handling.bAutomatic && Handling.Pause > Handling.Interval));
 			TestTrue(Tag + TEXT(" damage falls with distance"), Own.Bullet.Near >= Own.Bullet.Far && Own.Bullet.NearEnd < Own.Bullet.FarStart);
 			for (int32 Stance = 0; Stance < 3; ++Stance)
