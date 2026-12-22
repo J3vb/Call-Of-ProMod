@@ -12,7 +12,8 @@ from draft import Draft
 SIGHT = 9.1
 EYE = -16
 CARRY = (-20, 10, 21)
-BONES = {"sight": (0, 0, SIGHT), "bolt": (12, -1, 8), "pump": (39.7, 0, 4.2), "magazine": (14, 0, 3), "trigger": (5, 0, 1.5), "support_l": (39.7, 0, 3.5), "muzzle": (67.2, 0, 7)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (12, -1, 8), "pump": (39.7, 0, 4.2), "magazine": (14, 0, 3), "trigger": (5, 0, 1.5), "support_l": (39.7, 0, 3.5), "muzzle": (67.2, 0, 7), "round": (8.7, 0, 1.1)}
+LOOSE = {"round": (-34.7, 0, -4.25)}
 
 
 def build(g):
@@ -101,6 +102,9 @@ def build(g):
     g.add(g.bar(d.L((367, 88), (362, 98, 10), (358, 107, 8), (362, 114)), .7, .34), "worn", "trigger", bevel=.08, segments=3)
     g.add(d.plate([(74, 186), (94, 180), (94, 186, 2), (76, 194, 2)], 9), "soot", bevel=.07)
     g.add(g.bar(d.L((78, 188), (79, 202, 5), (96, 198, 5), (92, 182)), 3, .26), "soot", bevel=.07)
+    # One shell just below the loading gate.
+    g.add(d.turn([(400, 0), (400, 10.4), (400.4, 11), (401.8, 11), (402.2, 10.35), (416, 10.35), (416.4, 0)], 96, 32), "cartridge", "round", bevel=0)
+    g.add(d.turn([(416, 0), (416, 10.1), (463, 10.1), (465, 9.4), (464, 8.2), (463.4, 0)], 96, 32), "hull", "round", bevel=0)
 
 
 def merged(g, objects):

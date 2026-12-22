@@ -12,7 +12,7 @@ from draft import Draft
 SIGHT = 9.8
 EYE = -20
 CARRY = (-20, 11, 23)
-BONES = {"sight": (0, 0, SIGHT), "bolt": (17, 1, 6), "magazine": (17, 0, 0), "trigger": (4.8, 0, 1), "support_l": (34, 0, 2), "muzzle": (89.3, 0, 7)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (17, 1, 6), "magazine": (17, 0, 0), "trigger": (4.8, 0, 1), "support_l": (34, 0, 2), "muzzle": (89.3, 0, 7), "handle": (13.7, 1.8, 6.55)}
 
 
 def build(g):
@@ -39,8 +39,8 @@ def build(g):
     g.add(d.plate([(424, 28), (486, 28), (486, 39), (418, 39)], 8, -8), "worn", "bolt", bevel=.06)
     g.add(d.plate([(410, 33, 2), (436, 28, 1), (450, 32, 2), (450, 38, 2), (430, 39, 1)], 3, -13), "worn", "bolt", bevel=.06)
     g.add(d.cross(443, 35, -16, -13, 2.4), "gunblue", "bolt", bevel=.03)
-    g.add(d.plate([(398, 40, 2), (424, 40, 2), (424, 51, 2), (398, 51, 2)], 4, 18), "worn", "bolt", bevel=.08)
-    g.add(d.plate([(410, 30, 3), (418, 30, 3), (420, 50, 2), (408, 50, 2)], 5, 21.5), "worn", "bolt", bevel=.1)
+    g.add(d.plate([(398, 40, 2), (424, 40, 2), (424, 51, 2), (398, 51, 2)], 4, 18), "worn", "handle", bevel=.08)
+    g.add(d.plate([(410, 30, 3), (418, 30, 3), (420, 50, 2), (408, 50, 2)], 5, 21.5), "worn", "handle", bevel=.1)
     for u, v, r in ((373, 60, .42), (384, 82, .28), (490, 88, .3), (440, 62, .24)):
         for s in (-1, 1):
             g.pin(d.X(u), d.Z(v), s, 1.68, r, "worn", slot=r > .4)

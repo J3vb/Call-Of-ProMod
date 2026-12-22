@@ -23,7 +23,7 @@ def build(g):
     g.cut(cover, d.box(345, 530, 47, 52, -30, -10), d.box(500, 519, 43.5, 52, -30, -10))
     g.cut(cover, d.plate([(531, 10), (592, 10), (592, 32, 2), (580, 34, 2), (531, 34, 2)], 30, -15))
     g.add(cover, "soot", bevel=.05)
-    g.add(d.turn([(330, 14.6), (584, 14.6), (586, 12)], 41, 32), "worn", "bolt", bevel=.04)
+    g.add(d.turn([(430, 14.6), (584, 14.6), (586, 12)], 41, 32), "worn", "bolt", bevel=.04)
     # Charging handle: a flat round-ended lever on the right.
     lever = g.extrude([(d.X(499), -1.3), (d.X(500), -2.6, .5), (d.X(496), -4.2, .7), (d.X(512), -4.6, .7), (d.X(517), -2.4, .5), (d.X(517), -1.3)], d.Z(50), d.Z(45.4), "z")
     g.add(lever, "worn", "bolt", bevel=.15, segments=4)

@@ -32,6 +32,7 @@ surface.FINISH.update({
     "wrap": dict(base=(.100, .095, .072), rough=.94, metal=0, edge=(.23, .21, .16), wear=.7, bump="checker", depth=.8,
                  patches=((.070, .066, .050),)),
     "cartridge": dict(base=(.52, .33, .115), rough=.34, metal=1, edge=(.70, .50, .24), wear=.4, bump="brush", depth=.02),
+    "hull": dict(base=(.230, .030, .020), rough=.50, metal=0, edge=(.40, .16, .11), wear=.5, bump="mould", depth=.10),
     "canvas": dict(base=(.098, .070, .040), rough=.88, metal=0, edge=(.21, .165, .10), wear=.8, bump="paint", depth=.35,
                    patches=((.078, .056, .032),)),
     "sheet": dict(base=(.300, .185, .072), rough=.62, metal=0, edge=(.24, .20, .15), wear=.9, bump="paint", depth=.25,
@@ -49,6 +50,7 @@ CARTRIDGES = {
     "30-06": (6.0, 5.2, 5.95, 49.5, 54, 63.3, 84.8, 4.3),
     "7.62x54": (7.2, 6.1, 6.2, 39.5, 45, 53.7, 77, 4.25),
     "303": (6.85, 5.8, 5.85, 45.5, 48.5, 56.4, 78, 4.3),
+    "455": (6.6, 6.0, 6.1, 17, 18, 19.3, 31.2, 5.9),
     "7.92": (5.98, 5.2, 5.95, 45.5, 49.5, 57, 80.5, 4.55),
 }
 _wear = surface.wear_graph

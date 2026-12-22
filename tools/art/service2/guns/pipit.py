@@ -12,7 +12,7 @@ from draft import Draft
 SIGHT = 10.6
 EYE = -16
 CARRY = (-18, 10, 22)
-BONES = {"sight": (0, 0, SIGHT), "bolt": (21.1, -1.5, 4), "magazine": (23.7, 0, 1), "trigger": (5, 0, 2), "support_l": (23.7, 0, -4), "muzzle": (47.4, 0, 7)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (21.1, -1.5, 4), "magazine": (23.7, 0, 1), "trigger": (5, 0, 2), "support_l": (23.7, 0, -4), "muzzle": (47.4, 0, 7), "crank": (16.4, -1.86, 2.2)}
 
 
 def build(g):
@@ -31,7 +31,7 @@ def build(g):
         g.add(g.lathe([(-.34, .04), (-.30, .16), (-.18, .27), (0, .31), (.5, .31)], (d.X(247.6), y, d.Z(v)), 20), "worn", bevel=0)
     for u in (326, 384):
         g.add(g.lathe([(-.1, .26), (.04, .24), (.12, .14), (.14, 0)], (d.X(u), .42, d.Z(27.4)), 18, (11, -90, 0)), "worn", bevel=0)
-    g.add(d.turn([(300, 18), (520, 18)], n=36), "worn", "bolt", bevel=.04)
+    g.add(d.turn([(345, 18), (520, 18)], n=36), "worn", "bolt", bevel=.04)
     g.cut(g.parts[-1][0], d.slot(446, 470, 34, 42, -30, -8))
     # Ejection cover, open, hinged on the left. Its tooth locks the bolt.
     # The open lid curls up like the piece of tube it was cut from.
@@ -74,8 +74,8 @@ def build(g):
     g.add(d.cross(430, 97, -15, -20.4, 7.4, 32), "soot", bevel=.06)
     g.add(d.cross(430, 97, -20, -21.4, 3.6, 24), "worn", bevel=.04)
     crank = d.plate([(425, 99, 4), (434, 103, 4), (474, 76, 3), (482, 64, 3), (477, 60, 3), (466, 71, 4)], 3.2, -18.6)
-    g.add(crank, "soot", "bolt", bevel=.09, segments=3)
-    g.add(d.cross(476, 66, -17, -33, 4.2, 24), "worn", "bolt", bevel=.16, segments=3)
+    g.add(crank, "soot", "crank", bevel=.09, segments=3)
+    g.add(d.cross(476, 66, -17, -33, 4.2, 24), "worn", "crank", bevel=.16, segments=3)
     # Magazine housing, catch and long box.
     well = d.plate([(481, 64), (526, 64), (526, 135, 2), (521, 138, 2), (484, 138, 2), (481, 134, 2)], 34)
     g.cut(well, d.box(486, 521, 110, 150, -12.5, 12.5))

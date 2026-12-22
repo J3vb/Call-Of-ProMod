@@ -46,7 +46,9 @@ def build(g):
         g.cut(cover, d.slot(322, 480, 31.5, 34.5, 15.6 * s, 30 * s), d.slot(322, 480, 38, 41, 15.8 * s, 30 * s))
         g.cut(cover, g.rod((d.X(318), s * 1.12, d.Z(26)), (d.X(460), s * 1.12, d.Z(26)), .14, 10))
     g.add(cover, "greened", bevel=.06)
-    g.add(d.turn([(318, 8.4), (445, 8.4)], 37.5, 28), "greened", "bolt", bevel=.05)
+    # The bolt slides over a fixed rear half, so nothing comes out of the end cap.
+    g.add(d.turn([(318, 8.1), (400, 8.1)], 37.5, 28), "greened", bevel=.05)
+    g.add(d.turn([(380, 8.4), (445, 8.4)], 37.5, 28), "greened", "bolt", bevel=.05)
     for i in range(4):
         v = 29 + i * 4
         g.add(d.box(297.2, 302, v, v + 1.8, -12.6, 12.6), "greened", bevel=.06)

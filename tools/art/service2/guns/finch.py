@@ -12,7 +12,8 @@ from draft import Draft
 SIGHT = 8.4
 EYE = -38
 CARRY = (-26, 9, 21)
-BONES = {"sight": (0, 0, SIGHT), "bolt": (-1, 0, 7.5), "magazine": (0, 0, -4), "trigger": (5, 0, 4), "support_l": (3, 0, -2), "muzzle": (17.7, 0, 7)}
+BONES = {"sight": (0, 0, SIGHT), "bolt": (-1, 0, 7.5), "magazine": (0, 0, -4), "trigger": (5, 0, 4), "support_l": (3, 0, -2), "muzzle": (17.7, 0, 7),
+         "link_front": (3.7, 0, 7.9), "link_rear": (-3.7, 0, 7.9)}
 
 
 def build(g):
@@ -25,23 +26,29 @@ def build(g):
     g.meet(ext, d.body([(20, 8, 40, 10.6, 3.6), (140, 8, 40, 10.6, 3.6)], step=200, n=40))
     g.cut(ext, d.box(20, 88, 0, 27, -6.8, 6.8))
     g.add(ext, "armory", bevel=.05)
-    # Toggle train: breech block, front and rear link, checkered knobs.
+    # Toggle train. The breech block slides, the links fold up at the knee under the checkered knobs.
+    # Pins at u 82 (block), 40 (knee) and 8 (receiver), all at v 11.5.
     block = d.plate([(40, 12, 1), (94, 6.5, 2), (99, 11, 1), (99, 26), (40, 26)], 13)
-    g.add(block, "worn", "bolt", bevel=.06)
-    g.add(d.plate([(41, 7, 3), (82, 7, 4), (88, 11, 3), (84, 17, 3), (44, 18, 3)], 9), "armory", "bolt", bevel=.07)
-    g.add(d.plate([(3, 6.5, 2), (34, 5.2, 3), (46, 7, 3), (46, 18, 4), (30, 20, 3), (3, 19, 2)], 13), "armory", "bolt", bevel=.08)
+    g.cut(block, d.box(30, 88, 0, 19, -4.7, 4.7))
+    g.add(block, "worn", "bolt", bevel=.05)
+    link = d.plate([(36, 7, 4), (84, 7, 4), (87.4, 11.5, 4), (83, 17, 4), (44, 17.6, 3), (35.6, 15.6, 4)], 9)
+    g.add(link, "armory", "link_front", bevel=.07)
+    rear = d.plate([(3, 6.5, 2), (34, 5.2, 3), (46, 7, 3), (46, 18, 4), (30, 20, 3), (3, 19, 2)], 13)
+    g.cut(rear, d.box(34.6, 60, 0, 30, -4.7, 4.7))
+    g.add(rear, "armory", "link_rear", bevel=.06)
     notch = d.plate([(5, 8), (6, 3.6, .8), (10, 2.8, .8), (11.5, 8)], 9)
     g.cut(notch, d.box(0, 20, 0, 5.4, -.9, .9))
-    g.add(notch, "armory", "bolt", bevel=.03)
+    g.add(notch, "armory", "link_rear", bevel=.03)
+    g.add(d.cross(40, 11.5, -6.2, 6.2, 2.6, 20), "worn", "link_rear", bevel=0)
     for s in (-1, 1):
         knob = d.gear(40, 11.5, s * 11, s * 19.5, 9.4, 40, .5)
         g.cut(knob, g.move(g.lathe([(1.77, .38), (1.79, .42), (1.96, .82), (2.2, 1.3)], n=40), (d.X(40), 0, d.Z(11.5)), (0, 0, 90 * s)))
-        g.add(d.cross(40, 11.5, s * 6, s * 11.2, 6, 32), "armory", "bolt", bevel=.04)
-        g.add(d.cross(40, 11.5, s * 17, s * 17.9, 3.3, 24), "void", "bolt", bevel=0)
-        g.add(knob, "knurled", "bolt", bevel=0)
-        g.pin(d.X(82), d.Z(9.5), s, .46, .22, "worn", "bolt")
+        g.add(d.cross(40, 11.5, s * 6, s * 11.2, 6, 32), "armory", "link_rear", bevel=.04)
+        g.add(d.cross(40, 11.5, s * 17, s * 17.9, 3.3, 24), "void", "link_rear", bevel=0)
+        g.add(knob, "knurled", "link_rear", bevel=0)
+        g.pin(d.X(82), d.Z(11.5), s, .66, .22, "worn", "bolt")
         g.pin(d.X(40), d.Z(21.5), s, 1.06, .2, "worn")
-    g.add(d.plate([(-3, 7, 1), (4, 5, 1), (4, 19), (-1.5, 18, 2)], 9.6), "armory", "bolt", bevel=.05)
+    g.add(d.plate([(-3, 7, 1), (2, 5.4, 1), (2, 19), (-1.5, 18, 2)], 9.6), "armory", bevel=.05)
     # Frame: rails, rear hump, guard and the raked grip core.
     back = d.curve((30, 22), (25, 11), (17, 6), (8, 5.5), (2.5, 10), (1, 20), (2, 30), (7, 37), (15, 41.5), (22, 48), (25, 57), (22, 68), (15, 80),
                    (6, 94), (-3, 104), (-7.5, 112), (-9, 120), (-9, 127))
