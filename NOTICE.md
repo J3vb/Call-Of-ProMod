@@ -38,6 +38,8 @@ The three `Radar*.png` HUD plates in `CallOfProMod/Resources/FrontEnd/` are gene
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.
 
+The [Flats](ArtSource/Environments/Flats/README.md) model set is original procedural work made for this project with Claude Code. No outside models, photos or game files are used. The [MIT license](LICENSE) covers it.
+
 ## Project audio
 
 [Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. External samples, recordings and Epic template sounds are excluded. This reference grants no additional rights.
