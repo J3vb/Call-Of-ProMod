@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import playtest
@@ -41,7 +42,10 @@ class FakeGame:
         self.page, self.index, self.typed, self.held = "home", 0, "", {}
         self.slot, self.kind, self.callsign, self.ready, self.kills = 0, 255, player.name[:3], False, 0
         self.next_gun, self.body, self.born = 0, None, machine.time
-        self.log.write_text("[2026.12.22-10.00.00:000][  1]LogInit: Display: started\n", encoding="utf-8")
+        self.late = []
+        self.log.write_text("[2026.12.22-10.00.00:000][  1]LogInit: Display: started\n"
+                            "LogNet: Login request: ?Name=My-PC-0976975A401A58E0226902B29D20F9FE userId: "
+                            "NULL:My-PC-0976975A401A58E0226902B29D20F9FE platform: NULL\nLogInit: Computer: My-PC\n", encoding="utf-8")
         self.match_log("started")
 
     def match_log(self, last):
@@ -158,7 +162,9 @@ class FakeGame:
                  "status": "No route", "draws": self.draws, "models": MODELS, "weapons": NAMES, "classes": KINDS, "sidearms": [2]}
         if state["net"] != "alone":
             state.update(slot=self.slot, pick=not self.slot, carrier=world.carrier is self, match=world.view(self))
-        return json.loads(json.dumps(state))
+        self.late.append(json.loads(json.dumps(state)))
+        # The network brings the match to a client a moment later.
+        return self.late.pop(0) if self.host or len(self.late) > 2 else None
 
 
 class FakeMachine:
@@ -310,6 +316,9 @@ class PlayTestTests(unittest.TestCase):
             names = archive.namelist()
         self.assertTrue({"verslag.html", "HOST.log", "HOST-Match-1.log", "SPELER-3-T.log"} <= set(names))
         self.assertGreater(sum(name.endswith(".png") for name in names), 10)
+        log = (self.folder / "verslag/HOST.log").read_text(encoding="utf-8")
+        self.assertIn("Name=<pc> userId: NULL:<pc> platform", log)
+        self.assertNotIn("My-PC", log)
 
     def test_promod_match_without_problems(self):
         test = self.play(promod=True)
@@ -342,10 +351,14 @@ class PlayTestTests(unittest.TestCase):
 
     def test_log_findings_and_private_paths(self):
         lines = ["[2026.12.22-10.00.00:000][  1]LogNet: Error: lost", "[2026.12.22-10.00.01:000][  9]LogNet: Error: lost",
+                 "LogHttpListener: Error: HttpListener unable to bind to 127.0.0.1:8000",
+                 "LogModelContextProtocol: Error: MCP server listener could not start on port 8000. See",
                  "Ensure condition failed: Slot", "LogTemp: Display: Error: no"]
         self.assertEqual(playtest.log_findings("\n".join(lines)),
                          [(playtest.CAREFUL, "LogNet: Error: lost"), (playtest.WRONG, "Ensure condition failed: Slot")])
-        clean = playtest.private_paths(Path("/x/run"))
+        with patch("platform.node", return_value="Jos-Laptop"):
+            clean = playtest.private(Path("/x/run"))
+        self.assertEqual(clean("Instance: 1 (JOS-LAPTOP-960), JosLaptop"), "Instance: 1 (<pc>-960), <pc>")
         self.assertEqual(clean(f"/X/run/a {Path.home()}/b"), "<test>/a <home>/b")
 
     def test_command_line_keeps_spaces_in_values(self):

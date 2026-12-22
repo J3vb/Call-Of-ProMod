@@ -25,7 +25,7 @@ something is wrong or was not reached and 2 when the test could not start.
 | `--minutes` | Hard stop, 12 minutes for standard and 22 for ProMod. |
 
 The report is in `CallOfProMod/Saved/PlayTest/<time>/verslag/verslag.html`.
-`verslag.zip` next to it holds the same files. Folders of the PC are
+`verslag.zip` next to it holds the same files. Folders and the name of the PC are
 replaced in the logs. Look at a report before sharing it in public.
 
 ## What it plays

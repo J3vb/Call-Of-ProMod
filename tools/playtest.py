@@ -9,6 +9,7 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import re
 import subprocess
 import sys
@@ -30,8 +31,9 @@ DIGITS = dict(zip("0123456789.:", "Zero One Two Three Four Five Six Seven Eight 
 RANGE = (3700, -2246, 110)
 AWAY = (3975, -2246, 110, 180)
 WRONG, CAREFUL = "fout", "let op"
+BASICS = ("Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag")
 STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Klaar melden", "Alle wapens",
-         "Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag", "Bom plaatsen en onschadelijk maken",
+         *BASICS, "Bom plaatsen en onschadelijk maken",
          "Bom laten ontploffen", "Iemand neerschieten", "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
          "Time-out", "Van kant wisselen", "Match uitspelen", "Volgende match laden", "Netjes afsluiten")
 PROMOD_ONLY = {"Class kiezen", "Klaar melden", "Time-out"}
@@ -324,8 +326,10 @@ class PlayTest:
             self.problem(f"in ronde {self.round} valt het verkeerde team aan.")
         if self.round == self.half + 1:
             self.step("Van kant wisselen", match()["attackers"] == expected)
+        # The others hear of the new round a little later than the host. Until then they still see the old one.
         for player in seated:
-            if player in self.players and not (yield from self.until(lambda: player.alive or player.match.get("phase") != LIVE, 3)):
+            if player in self.players and not (yield from self.until(
+                    lambda: (player.playing and player.match["round"] == self.round) or match()["phase"] != LIVE, 3)):
                 self.problem(f"staat niet in het veld bij het begin van ronde {self.round}.", player)
 
     def finish(self, winner, result=ELIMINATION):
@@ -483,6 +487,7 @@ class PlayTest:
     def movement(self):
         player = next((entry for entry in self.players if not entry.host and entry.playing), None)
         if not player:
+            self.say("Bewegingen overgeslagen: geen andere speler dan de host staat in het veld.")
             return
         self.say(f"{player.name} probeert de bewegingen.")
         good = True
@@ -532,6 +537,7 @@ class PlayTest:
     def grenade(self, frag):
         thrower, victim = self.pair(BLUE)
         if not thrower:
+            self.say(f"{'Frag' if frag else 'Flash'} overgeslagen: niet van elk team staat iemand in het veld.")
             return
         name, key, field = ("Frag", "Four", "frags") if frag else ("Flash", "Five", "flashes")
         yield from self.place(thrower, *RANGE, 180)
@@ -741,11 +747,12 @@ class PlayTest:
         self.share_guns()
         if self.promod:
             self.arm()
+        basics = (self.movement, lambda: self.grenade(False), lambda: self.grenade(True))
         # Quiet scenes come first in a round. The last one ends it.
         plan = {
             1: ((self.guns_together,), self.defuse_round),
             2: ((), self.explosion_round),
-            3: ((self.movement, lambda: self.grenade(False), lambda: self.grenade(True)), self.shooting_round),
+            3: (basics, self.shooting_round),
             4: ((self.leave_and_return,), None),
             5: ((self.drop_and_return,), None),
             6: ((self.guns_together,), self.shooting_round),
@@ -753,6 +760,9 @@ class PlayTest:
         while True:
             yield from self.live()
             quiet, ending = plan.get(self.round, ((), None))
+            if self.round > 6:
+                # A round can end early. Try again what was not reached.
+                quiet = [scene for scene, name in zip(basics, BASICS) if name not in self.steps]
             for scene in quiet:
                 if self.host.match["phase"] == LIVE:
                     yield from scene()
@@ -918,20 +928,33 @@ class Machine:
 
 # Report
 
-def private_paths(folder):
-    """Replace folders of this PC, so the report can be shared."""
+def private(folder):
+    """Replace folders and names of this PC, so the report can be shared."""
     places = {str(folder): "<test>", str(unreal.ROOT): "<game>", str(Path.home()): "<home>"}
     places.update({name.replace("\\", "/"): mark for name, mark in places.items()})
+
+    computer = platform.node()
+    # Unreal can leave out or replace the punctuation of the computer name.
+    names = {computer, os.environ.get("COMPUTERNAME", ""), *(re.sub(r"[^A-Za-z0-9]", mark, computer) for mark in ("", "_"))}
+    names = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True) if name)
 
     def clean(text):
         for place in sorted(places, key=len, reverse=True):
             text = re.sub(re.escape(place), lambda _: places[place], text, flags=re.IGNORECASE)
-        return text
+        # A player without an account is called after the computer, with an ID behind it.
+        text = re.sub(r"(Name=|NULL:)[^\s?&:,]+-[0-9A-Fa-f]{32}", r"\1<pc>", text)
+        text = re.sub(r"(LogInit: (?:Computer|User): |(?:MachineId|LoginId|DeviceId|EpicAccountId)=)[^\r\n]+", r"\1<pc>", text)
+        return re.sub(rf"(?<![A-Za-z0-9])(?:{names})(?![A-Za-z0-9])", "<pc>", text, flags=re.IGNORECASE) if names else text
     return clean
 
 
 def read_text(path):
     return path.read_text(encoding="utf-8-sig", errors="replace") if path.is_file() else ""
+
+
+# Every editor process wants the port of the editor's MCP server. Only the first one can have it, and no player needs it.
+HARMLESS = re.compile(r"LogHttpListener: Error: HttpListener unable to bind to 127\.0\.0\.1:"
+                      r"|LogModelContextProtocol: Error: MCP server listener could not start")
 
 
 def log_findings(text):
@@ -941,7 +964,7 @@ def log_findings(text):
         line = re.sub(r"^\[[\d.:-]+\]\[\s*\d+\]", "", line).strip()
         if re.search(r"Fatal error|Ensure condition failed|Assertion failed|Unhandled Exception", line):
             found.setdefault(line[:300], WRONG)
-        elif re.search(r"^\w+: Error: ", line):
+        elif re.search(r"^\w+: Error: ", line) and not HARMLESS.match(line):
             found.setdefault(line[:300], CAREFUL)
     return [(level, line) for line, level in found.items()]
 
@@ -975,7 +998,7 @@ def check_logs(test, games, clean):
 
 
 def write_report(test, games, folder, build):
-    clean = private_paths(folder)
+    clean = private(folder)
     logs = check_logs(test, games, clean)
     files = {}
     for player, name, caption in test.pictures:
