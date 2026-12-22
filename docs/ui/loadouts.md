@@ -29,11 +29,11 @@ Each class has its own weapons. Change the weapon with Left / Right on the class
 
 | Class | Team limit | Weapons, default first |
 | --- | --- | --- |
-| Assault | Team size | Falcon, Kestrel, Heron, Raven |
-| Spec Ops | 2 | Shrike, Swift |
-| Demolitions | 1 | Osprey |
-| Sniper | 1 | Merlin |
-| Sidearm for every class | — | Harrier, Wren |
+| Assault | Team size | Falcon, Kestrel, Heron, Raven, Egret, Ibis, Jay |
+| Spec Ops | 2 | Shrike, Swift, Dipper |
+| Demolitions | 1 | Osprey, Nightjar |
+| Sniper | 1 | Merlin, Linnet |
+| Sidearm for every class | — | Harrier, Wren, Martin, Dove |
 
 A default is always there. The other weapons appear once their model is in the game. Press **1** for your primary and **2** or **6** for your sidearm. Free-for-all and duel have no shared quota. Team counts are a preview. The server checks availability, membership and limits at request time. There are no perks or skills in either profile.
 

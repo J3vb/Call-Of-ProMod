@@ -22,7 +22,7 @@ struct FClassMenu
 	{
 		return Id >= 0 && Id < Count && FieldTuning::IsWeapon(FieldTuning::ClassWeapon(Id));
 	}
-	static TArray<int32, TInlineAllocator<4>> Choices(int32 Item)
+	static TArray<int32, TInlineAllocator<8>> Choices(int32 Item)
 	{
 		return Item == Sidearm ? FieldArsenal::Sidearms() : FieldArsenal::Primaries(Item);
 	}

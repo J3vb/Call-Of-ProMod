@@ -6,9 +6,9 @@
 
 namespace FieldArsenal
 {
-	static TArray<int32, TInlineAllocator<4>> Pick(TConstArrayView<int32> List)
+	static TArray<int32, TInlineAllocator<8>> Pick(TConstArrayView<int32> List)
 	{
-		TArray<int32, TInlineAllocator<4>> Result;
+		TArray<int32, TInlineAllocator<8>> Result;
 		for (const int32 Slot : List)
 		{
 			if (FieldTuning::IsWeapon(Slot) && (Result.IsEmpty() || HasModel(Slot))) Result.Add(Slot);
@@ -44,13 +44,13 @@ namespace FieldArsenal
 		return Slot;
 	}
 
-	TArray<int32, TInlineAllocator<4>> Primaries(int32 ClassId)
+	TArray<int32, TInlineAllocator<8>> Primaries(int32 ClassId)
 	{
 		if (ClassId < 0 || ClassId >= FieldTuning::ClassCount) return {};
 		return Pick(FieldTuning::ClassWeapons[ClassId]);
 	}
 
-	TArray<int32, TInlineAllocator<4>> Sidearms()
+	TArray<int32, TInlineAllocator<8>> Sidearms()
 	{
 		return Pick(FieldTuning::ClassSidearms);
 	}

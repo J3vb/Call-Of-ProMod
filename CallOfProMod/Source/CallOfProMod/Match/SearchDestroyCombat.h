@@ -44,8 +44,8 @@ struct FSearchDestroyRifle
 	GENERATED_BODY()
 
 	FSearchDestroyRifle();
-	UPROPERTY() int32 Ammo[17];
-	UPROPERTY() int32 Reserve[17];
+	UPROPERTY() int32 Ammo[41];
+	UPROPERTY() int32 Reserve[41];
 
 	void Fill(bool bProMod);
 	/** Held is the length of this frame while the weapon keeps firing, otherwise zero. The last round of a burst pauses. */

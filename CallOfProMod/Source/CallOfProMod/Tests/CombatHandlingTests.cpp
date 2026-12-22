@@ -108,7 +108,7 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 			for (int32 Stance = 0; Stance < 3; ++Stance)
 			{
 				TestEqual(TEXT("Cold hip spread"), Spread.Cone(Spec, Stance, 0.f), Spec.Rest[Stance]);
-				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bProMod && Slot == FieldWeapon::Osprey ? 5.5f : 0.f);
+				TestEqual(TEXT("Sights"), Spread.Cone(Spec, Stance, 1.f), bProMod && FieldTuning::Weapon(Slot).Pellets > 1 ? 5.5f : 0.f);
 				TestTrue(TEXT("Lower stances are at least as steady"), !Stance || Spec.Rest[Stance] <= Spec.Rest[Stance - 1]);
 			}
 			for (int32 I = 0; I < 20; ++I) Spread.Shot(Spec);

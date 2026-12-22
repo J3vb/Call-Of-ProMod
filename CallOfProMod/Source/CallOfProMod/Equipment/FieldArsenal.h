@@ -12,6 +12,6 @@ namespace FieldArsenal
 	int32 Next(int32 Slot, int32 Step);
 
 	/** What a ProMod class can carry in this build. The first choice is always there and borrows a model if needed. */
-	TArray<int32, TInlineAllocator<4>> Primaries(int32 ClassId);
-	TArray<int32, TInlineAllocator<4>> Sidearms();
+	TArray<int32, TInlineAllocator<8>> Primaries(int32 ClassId);
+	TArray<int32, TInlineAllocator<8>> Sidearms();
 }

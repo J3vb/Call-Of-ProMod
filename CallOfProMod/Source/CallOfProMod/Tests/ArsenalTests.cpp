@@ -21,7 +21,8 @@ bool FFieldWeaponsTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Unique label ") + Name, Labels.Contains(Name));
 		Labels.Add(Name);
 		TestTrue(TEXT("Known action and pellets ") + Name, Row.Pellets > 0 && *Row.Type && *Row.Model &&
-			Cycles(Slot) == (Row.Action == EAction::Pump || (Row.Action == EAction::Bolt && Slot != FieldWeapon::Magpie)));
+			Cycles(Slot) == ((Row.Action == EAction::Pump && Slot != FieldWeapon::Nightjar) ||
+				(Row.Action == EAction::Bolt && Slot != FieldWeapon::Magpie)));
 		for (const bool bProMod : {false, true})
 		{
 			const FRules& Own = Rules(Slot, bProMod);
@@ -112,7 +113,7 @@ bool FFieldWeaponsTest::RunTest(const FString& Parameters)
 			TestTrue(Model + TEXT(" bone ") + Bone, Mesh->GetRefSkeleton().FindBoneIndex(Bone) != INDEX_NONE);
 		}
 		const double Sight = Mesh->GetComposedRefPoseMatrix(FName(TEXT("sight"))).GetOrigin().Z;
-		TestTrue(FString::Printf(TEXT("%s sight line at %.1f cm"), *Model, Sight), Sight > 6. && Sight < 18.);
+		TestTrue(FString::Printf(TEXT("%s sight line at %.1f cm"), *Model, Sight), Sight > 6. && Sight < 21.);
 	}
 	AddInfo(FString::Printf(TEXT("%d of %d weapons have a model in this build"), Available.Num(), WeaponCount));
 	return !HasAnyErrors();

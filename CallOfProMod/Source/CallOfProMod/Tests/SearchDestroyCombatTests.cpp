@@ -77,11 +77,15 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 
 	FSearchDestroyRifle Rack;
 	FSearchDestroyGunPose Draw;
-	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5, 5, 30, 30, 30, 15, 30, 32, 8, 20, 71, 8};
+	constexpr int32 Capacities[] = {30, 5, 12, 32, 6, 5, 5, 30, 30, 30, 15, 30, 32, 8, 30, 71, 8,
+		20, 30, 50, 12, 7, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount);
 	const TArray<int32> Automatic = { FieldWeapon::Kestrel, FieldWeapon::Shrike, FieldWeapon::Falcon, FieldWeapon::Swift,
-		FieldWeapon::Raven, FieldWeapon::Sparrow, FieldWeapon::Rook, FieldWeapon::Bittern };
-	const TArray<int32> Cycling = { FieldWeapon::Alder, FieldWeapon::Osprey, FieldWeapon::AlderScoped, FieldWeapon::Merlin };
+		FieldWeapon::Raven, FieldWeapon::Sparrow, FieldWeapon::Rook, FieldWeapon::Bittern, FieldWeapon::Ibis,
+		FieldWeapon::Petrel, FieldWeapon::Twite, FieldWeapon::Dipper, FieldWeapon::Grouse, FieldWeapon::Ptarmigan,
+		FieldWeapon::Cormorant, FieldWeapon::Bustard, FieldWeapon::Crane, FieldWeapon::Starling };
+	const TArray<int32> Cycling = { FieldWeapon::Alder, FieldWeapon::Osprey, FieldWeapon::AlderScoped, FieldWeapon::Merlin,
+		FieldWeapon::Linnet, FieldWeapon::Lark, FieldWeapon::Plover };
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
 		const double Now = 1. + Slot;
@@ -98,7 +102,7 @@ bool FSearchDestroyCombatTest::RunTest(const FString& Parameters)
 	Rack.Interrupt(Draw);
 	for (const int32 Slot : Cycling)
 	{
-		const double Now = 30. + Slot * 10.;
+		const double Now = 100. + Slot * 10.;
 		Rack.Select(Draw, Slot, Now - .5);
 		TestTrue(TEXT("Interrupted action survives switch"), Rack.NeedsCycle(Slot));
 		TestFalse(TEXT("Waiting with another weapon does not chamber a round"), Rack.TryShot(Draw, Now));
@@ -125,8 +129,10 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 	FSearchDestroyGunPose Pose;
 	Pose.bProMod = true;
 	Rifle.Fill(true);
-	constexpr int32 Capacities[] = {30, 5, 7, 30, 7, 5, 5, 30, 30, 30, 15, 30, 32, 8, 20, 71, 8};
-	constexpr int32 Reserves[] = {180, 30, 42, 180, 56, 30, 40, 180, 180, 180, 90, 180, 128, 64, 120, 284, 48};
+	constexpr int32 Capacities[] = {30, 5, 7, 30, 7, 5, 5, 30, 30, 30, 15, 30, 32, 8, 30, 71, 8,
+		20, 30, 50, 12, 8, 20, 10, 10, 4, 10, 20, 32, 4, 100, 100, 100, 20, 30, 10, 10, 10, 5, 32, 15};
+	constexpr int32 Reserves[] = {180, 30, 42, 180, 56, 30, 40, 180, 180, 180, 90, 180, 128, 64, 120, 284, 48,
+		120, 180, 150, 72, 64, 120, 40, 40, 32, 30, 120, 192, 40, 200, 200, 200, 100, 120, 60, 60, 40, 30, 128, 90};
 	static_assert(UE_ARRAY_COUNT(Capacities) == FieldTuning::WeaponCount && UE_ARRAY_COUNT(Reserves) == FieldTuning::WeaponCount);
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
@@ -153,8 +159,8 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 	Rifle.Update(Pose, 9.);
 	TestTrue(TEXT("Cut short before the magazine"), Rifle.Ammo[Falcon] == 29 && Rifle.Reserve[Falcon] == 179);
 
-	// The pump gun and the sniper rifle load one round at a time.
-	for (const int32 Slot : {FieldWeapon::Osprey, FieldWeapon::Merlin})
+	// The shotguns and the sniper rifles load one round at a time.
+	for (const int32 Slot : {FieldWeapon::Osprey, FieldWeapon::Merlin, FieldWeapon::Linnet, FieldWeapon::Nightjar})
 	{
 		const auto& Rounds = FieldTuning::Spec(Slot, true).Rounds;
 		const double Base = Slot * 20.;
@@ -184,10 +190,10 @@ bool FSearchDestroyMatchReloadTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Ready to fire"), Rifle.TryShot(Pose, Ready));
 	}
 
-	Rifle.Select(Pose, FieldWeapon::Harrier, 200.);
-	TestTrue(TEXT("Harrier shot"), Rifle.TryShot(Pose, 201.));
+	Rifle.Select(Pose, FieldWeapon::Harrier, 700.);
+	TestTrue(TEXT("Harrier shot"), Rifle.TryShot(Pose, 701.));
 	Rifle.Reserve[FieldWeapon::Harrier] = 0;
-	Rifle.StartReload(Pose, 202.);
+	Rifle.StartReload(Pose, 702.);
 	TestEqual(TEXT("No reserve"), Pose.ActionEnd, 0.);
 	return !HasAnyErrors();
 }
@@ -233,7 +239,14 @@ bool FSearchDestroyDamageTest::RunTest(const FString& Parameters)
 		{ FieldWeapon::Shrike, 3810.f, EZone::Limb, 7 }, { FieldWeapon::Swift, 0.f, EZone::Torso, 98 },
 		{ FieldWeapon::Osprey, 700.f, EZone::Head, 56 }, { FieldWeapon::Osprey, 1269.f, EZone::Torso, 14 },
 		{ FieldWeapon::Osprey, 1271.f, EZone::Torso, 0 },
-		{ FieldWeapon::Merlin, 9000.f, EZone::Stomach, 441 }, { FieldWeapon::Merlin, 9000.f, EZone::Limb, 98 }
+		{ FieldWeapon::Merlin, 9000.f, EZone::Stomach, 441 }, { FieldWeapon::Merlin, 9000.f, EZone::Limb, 98 },
+		{ FieldWeapon::Egret, 3810.f, EZone::Torso, 56 }, { FieldWeapon::Ibis, 6000.f, EZone::Torso, 28 },
+		{ FieldWeapon::Jay, 0.f, EZone::Neck, 105 }, { FieldWeapon::Jay, 6000.f, EZone::Torso, 56 },
+		{ FieldWeapon::Dipper, 1905.f, EZone::Torso, 42 }, { FieldWeapon::Dipper, 2540.f, EZone::Head, 39 },
+		{ FieldWeapon::Nightjar, 700.f, EZone::Torso, 42 }, { FieldWeapon::Nightjar, 1525.f, EZone::Torso, 0 },
+		{ FieldWeapon::Linnet, 9000.f, EZone::Torso, 441 }, { FieldWeapon::Linnet, 0.f, EZone::Limb, 98 },
+		{ FieldWeapon::Martin, 1143.f, EZone::Torso, 56 }, { FieldWeapon::Martin, 2540.f, EZone::Torso, 28 },
+		{ FieldWeapon::Dove, 889.f, EZone::Head, 78 }, { FieldWeapon::Dove, 2286.f, EZone::Torso, 28 }
 	};
 	for (const FCase& Case : Cases)
 	{

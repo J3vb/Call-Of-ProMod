@@ -434,12 +434,15 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 		// Match the existing Kestrel hand keys without assigning its skeleton to another rig.
 		const float Drop = Pulse(Phase, .25f, .44f, .52f, .72f);
 		const float Drift = Pulse(Phase, .35f, .48f, .51f, .63f);
-		Magazine = FVector(3. * Drop, -2. * Drift, -16. * Drop);
+		const FVector Down(3. * Drop, -2. * Drift, -16. * Drop);
+		Magazine = Row.Feed == FieldTuning::EFeed::Above ? FVector(0., -4. * Drift, 14. * Drop) :
+			Row.Feed == FieldTuning::EFeed::Left ? FVector(0., -14. * Drop, -2. * Drift) : Down;
 		// Follow the base plate. The Kestrel palm keys roll outward during
-		// extraction while this magazine translates straight out.
+		// extraction while this magazine translates straight out. They always pull
+		// down, so add the difference for a magazine that leaves another way.
 		const auto& Kestrel = FieldTuning::Weapon(FieldWeapon::Kestrel);
-		const FVector Base(Row.MagazineX - Kestrel.MagazineX, 0., Row.MagazineZ - Kestrel.MagazineZ);
-		SupportDelta = FMath::Lerp(Hold, Base + FVector(-2.4, 1.5, -.3) * Drift, Grasp);
+		const FVector Base(Row.MagazineX - Kestrel.MagazineX, Row.MagazineY, Row.MagazineZ - Kestrel.MagazineZ);
+		SupportDelta = FMath::Lerp(Hold, Base + Magazine - Down + FVector(-2.4, 1.5, -.3) * Drift, Grasp);
 		Bolt.X = -2. * Recoil;
 		break;
 	}
@@ -463,6 +466,7 @@ void UFieldView::UpdateHandling(float Aim, float Phase, float Kick, bool bCyclin
 			GripDelta = FVector(1., 3., 3.) * Present;
 			SupportDelta = FVector(-12., -3., -10. + 6. * Feed) * Present;
 		}
+		if (!FieldTuning::Cycles(Rig.Weapon)) Bolt.X -= 5. * Recoil;
 		break;
 	}
 	// The world clip raises the Kestrel sight line to the eye.
@@ -531,7 +535,9 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		Adjustment = ViewAdjustment(ActiveClip, Time / Length, Alignment);
 		// Each weapon has its own sight height. Move the arms and weapon together to the authored eye.
 		const double Reach = Action == EAction::Pistol ? 7. - 9. * AimWeight : 0.;
-		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, 0., ClipSight - Rigs[Mounted].Sight.Z)));
+		// A sight beside the barrel comes to the middle while aiming.
+		const FVector& Sight = Rigs[Mounted].Sight;
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z)));
 		// Only the owner sees through the optic. Leave world shadows and the external
 		// visibility flag (objective interactions) independent of the HUD's scope mask.
 		const bool bMask = FieldTuning::HasScope(Slot) && Aim >= .95f;

@@ -22,6 +22,30 @@ namespace FieldWeapon
 	inline constexpr int32 Rook = 14;
 	inline constexpr int32 Bittern = 15;
 	inline constexpr int32 Finch = 16;
+	inline constexpr int32 Egret = 17;
+	inline constexpr int32 Ibis = 18;
+	inline constexpr int32 Petrel = 19;
+	inline constexpr int32 Martin = 20;
+	inline constexpr int32 Dove = 21;
+	inline constexpr int32 Jay = 22;
+	inline constexpr int32 Siskin = 23;
+	inline constexpr int32 Buzzard = 24;
+	inline constexpr int32 Linnet = 25;
+	inline constexpr int32 Condor = 26;
+	inline constexpr int32 Twite = 27;
+	inline constexpr int32 Dipper = 28;
+	inline constexpr int32 Nightjar = 29;
+	inline constexpr int32 Grouse = 30;
+	inline constexpr int32 Ptarmigan = 31;
+	inline constexpr int32 Cormorant = 32;
+	inline constexpr int32 Bustard = 33;
+	inline constexpr int32 Crane = 34;
+	inline constexpr int32 Curlew = 35;
+	inline constexpr int32 Goshawk = 36;
+	inline constexpr int32 Lark = 37;
+	inline constexpr int32 Plover = 38;
+	inline constexpr int32 Starling = 39;
+	inline constexpr int32 Tern = 40;
 }
 
 /** One row per weapon. docs/match/Weapons.md explains how to add one and where the values come from. */
@@ -32,6 +56,9 @@ namespace FieldTuning
 
 	/** How the hands work the weapon. It decides the reload and which part moves. */
 	enum class EAction : uint8 { Magazine, Bolt, Pump, Pistol };
+
+	/** The side on which the magazine sits and comes out. */
+	enum class EFeed : uint8 { Below, Above, Left };
 
 	/** A weapon loaded round by round: an opening with the first round, a turn for each next round and a closing part. */
 	struct FRounds
@@ -116,6 +143,7 @@ namespace FieldTuning
 		// One of the first six. It lends its sounds and menu drawing, and its model until the own one is imported.
 		int32 StandIn;
 		EAction Action = EAction::Magazine;
+		EFeed Feed = EFeed::Below;
 		bool bScope = false;
 		// /Game/ProMod/Weapons/Field/SM_<ScopePart>, placed at the grip, and the height of its axis. Left out when the
 		// scope belongs to the model. Then the sight bone lies on the axis.
@@ -123,8 +151,10 @@ namespace FieldTuning
 		float ScopeAxis = 0.f;
 		int32 Pellets = 1;
 		float Cycle = 0.f; // Seconds for the bolt or pump in the standard rules.
-		// Underside of the magazine from the grip, forward and up in centimetres. The hand takes it there.
+		// Where the hand takes the magazine: its underside, or its left side when it sits above. Centimetres from the
+		// grip, forward, right and up.
 		float MagazineX = 10.6f;
+		float MagazineY = 0.f;
 		float MagazineZ = -15.7f;
 		FRules Standard = {};
 		FRules Match = {}; // Left out for weapons that no ProMod class carries.
@@ -140,15 +170,19 @@ namespace FieldTuning
 		inline constexpr FSpread Loose{ {2.8f, 2.5f, 2.2f}, {6.f, 5.3f, 4.7f}, .3f, 4.5f, 4.f, 0.f };
 		inline constexpr FSpread Sidearm{ {1.9f, 1.5f, 1.1f}, {5.f, 4.f, 3.f}, .35f, 4.5f, 4.f, 0.f };
 		inline constexpr FSpread LongRifle{ {3.6f, 3.2f, 2.8f}, {7.f, 6.2f, 5.6f}, 1.f, 4.5f, 4.f, 0.f };
+		inline constexpr FSpread Heavy{ {3.4f, 2.7f, 1.8f}, {7.f, 5.6f, 4.f}, .25f, 5.f, 4.f, 0.f };
 		inline constexpr FSpread Scoped{ {5.f, 4.6f, 4.2f}, {8.f, 7.2f, 6.6f}, 1.f, 4.5f, 4.f, 0.f };
 		// The Osprey keeps its fixed ring of pellets.
 		inline constexpr FSpread Ring{ {0.f, 0.f, 0.f}, {0.f, 0.f, 0.f}, 0.f, 0.f, 4.f, 0.f };
 		inline constexpr FBullet LongBullet{ 70., 70., 10160., 12700., { 4.5, 4.5, 4.5, 4.5, 1. } };
+		// Scoped self-loaders: lethal to the head and neck, two shots to the chest.
+		inline constexpr FBullet MarksmanBullet{ 62., 56., 6350., 10160., { 1.8, 1.3, 1., 1., .8 } };
 
 		// ProMod 2.20.
 		inline constexpr FSpread MatchRifle{ {3.f, 2.5f, 2.f}, {7.f, 6.f, 5.f}, .6f, 5.f, 4.f, 0.f };
 		inline constexpr FSpread MatchScoped{ {3.8f, 3.4f, 3.f}, {8.f, 7.f, 6.5f}, 1.f, 5.f, 5.f, 0.f };
 		inline constexpr FBullet MatchHeavy{ 40., 30., 3810., 5080., { 1.4, 1., 1., 1., 1. } };
+		inline constexpr FBullet MatchLight{ 30., 20., 3810., 5080., { 1.4, 1., 1., 1., 1. } };
 		inline constexpr FBullet MatchCompact{ 50., 5., 2.54, 3810., { 1.4, 1.4, 1.4, 1.2, 1. } };
 	}
 
@@ -162,7 +196,7 @@ namespace FieldTuning
 			},
 			.Match = {
 				.Spec = { 30, .07f, .25f, .25f, 2.03f, 2.36f, .66f, .70f, true, 1.5f }, .Reserve = 180,
-				.Bullet = { 30., 20., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::MatchRifle,
+				.Bullet = Table::MatchLight, .Spread = Table::MatchRifle,
 				.AimPace = .4f, .Kick = { -30.f, 50.f, -40.f, 40.f, 1500.f }
 			}
 		},
@@ -295,7 +329,7 @@ namespace FieldTuning
 		},
 		{
 			.Slot = FieldWeapon::Raven, .Label = "RAVEN", .Type = "AUTOMATIC", .Model = TEXT("Raven"),
-			.StandIn = FieldWeapon::Kestrel, .MagazineX = 18.f, .MagazineZ = -14.f,
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 19.2f, .MagazineZ = -19.6f,
 			.Standard = {
 				.Spec = { 30, .115f, .28f, .28f, 2.75f, 3.5f, .69f, 1.05f, true }, .Reserve = 120,
 				.Bullet = { 46., 35., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
@@ -326,7 +360,7 @@ namespace FieldTuning
 			.Slot = FieldWeapon::Rook, .Label = "ROOK", .Type = "SMG", .Model = TEXT("Rook"),
 			.StandIn = FieldWeapon::Shrike, .MagazineX = 10.3f, .MagazineZ = -14.8f,
 			.Standard = {
-				.Spec = { 20, .086f, .19f, .21f, 2.1f, 2.7f, .76f, .80f, true }, .Reserve = 120,
+				.Spec = { 30, .086f, .19f, .21f, 2.1f, 2.7f, .76f, .80f, true }, .Reserve = 120,
 				.Bullet = { 30., 17., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
 			}
 		},
@@ -344,6 +378,238 @@ namespace FieldTuning
 			.Standard = {
 				.Spec = { 8, .14f, .14f, .16f, 1.4f, 1.7f, .83f, .90f, false }, .Reserve = 48,
 				.Bullet = { 28., 15., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Sidearm
+			}
+		},
+		{
+			.Slot = FieldWeapon::Egret, .Label = "EGRET", .Type = "SEMI-AUTO", .Model = TEXT("Egret"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 16.f, .MagazineZ = -6.7f,
+			.Standard = {
+				.Spec = { 20, .12f, .27f, .27f, 2.7f, 3.4f, .66f, 1.25f, false }, .Reserve = 100,
+				.Bullet = { 48., 40., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
+			},
+			.Match = {
+				.Spec = { 20, .1f, .25f, .25f, 2.75f, 3.75f, .66f, 1.1f, false, 1.5f }, .Reserve = 120,
+				.Bullet = Table::MatchHeavy, .Spread = Table::MatchRifle,
+				.AimPace = .4f, .Kick = { -30.f, 60.f, -50.f, 50.f, 1500.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Ibis, .Label = "IBIS", .Type = "AUTOMATIC", .Model = TEXT("Ibis"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 14.2f, .MagazineZ = -10.3f,
+			.Standard = {
+				.Spec = { 30, .08f, .22f, .23f, 2.2f, 3.f, .69f, .74f, true }, .Reserve = 120,
+				.Bullet = { 37., 27., 3500., 4800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
+			},
+			.Match = {
+				.Spec = { 30, .08f, .25f, .25f, 2.1f, 2.967f, .66f, .74f, true, 1.5f }, .Reserve = 180,
+				.Bullet = Table::MatchLight, .Spread = Table::MatchRifle,
+				.AimPace = .4f, .Kick = { -30.f, 60.f, -50.f, 50.f, 1500.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Petrel, .Label = "PETREL", .Type = "SMG", .Model = TEXT("Petrel"),
+			.StandIn = FieldWeapon::Shrike, .Feed = EFeed::Above, .MagazineX = 4.f, .MagazineY = -3.6f, .MagazineZ = 8.6f,
+			.Standard = {
+				.Spec = { 50, .067f, .19f, .2f, 2.4f, 3.f, .76f, .55f, true }, .Reserve = 150,
+				.Bullet = { 22., 12., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			}
+		},
+		{
+			.Slot = FieldWeapon::Martin, .Label = "MARTIN", .Type = "PISTOL", .Model = TEXT("Martin"),
+			.StandIn = FieldWeapon::Harrier, .Action = EAction::Pistol,
+			.Standard = {
+				.Spec = { 12, .14f, .14f, .16f, 1.4f, 1.7f, .83f, .92f, false }, .Reserve = 48,
+				.Bullet = { 28., 16., 1000., 2800., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Sidearm
+			},
+			.Match = {
+				.Spec = { 12, .1f, .2f, .2f, 1.625f, 1.917f, .84f, .92f, false, 1.2f }, .Reserve = 72,
+				.Bullet = { 40., 20., 1143., 2540., { 1.4, 1., 1., 1., 1. } }, .Spread = { {3.f, 2.5f, 2.f}, {8.f, 8.f, 8.f}, 1.f, 4.5f, 4.f, 0.f },
+				.AimPace = .8f, .Kick = { 25.f, 45.f, -35.f, 35.f, 1000.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Dove, .Label = "DOVE", .Type = "PISTOL", .Model = TEXT("Dove"),
+			.StandIn = FieldWeapon::Harrier, .Action = EAction::Pistol,
+			.Standard = {
+				.Spec = { 7, .15f, .13f, .15f, 1.4f, 1.7f, .83f, 1.f, false }, .Reserve = 42,
+				.Bullet = { 32., 17., 900., 2400., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Sidearm
+			},
+			.Match = {
+				.Spec = { 8, .1f, .15f, .15f, 1.63f, 1.917f, .84f, 1.f, false, 1.2f }, .Reserve = 64,
+				.Bullet = { 40., 20., 889., 2286., { 1.4, 1., 1., 1., 1. } }, .Spread = { {3.f, 2.5f, 2.f}, {6.f, 5.f, 4.f}, 1.f, 4.5f, 4.f, 0.f },
+				.AimPace = .8f, .Kick = { 25.f, 45.f, -35.f, 35.f, 1100.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Jay, .Label = "JAY", .Type = "SEMI-AUTO", .Model = TEXT("Jay"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 17.2f, .MagazineZ = -7.9f,
+			.Standard = {
+				.Spec = { 20, .15f, .27f, .27f, 2.5f, 3.1f, .66f, 1.45f, false }, .Reserve = 100,
+				.Bullet = { 54., 46., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::LongRifle
+			},
+			.Match = {
+				.Spec = { 20, .1f, .25f, .25f, 2.5f, 3.06f, .66f, 1.4f, false, 1.5f }, .Reserve = 120,
+				.Bullet = { 50., 40., 3810., 5080., { 1.5, 1.5, 1., 1., 1. } }, .Spread = { {3.f, 2.5f, 2.f}, {7.f, 6.f, 5.f}, 1.f, 5.f, 5.f, 0.f },
+				.AimPace = .4f, .Kick = { 40.f, 80.f, -40.f, 40.f, 1200.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Siskin, .Label = "SISKIN", .Type = "SCOPED SEMI", .Model = TEXT("Siskin"),
+			.StandIn = FieldWeapon::AlderScoped, .bScope = true, .MagazineX = 16.8f, .MagazineZ = -1.9f,
+			.Standard = {
+				.Spec = { 10, .28f, .32f, .28f, 2.6f, 3.2f, .22f, 1.9f, false }, .Reserve = 40,
+				.Bullet = Table::MarksmanBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::Buzzard, .Label = "BUZZARD", .Type = "SCOPED SEMI", .Model = TEXT("Buzzard"),
+			.StandIn = FieldWeapon::AlderScoped, .bScope = true, .MagazineX = 16.1f, .MagazineZ = -3.7f,
+			.Standard = {
+				.Spec = { 10, .26f, .33f, .28f, 2.7f, 3.3f, .22f, 2.1f, false }, .Reserve = 40,
+				.Bullet = Table::MarksmanBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::Linnet, .Label = "LINNET", .Type = "SCOPED BOLT", .Model = TEXT("Linnet"),
+			.StandIn = FieldWeapon::AlderScoped, .Action = EAction::Bolt, .bScope = true, .Cycle = 1.1f,
+			.Standard = {
+				.Spec = { 4, 1.1f, .34f, .28f, 2.6f, 2.6f, .22f, 2.7f, false }, .Reserve = 28,
+				.Bullet = Table::LongBullet, .Spread = Table::Scoped
+			},
+			.Match = {
+				.Spec = { 4, 1.05f, .25f, .4f, 0.f, 0.f, .21f, 2.8f, false, 0.f, { 1.13f, .96f, .433f, .26f, .767f } }, .Reserve = 32,
+				.Bullet = Table::LongBullet, .Spread = { {3.8f, 3.4f, 3.f}, {8.f, 7.f, 6.5f}, .6f, 5.f, 4.f, 0.f },
+				.AimPace = .4f, .Kick = { 80.f, 100.f, 50.f, 55.f, 500.f }, .AimedKick = { 30.f, 85.f, -70.f, 75.f, 500.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Condor, .Label = "CONDOR", .Type = "SCOPED SEMI", .Model = TEXT("Condor"),
+			.StandIn = FieldWeapon::AlderScoped, .bScope = true, .MagazineX = 10.f, .MagazineZ = -6.4f,
+			.Standard = {
+				.Spec = { 10, .7f, .42f, .34f, 3.4f, 4.f, .22f, 3.6f, false }, .Reserve = 30,
+				.Bullet = Table::LongBullet, .Spread = Table::Scoped
+			}
+		},
+		{
+			.Slot = FieldWeapon::Twite, .Label = "TWITE", .Type = "SMG", .Model = TEXT("Twite"),
+			.StandIn = FieldWeapon::Shrike, .MagazineX = 13.1f, .MagazineZ = -4.3f,
+			.Standard = {
+				.Spec = { 20, .07f, .15f, .17f, 1.8f, 2.2f, .8f, .5f, true }, .Reserve = 120,
+				.Bullet = { 26., 13., 800., 2200., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			}
+		},
+		{
+			.Slot = FieldWeapon::Dipper, .Label = "DIPPER", .Type = "SMG", .Model = TEXT("Dipper"),
+			.StandIn = FieldWeapon::Shrike, .MagazineX = .3f, .MagazineZ = -9.f,
+			.Standard = {
+				.Spec = { 32, .063f, .16f, .18f, 1.9f, 2.4f, .78f, .66f, true }, .Reserve = 128,
+				.Bullet = { 22., 12., 800., 2200., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			},
+			.Match = {
+				.Spec = { 32, .063f, .2f, .2f, 2.4f, 3.5f, .72f, .66f, true, 2.2f }, .Reserve = 192,
+				.Bullet = { 30., 20., 1905., 2540., { 1.4, 1., 1., 1., 1. } }, .Spread = { {2.f, 1.75f, 1.5f}, {5.f, 4.5f, 4.f}, .52f, 4.f, 4.f, 0.f },
+				.AimPace = .8f, .Kick = { -50.f, 80.f, -75.f, 75.f, 1600.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Nightjar, .Label = "NIGHTJAR", .Type = "SHOTGUN", .Model = TEXT("Nightjar"),
+			.StandIn = FieldWeapon::Osprey, .Action = EAction::Pump, .Pellets = 8,
+			.Standard = {
+				.Spec = { 4, .26f, .23f, .24f, 2.6f, 2.6f, .8f, 2.2f, false }, .Reserve = 24,
+				.Bullet = { 9., 0., 700., 2200., { 1., 1., 1., 1., 1. } }, .Spread = Table::Ring
+			},
+			.Match = {
+				.Spec = { 4, .2f, .2f, .2f, 0.f, 0.f, .72f, 2.2f, false, 0.f, { 1.f, .6f, .567f, .25f, .36f } }, .Reserve = 40,
+				.Bullet = { 30., 10., 762., 1524., { 1., 1., 1., 1., 1. } }, .Spread = { {5.f, 5.f, 5.f}, {5.f, 5.f, 5.f}, 0.f, .1f, 5.f, 5.5f },
+				.AimPace = .4f, .Kick = { 85.f, 95.f, -45.f, 45.f, 1000.f }
+			}
+		},
+		{
+			.Slot = FieldWeapon::Grouse, .Label = "GROUSE", .Type = "MACHINE GUN", .Model = TEXT("Grouse"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.1f, .MagazineZ = -12.2f,
+			.Standard = {
+				.Spec = { 100, .07f, .4f, .36f, 6.f, 6.6f, .72f, .78f, true }, .Reserve = 200,
+				.Bullet = { 36., 28., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
+			}
+		},
+		{
+			.Slot = FieldWeapon::Ptarmigan, .Label = "PTARMIGAN", .Type = "MACHINE GUN", .Model = TEXT("Ptarmigan"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 20.1f, .MagazineZ = -11.f,
+			.Standard = {
+				.Spec = { 100, .085f, .38f, .35f, 5.6f, 6.2f, .72f, .88f, true }, .Reserve = 200,
+				.Bullet = { 40., 32., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
+			}
+		},
+		{
+			.Slot = FieldWeapon::Cormorant, .Label = "CORMORANT", .Type = "MACHINE GUN", .Model = TEXT("Cormorant"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 3.7f, .MagazineY = -8.8f, .MagazineZ = .2f,
+			.Standard = {
+				.Spec = { 100, .108f, .42f, .38f, 6.4f, 7.f, .72f, 1.f, true }, .Reserve = 200,
+				.Bullet = { 46., 38., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
+			}
+		},
+		{
+			.Slot = FieldWeapon::Bustard, .Label = "BUSTARD", .Type = "AUTOMATIC", .Model = TEXT("Bustard"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 17.1f, .MagazineZ = -8.7f,
+			.Standard = {
+				.Spec = { 20, .11f, .33f, .32f, 2.6f, 3.2f, .69f, 1.15f, true }, .Reserve = 100,
+				.Bullet = { 50., 42., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
+			}
+		},
+		{
+			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"),
+			.StandIn = FieldWeapon::Kestrel, .Feed = EFeed::Above, .MagazineX = 15.7f, .MagazineY = -3.3f, .MagazineZ = 17.f,
+			.Standard = {
+				.Spec = { 30, .12f, .38f, .35f, 2.8f, 3.4f, .72f, 1.f, true }, .Reserve = 120,
+				.Bullet = { 50., 42., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy
+			}
+		},
+		{
+			.Slot = FieldWeapon::Curlew, .Label = "CURLEW", .Type = "SEMI-AUTO", .Model = TEXT("Curlew"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 19.4f, .MagazineZ = -4.3f,
+			.Standard = {
+				.Spec = { 10, .17f, .27f, .27f, 2.5f, 3.1f, .6f, 1.55f, false }, .Reserve = 60,
+				.Bullet = { 54., 47., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::LongRifle
+			}
+		},
+		{
+			.Slot = FieldWeapon::Goshawk, .Label = "GOSHAWK", .Type = "SEMI-AUTO", .Model = TEXT("Goshawk"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 21.f, .MagazineZ = -2.6f,
+			.Standard = {
+				.Spec = { 10, .18f, .27f, .27f, 2.5f, 3.1f, .6f, 1.6f, false }, .Reserve = 60,
+				.Bullet = { 56., 49., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::LongRifle
+			}
+		},
+		{
+			.Slot = FieldWeapon::Lark, .Label = "LARK", .Type = "IRON SIGHTS", .Model = TEXT("Lark"),
+			.StandIn = FieldWeapon::Alder, .Action = EAction::Bolt, .Cycle = .9f,
+			.Standard = {
+				.Spec = { 10, .9f, .26f, .4f, 2.6f, 2.6f, .53f, 2.1f, false }, .Reserve = 40,
+				.Bullet = Table::LongBullet, .Spread = Table::LongRifle
+			}
+		},
+		{
+			.Slot = FieldWeapon::Plover, .Label = "PLOVER", .Type = "IRON SIGHTS", .Model = TEXT("Plover"),
+			.StandIn = FieldWeapon::Alder, .Action = EAction::Bolt, .Cycle = 1.08f,
+			.Standard = {
+				.Spec = { 5, 1.08f, .22f, .36f, 1.9f, 1.9f, .55f, 2.4f, false }, .Reserve = 30,
+				.Bullet = Table::LongBullet, .Spread = Table::LongRifle
+			}
+		},
+		{
+			.Slot = FieldWeapon::Starling, .Label = "STARLING", .Type = "SMG", .Model = TEXT("Starling"),
+			.StandIn = FieldWeapon::Shrike, .Feed = EFeed::Left, .MagazineX = 26.5f, .MagazineY = -14.f, .MagazineZ = 5.8f,
+			.Standard = {
+				.Spec = { 32, .11f, .18f, .2f, 2.1f, 2.7f, .76f, .66f, true }, .Reserve = 128,
+				.Bullet = { 30., 18., 1100., 3000., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact
+			}
+		},
+		{
+			.Slot = FieldWeapon::Tern, .Label = "TERN", .Type = "SEMI-AUTO", .Model = TEXT("Tern"),
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.2f, .MagazineZ = -3.5f,
+			.Standard = {
+				.Spec = { 15, .14f, .2f, .22f, 2.f, 2.6f, .66f, 1.f, false }, .Reserve = 90,
+				.Bullet = { 38., 28., 3000., 4500., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Rifle
 			}
 		}
 	};
@@ -391,13 +657,14 @@ namespace FieldTuning
 	}
 
 	/** The ProMod classes in the order of the menu: Assault, Spec Ops, Demolitions and Sniper. The first weapon is the default. */
-	inline constexpr int32 ClassWeapons[][4] = {
-		{ FieldWeapon::Falcon, FieldWeapon::Kestrel, FieldWeapon::Heron, FieldWeapon::Raven },
-		{ FieldWeapon::Shrike, FieldWeapon::Swift, INDEX_NONE, INDEX_NONE },
-		{ FieldWeapon::Osprey, INDEX_NONE, INDEX_NONE, INDEX_NONE },
-		{ FieldWeapon::Merlin, INDEX_NONE, INDEX_NONE, INDEX_NONE }
+	inline constexpr int32 ClassWeapons[][7] = {
+		{ FieldWeapon::Falcon, FieldWeapon::Kestrel, FieldWeapon::Heron, FieldWeapon::Raven,
+			FieldWeapon::Egret, FieldWeapon::Ibis, FieldWeapon::Jay },
+		{ FieldWeapon::Shrike, FieldWeapon::Swift, FieldWeapon::Dipper, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE },
+		{ FieldWeapon::Osprey, FieldWeapon::Nightjar, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE },
+		{ FieldWeapon::Merlin, FieldWeapon::Linnet, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE }
 	};
-	inline constexpr int32 ClassSidearms[] = { FieldWeapon::Harrier, FieldWeapon::Wren };
+	inline constexpr int32 ClassSidearms[] = { FieldWeapon::Harrier, FieldWeapon::Wren, FieldWeapon::Martin, FieldWeapon::Dove };
 	inline constexpr int32 ClassCount = UE_ARRAY_COUNT(ClassWeapons);
 	constexpr int32 ClassWeapon(int32 Id) { return Id >= 0 && Id < ClassCount ? ClassWeapons[Id][0] : INDEX_NONE; }
 	constexpr bool IsClassWeapon(int32 Id, int32 Slot)

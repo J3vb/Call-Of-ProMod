@@ -21,6 +21,30 @@ Every weapon is one row in [FieldWeapons.h](../../CallOfProMod/Source/CallOfProM
 | 14 | Rook | Thompson | Automatic | — |
 | 15 | Bittern | PPSh-41 | Automatic | — |
 | 16 | Finch | Luger | Semi-automatic | — |
+| 17 | Egret | G3 | Semi-automatic | Assault |
+| 18 | Ibis | G36C | Automatic | Assault |
+| 19 | Petrel | P90 | Automatic | — |
+| 20 | Martin | USP .45 | Semi-automatic | Sidearm |
+| 21 | Dove | M1911 | Semi-automatic | Sidearm |
+| 22 | Jay | M14 | Semi-automatic | Assault |
+| 23 | Siskin | M21 | Semi-automatic with a scope | — |
+| 24 | Buzzard | Dragunov | Semi-automatic with a scope | — |
+| 25 | Linnet | Remington 700 | Bolt with a scope | Sniper |
+| 26 | Condor | Barrett M82 | Semi-automatic with a scope | — |
+| 27 | Twite | Skorpion | Automatic | — |
+| 28 | Dipper | Mini-Uzi | Automatic | Spec Ops |
+| 29 | Nightjar | M1014 | Semi-automatic, 8 pellets | Demolitions |
+| 30 | Grouse | M249 | Automatic | — |
+| 31 | Ptarmigan | RPD | Automatic | — |
+| 32 | Cormorant | M60E4 | Automatic | — |
+| 33 | Bustard | BAR | Automatic | — |
+| 34 | Crane | Bren | Automatic | — |
+| 35 | Curlew | SVT-40 | Semi-automatic | — |
+| 36 | Goshawk | Gewehr 43 | Semi-automatic | — |
+| 37 | Lark | Lee-Enfield No. 4 | Bolt | — |
+| 38 | Plover | Mosin-Nagant carbine | Bolt | — |
+| 39 | Starling | Sten | Automatic | — |
+| 40 | Tern | M1 Carbine | Semi-automatic | — |
 
 A weapon appears in the menus once its own model is imported as `/Game/ProMod/Weapons/Field/SKM_<Name>`. [FieldArsenal](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldArsenal.h) checks this at startup. Until then a ProMod default such as the Falcon or the Merlin still works with its own values and borrows the model of its stand-in, the Kestrel or the scoped Alder. All players need the same build.
 
@@ -46,9 +70,33 @@ These are this project's own balance. Nobody has played them yet. Damage is the 
 | Raven | 30 + 120 | 64 to 49 | 90 | 0.115 | 2.75 s, 3.5 s |
 | Sparrow | 32 + 128 | 44 to 28 | 62 | 0.12 | 2.2 s, 2.8 s |
 | Magpie | 8 + 64 | 77 to 70 | 107 | 0.17 | 2 s |
-| Rook | 20 + 120 | 42 to 23 | 58 | 0.086 | 2.1 s, 2.7 s |
+| Rook | 30 + 120 | 42 to 23 | 58 | 0.086 | 2.1 s, 2.7 s |
 | Bittern | 71 + 284 | 28 to 16 | 39 | 0.067 | 3.2 s, 3.7 s |
 | Finch | 8 + 48 | 39 to 21 | 54 | 0.14 | 1.4 s, 1.7 s |
+| Egret | 20 + 100 | 67 to 56 | 94 | 0.12 | 2.7 s, 3.4 s |
+| Ibis | 30 + 120 | 51 to 37 | 72 | 0.08 | 2.2 s, 3 s |
+| Petrel | 50 + 150 | 30 to 16 | 43 | 0.067 | 2.4 s, 3 s |
+| Martin | 12 + 48 | 39 to 22 | 54 | 0.14 | 1.4 s, 1.7 s |
+| Dove | 7 + 42 | 44 to 23 | 62 | 0.15 | 1.4 s, 1.7 s |
+| Jay | 20 + 100 | 75 to 64 | 105 | 0.15 | 2.5 s, 3.1 s |
+| Siskin | 10 + 40 | 86 to 78 | 156 | 0.28 | 2.6 s, 3.2 s |
+| Buzzard | 10 + 40 | 86 to 78 | 156 | 0.26 | 2.7 s, 3.3 s |
+| Linnet | 4 + 28 | 441, limbs 98 | 441 | 1.1 | 2.6 s |
+| Condor | 10 + 30 | 441, limbs 98 | 441 | 0.7 | 3.4 s, 4 s |
+| Twite | 20 + 120 | 36 to 18 | 50 | 0.07 | 1.8 s, 2.2 s |
+| Dipper | 32 + 128 | 30 to 16 | 43 | 0.063 | 1.9 s, 2.4 s |
+| Nightjar | 4 + 24 | 12 to 0 per pellet | 12 | 0.26 | 2.6 s |
+| Grouse | 100 + 200 | 50 to 39 | 70 | 0.07 | 6 s, 6.6 s |
+| Ptarmigan | 100 + 200 | 56 to 44 | 78 | 0.085 | 5.6 s, 6.2 s |
+| Cormorant | 100 + 200 | 64 to 53 | 90 | 0.108 | 6.4 s, 7 s |
+| Bustard | 20 + 100 | 70 to 58 | 98 | 0.11 | 2.6 s, 3.2 s |
+| Crane | 30 + 120 | 70 to 58 | 98 | 0.12 | 2.8 s, 3.4 s |
+| Curlew | 10 + 60 | 75 to 65 | 105 | 0.17 | 2.5 s, 3.1 s |
+| Goshawk | 10 + 60 | 78 to 68 | 109 | 0.18 | 2.5 s, 3.1 s |
+| Lark | 10 + 40 | 441, limbs 98 | 441 | 0.9 | 2.6 s |
+| Plover | 5 + 30 | 441, limbs 98 | 441 | 1.08 | 1.9 s |
+| Starling | 32 + 128 | 42 to 25 | 58 | 0.11 | 2.1 s, 2.7 s |
+| Tern | 15 + 90 | 53 to 39 | 74 | 0.14 | 2 s, 2.6 s |
 
 The ProMod values and their source are listed under [ProMod values](Combat.md#promod-values).
 
@@ -58,14 +106,16 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 
 ## Add a weapon
 
-1. Import the model as `SKM_<Name>` with the grip at the origin and the bones `muzzle`, `sight`, `support_l`, `bolt` and `magazine`. A pump gun also needs `pump`. The view reads the sight line and the support hand from those bones. For a built-in scope the `sight` bone lies on its axis. A separate scope is a static mesh `SM_<ScopePart>` in the same grip space, with its name and axis height in the table.
+1. Import the model as `SKM_<Name>` with the grip at the origin and the bones `muzzle`, `sight`, `support_l`, `bolt` and `magazine`. A pump gun also needs `pump`. The view reads the sight line and the support hand from those bones. For a built-in scope the `sight` bone lies on its axis. A `sight` bone beside the barrel, as on the Crane, comes to the middle while aiming. A separate scope is a static mesh `SM_<ScopePart>` in the same grip space, with its name and axis height in the table.
 2. Add an ID at the end of `FieldWeapon` and a row at the end of the table. Never renumber: saved loadouts and network messages use these IDs.
-3. Choose `Action` for the way the hands work it, a stand-in from the first six and the underside of the magazine in centimetres from the grip.
+3. Choose `Action` for the way the hands work it, a stand-in from the first six and the underside of the magazine in centimetres from the grip. Set `Feed` when the magazine sits above or on the left.
 4. Enlarge both arrays in `FSearchDestroyRifle`. The build fails until they match the table.
 5. For a ProMod weapon fill in `.Match` and add the ID to `ClassWeapons` or `ClassSidearms`.
 6. Extend the capacities in `SearchDestroyCombatTests.cpp` and run the checks. `CallOfProMod.Equipment.FieldWeapons` tests every row, class and imported model.
 
 ## Still open
 
-- ProMod also allows the G3, G36C, M14, Mini-Uzi, M1014, Remington 700, USP .45 and M1911, and silencers. They can follow once their models exist.
-- The magazine position of the Raven is a guess, because its model does not exist yet. The other positions come from the first version of each model. Hands, aim and reload of the new models still need a look in Unreal.
+- ProMod also allows silencers. They are not in the game yet.
+- The RPG-7, C4, Claymore and grenade launchers need rules of their own and are not in the table.
+- The magazine positions are measured on the models. Hands, aim and reload of the new models still need a look in Unreal, first of all the magazines of the Petrel, the Crane and the Starling, because the hand animation was made for a magazine below the weapon.
+- The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.
