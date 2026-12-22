@@ -19,6 +19,9 @@
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
 
+The launcher puts every version in its own folder, so Windows Firewall asks again after an
+update. Allow the game there. A refusal blocks that version until you change the firewall rule.
+
 If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
 of the host and of the player with the problem.
 
@@ -102,6 +105,9 @@ integrating another mode. This enforces release compatibility among ordinary
 builds. It cannot verify the integrity of a deliberately modified client.
 
 ## Verification
+
+For a whole match with several players on one PC, run the
+[automatic play test](playtest.md).
 
 Run `python tools/check.py` and `python tools/unreal.py`. Check the fresh report
 for `CallOfProMod.Servers.Browser` and `CallOfProMod.Servers.Lobby`. For rendered
