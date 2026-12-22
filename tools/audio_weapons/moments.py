@@ -13,7 +13,7 @@ import sys
 import types
 from pathlib import Path
 
-from .bank import CONTACTS
+from .reloads.recipe import CONTACTS
 
 ROOT = Path(__file__).resolve().parents[2]
 HANDLING = ROOT / "tools/art/handling"
@@ -53,7 +53,7 @@ def sound(event):
     name = re.sub(r"\s+\d+$", "", event).title().replace(" ", "")
     name = SAME.get(name, name)
     if name not in CONTACTS:
-        raise ValueError(f"No sound for the event '{event}'. Add it to CONTACTS in tools/audio_weapons/bank.py")
+        raise ValueError(f"No sound for the event '{event}'. Add it to CONTACTS in tools/audio_weapons/reloads/recipe.py")
     return name
 
 

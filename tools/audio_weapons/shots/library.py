@@ -32,7 +32,8 @@ def whole(path):
     return head[:4] == b"RIFF" and path.stat().st_size >= int.from_bytes(head[4:], "little")
 
 
-def fetch(folder):
+def fetch(folder, wanted=None):
+    """The recordings of the shots, or the ones you name."""
     folder = Path(folder)
 
     def git(*args, **options):
@@ -47,7 +48,7 @@ def fetch(folder):
         git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", COMMIT)
     paths = git("ls-tree", "-r", "--name-only", COMMIT, "Master Tracks", capture_output=True).stdout.splitlines()
     index = {Path(p).stem: p for p in paths if p.endswith(".wav")}
-    wanted = [index[name] for name in sorted(names()) if not whole(folder / index[name])]
-    if wanted:
-        git("checkout", "-q", COMMIT, "--", *wanted)
+    missing = [index[name] for name in sorted(wanted or names()) if not whole(folder / index[name])]
+    if missing:
+        git("checkout", "-q", COMMIT, "--", *missing)
     return folder
