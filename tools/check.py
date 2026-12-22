@@ -150,6 +150,8 @@ def check_playable_assets(paths):
                     for name in ("Alder", "Kestrel"))
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Impacts/{prefix}_FieldImpacts.uasset"
                     for prefix in ("M", "T"))
+    # Without this material the smoke hides names, but nobody sees a cloud.
+    required.add("CallOfProMod/Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset")
     require(required <= paths, f"Missing playable assets: {sorted(required - paths)}")
 
 

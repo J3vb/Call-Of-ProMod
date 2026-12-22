@@ -45,6 +45,7 @@ struct FLoadouts
 		{ TEXT("RANGER"),    { 5, 1 } }
 	};
 	int32 Active = 0;
+	bool bSmoke = false; // The ProMod choice between flash and smoke, for every class.
 	FClassArms Arms;
 
 	const FLoadoutPreset& Current() const { return Presets[Active >= 0 && Active < Count ? Active : 0]; }
