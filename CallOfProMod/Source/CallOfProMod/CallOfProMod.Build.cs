@@ -53,6 +53,7 @@ public class CallOfProMod : ModuleRules
 			"SlateCore", "ApplicationCore", "RenderCore", "OnlineBase", "Sockets", "EngineSettings", "PhysicsCore", "Json", "AudioExtensions"
 		});
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/*.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/FrontEnd/Weapons/*.png", StagedFileType.UFS);
 
 		// Copy only manifest entries into ignored build output. Both targets use
 		// the same UFS paths, without maintaining a second set of source assets.
