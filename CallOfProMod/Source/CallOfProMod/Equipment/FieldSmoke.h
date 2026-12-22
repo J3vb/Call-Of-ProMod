@@ -17,10 +17,12 @@ namespace FieldSmoke
 	constexpr float Extinction = 8.f;
 	/** Optical depth that hides names and markers. About half of the light is gone. */
 	constexpr float HiddenDepth = .7f;
+	/** The picture has lumps that make a puff at most this much wider. */
+	constexpr float Swell = 1.12f;
 	/** The unlit material that draws Depth for every pixel, from tools/art/field_smoke.py. */
 	inline constexpr const TCHAR* MaterialPackage = TEXT("/Game/ProMod/Weapons/Field/Smoke/M_FieldSmoke");
 	/** A cube of one metre at this scale, around this point, holds the whole cloud. */
-	constexpr double CubeScale = 8.8;
+	constexpr double CubeScale = 9.2;
 	inline const FVector Middle(0, 0, 130);
 
 	struct FPuff
@@ -35,9 +37,9 @@ namespace FieldSmoke
 	CALLOFPROMOD_API float Growth(double Age);
 	/** Thickness from 0 to 1. */
 	CALLOFPROMOD_API float Density(double Age);
-	/** Optical depth between two points. */
-	CALLOFPROMOD_API float Depth(const FVector& Origin, double Age, const FVector& From, const FVector& To);
-	/** All clouds in this world together. */
+	/** Optical depth between two points, with every puff this much wider. */
+	CALLOFPROMOD_API float Depth(const FVector& Origin, double Age, const FVector& From, const FVector& To, float Wide = 1.f);
+	/** All clouds in this world together, up to the outside of the lumps. */
 	CALLOFPROMOD_API bool Hides(const UWorld& World, const FVector& From, const FVector& To);
 
 	void PlayRelease(const AFieldGrenade& Source);

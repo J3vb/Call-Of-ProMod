@@ -158,6 +158,23 @@ class FSession final : public IAutomationLatentCommand
 		Test.TestTrue(TEXT("Read the picture"), bSeen);
 	}
 
+	/** Draws and reads the same view again and again. Reading waits for the graphics card. */
+	void Measure(APlayerController* PC, const TCHAR* Name)
+	{
+		constexpr int32 Frames = 30;
+		FViewport* Viewport = PC->GetWorld()->GetGameViewport()->Viewport;
+		TArray<FColor> Pixels;
+		double Start = 0.;
+		for (int32 I = -5; I < Frames; ++I)
+		{
+			if (I == 0) Start = FPlatformTime::Seconds();
+			Viewport->Draw(false);
+			Viewport->ReadPixels(Pixels);
+		}
+		Test.AddInfo(FString::Printf(TEXT("%s: %.2f ms per frame at %d x %d"), Name,
+			(FPlatformTime::Seconds() - Start) * 1000. / Frames, Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y));
+	}
+
 	/** The pictures decide, not the state of a component. */
 	void CompareViews(const FPicture& Clear)
 	{
@@ -170,7 +187,8 @@ class FSession final : public IAutomationLatentCommand
 				View.Opponent.Mean[2], View.Weapon.Contrast, Clear.Weapon.Contrast));
 			Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), *View.Name), View.Opponent.Contrast < Clear.Opponent.Contrast * .35);
 			if (bInside) continue;
-			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 12.);
+			// The lumps move between the pictures, so the same view differs a little.
+			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 20.);
 			Test.TestTrue(FString::Printf(TEXT("%s keeps the own weapon clear"), *View.Name),
 				View.Weapon.Contrast > Clear.Weapon.Contrast * .5);
 		}
@@ -304,7 +322,9 @@ public:
 					for (const auto* Mesh : Meshes)
 					{
 						const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
-						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage) Haze = Mesh;
+						float Wide = 0.f;
+						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage &&
+							Look->Parent->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Swell")), Wide)) Haze = Mesh;
 					}
 					Test.TestTrue(TEXT("Every client draws the full cloud"), Haze && Haze->IsRegistered() && Haze->IsVisible() &&
 						Haze->GetComponentScale().Equals(FVector(FieldSmoke::CubeScale), .01) && Haze->Bounds.SphereRadius > 400.);
@@ -346,6 +366,7 @@ public:
 					return false;
 				}
 				const FString Name = Level < 4 ? FString::Printf(TEXT("Smoke%d.png"), Level) : Level == 4 ? TEXT("Wide.png") : TEXT("Inside.png");
+				if (Level == 3 || Level == 5) Measure(Client[1], *Name);
 				Capture(Client[1], Name);
 				if (Level != 4) Views.Add(Seen);
 				else Test.AddInfo(FString::Printf(TEXT("Wide.png from %.1f m"), (Client[1]->GetPawn()->GetActorLocation() - Spot).Size2D() / 100.));
@@ -366,11 +387,13 @@ public:
 			}
 			if (bScreens)
 			{
+				Measure(Client[1], TEXT("Clear.png"));
 				Capture(Client[1], TEXT("Clear.png"));
 				CompareViews(Seen);
 			}
-			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
-			Place(1, FVector(-50, -345, 105), FRotator(0, 180, 0));
+			// The attacker from the side, left of the viewer's own weapon.
+			Place(0, FVector(-300, -345, 105), FRotator(-8, 90, 0));
+			Place(1, FVector(-20, -345, 105), FRotator(-6, -162, 0));
 			Next = Now + .6;
 			break;
 		case 7:
@@ -393,6 +416,7 @@ public:
 			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
 			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
 			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
+			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
 			Tap(Client[0], EKeys::LeftMouseButton);
@@ -448,7 +472,7 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 		Density(Seconds - 1.) < 1.f && Density(Seconds - 1.) > 0.f && Density(Seconds) == 0.f);
 
 	bool bFits = true;
-	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius < 50. * CubeScale;
+	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius * Swell < 50. * CubeScale;
 	TestTrue(TEXT("The drawn cube holds the whole cloud"), bFits);
 
 	FVector Rays[5];

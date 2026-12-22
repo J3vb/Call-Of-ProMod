@@ -27,7 +27,7 @@ float FieldSmoke::Density(double Age)
 	return Age <= 0. ? 0.f : 1.f - FMath::SmoothStep(Seconds - FadeSeconds, Seconds, float(FMath::Min(Age, double(Seconds))));
 }
 
-float FieldSmoke::Depth(const FVector& Origin, double Age, const FVector& From, const FVector& To)
+float FieldSmoke::Depth(const FVector& Origin, double Age, const FVector& From, const FVector& To, float Wide)
 {
 	const double Size = Growth(Age);
 	const double Thickness = Density(Age) * Extinction;
@@ -38,7 +38,7 @@ float FieldSmoke::Depth(const FVector& Origin, double Age, const FVector& From, 
 	double Total = 0.;
 	for (int32 I = 0; I < PuffCount; ++I)
 	{
-		const double Radius = Puff(I).Radius * Size;
+		const double Radius = Puff(I).Radius * Size * Wide;
 		const FVector Local = (From - Origin - Puff(I).Offset * Size) / Radius;
 		const double Along = FVector::DotProduct(Local, Direction);
 		const double Inside = 1. - (Local.SizeSquared() - Along * Along);
@@ -59,7 +59,7 @@ bool FieldSmoke::Hides(const UWorld& World, const FVector& From, const FVector& 
 	{
 		FVector Origin;
 		double Age;
-		if (It->GetCloud(Origin, Age)) Total += Depth(Origin, Age, From, To);
+		if (It->GetCloud(Origin, Age)) Total += Depth(Origin, Age, From, To, Swell);
 	}
 	return Total >= HiddenDepth;
 }
