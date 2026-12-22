@@ -9,8 +9,9 @@ namespace ProMod
 struct FClassMenu
 {
 	static constexpr int32 Count = FieldTuning::ClassCount;
-	static constexpr int32 Sidearm = Count; // The menu row below the classes.
-	static constexpr int32 Items = Count + 1;
+	static constexpr int32 Sidearm = Count; // The menu rows below the classes.
+	static constexpr int32 Special = Count + 1; // Flash or smoke.
+	static constexpr int32 Items = Count + 2;
 	static constexpr int32 Limits[Count] = { 0, 2, 1, 1 };
 	bool bTeam = false;
 	bool bRejected = false;
@@ -65,6 +66,7 @@ struct FLoadoutLayout
 		};
 		if (bClasses && I < FClassMenu::Count) return Box(106, 170 + 95 * I, 482, 87);
 		if (bClasses && I == FClassMenu::Sidearm) return Box(632, 466, 540, 49);
+		if (bClasses && I == FClassMenu::Special) return Box(632, 521, 540, 41);
 		if (!bClasses && I < Name) return Box(106, 164 + 64 * I, 482, 58);
 		if (bClasses || I == Back) return Box(106, 562, 182, 42);
 		return Box(632, 390 + (I - Name) * 55, 540, 49);
@@ -75,7 +77,7 @@ struct FLoadoutLayout
 	{
 		const auto Area = Row(true, I);
 		const bool bSidearm = I == FClassMenu::Sidearm;
-		if (I >= FClassMenu::Items || (!bSidearm && Point.Y < Area.GetCenter().Y)) return 0;
+		if (I > FClassMenu::Sidearm || (!bSidearm && Point.Y < Area.GetCenter().Y)) return 0;
 		const double X = Point.X - Area.Min.X;
 		if (FMath::Abs(X - (bSidearm ? PreviousX : ClassPreviousX)) <= 23) return -1;
 		return FMath::Abs(X - (bSidearm ? NextX : ClassNextX)) <= 23 ? 1 : 0;

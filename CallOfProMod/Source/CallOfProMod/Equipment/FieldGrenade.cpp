@@ -13,9 +13,11 @@
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
+#include "Equipment/FieldSmoke.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
 #include "Movement/MatchMotion.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -81,6 +83,18 @@ AFieldGrenade::AFieldGrenade()
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_FieldFlash.SM_FieldFlash"));
 		FlashModel = Prop.Object;
 	}
+	if (FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Weapons/Field/SM_Eider")))
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Prop(TEXT("/Game/ProMod/Weapons/Field/SM_Eider.SM_Eider"));
+		SmokeModel = Prop.Object;
+	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Box(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Cube = Box.Object;
+	if (FPackageName::DoesPackageExist(FieldSmoke::MaterialPackage))
+	{
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(FieldSmoke::MaterialPackage);
+		SmokeMaterial = Look.Object;
+	}
 	Visual = CreateDefaultSubobject<USceneComponent>(TEXT("Visual"));
 	Visual->SetupAttachment(Collision);
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
@@ -102,6 +116,8 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bFrag, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, bBurst);
 	DOREPLIFETIME(AFieldGrenade, Bounce);
+	DOREPLIFETIME_CONDITION(AFieldGrenade, bSmoke, COND_InitialOnly);
+	DOREPLIFETIME(AFieldGrenade, Cloud);
 }
 
 void AFieldGrenade::BeginPlay()
@@ -123,12 +139,14 @@ void AFieldGrenade::BeginPlay()
 		return;
 	}
 	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
-	Flight->Velocity = GetActorForwardVector() * Throw.Speed + FVector(0, 0, Throw.Loft);
+	Flight->Velocity = GetActorForwardVector() * (bSmoke ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
+		FVector(0, 0, bSmoke ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
 	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
 	FTimerHandle Fuse;
-	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
+	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate,
+		bSmoke ? FieldGrenadeTuning::SmokeFuse : bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
 void AFieldGrenade::Dress()
@@ -136,10 +154,16 @@ void AFieldGrenade::Dress()
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
-	if (UStaticMesh* Model = bFrag ? FragModel : FlashModel)
+#if WITH_EDITOR
+	// In PIE an unfinished shader would draw an opaque fallback.
+	if (bSmoke && SmokeMaterial) SmokeMaterial->EnsureIsComplete();
+#endif
+	if (UStaticMesh* Model = bFrag ? FragModel : bSmoke ? SmokeModel : FlashModel)
 	{
 		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
 		Body->SetStaticMesh(Model);
+		// The smoke model has its real size. Enlarge it like the other two, to read at a distance.
+		if (bSmoke) Body->SetRelativeScale3D(FVector(1.3));
 		Body->SetUsingAbsoluteRotation(true);
 		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
 		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
@@ -147,10 +171,12 @@ void AFieldGrenade::Dress()
 	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
 	Body->SetRelativeScale3D(bFrag ? FVector(.115) : FVector(.078, .078, .115));
-	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(.12f, .15f, .08f) : FLinearColor(.09f, .14f, .25f), false);
+	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(.12f, .15f, .08f) :
+		bSmoke ? FLinearColor(.2f, .22f, .21f) : FLinearColor(.09f, .14f, .25f), false);
 	Band->SetStaticMesh(Cylinder);
 	Band->SetRelativeScale3D(bFrag ? FVector(.12, .12, .023) : FVector(.086, .086, .05));
-	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(3.f, .75f, .08f) : FLinearColor(.28f, 2.f, 4.f), true);
+	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(3.f, .75f, .08f) :
+		bSmoke ? FLinearColor(.9f, .9f, .85f) : FLinearColor(.28f, 2.f, 4.f), true);
 }
 
 void AFieldGrenade::Tumble()
@@ -177,9 +203,25 @@ void AFieldGrenade::Detonate()
 		Destroy();
 		return;
 	}
+	if (bSmoke && !IsSettled() && GetGameTimeSinceCreation() < FieldGrenadeTuning::SmokeLimit)
+	{
+		FTimerHandle Fuse;
+		GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate, .1f, false);
+		return;
+	}
 	Flight->StopMovementImmediately();
 	Flight->Deactivate();
 	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (bSmoke)
+	{
+		// One origin and one start time for everybody, including players who join later.
+		Cloud.Origin = GetActorLocation();
+		Cloud.At = GetWorld()->GetTimeSeconds();
+		ForceNetUpdate();
+		OnRep_Cloud();
+		SetLifeSpan(FieldSmoke::Seconds + .5f);
+		return;
+	}
 	bApplying = true;
 	if (GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
@@ -288,6 +330,11 @@ void AFieldGrenade::OnRep_Burst()
 void AFieldGrenade::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bSmoke && Cloud.At >= 0.)
+	{
+		UpdateCloud();
+		return;
+	}
 	if (!bBurst)
 	{
 		if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
@@ -304,4 +351,93 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 		Band->SetVisibility(false);
 		SetActorTickEnabled(false);
 	}
+}
+
+bool AFieldGrenade::IsSettled() const
+{
+	if (Flight->Velocity.SizeSquared() > FMath::Square(150.)) return false;
+	// The top of a steep throw is slow as well. Only the ground counts.
+	const FVector At = GetActorLocation();
+	return GetWorld()->LineTraceTestByChannel(At, At - FVector(0, 0, 25), ECC_Visibility,
+		FCollisionQueryParams(SCENE_QUERY_STAT(FieldSmokeGround), false, this));
+}
+
+bool AFieldGrenade::GetCloud(FVector& Origin, double& Age) const
+{
+	const auto* State = GetWorld()->GetGameState();
+	if (!bSmoke || Cloud.At < 0. || !State) return false;
+	Origin = Cloud.Origin;
+	Age = FMath::Max(0., State->GetServerWorldTimeSeconds() - Cloud.At);
+	return Age < FieldSmoke::Seconds;
+}
+
+void AFieldGrenade::OnRep_Cloud()
+{
+	if (Cloud.At < 0.) return;
+	SetActorTickEnabled(true);
+	if (GetNetMode() == NM_DedicatedServer) return;
+	Visual->SetRelativeLocation(FVector::ZeroVector);
+	FVector Origin;
+	double Age;
+	if (GetCloud(Origin, Age) && Age < 1.) FieldSmoke::PlayRelease(*this);
+	if (!FApp::CanEverRender() || Haze) return;
+	if (!SmokeMaterial)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Smoke cannot be drawn without %s"), FieldSmoke::MaterialPackage);
+		return;
+	}
+	Haze = NewObject<UStaticMeshComponent>(this);
+	Haze->SetStaticMesh(Cube);
+	Haze->SetUsingAbsoluteLocation(true);
+	Haze->SetUsingAbsoluteRotation(true);
+	Haze->SetUsingAbsoluteScale(true);
+	Haze->SetupAttachment(Collision);
+	Haze->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Haze->SetGenerateOverlapEvents(false);
+	Haze->SetCanEverAffectNavigation(false);
+	Haze->SetCastShadow(false);
+	Haze->SetReceivesDecals(false);
+	Haze->SetVisibleInRayTracing(false);
+	Haze->SetTranslucentSortPriority(100);
+	Haze->SetVisibility(false);
+	HazeLook = Haze->CreateDynamicMaterialInstance(0, SmokeMaterial);
+	for (int32 I = 0; I < FieldSmoke::PuffCount; ++I)
+	{
+		const auto& Puff = FieldSmoke::Puff(I);
+		const FVector At = (Puff.Offset - FieldSmoke::Middle) / FieldSmoke::CubeScale;
+		HazeLook->SetVectorParameterValue(*FString::Printf(TEXT("Puff%d"), I),
+			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
+	}
+	Haze->RegisterComponent();
+	UpdateCloud();
+}
+
+void AFieldGrenade::UpdateCloud()
+{
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	if (HasAuthority() && Match)
+	{
+		const auto View = Match->Snapshot();
+		if (View.Round != ThrowRound || View.Phase == ProMod::EMatchPhase::Waiting)
+		{
+			// The next round always starts with clear air.
+			Destroy();
+			return;
+		}
+	}
+	if (!Haze) return;
+	FVector Origin;
+	double Age;
+	const bool bOpen = GetCloud(Origin, Age);
+	const double Size = bOpen ? FieldSmoke::Growth(Age) : 0.;
+	const float Density = bOpen ? FieldSmoke::Density(Age) : 0.f;
+	const bool bVisible = Size > 0. && Density > 0.f;
+	if (bVisible)
+	{
+		Haze->SetWorldLocation(Origin + FieldSmoke::Middle * Size);
+		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
+		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
+		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
+	}
+	Haze->SetVisibility(bVisible);
 }

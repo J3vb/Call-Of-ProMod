@@ -36,15 +36,19 @@ public:
 	void SetReaction(float Stagger, float Side, float Down);
 	/** World body only. Pitch in degrees, both low leans from -1 to 1. FieldHitbox bends its shapes the same way. */
 	void SetAim(double Pitch, float InCrouchLean, float InProneLean);
+	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
+	void SetStrike(float Amount) { Strike = Amount; }
 	virtual void FinalizeBoneTransform() override;
 
 private:
 	void FitArms();
+	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
+	float Strike = 0.f;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
