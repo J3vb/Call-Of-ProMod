@@ -47,11 +47,10 @@ namespace SearchDestroyHandling
 	}
 
 	/** The stance that UFieldView::PlaceBody shows. A busy or walking body leans at the waist instead. */
-	static FieldHitbox::EStance BodyStance(const ACallOfProModCharacter& Character, bool bBusy)
+	static FieldHitbox::EStance BodyStance(const ACallOfProModCharacter& Character, const FFieldGait& Gait, double Crossed, bool bBusy)
 	{
 		using EMode = FFieldGait::EMode;
 		using EStance = FieldHitbox::EStance;
-		const FFieldGait Gait = FFieldGait::Of(Character);
 		const bool bMoving = Gait.Velocity.SizeSquared2D() >= FMath::Square(FieldStride::StandStill);
 		switch (Gait.Mode)
 		{
@@ -59,6 +58,7 @@ namespace SearchDestroyHandling
 		case EMode::Prone: return EStance::Prone;
 		case EMode::Crouch: return bMoving ? EStance::CrouchWalk : EStance::Crouch;
 		case EMode::Air: return EStance::Stand;
+		case EMode::Mantle: return FieldHitbox::Obstacle(Gait.Edge - Gait.Height, Crossed, Gait.bOver);
 		default: break;
 		}
 		if (!bMoving) return !Gait.Lean || bBusy ? EStance::Stand : Gait.Lean < 0 ? EStance::LeanLeft : EStance::LeanRight;
@@ -917,7 +917,9 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	ProneLean = FMath::FInterpConstantTo(ProneLean, bProne ? Lean : 0.f, Dt, 5.f);
 	using EStance = FieldHitbox::EStance;
 	const bool bBusy = Pose.ActionEnd > 0. || Game->GetServerWorldTimeSeconds() < Pose.ReadyAt;
-	const EStance Stance = SearchDestroyHandling::BodyStance(Character, bBusy);
+	const FFieldGait Gait = FFieldGait::Of(Character);
+	Crossed = Gait.Mode == FFieldGait::EMode::Mantle && Gait.Edge <= Gait.Height ? Crossed + Gait.Velocity.Size2D() * Dt : 0.;
+	const EStance Stance = SearchDestroyHandling::BodyStance(Character, Gait, Crossed, bBusy);
 	const bool bWaist = Stance == EStance::Stand || Stance == EStance::Walk || Stance == EStance::WalkBack;
 	UprightLean = FMath::FInterpConstantTo(UprightLean, bWaist ? .8f * Lean : 0.f, Dt, 5.f);
 	HitMotion.Advance(Stance, Dt);

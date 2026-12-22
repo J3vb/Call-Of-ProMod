@@ -12,8 +12,14 @@ FFieldGait FFieldGait::Of(const ACallOfProModCharacter& Character)
 	Gait.Height = Character.GetActorLocation().Z - Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	Gait.Lean = Move.GetLeanDirection();
 	Gait.bSprint = Move.IsSprinting();
-	if (Move.IsClimbing()) Gait.Mode = EMode::Climb;
-	else if (Move.IsFalling() || Move.IsMantling()) Gait.Mode = EMode::Air;
+	if (Move.IsMantling())
+	{
+		Gait.Mode = EMode::Mantle;
+		Gait.Edge = Move.GetMantleEdge();
+		Gait.bOver = Move.IsMantlingOver();
+	}
+	else if (Move.IsClimbing()) Gait.Mode = EMode::Climb;
+	else if (Move.IsFalling()) Gait.Mode = EMode::Air;
 	else if (Move.IsProne()) Gait.Mode = EMode::Prone;
 	else if (Character.bIsCrouched) Gait.Mode = EMode::Crouch;
 	return Gait;
@@ -50,6 +56,10 @@ namespace FieldStride
 		constexpr double DashLength = 695. * 16. / 30.;
 		// The body stands this far above the ground at the foot of the ladder.
 		constexpr double ClimbBase = 2.15;
+		constexpr double MantleRise = .6;
+		constexpr double MantleHeight = 145.;
+		constexpr double MantleAcross = 75.;
+		constexpr double VaultAcross = 95.;
 	}
 
 	FLoop Pick(FFieldGait::EMode Mode, bool bSprint, double Forward, double Right)
@@ -86,6 +96,12 @@ namespace FieldStride
 		return FMath::Frac((Height - ClimbBase) / (2. * Rung));
 	}
 
+	double MantlePhase(double Left, double Across, bool bOver)
+	{
+		if (Left > 0.) return MantleRise * (1. - FMath::Min(1., Left / MantleHeight));
+		return MantleRise + (1. - MantleRise) * FMath::Min(1., Across / (bOver ? VaultAcross : MantleAcross));
+	}
+
 	FName Fall(FFieldGait::EMode Mode, double WoundYaw, double Forward)
 	{
 		if (Mode == FFieldGait::EMode::Prone) return Falls[4];
@@ -108,6 +124,8 @@ namespace FieldStride
 		for (const TCHAR* Name : Falls) Names.Add(Name);
 		Names.Add(TEXT("Dash"));
 		Names.Add(TEXT("Climb"));
+		Names.Add(TEXT("Mantle"));
+		Names.Add(TEXT("Vault"));
 		return Names;
 	}
 }
