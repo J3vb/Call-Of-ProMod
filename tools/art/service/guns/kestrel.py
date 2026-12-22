@@ -7,7 +7,8 @@ from solid import Sheet, ring
 S = Sheet([(0, 54 - 1250 / 15.4), (1250, 54)], [(16, 12), (75, 9.14), (108, 7), (400, 7 - 292 / 15.4)])
 X, Z, P, L = S.X, S.Z, S.P, S.L
 RIGHT = -1
-BONES = {"muzzle": (54, 0, 7)}
+# The game hides the foregrip bone when a launcher is mounted.
+BONES = {"muzzle": (54, 0, 7), "foregrip": (29.9, 0, 4)}
 
 
 def build(g):
@@ -164,8 +165,8 @@ def build(g):
     foregrip = g.lathe([(0, 1.15), (.25, 1.3), (1.2, 1.3), (2.0, 1.12), (3.2, 1.1), (4.4, 1.22), (7.0, 1.3), (7.5, 1.22), (7.7, 1.0)],
                        n=32, squash=1)
     g.cut(foregrip, *[g.pipe([(2.4 + i * .8, 2), (2.65 + i * .8, 2)], 1.1 + .02 * i, n=32) for i in range(6)])
-    g.add(g.move(foregrip, (x, 0, 4.1), (0, 90, 0)), "polymer", bevel=.04, segments=1)
-    g.add(g.box((x, 0, 4.0), (3.4, 2.5, .55)), "polymer", bevel=.1)
+    g.add(g.move(foregrip, (x, 0, 4.1), (0, 90, 0)), "polymer", "foregrip", bevel=.04, segments=1)
+    g.add(g.box((x, 0, 4.0), (3.4, 2.5, .55)), "polymer", "foregrip", bevel=.1)
     # Barrel, gas block and triangular front sight.
     g.add(g.lathe([(X(660), .95), (X(1040), .95), (X(1042), .82), (X(1098), .82), (X(1100), .95), (X(1186), .95)], (0, 0, 7), 32),
           "black", bevel=0)

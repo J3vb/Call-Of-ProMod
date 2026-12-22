@@ -15,7 +15,7 @@ The props are about 30% larger than real objects. The yellow and blue bands repl
 
 ![Seven service weapons](Service.png)
 
-Kestrel, Shrike, Osprey, Harrier and Merlin follow a modern service look. Alder and Sparrow follow a blued steel and wood look. Real proportions, no maker marks. The five existing weapons keep their asset names, bones and sight points, so the reload clips still fit. The Shrike muzzle moved from X 35 to X 41.3, to the end of the longer barrel. Merlin (bolt rifle, with its own scope `SM_MerlinScope`, axis at Z 12.7) and Sparrow (submachine gun, magazine bone at X 29.7, muzzle at 56.9, 0, 8.5) are new and need a game slot before a player can pick them.
+Kestrel, Shrike, Osprey, Harrier and Merlin follow a modern service look. Alder and Sparrow follow a blued steel and wood look. Real proportions, no maker marks. The five existing weapons keep their asset names, bones and sight points, so the reload clips still fit. Kestrel has one extra bone, `foregrip`, so the game can hide the grip when a launcher is mounted. The Shrike muzzle moved from X 35 to X 41.3, to the end of the longer barrel. Merlin (bolt rifle, with its own scope `SM_MerlinScope`, axis at Z 12.7) and Sparrow (submachine gun, magazine bone at X 29.7, muzzle at 56.9, 0, 8.5) are new and need a game slot before a player can pick them.
 
 | Triangles | Near | LOD1 | LOD2 |
 | --- | ---: | ---: | ---: |
