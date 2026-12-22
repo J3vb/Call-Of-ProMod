@@ -304,6 +304,8 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 	if (Weight > 0.f || bHold) Take->Sample(Hands, HandsTime, Dt, FTransform::Identity);
 	State.Torso = FMath::FInterpConstantTo(State.Torso, bUpright ? 1.f : 0.f, Dt, 1.f / .13f);
 	Driver->SetOverlay(Take, Weight * State.Torso, Weight * (1.f - State.Torso), Gait.Mode == EMode::Prone ? 7.f : 0.f);
+	// Free hands on the rungs do not follow the fore-end of the weapon on the back.
+	if (State.Clip == TEXT("Climb")) Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
 
 	const float Lean = Gait.Mode == EMode::Stand && !bLeanClip ? .8f * Gait.Lean : 0.f;
 	State.Lean = FMath::FInterpConstantTo(State.Lean, Lean, Dt, 5.f);
@@ -319,6 +321,7 @@ bool UFieldView::PlaceFall(float Dt, float Stagger, float Side, float Down)
 	Driver->SetReaction(Stagger, Side, 0.f);
 	Driver->SetBoots(Zero, Zero);
 	Driver->SetOverlay(nullptr, 0.f, 0.f, 0.f);
+	Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
 	Driver->SetCarriage(State.Lean, 0.f, Down);
 	const float Length = (*Fall)->GetPlayLength();
 	// A crouched body has less far to go.
