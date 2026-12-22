@@ -42,6 +42,7 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	int32 GetHostTeams() const { return Preferences.HostTeams; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -66,6 +67,8 @@ private:
 	void RefreshLoadoutRules();
 	void UpdateClassMenu(const ProMod::FClassMenu& State);
 	void ChooseClass();
+	void ToggleSpecial();
+	void RequestSpecial();
 	void RequestLoadout();
 	void ChangeArms(int32 Step);
 	void RequestArms(int32 Id);
@@ -145,6 +148,7 @@ private:
 	double TeamDeadline = 0;
 	FTimerHandle LoadoutTimer;
 	TWeakObjectPtr<APlayerState> LoadoutOwner;
+	TWeakObjectPtr<APlayerState> SpecialOwner;
 	TWeakObjectPtr<APlayerState> ArmsOwner;
 	TWeakObjectPtr<APlayerState> Removal; // The player waiting for a second press.
 	friend struct FLoadoutTestAccess;

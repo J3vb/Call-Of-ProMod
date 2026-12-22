@@ -36,6 +36,7 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bPractice);
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
+	DOREPLIFETIME(ASearchDestroyGameState, Pairing);
 	DOREPLIFETIME(ASearchDestroyGameState, StartsAt);
 	DOREPLIFETIME(ASearchDestroyGameState, bPaused);
 	DOREPLIFETIME(ASearchDestroyGameState, TimeoutEnds);
@@ -329,4 +330,9 @@ void ASearchDestroyPlayerState::RequestTeam_Implementation(uint8 Team)
 void ASearchDestroyPlayerState::RequestTimeout_Implementation()
 {
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->CallTimeout(this);
+}
+
+void ASearchDestroyPlayerState::RequestSpecial_Implementation(bool bSmoke)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>()) Mode->SelectSpecial(this, bSmoke);
 }

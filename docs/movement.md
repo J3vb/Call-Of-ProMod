@@ -43,7 +43,7 @@ Hold forward and press **Space** at an obstacle that is too high for a jump. The
 | Height of the edge above the ground | From just under a full jump (74 cm standard, 89 cm ProMod) to 145 cm |
 | Distance to the obstacle | Up to 51 cm, at an angle of up to 60° |
 | Duration | About half a second to a second, depending on the height |
-| Weapon | Lowered. No shots, sights, reloads or grenades until the climb ends. |
+| Weapon | Lowered. No shots, sights, reloads, grenades or knife until the climb ends. |
 
 Call of Duty 4 is the reference. The height limit, reach and angle match names and settings listed for that game. The speeds, the thin wall limit and the choice to leave lower edges to a jump are our own estimates. That game marks climbable places by hand in each map. Here every solid piece of level geometry with a flat top counts, unless it is narrower than 60 cm, such as a lamp post, or the standing body does not fit. Windows that need a crouch are therefore not climbable. Other players are never an obstacle to climb on.
 
@@ -65,6 +65,8 @@ A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOf
 | Landing ×0.65 and heavy legs for 1.8 s | Only after a jump. More friction and a lower next jump stop players from hopping around. |
 
 Speed, gravity, the class penalty and the sprint length are ProMod settings or were equal in two setting dumps. The acceleration, the landing slowdown, the recovery of the sprint and the speed behind sights, crouched and prone are estimates. Compare them side by side before tuning anything else on top.
+
+During strat time clients send no movement or jump input. The server goes live a moment before its players see it, and a key held until then would otherwise start the walk there first and cause a correction.
 
 The sprint state travels with the saved moves, so a server correction replays the same sprint. [Falls](match/Combat.md#promod-values) from 3.6 m hurt in these matches.
 

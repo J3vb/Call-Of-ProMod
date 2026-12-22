@@ -250,7 +250,7 @@ namespace FieldPracticeTests
 				Test.TestEqual(TEXT("No hits through cover"), C.HitCount, Hits);
 				Test.TestEqual(TEXT("Returned target undamaged behind cover"), Target->FindComponentByClass<UFieldHealthComponent>()->GetHealth(), 100.f);
 				if (Cover.IsValid()) Cover->Destroy();
-				Tap(EKeys::V);
+				Tap(EKeys::B);
 				Delay = .75f;
 				break;
 			case 14:

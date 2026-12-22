@@ -36,15 +36,19 @@ public:
 	void SetReaction(float Stagger, float Side, float Down);
 	/** World body only. Pitch in degrees, both low leans from -1 to 1. FieldHitbox bends its shapes the same way. */
 	void SetAim(double Pitch, float InCrouchLean, float InProneLean);
+	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
+	void SetStrike(float Amount) { Strike = Amount; }
 	virtual void FinalizeBoneTransform() override;
 
 private:
 	void FitArms();
+	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
+	float Strike = 0.f;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
@@ -74,9 +78,9 @@ class CALLOFPROMOD_API UFieldView : public UObject
 
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot, int32 Class = INDEX_NONE);
-	/** Module name of the headgear for a class. Unknown classes wear the default of their outfit. */
-	static const TCHAR* Headgear(bool bHeritage, int32 Class);
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE);
+	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
+	static const TCHAR* Headgear(uint8 Faction, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();

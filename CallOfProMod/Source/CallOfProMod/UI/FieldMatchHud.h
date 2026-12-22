@@ -3,6 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldSmoke.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -141,7 +142,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	{
 		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldRecognition), true, Pawn);
 		if (Ignore) Query.AddIgnoredActor(Ignore);
-		return !State.GetWorld()->LineTraceTestByChannel(Eye, Point, ECC_Visibility, Query);
+		return !State.GetWorld()->LineTraceTestByChannel(Eye, Point, ECC_Visibility, Query) &&
+			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
 	if (bSearch)

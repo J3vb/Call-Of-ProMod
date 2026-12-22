@@ -57,7 +57,7 @@ python tools/ci/launcher.py
 
 Only these two images are hydrated on the hosted Windows runner using public LFS access. The app build checks their hashes. The [helper](../tools/ci/launcher.py) selects an installed 8.0 SDK with a temporary global.json, builds Launcher/Tests in Release and runs Tests.dll from the repository root. Both processes must succeed. The helper requires at least 76 matching assertion lines and checks the timestamps, PNG dimensions, chunk checksums and presence of image data and an end marker for ten offscreen captures in `Launcher/out/checks`. Review captures locally for visual quality. CI uploads no screenshots or binaries.
 
-The [suite](../Launcher/Tests/Program.cs) exercises English and Dutch UI states, verified updates, interruption, offline play requests, backups, repair, rollback and package rejection with temporary data, a disposable signing key and simulated GitHub responses. It intercepts process starts. Live downloads, production signing, an actual installation and launching a packaged game remain untested. No Unreal engine or private runner is involved.
+The [suite](../Launcher/Tests/Program.cs) exercises English and Dutch UI states, verified updates, interruption, offline play requests, backups, repair, rollback and package rejection with temporary data, a disposable signing key and simulated GitHub responses. It intercepts process starts. [Delivery cases](../Launcher/Tests/DeliveryTests.cs) cover dropped connections, cleanup of old builds, the runtime check and signing with a temporary key. Live downloads, production signing, an actual installation and launching a packaged game remain untested. No Unreal engine or private runner is involved.
 
 ## Verify protection on GitHub
 

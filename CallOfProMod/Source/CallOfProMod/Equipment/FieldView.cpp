@@ -7,6 +7,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldWeapons.h"
 #include "GameFramework/Pawn.h"
 #include "ReferenceSkeleton.h"
@@ -161,7 +162,7 @@ void UFieldPoseDriver::FitArms()
 	const int32 Grip = Rig.FindBoneIndex(FieldPose::Grip);
 	if (!Pose.IsValidIndex(Grip)) return;
 	const FQuat Barrel = Pose[Grip].GetRotation() * GripBasis;
-	const FVector Shift = Barrel.RotateVector(GripOffset);
+	const FVector Shift = Barrel.RotateVector(GripOffset + FVector(10., 0., 6.) * Strike);
 	Pose[Grip].AddToTranslation(Shift);
 	for (const bool bLeft : {true, false})
 	{
@@ -220,7 +221,7 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 	if (bNeedToFlipSpaceBaseBuffers && IsInGameThread())
 	{
 		auto& Pose = GetEditableComponentSpaceTransforms();
-		if (!GripOffset.IsZero() || !SupportOffset.IsZero()) FitArms();
+		if (!GripOffset.IsZero() || !SupportOffset.IsZero() || Strike > 0.f) FitArms();
 		const bool bAdjust = !Compensation.Equals(FTransform::Identity);
 		const bool bBlend = Blend < 1.f && PreviousPose.Num() == Pose.Num();
 		if (bAdjust || bBlend)
@@ -240,27 +241,24 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 		LevelPose.Reset();
 		// A falling body lets go of its aim.
 		const double Weight = 1. - FMath::SmoothStep(0.f, .2f, FallTime);
-		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f))
+		if (Weight > 0. && (AimPitch != 0. || CrouchLean != 0.f || ProneLean != 0.f || Strike > 0.f))
 		{
 			LevelPose.Append(Pose);
 			ApplyAim(Weight);
+			if (Strike > 0.f) ApplyStrike();
 		}
 		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}
 	Super::FinalizeBoneTransform();
 }
 
-const TCHAR* UFieldView::Headgear(bool bHeritage, int32 Class)
+const TCHAR* UFieldView::Headgear(uint8 Faction, int32 Class)
 {
-	// Assault, Spec Ops, Demolitions, Sniper.
-	constexpr const TCHAR* Modern[] = { TEXT("Helmet"), TEXT("HelmetSpecOps"), TEXT("HelmetDemolitions"), TEXT("HelmetSniper") };
-	constexpr const TCHAR* Heritage[] = { TEXT("HelmetAssault"), TEXT("Helmet"), TEXT("HelmetBeret"), TEXT("HelmetBeret") };
-	static_assert(UE_ARRAY_COUNT(Modern) == UE_ARRAY_COUNT(Heritage));
-	if (Class < 0 || Class >= int32(UE_ARRAY_COUNT(Modern))) return TEXT("Helmet");
-	return bHeritage ? Heritage[Class] : Modern[Class];
+	const auto& Heads = FieldFaction::Spec(Faction).Heads;
+	return Class >= 0 && Class < int32(UE_ARRAY_COUNT(Heads)) ? Heads[Class] : TEXT("Helmet");
 }
 
-bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot, int32 Class)
+bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class)
 {
 	using namespace FieldPose;
 	Clear();
@@ -269,7 +267,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	bViewArms = bFirstPerson;
 	const auto* Pawn = Cast<APawn>(Owner);
 	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
-	const FString Outfit = bHeritage ? TEXT("SKM_FieldHeritage_") : TEXT("SKM_FieldModern_");
+	const FString Outfit = FString::Printf(TEXT("SKM_%s_"), FieldFaction::Spec(Faction).Outfit);
 	auto* Mesh = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + (bViewArms ? TEXT("Arms") : TEXT("Body")));
 	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE)
 	{
@@ -312,7 +310,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 
 	if (!bViewArms)
 	{
-		for (const TCHAR* Module : {TEXT("Arms"), Headgear(bHeritage, Class), TEXT("Vest"), TEXT("Gear")})
+		for (const TCHAR* Module : {TEXT("Arms"), Headgear(Faction, Class), TEXT("Vest"), TEXT("Gear")})
 		{
 			auto* Skin = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + Module);
 			if (!Skin || Skin->GetSkeleton() != Mesh->GetSkeleton())

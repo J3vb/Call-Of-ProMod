@@ -19,6 +19,9 @@
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
 
+The launcher puts every version in its own folder, so Windows Firewall asks again after an
+update. Allow the game there. A refusal blocks that version until you change the firewall rule.
+
 If something goes wrong in a match, use the [match log](../game-diagnostics.md#trace-a-problem-in-a-network-match)
 of the host and of the player with the problem.
 
@@ -29,7 +32,9 @@ of the host and of the player with the problem.
 | `ProMod.Host Crash TDM OFF` | Team Deathmatch |
 | `ProMod.Host Crash DM ON` | Deathmatch |
 
-Use `ON` or `OFF` with any row. ProMod defaults to off. This setting selects
+Use `ON` or `OFF` with any row. ProMod defaults to off. A number from 1 to 5
+after it selects the [factions](../match/README.md#factions), such as
+`ProMod.Host Crash SD ON 3`. This setting selects
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 
@@ -100,6 +105,9 @@ integrating another mode. This enforces release compatibility among ordinary
 builds. It cannot verify the integrity of a deliberately modified client.
 
 ## Verification
+
+For a whole match with several players on one PC, run the
+[automatic play test](playtest.md).
 
 Run `python tools/check.py` and `python tools/unreal.py`. Check the fresh report
 for `CallOfProMod.Servers.Browser` and `CallOfProMod.Servers.Lobby`. For rendered
