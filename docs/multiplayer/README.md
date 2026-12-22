@@ -2,7 +2,7 @@
 
 1. Use the same game build on both machines. Start online. Open **Server Browser**
    from Home or press **M** during play to reach the menu.
-2. The host chooses **Host LAN Game**, then a map and mode from the list. Left or
+2. The host chooses **Host a Game**, then a map and mode from the list. Left or
    Right switches the ProMod rules. The game remembers that choice. A Development
    game also accepts the console commands below.
 3. Other players select **Refresh LAN**, wait about 2.5 seconds and choose the
