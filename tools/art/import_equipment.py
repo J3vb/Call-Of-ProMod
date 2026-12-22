@@ -1,6 +1,9 @@
-"""UE 5.9 Python commandlet. Import the grenade props and every weapon set with its own maps.
+"""Import the grenade props and every weapon set with its own maps.
 
-Run it with the editor closed, see docs/art/Equipment/README.md. New props are created once.
+Run it in UE 5.9 with -ExecutePythonScript, see docs/art/Equipment/README.md. A commandlet has no
+static mesh subsystem. Python cannot reach the LOD screen sizes of skeletal meshes in 5.9, so
+weapons keep the engine defaults. New props are created once. Unreal also stores the full path of
+every LOD file. Run tools/local_paths.py --fix afterwards, before the commit.
 A weapon set is a folder under ArtSource/Weapons written by tools/art/service/pack.py. Existing
 weapons are replaced in place and keep their skeleton. A digest of the source files is stored on
 each weapon, so a second run changes nothing.
@@ -12,10 +15,12 @@ import sys
 
 import unreal as ue
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The script may run from a copy in a folder without spaces, so the project gives the checkout.
+ROOT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())).resolve().parent
+sys.path.insert(0, str(ROOT / "tools/art"))
 import import_arsenal as arsenal
+from import_field import set_source
 
-ROOT = Path(__file__).resolve().parents[2]
 PROPS = ("SM_FieldFrag", "SM_FieldFlash")
 MAPS = ("BC", "N", "ORM")
 SURFACE = "/Game/ProMod/Materials/Weapons/Field"
@@ -24,7 +29,7 @@ TAG = "FieldServiceSHA256"
 LEVELS = (1, 2)
 # Height of the bounds on screen at which each level takes over.
 PROP_SCREENS = (1.0, .06, .02)
-WEAPON_SCREENS = (1.0, .30, .10)
+PART_SCREENS = (1.0, .30, .10)
 
 
 def fbx(path):
@@ -49,6 +54,7 @@ def add_prop(name, material):
         arsenal.require(result == level, f"LOD{level} import failed for {name}")
     arsenal.require(tools.set_lod_screen_sizes(mesh, PROP_SCREENS), f"No screen sizes for {name}")
     arsenal.require(mesh.get_num_lods() == 3, f"Expected three levels for {name}")
+    set_source(mesh, source / f"{name}.fbx", arsenal.TARGET)
     ue.log(f"Field {name} new: {mesh.get_bounds()}")
     return [mesh]
 
@@ -96,6 +102,7 @@ def add_surface(weapon, files):
     for key in MAPS:
         texture = arsenal.EDITOR.load_asset(f"{SURFACE}/T_{name}_{key}")
         arsenal.require(isinstance(texture, ue.Texture2D), f"Texture import failed for T_{name}_{key}")
+        set_source(texture, files[key], SURFACE)
         texture.set_editor_property("compression_settings", compression[key])
         texture.set_editor_property("srgb", key == "BC")
         texture.set_editor_property("flip_green_channel", key == "N")
@@ -136,8 +143,9 @@ def add_part(name, source):
     for level in LEVELS:
         result = tools.import_lod(mesh, level, str(files[level]))
         arsenal.require(result == level, f"LOD{level} import failed for {name}")
-    arsenal.require(tools.set_lod_screen_sizes(mesh, WEAPON_SCREENS), f"No screen sizes for {name}")
+    arsenal.require(tools.set_lod_screen_sizes(mesh, PART_SCREENS), f"No screen sizes for {name}")
     arsenal.require(mesh.get_num_lods() == 3, f"Expected three levels for {name}")
+    set_source(mesh, files[0], arsenal.TARGET)
     arsenal.EDITOR.set_metadata_tag(mesh, TAG, digest)
     return [*textures, material, mesh]
 
@@ -173,21 +181,15 @@ def add_weapon(name, source):
         arsenal.require(result == level, f"LOD{level} import failed for {name}")
     count = tools.get_lod_count(mesh)
     arsenal.require(count == 3, f"Expected three levels for {name}")
-    info = mesh.get_editor_property("lod_info")
-    for level, size in enumerate(WEAPON_SCREENS):
-        screen = ue.PerPlatformFloat()
-        screen.set_editor_property("default", size)
-        entry = info[level].copy()
-        entry.set_editor_property("screen_size", screen)
-        info[level] = entry
-    mesh.set_editor_property("lod_info", info)
     ue.log(f"Field {name} vertices {[tools.get_num_verts(mesh, i) for i in range(count)]}")
+    set_source(mesh, files[0], arsenal.TARGET)
     arsenal.EDITOR.set_metadata_tag(mesh, TAG, digest)
     return [*textures, material, skeleton, mesh]
 
 
 def main():
-    arsenal.require(arsenal.PROJECT.parent == ROOT, "Run against this checkout only")
+    arsenal.require(ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem) is not None,
+                    "Start the full editor with -ExecutePythonScript, not -run=pythonscript")
     material = arsenal.EDITOR.load_asset(arsenal.MATERIAL)
     arsenal.require(material is not None, "Field hardware material missing")
     flag = "Interchange.FeatureFlags.Import.Enable"
@@ -205,6 +207,7 @@ def main():
     finally:
         ue.SystemLibrary.execute_console_command(None, f"{flag} {int(previous)}")
     ue.log(f"Field equipment ready, {len(pending)} packages saved")
+    ue.log("Close the editor and run: python tools/local_paths.py --fix")
 
 
 if __name__ == "__main__":
