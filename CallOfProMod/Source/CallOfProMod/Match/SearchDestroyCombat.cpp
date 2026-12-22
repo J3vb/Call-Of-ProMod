@@ -208,21 +208,19 @@ void FSearchDestroyRifle::StartReload(FSearchDestroyGunPose& Pose, double Now)
 	if (Pose.ActionEnd > 0) return;
 	Loaded = 0;
 	Loads = Spec.LoadsRounds() ? Missing : 1;
+	Pose.bEmptyReload = !Ammo[Pose.Slot];
 	Pose.ActionStart = Now;
-	Pose.ActionEnd = Now + (Spec.LoadsRounds() ? Spec.Rounds.Open + (Missing - 1) * Spec.Rounds.Each + Spec.Rounds.Close :
-		Ammo[Pose.Slot] ? Spec.Reload : Spec.EmptyReload);
+	Pose.ActionEnd = Now + Spec.ReloadSeconds(Pose.bEmptyReload, Loads);
 }
 
 void FSearchDestroyRifle::EndReload(FSearchDestroyGunPose& Pose, double Now)
 {
 	const auto& Spec = Pose.Spec();
 	if (!FieldTuning::IsWeapon(Pose.Slot) || !Spec.LoadsRounds() || Pose.ActionEnd <= 0 || Pose.bCycling || !Ammo[Pose.Slot]) return;
-	const auto& Rounds = Spec.Rounds;
-	const double Age = Now - Pose.ActionStart;
-	const int32 Turns = Age < Rounds.Open ? 0 : 1 + FMath::FloorToInt32((Age - Rounds.Open) / Rounds.Each);
-	if (Turns + 1 >= Loads) return;
-	Loads = Turns + 1;
-	Pose.ActionEnd = Pose.ActionStart + Rounds.Open + Turns * Rounds.Each + Rounds.Close;
+	const int32 Count = Spec.Rounds.InHand(float(Now - Pose.ActionStart));
+	if (Count >= Loads) return;
+	Loads = Count;
+	Pose.ActionEnd = Pose.ActionStart + Spec.Rounds.Seconds(Loads);
 }
 
 void FSearchDestroyRifle::Update(FSearchDestroyGunPose& Pose, double Now)
@@ -233,11 +231,9 @@ void FSearchDestroyRifle::Update(FSearchDestroyGunPose& Pose, double Now)
 	{
 		// Rounds count as soon as they are in, also when the rest of the reload is cut short.
 		const auto& Spec = Pose.Spec();
-		const auto& Rounds = Spec.Rounds;
 		for (; Loaded < Loads; ++Loaded)
 		{
-			const double At = !Spec.LoadsRounds() ? Spec.Load : Loaded ?
-				Rounds.Open + (Loaded - 1) * Rounds.Each + Rounds.EachLoad : Rounds.OpenLoad;
+			const double At = Spec.LoadSeconds(Pose.bEmptyReload, Loaded);
 			if (!bDone && (At <= 0. || Now < Pose.ActionStart + At)) break;
 			int32& Magazine = Ammo[Pose.Slot];
 			const int32 Transfer = FMath::Min(Spec.LoadsRounds() ? 1 : Spec.Capacity - Magazine, Reserve[Pose.Slot]);

@@ -29,6 +29,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() double ActionStart = 0;
 	UPROPERTY() double ActionEnd = 0;
 	UPROPERTY() bool bCycling = false;
+	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
 	UPROPERTY() bool bAiming = false;
