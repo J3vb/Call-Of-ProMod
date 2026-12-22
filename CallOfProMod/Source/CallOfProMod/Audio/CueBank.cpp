@@ -94,12 +94,22 @@ bool FCueBank::ReadBank(const FString& Name, FCatalog& Out, int64& RemainingByte
 	if (IFileManager::Get().FileSize(*Manifest) > 1024 * 1024 ||
 		!FFileHelper::LoadFileToString(Text, *Manifest) ||
 		!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Document) || !Document ||
-		!Document->TryGetArrayField(TEXT("cues"), Entries) || Entries->IsEmpty()) return false;
+		!Document->TryGetArrayField(TEXT("cues"), Entries) || Entries->IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Missing or invalid ProMod audio bank: %s"), *Name);
+		return false;
+	}
 
+	// Skip a damaged or missing clip. The rest of the bank stays usable.
+	int32 Skipped = 0;
 	for (const auto& Entry : *Entries)
 	{
 		const TSharedPtr<FJsonObject>* Object = nullptr;
-		if (!Entry || !Entry->TryGetObject(Object) || !*Object) return false;
+		if (!Entry || !Entry->TryGetObject(Object) || !*Object)
+		{
+			++Skipped;
+			continue;
+		}
 		const FJsonObject& Item = **Object;
 		FString Id, File;
 		FTake Take;
@@ -107,10 +117,18 @@ bool FCueBank::ReadBank(const FString& Name, FCatalog& Out, int64& RemainingByte
 			Out.Contains(Id) || !Item.TryGetStringField(TEXT("file"), File) || !IsBankPath(File) ||
 			!Item.HasTypedField<EJson::Boolean>(TEXT("spatial")) || !Item.TryGetBoolField(TEXT("spatial"), Take.bSpatial) ||
 			!Item.HasTypedField<EJson::Boolean>(TEXT("loop")) || !Item.TryGetBoolField(TEXT("loop"), Take.bLoop) ||
-			!ReadPCM(Root / File, Take.bSpatial, RemainingBytes, Take.PCM, Take.Channels)) return false;
+			!ReadPCM(Root / File, Take.bSpatial, RemainingBytes, Take.PCM, Take.Channels))
+		{
+			++Skipped;
+			continue;
+		}
 		Out.Add(Id, MoveTemp(Take));
 	}
-	return true;
+	if (Skipped)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ProMod audio bank %s: skipped %d of %d clips"), *Name, Skipped, Entries->Num());
+	}
+	return Skipped == 0;
 }
 
 bool FCueBank::Load()
@@ -118,20 +136,18 @@ bool FCueBank::Load()
 	if (Catalog) return true;
 	static TWeakPtr<const FCatalog> Shared;
 	Catalog = Shared.Pin();
+	bool bComplete = true;
 	if (!Catalog)
 	{
 		auto Data = MakeShared<FCatalog>();
 		int64 RemainingBytes = 64 * 1024 * 1024;
 		for (const TCHAR* Name : {TEXT("Movement"), TEXT("Weapons"), TEXT("Match"), TEXT("Environment"), TEXT("Interface")})
 		{
-			if (!ReadBank(Name, *Data, RemainingBytes))
-			{
-				UE_LOG(LogTemp, Warning, TEXT("Missing or invalid ProMod audio bank: %s"), Name);
-				return false;
-			}
+			if (!ReadBank(Name, *Data, RemainingBytes)) bComplete = false;
 		}
 		Catalog = Data;
-		Shared = Catalog;
+		// Share only a complete library, so the next map retries a failed clip.
+		if (bComplete) Shared = Catalog;
 	}
 	for (const auto& Pair : *Catalog)
 	{
@@ -141,7 +157,7 @@ bool FCueBank::Load()
 			Bags.FindOrAdd(Id.LeftChop(2)).Takes.Add(&Pair.Value);
 		}
 	}
-	return true;
+	return bComplete;
 }
 
 FClip FCueBank::Draw(const FString& Family, EProfile Profile, float ActionSeconds)

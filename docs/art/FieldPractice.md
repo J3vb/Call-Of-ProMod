@@ -50,8 +50,8 @@ The [arsenal importer](../../tools/art/import_arsenal.py) consumes the standalon
 weapon FBX files after the base Field import. It verifies existing packages
 on the second pass. Use the same project in an unattended UE Python commandlet.
 
-This is an uncooked local playtest. Other maps and network sessions retain
-their existing equipment. Field meshes and clips load by name. Verify cook
+This is an uncooked local playtest. Network matches use the same weapons under
+their own [combat rules](../match/Combat.md). Field meshes and clips load by name. Verify cook
 inclusion before packaging. The range uses the [Field import](Import.md)
 at its original detail level and synthesized audio cues.
 

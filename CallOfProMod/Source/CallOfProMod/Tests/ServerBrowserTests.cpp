@@ -27,6 +27,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/PlayViewportCapture.h"
 #include "UI/ProModHUD.h"
+#include "UI/TextEntry.h"
 
 // Inject the payload after the beacon header. Automation never opens a discovery socket.
 struct FServerBrowserFixture
@@ -74,6 +75,11 @@ bool FProModServerBrowserTest::RunTest(const FString& Parameters)
 		FString(TEXT("?ProModBuild=")) + ANSI_TO_TCHAR(OtherBuild)));
 	TestFalse(TEXT("Direct address cannot supply login options"),
 		UProModLanServers::IsValidAddress(TEXT("127.0.0.1?x=1")));
+	using ProMod::FTextEntry;
+	TestEqual(TEXT("Pasted address with line ending"), FTextEntry::Address(TEXT("  192.168.1.5:7777\r\n")), FString(TEXT("192.168.1.5:7777")));
+	TestEqual(TEXT("Address inside a message"), FTextEntry::Address(TEXT("Join 10.0.0.2.")), FString(TEXT("10.0.0.2")));
+	TestTrue(TEXT("No address to paste"), FTextEntry::Address(TEXT("hello")).IsEmpty());
+	TestEqual(TEXT("Pasted callsign"), FTextEntry::Name(TEXT(" rook one?\nnext"), FTextEntry::CallsignCharacters()), FString(TEXT("ROOK_ONE")));
 
 	auto* Browser = NewObject<UProModLanServers>(NewObject<UGameInstance>(GEngine));
 	using FReply = FServerBrowserFixture;

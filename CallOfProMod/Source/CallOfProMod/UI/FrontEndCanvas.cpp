@@ -750,9 +750,9 @@ void AProModHUD::DrawHUD()
 		{
 			const auto Toggle = Layout.Row(Page, ProMod::RulesShortcut);
 			const bool bHover = !bGamepad && PointerItem() == ProMod::RulesShortcut;
-			const unsigned Tint = bHover ? C::Panel : bProModHost ? C::Accent : C::Ink;
+			const unsigned Tint = bHover ? C::Panel : Preferences.bProModHost ? C::Accent : C::Ink;
 			P.Rect(Toggle.Min.X*S,Toggle.Min.Y*S,Toggle.GetSize().X*S,Toggle.GetSize().Y*S,bHover ? C::Accent : C::Tile);
-			Text(Toggle.GetCenter().X,T+193,134,17,Tint,bProModHost ? "PROMOD   ON" : "PROMOD   OFF",true,1,true);
+			Text(Toggle.GetCenter().X,T+193,134,17,Tint,Preferences.bProModHost ? "PROMOD   ON" : "PROMOD   OFF",true,1,true);
 			for (float Sign : {-1.f,1.f}) for (float DY : {-5.f,5.f})
 			{
 				P.Line((Toggle.GetCenter().X+Sign*70)*S,(T+193+DY)*S,(Toggle.GetCenter().X+Sign*75)*S,(T+193)*S,2*S,Tint);
@@ -789,7 +789,7 @@ void AProModHUD::DrawHUD()
 	{
 		Heading("SERVER BROWSER", 194);
 		FString Message = Browser ? Browser->GetStatus() : TEXT("LAN unavailable.");
-		if (bEditing) Message = EditError.IsEmpty() ? TEXT("Enter IPv4 or IPv4:port. Default port 7777.") : EditError;
+		if (bEditing) Message = EditError.IsEmpty() ? TEXT("Enter IPv4 or IPv4:port. Ctrl+V pastes.") : EditError;
 		Text(X, T + 227, 385, 17, C::Ink, TCHAR_TO_UTF8(*Message));
 	}
 	else if (Page == EFrontPage::Profile)

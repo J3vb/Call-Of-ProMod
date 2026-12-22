@@ -1,3 +1,4 @@
+from array import array
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -8,8 +9,8 @@ import unittest
 import wave
 
 from .__main__ import import_plan
-from .bank import Cue
-from .preview import RATE, Scene, comparison, policy
+from .bank import BANKS, Cue
+from .preview import RATE, ROOT, Scene, comparison, policy
 
 
 class ImportTests(unittest.TestCase):
@@ -67,16 +68,30 @@ class MixTests(unittest.TestCase):
 
     def test_overlapping_buses(self):
         scene = Scene(1, self.settings)
+        loudest = round(self.settings[0][-1] * 32767)
         for profile in ("fire", "step", "objective", "ambience", "menu"):
             voices = int(self.settings[1][profile][-1])
             for _ in range(voices):
-                scene.add(0, [32767, 32767], 2, profile)
+                scene.add(0, [loudest, loudest], 2, profile)
         self.assertLess(max(scene.samples), 32767)
         with tempfile.TemporaryDirectory() as output:
             path = Path(output) / "unsafe.wav"
             with self.assertRaisesRegex(ValueError, "preview limit"):
                 scene.save(path)
             self.assertFalse(path.exists())
+
+    def test_banks_stay_below_the_declared_peak(self):
+        ceiling = self.settings[0][-1] * 32768
+        for bank in BANKS:
+            for path in sorted((ROOT / "ArtSource/Audio" / bank).rglob("*.wav")):
+                with path.open("rb") as source:
+                    if source.read(12) == b"version http":
+                        self.skipTest("Git LFS payloads are not downloaded")
+                with wave.open(str(path), "rb") as source:
+                    samples = array("h", source.readframes(source.getnframes()))
+                if sys.byteorder != "little":
+                    samples.byteswap()
+                self.assertLess(max(max(samples), -min(samples)), ceiling, path.name)
 
     def test_silence_after_quantization(self):
         scene = Scene(1, self.settings)

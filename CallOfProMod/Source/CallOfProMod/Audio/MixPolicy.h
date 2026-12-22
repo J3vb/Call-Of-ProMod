@@ -11,13 +11,18 @@ enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Me
 struct FBusSettings
 {
 	float Gain;
-	int Voices;
+	int Voices; // Voices at full gain. Any above this share the same total.
+	int Limit;
 	float Priority;
 };
 
+// Every bank peaks below this sample level, so full buses together stay under full scale.
+inline constexpr float LoudestSample = .57f;
+
 // Reserve independent voice budgets so a burst cannot evict a step or objective.
+// Weapons hold several overlapping shots, because each own shot plays two layers.
 inline constexpr std::array<FBusSettings, int(EBus::Count)> Buses{{
-	{.115f, 4, 3.f}, {.060f, 4, 4.f}, {.070f, 2, 5.f}, {.026f, 2, 1.f}, {.036f, 2, 2.f}
+	{.115f, 10, 10, 3.f}, {.060f, 4, 10, 4.f}, {.070f, 2, 2, 5.f}, {.026f, 2, 2, 1.f}, {.036f, 2, 2, 2.f}
 }};
 
 struct FProfile

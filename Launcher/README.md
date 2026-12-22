@@ -2,6 +2,7 @@
 
 The WPF launcher checks the [latest stable release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 of [J3vb/Call-Of-ProMod](https://github.com/J3vb/Call-Of-ProMod/releases). It needs no GitHub account, Unreal Editor or admin rights.
+It reads releases without signing in, so the repository and its releases must be public.
 The launcher updates the game. It does not update itself.
 
 ## Run locally
