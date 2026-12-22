@@ -1,8 +1,9 @@
-"""UE 5.9 Python commandlet. Import the grenade props and the service weapons with distance levels.
+"""UE 5.9 Python commandlet. Import the grenade props and every weapon set with its own maps.
 
 Run it with the editor closed, see docs/art/Equipment/README.md. New props are created once.
-Existing weapons are replaced in place and keep their skeleton. A digest of the source files is
-stored on each weapon, so a second run changes nothing.
+A weapon set is a folder under ArtSource/Weapons written by tools/art/service/pack.py. Existing
+weapons are replaced in place and keep their skeleton. A digest of the source files is stored on
+each weapon, so a second run changes nothing.
 """
 
 import hashlib
@@ -16,8 +17,9 @@ import import_arsenal as arsenal
 
 ROOT = Path(__file__).resolve().parents[2]
 PROPS = ("SM_FieldFrag", "SM_FieldFlash")
-WEAPONS = ("SKM_Alder", "SKM_Kestrel", "SKM_Harrier", "SKM_Shrike", "SKM_Osprey")
-NEW_WEAPONS = ("SKM_Merlin", "SKM_Sparrow")
+MAPS = ("BC", "N", "ORM")
+SURFACE = "/Game/ProMod/Materials/Weapons/Field"
+PARENT = "/Game/ProMod/Materials/Characters/Field/M_Field"
 TAG = "FieldServiceSHA256"
 LEVELS = (1, 2)
 # Height of the bounds on screen at which each level takes over.
@@ -51,13 +53,70 @@ def add_prop(name, material):
     return [mesh]
 
 
-def add_weapon(name, material, expected):
-    source = ROOT / "ArtSource/Weapons"
-    files = [source / f"Service/{name}.fbx"] + [source / f"LOD/{name}_LOD{level}.fbx" for level in LEVELS]
-    digest = hashlib.sha256(b"".join(Path(fbx(path)).read_bytes() for path in files)).hexdigest()
+def weapon_sets():
+    """Every folder that pack.py wrote: SKM_<Name>.fbx next to a Textures folder."""
+    found = {}
+    for textures in sorted((ROOT / "ArtSource/Weapons").glob("*/Textures")):
+        for path in sorted(textures.parent.glob("SKM_*.fbx")):
+            arsenal.require(path.stem not in found, f"{path.stem} is in two weapon sets")
+            found[path.stem] = textures.parent
+    arsenal.require(bool(found), "No weapon set in ArtSource/Weapons. Hydrate the LFS files first.")
+    return found
+
+
+def add_surface(weapon, files):
+    """Import the three maps and point MI_<Name> at them."""
+    name = weapon.removeprefix("SKM_")
+    kinds = ue.TextureCompressionSettings
+    compression = {"BC": kinds.TC_DEFAULT, "N": kinds.TC_NORMALMAP, "ORM": kinds.TC_MASKS}
+    tasks = []
+    for key in MAPS:
+        arsenal.require(files[key].read_bytes()[:4] == b"\x89PNG", f"Invalid PNG or LFS pointer: {files[key].name}")
+        task = ue.AssetImportTask()
+        task.filename = str(files[key])
+        task.destination_path = SURFACE
+        task.destination_name = f"T_{name}_{key}"
+        task.automated = task.replace_existing = True
+        task.save = False
+        tasks.append(task)
+    tools = ue.AssetToolsHelpers.get_asset_tools()
+    tools.import_asset_tasks(tasks)
+    path = f"{SURFACE}/MI_{name}"
+    if arsenal.EDITOR.does_asset_exist(path):
+        instance = arsenal.EDITOR.load_asset(path)
+    else:
+        instance = tools.create_asset(f"MI_{name}", SURFACE, ue.MaterialInstanceConstant,
+                                      ue.MaterialInstanceConstantFactoryNew())
+    arsenal.require(isinstance(instance, ue.MaterialInstanceConstant), f"No material for {weapon}")
+    parent = arsenal.EDITOR.load_asset(PARENT)
+    arsenal.require(parent is not None, "M_Field missing")
+    library = ue.MaterialEditingLibrary
+    library.set_material_instance_parent(instance, parent)
+    textures = []
+    for key in MAPS:
+        texture = arsenal.EDITOR.load_asset(f"{SURFACE}/T_{name}_{key}")
+        arsenal.require(isinstance(texture, ue.Texture2D), f"Texture import failed for T_{name}_{key}")
+        texture.set_editor_property("compression_settings", compression[key])
+        texture.set_editor_property("srgb", key == "BC")
+        texture.set_editor_property("flip_green_channel", key == "N")
+        texture.set_editor_property("lod_group", ue.TextureGroup.TEXTUREGROUP_WEAPON_NORMAL_MAP if key == "N"
+                                    else ue.TextureGroup.TEXTUREGROUP_WEAPON)
+        library.set_material_instance_texture_parameter_value(instance, key, texture)
+        arsenal.require(library.get_material_instance_texture_parameter_value(instance, key) == texture,
+                        f"M_Field has no {key} parameter")
+        textures.append(texture)
+    library.update_material_instance(instance)
+    return instance, textures
+
+
+def add_weapon(name, source):
+    short = name.removeprefix("SKM_")
+    maps = {key: source / f"Textures/T_{short}_{key}.png" for key in MAPS}
+    files = [source / f"{name}.fbx"] + [source / f"LOD/{name}_LOD{level}.fbx" for level in LEVELS]
+    payload = [Path(fbx(path)).read_bytes() for path in files] + [maps[key].read_bytes() for key in MAPS]
+    digest = hashlib.sha256(b"".join(payload)).hexdigest()
     path = f"{arsenal.TARGET}/{name}"
     old = arsenal.EDITOR.load_asset(path) if arsenal.EDITOR.does_asset_exist(path) else None
-    arsenal.require(old is not None or not expected, f"Missing weapon {name}")
     skeleton = None
     if old is not None:
         arsenal.require(isinstance(old, ue.SkeletalMesh), f"Unexpected asset {name}")
@@ -66,16 +125,18 @@ def add_weapon(name, material, expected):
             return []
         skeleton = old.get_editor_property("skeleton")
         arsenal.require(skeleton is not None, f"No skeleton on {name}")
+    material, textures = add_surface(name, maps)
     rig = skeleton.get_path_name() if skeleton else arsenal.asset_path(name + "_Skeleton")
     mesh = arsenal.import_mesh(files[0], True, skeleton=skeleton)
     skeleton = mesh.get_editor_property("skeleton")
     arsenal.require(skeleton and skeleton.get_path_name() == rig
                     and mesh.get_path_name() == arsenal.asset_path(name), f"Wrong rig or path for {name}")
     slots = mesh.get_editor_property("materials")
-    arsenal.require(len(slots) == 1, f"Expected one hardware slot for {name}")
-    slot = slots[0].copy()
-    slot.set_editor_property("material_interface", material)
-    slots[0] = slot
+    # An import over an older mesh may keep its old slot, so every slot gets the new surface.
+    for index in range(len(slots)):
+        slot = slots[index].copy()
+        slot.set_editor_property("material_interface", material)
+        slots[index] = slot
     mesh.set_editor_property("materials", slots)
     tools = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
     for level in LEVELS:
@@ -93,7 +154,7 @@ def add_weapon(name, material, expected):
     mesh.set_editor_property("lod_info", info)
     ue.log(f"Field {name} vertices {[tools.get_num_verts(mesh, i) for i in range(count)]}")
     arsenal.EDITOR.set_metadata_tag(mesh, TAG, digest)
-    return [skeleton, mesh]
+    return [*textures, material, skeleton, mesh]
 
 
 def main():
@@ -107,10 +168,8 @@ def main():
         ue.SystemLibrary.execute_console_command(None, f"{flag} 0")
         for name in PROPS:
             pending.extend(add_prop(name, material))
-        for name in WEAPONS:
-            pending.extend(add_weapon(name, material, True))
-        for name in NEW_WEAPONS:
-            pending.extend(add_weapon(name, material, False))
+        for name, source in weapon_sets().items():
+            pending.extend(add_weapon(name, source))
         for asset in pending:
             arsenal.require(arsenal.EDITOR.save_loaded_asset(asset, False), f"Save failed for {asset.get_name()}")
     finally:

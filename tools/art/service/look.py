@@ -1,12 +1,12 @@
 """Preview one weapon with its baked maps. Development aid, nothing here ships.
 
-    python tools/art/service/look.py harrier OUT_DIR [size] [views]
+    python tools/art/service/look.py tools/art/service/guns/harrier.py OUT_DIR [size] [views]
 
 size 0 skips the bake. Views: L R left/right, Q rear quarter, F front quarter, T top, A aim.
 A weapon module defines build(gun), and may define SIGHT and EYE for the aim view.
 """
 
-import importlib
+import importlib.util
 from math import radians
 from pathlib import Path
 import sys
@@ -86,7 +86,11 @@ def shoot(path, target, eye, width, resolution=(1100, 680), samples=12, lens=Non
 
 def main(name, folder, size=1024, views="LQ", samples=2):
     start = time.time()
-    module = importlib.import_module(name)
+    source = Path(name).resolve()
+    name = source.stem
+    spec = importlib.util.spec_from_file_location("gun_" + name, source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     folder = Path(folder).resolve()
     build.clear()
     bpy.context.scene.world = None

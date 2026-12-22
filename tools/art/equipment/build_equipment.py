@@ -1,9 +1,9 @@
-"""Build the grenade props and the weapon distance meshes. Run from the repository root.
+"""Build the grenade props and their distance meshes. Run from the repository root.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/art/equipment/build_equipment.py
     blender -b --factory-startup --python-exit-code 1 -P tools/art/equipment/build_equipment.py -- verify-only
 
-Overwrites ArtSource/Equipment and ArtSource/Weapons/LOD. The weapon masters stay untouched.
+Overwrites ArtSource/Equipment. Weapons are built by tools/art/service/pack.py.
 """
 
 from pathlib import Path
@@ -14,15 +14,11 @@ import bpy
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import build
-import detail
 import grenades
 
 PROPS = build.ART / "Equipment"
-LODS = build.ART / "Weapons" / "LOD"
-SERVICE = build.ART / "Weapons" / "Service"
-WEAPONS = ("Alder", "Kestrel", "Harrier", "Shrike", "Osprey", "Merlin", "Sparrow")
-# Share of the full triangle count and the smallest shell that survives, in cm.
-LEVELS = {1: (.50, .9), 2: (.20, 2.2)}
+# Largest share of the full triangle count per distance level.
+LEVELS = {1: .50, 2: .21}
 
 
 def plain_paths():
@@ -63,52 +59,18 @@ def props():
                                relative_remap=False, compress=False)
 
 
-def weapons():
-    for name in WEAPONS:
-        for level, (share, smallest) in LEVELS.items():
-            # Append into an empty scene. An opened master writes its own path into the FBX.
-            build.clear()
-            path = str(SERVICE / "Service.blend")
-            with bpy.data.libraries.load(path) as (_, target):
-                target.objects = ["SKM_" + name]
-            obj, = target.objects
-            bpy.context.collection.objects.link(obj)
-            rig = obj.find_armature()
-            bpy.context.collection.objects.link(rig)
-            rig.name = "Armature"
-            rig.location = 0, 0, 0
-            if rig.animation_data:
-                rig.animation_data_clear()
-            for bone in rig.pose.bones:
-                bone.matrix_basis.identity()
-            full = len(obj.data.polygons)
-            count = detail.reduce(obj, round(full * share), smallest)
-            # An untextured slot keeps the absolute atlas paths out of the FBX.
-            for other in list(bpy.data.materials):
-                other.name = "Old"
-            obj.data.materials.clear()
-            obj.data.materials.append(bpy.data.materials.new("MI_Field"))
-            build.export(LODS / f"SKM_{name}_LOD{level}.fbx", [rig, obj])
-            print(f"{name} LOD{level} {count} / {full}", flush=True)
-
-
 def load(path):
     build.clear()
     bpy.ops.import_scene.fbx(filepath=str(path))
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     rigs = [o for o in bpy.data.objects if o.type == 'ARMATURE']
-    if len(meshes) != 1 or len(rigs) > 1:
+    if len(meshes) != 1 or rigs:
         raise ValueError(f"Unexpected objects in {path.name}")
     mesh = meshes[0].data
     if [m.name for m in mesh.materials] != ["MI_Field"] or len(mesh.uv_layers) != 1:
         raise ValueError(f"Expected one MI_Field slot and one UV set in {path.name}")
     points = [meshes[0].matrix_world @ v.co for v in mesh.vertices]
     box = [(min(a), max(a)) for a in zip(*points)]
-    bones = {b.name: tuple(round(x, 3) for x in b.head_local) for b in rigs[0].data.bones} if rigs else {}
-    groups = {g.index: g.name for g in meshes[0].vertex_groups}
-    if rigs and any(len(v.groups) != 1 for v in mesh.vertices):
-        raise ValueError(f"Weights must stay rigid in {path.name}")
-    used = {groups[v.groups[0].group] for v in mesh.vertices} if rigs else set()
     for face in mesh.polygons:
         tiles = set()
         center = sum((mesh.uv_layers[0].data[i].uv for i in face.loop_indices),
@@ -120,37 +82,29 @@ def load(path):
         if tiles != {cell}:
             raise ValueError(f"UV crosses an atlas tile in {path.name}")
     colors = len(mesh.color_attributes)
-    return len(mesh.polygons), box, bones, used, colors
+    return len(mesh.polygons), box, colors
 
 
 def verify():
-    pairs = [(PROPS / f"{n}.fbx", PROPS / "LOD" / f"{n}_LOD") for n in grenades.BUILDERS]
-    pairs += [(SERVICE / f"SKM_{n}.fbx", LODS / f"SKM_{n}_LOD") for n in WEAPONS]
-    for base, stem in pairs:
-        full, box, bones, used, colors = load(base)
+    for name in grenades.BUILDERS:
+        full, box, colors = load(PROPS / f"{name}.fbx")
         row = [full]
-        for level, (share, _) in LEVELS.items():
-            path = stem.with_name(f"{stem.name}{level}.fbx")
-            payload = path.read_bytes().lower()
-            if any(mark in payload for mark in (b"/home/", b"/users/", b"\\users\\")):
+        for level, share in LEVELS.items():
+            path = PROPS / "LOD" / f"{name}_LOD{level}.fbx"
+            if any(mark in path.read_bytes().lower() for mark in (b"/home/", b"/users/", b"\\users\\")):
                 raise ValueError(f"Local path in {path.name}")
-            count, far, rig, skin, tint = load(path)
-            # A distance mesh may lose a pull ring or
-            # the edge of a rubber pad, never a visible part of the outline.
+            count, far, tint = load(path)
+            # A distance mesh may lose a pull ring, never a visible part of the outline.
             drift = max(abs(x - y) for p, q in zip(box, far) for x, y in zip(p, q))
-            # Props are rebuilt with fewer sides, so their count is not exact.
-            cap = full * share * 1.05 if bones else full * (.5, .21)[level - 1]
-            if rig != bones or skin != used or tint != colors or count > cap or drift > .7:
-                raise ValueError(f"{path.name}: count {count}, outline drift {drift:.2f} cm, bones {skin ^ used}")
+            if tint != colors or count > full * share or drift > .7:
+                raise ValueError(f"{path.name}: count {count}, outline drift {drift:.2f} cm")
             row.append(count)
-        print("PASS", base.stem, " / ".join(map(str, row)), flush=True)
-    for master in (PROPS / "Grenades.blend", SERVICE / "Service.blend"):
-        if b"/home/" in master.read_bytes().lower():
-            raise ValueError(f"Local path in {master.name}")
+        print("PASS", name, " / ".join(map(str, row)), flush=True)
+    if b"/home/" in (PROPS / "Grenades.blend").read_bytes().lower():
+        raise ValueError("Local path in Grenades.blend")
 
 
 if __name__ == "__main__":
     if "verify-only" not in sys.argv:
         props()
-        weapons()
     verify()
