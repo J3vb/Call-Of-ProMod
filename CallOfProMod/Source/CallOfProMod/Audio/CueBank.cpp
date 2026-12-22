@@ -140,8 +140,8 @@ bool FCueBank::Load()
 	if (!Catalog)
 	{
 		auto Data = MakeShared<FCatalog>();
-		int64 RemainingBytes = 64 * 1024 * 1024;
-		for (const TCHAR* Name : {TEXT("Movement"), TEXT("Weapons"), TEXT("Match"), TEXT("Environment"), TEXT("Interface")})
+		int64 RemainingBytes = 128 * 1024 * 1024;
+		for (const TCHAR* Name : {TEXT("Movement"), TEXT("Weapons"), TEXT("Shots"), TEXT("Match"), TEXT("Environment"), TEXT("Interface")})
 		{
 			if (!ReadBank(Name, *Data, RemainingBytes)) bComplete = false;
 		}
@@ -169,7 +169,7 @@ bool FCueBank::Load()
 	return bComplete;
 }
 
-FClip FCueBank::Draw(const FString& Family, EProfile Profile, float ActionSeconds)
+FClip FCueBank::Draw(const FString& Family, EProfile Profile, float Skip)
 {
 	const FTake* Take = Catalog ? Catalog->Find(Family) : nullptr;
 	if (!Take)
@@ -187,30 +187,13 @@ FClip FCueBank::Draw(const FString& Family, EProfile Profile, float ActionSecond
 	}
 	auto* Wave = NewObject<UProModBankWave>();
 	Wave->Samples = Take->PCM;
-	// The original 1.2 s Kestrel performance has two contact groups. Move
-	// them intact to the 25% release and 72% seat without pitching the clicks.
-	if (Family == TEXT("Weapons.Kestrel.Reload") && ActionSeconds > 1.2f && ActionSeconds <= 5.f &&
-		Take->Channels == 1 && Take->PCM->Num() == 57600 * sizeof(int16))
-	{
-		const float Extra = (ActionSeconds - 1.2f) * BankRate;
-		const int32 ReleaseDelay = FMath::RoundToInt(Extra * .25f);
-		const int32 SeatDelay = FMath::RoundToInt(Extra * .72f);
-		constexpr int32 Split = 28800;
-		constexpr int32 Fade = 240;
-		auto Timed = MakeShared<TArray<uint8>>();
-		Timed->SetNumZeroed((57600 + SeatDelay) * sizeof(int16));
-		auto* Out = reinterpret_cast<int16*>(Timed->GetData());
-		const auto* In = reinterpret_cast<const int16*>(Take->PCM->GetData());
-		for (int32 I = 0; I < 57600; ++I)
-		{
-			const int32 Offset = I < Split ? ReleaseDelay : SeatDelay;
-			Out[Offset + I] = int16(In[I] * FMath::Min(Fade, FMath::Abs(I - Split)) / Fade);
-		}
-		Wave->Samples = Timed;
-	}
 	Wave->SetSampleRate(BankRate);
 	Wave->NumChannels = Take->Channels;
-	Wave->SetNumFrames(Wave->Samples->Num() / (2 * Take->Channels));
+	const int32 FrameBytes = 2 * Take->Channels;
+	const int32 Frames = Wave->Samples->Num() / FrameBytes;
+	const int32 First = Take->bLoop ? 0 : FMath::Clamp(FMath::RoundToInt32(Skip * BankRate), 0, Frames - 1);
+	Wave->Cursor = First * FrameBytes;
+	Wave->SetNumFrames(Frames - First);
 	Wave->Duration = float(Wave->GetNumFrames()) / BankRate;
 	Wave->bLooping = Take->bLoop;
 	return {Wave, Profile, Take->bSpatial, Take->bLoop};

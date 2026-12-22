@@ -24,7 +24,7 @@ These 542 binary files matched the installed template sources by SHA-256 at impo
 
 ## Front end
 
-The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
+The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. The launcher icon repeats the launcher's own three-stripe mark. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
 
 ## Local map studies
 
@@ -54,6 +54,11 @@ Codex for this project. The [MIT license](LICENSE) covers these original works
 in `ArtSource/` and their previews in `docs/art/` as well as the generators in
 `tools/art/`. Commercial use, changes and redistribution are permitted with
 the copyright and permission notice in LICENSE. No separate credit is required.
+
+The hands, their holds in `tools/art/holds.json` and the weapon clips in
+`ArtSource/Weapons/Clips/` are original project work as well, made with the
+generators in `tools/art/` and Claude Code. The same license applies. They
+contain no animation data from other games.
 
 The 51 operator and weapon packages in the five [Field import folders](docs/art/Import.md)
 contain these same original works, converted for use in Unreal Engine 5.9.

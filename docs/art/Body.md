@@ -1,7 +1,7 @@
 # World-body movement
 
 How other players see an operator move. The first-person arms, the hands and the reloads are separate:
-see [motion.py](../../tools/art/motion.py).
+see [Hands and weapon clips](WeaponClips.md).
 
 | Movement | Clips | One cycle covers |
 | --- | --- | --- |

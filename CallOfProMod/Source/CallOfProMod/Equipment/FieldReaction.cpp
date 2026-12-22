@@ -73,6 +73,29 @@ void UFieldPoseDriver::ApplyAim(double Weight)
 	}
 }
 
+void UFieldPoseDriver::ApplyStrike()
+{
+	// Throw the chest and the weapon into the attack while the eyes stay on the target.
+	auto& Pose = GetEditableComponentSpaceTransforms();
+	const auto& Rig = GetSkeletalMeshAsset()->GetRefSkeleton();
+	const auto& Bones = FillComponentSpaceTransformsRequiredBones;
+	const FQuat ToRig = GetRelativeRotation().Quaternion().Inverse();
+	auto Move = [&](FName Name, const FRotator& Turn)
+	{
+		const int32 Joint = Rig.FindBoneIndex(Name);
+		if (!Pose.IsValidIndex(Joint)) return;
+		const FQuat Rotation = ToRig * Turn.Quaternion() * ToRig.Inverse();
+		const FVector Pivot = Pose[Joint].GetLocation();
+		const FTransform Delta(Rotation, Pivot - Rotation.RotateVector(Pivot));
+		for (const int32 Index : Bones)
+		{
+			if (Index == Joint || Rig.BoneIsChildOf(Index, Joint)) Pose[Index] *= Delta;
+		}
+	};
+	Move(TEXT("spine_01"), FRotator(-14. * Strike, -38. * Strike, 0.));
+	Move(TEXT("neck_01"), FRotator(9. * Strike, 44. * Strike, 0.));
+}
+
 void UFieldPoseDriver::ApplyReaction()
 {
 	// Work on the freshly evaluated world rig before the followers and weapon socket read it.
@@ -169,9 +192,9 @@ void UFieldPoseDriver::ApplyReaction()
 		const int32 Hand = Bone(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
 		if (Arm != INDEX_NONE && Elbow != INDEX_NONE && Hand != INDEX_NONE)
 		{
-			const double Release = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
+			const double LetGo = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
 			const FVector Wrist = Local(bLeft ? -70. : -45., Side * (bLeft ? 60. : 42.), 8. + 4. * Rebound);
-			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), Release);
+			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), LetGo);
 		}
 	}
 

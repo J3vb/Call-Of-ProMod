@@ -28,6 +28,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -250,7 +251,7 @@ namespace FieldPracticeTests
 				Test.TestEqual(TEXT("No hits through cover"), C.HitCount, Hits);
 				Test.TestEqual(TEXT("Returned target undamaged behind cover"), Target->FindComponentByClass<UFieldHealthComponent>()->GetHealth(), 100.f);
 				if (Cover.IsValid()) Cover->Destroy();
-				Tap(EKeys::V);
+				Tap(EKeys::B);
 				Delay = .75f;
 				break;
 			case 14:
@@ -361,14 +362,17 @@ namespace FieldPracticeTests
 					{
 						Test.TestEqual(Family, Started.FindRef(Family), Expected);
 					};
-					Count(TEXT("Weapons.Kestrel.ShotWorld"), C.ShotCount - 1);
-					Count(TEXT("Weapons.Kestrel.ShotLocal"), C.ShotCount - 1);
-					Count(TEXT("Weapons.Kestrel.Dry"), 1);
-					Count(TEXT("Weapons.Kestrel.Reload"), 2);
-					Count(TEXT("Weapons.Alder.ShotWorld"), 1);
-					Count(TEXT("Weapons.Alder.ShotLocal"), 1);
-					Count(TEXT("Weapons.Alder.Bolt"), 1);
-					Count(TEXT("Weapons.Alder.Reload"), 2);
+					Count(TEXT("Shots.Kestrel.World"), C.ShotCount - 1);
+					Count(TEXT("Shots.Kestrel.Local"), C.ShotCount - 1);
+					Count(TEXT("Shots.Kestrel.Dry"), 1);
+					Count(TEXT("Weapons.Kestrel.MagazineOut"), 2);
+					Count(TEXT("Weapons.Kestrel.MagazineIn"), 2);
+					Count(TEXT("Weapons.Kestrel.BoltClosed"), 1);
+					Count(TEXT("Shots.Alder.World"), 1);
+					Count(TEXT("Shots.Alder.Local"), 1);
+					// One stroke after the shot and one full reload. The interrupted reload stops before this.
+					Count(TEXT("Weapons.Alder.BoltClosed"), 2);
+					Count(TEXT("Weapons.Alder.RoundsIn"), 1);
 					Count(TEXT("Match.Combat.Hit"), C.HitCount);
 					Count(bCrash ? TEXT("Environment.Rooftops.Traffic") :
 						bWawa ? TEXT("Environment.Courtyard.Air") : TEXT("Environment.Training.Room"), 2);
@@ -563,6 +567,16 @@ namespace FieldPracticeTests
 			auto* Gun = View && View->GetWeapon() ? View->GetWeapon()->GetSingleNodeInstance() : nullptr;
 			auto* Arms = View && View->GetDriver() ? View->GetDriver()->GetSingleNodeInstance() : nullptr;
 			if (!Test.TestTrue(TEXT("Both animation players present"), Gun && Arms)) return;
+			const bool bKestrel = Kit.GetEquippedIndex() == 0;
+			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_%s_Hold"), bKestrel ? TEXT("Kestrel") : TEXT("Alder"))))
+			{
+				// Imported clips of this weapon replace the shared reload.
+				Test.TestEqual(TEXT("Own mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()),
+					FName(bKestrel ? TEXT("AS_Kestrel_Reload") : TEXT("AS_Alder_Cycle")));
+				Test.TestTrue(TEXT("Hands on the weapon"), Kit.GetCombat().Reload > 0 && Gun->GetCurrentTime() > 0 &&
+					View->GetDriver()->GetGrasp() > .99f);
+				return;
+			}
 			Test.TestEqual(TEXT("Mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()), GunClip);
 			const FName Clip = Kit.GetEquippedIndex() == 0 ? TEXT("AS_FieldFP_ReloadKestrel") : TEXT("AS_FieldFP_ReloadAlder");
 			Test.TestEqual(TEXT("Matching arms pose"), GetFNameSafe(Arms->GetCurrentAsset()), Clip);
@@ -622,13 +636,13 @@ namespace FieldPracticeTests
 			const auto& Spec = FieldTuning::Spec(Slot);
 			const auto& C = Kit->GetCombat();
 			const FString Tag = FString::Printf(TEXT("Quarter%d"), Start + 1);
-			const FString Prefix = FString(TEXT("Weapons.")) + Names[Slot];
+			const FString Prefix = FString(TEXT("Shots.")) + Names[Slot];
 			const auto Capture = [&](const TCHAR* Pose)
 			{
 				if (Start < KeyCount && FParse::Param(FCommandLine::Get(), TEXT("FieldScreens")))
 					Shot.Request(FString::Printf(TEXT("Crash/Kit%d_%s.png"), Slot, Pose));
 			};
-			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".ShotLocal")); };
+			const auto SoundCount = [&]() { return World->GetSubsystem<UGameAudio>()->Started.FindRef(Prefix + TEXT(".Local")); };
 			if (Step >= 11 && !Test.TestNotNull(Tag + TEXT(" Heritage target"), FollowUp.Get())) return true;
 			float Delay = .2f;
 			switch (Step++)

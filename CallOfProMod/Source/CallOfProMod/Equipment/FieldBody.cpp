@@ -15,7 +15,7 @@ void UFieldPoseDriver::SetOverlay(UFieldPoseDriver* Source, float InTorso, float
 	TorsoWeight = InTorso;
 	HandsWeight = InHands;
 	HandsRise = InRise;
-	if (Source) Source->SetGripOffsets(GripBasis, GripOffset, SupportOffset);
+	if (Source) Source->SetGripOffsets(GripBasis, GripOffset + GetThrust(), SupportOffset);
 }
 
 void UFieldPoseDriver::SetBoots(const double (&Yaw)[2], const double (&Lift)[2])
@@ -25,6 +25,15 @@ void UFieldPoseDriver::SetBoots(const double (&Yaw)[2], const double (&Lift)[2])
 		BootYaw[I] = Yaw[I];
 		BootLift[I] = Lift[I];
 	}
+}
+
+void UFieldPoseDriver::Wear(USceneComponent& Item, const FTransform& Place)
+{
+	if (Item.GetAttachParent() == this) return;
+	const FName Chest(TEXT("spine_03"));
+	const FTransform Bind(GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(Chest));
+	Item.AttachToComponent(this, FAttachmentTransformRules::KeepWorldTransform, Chest);
+	Item.SetRelativeTransform(Place * GetRelativeTransform().Inverse() * Bind.Inverse());
 }
 
 void UFieldPoseDriver::SetCarriage(float InLean, float InKick, float InRelease)
@@ -315,8 +324,11 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 
 bool UFieldView::PlaceFall(float Dt, float Stagger, float Side, float Down)
 {
+	if (Down <= 0.f) return false;
+	// Someone who falls during a knife attack lets go of it.
+	Driver->SetStrike(FMath::Max(0.f, Driver->GetStrike() - Dt / .2f));
 	const auto* Fall = Clips.Find(State.FallClip);
-	if (Down <= 0.f || !Fall) return false;
+	if (!Fall) return false;
 	const double Zero[2] = {};
 	Driver->SetReaction(Stagger, Side, 0.f);
 	Driver->SetBoots(Zero, Zero);

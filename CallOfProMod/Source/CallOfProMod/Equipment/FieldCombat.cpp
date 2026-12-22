@@ -185,7 +185,8 @@ void FFieldCombat::Fire(APlayerController& PC)
 	if (Audio)
 	{
 		Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Shot);
-		if (bCycling) Audio->Weapon(*PC.GetPawn(), Current, EWeapon::Bolt);
+		if (!Magazines[Current].Loaded) Audio->LastShot(*PC.GetPawn(), Current);
+		if (bCycling) Audio->Handle(*PC.GetPawn(), { .Slot = Current, .bCycle = true, .Seconds = FieldTuning::CycleSeconds(Current) });
 	}
 
 	bool bConfirmed = false;
@@ -260,7 +261,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		if (Impact.IsValid()) Impact->SetVisibility(false);
 	}
 
-	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting();
+	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting() || Pawn->GetClassicMovement()->IsMantling();
 	RaiseTime = FMath::Max(RaiseTime - DT, bSprint ? .1f : 0.f);
 	// Carry sub-frame cadence across automatic shots. Never burst through a stall.
 	if (RaiseTime > 0.f || Reload > 0.f || !Mag.Loaded) Burst = 0;
@@ -277,8 +278,8 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 			bEmptyReload = Mag.Loaded == 0;
 			Loaded = 0;
 			Loads = Spec.LoadsRounds() ? FMath::Min(Spec.Capacity - Mag.Loaded, Mag.Spare) : 1;
-			if (Audio) Audio->Weapon(*Pawn, Current, bCycling ? EWeapon::Bolt : EWeapon::Reload,
-				Spec.ReloadSeconds(bEmptyReload, Loads));
+			if (Audio) Audio->Handle(*Pawn, { .Slot = Current, .bCycle = bCycling, .bEmpty = bEmptyReload,
+				.Seconds = bCycling ? FieldTuning::CycleSeconds(Current) : Spec.ReloadSeconds(bEmptyReload, Loads) });
 		}
 		if (!bCycling) bReloadRequested = false;
 	}
@@ -288,7 +289,10 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 		// Fire stops the loading of single rounds after the one in hand.
 		if (!bCycling && bPressed && Spec.LoadsRounds() && Mag.Loaded > 0)
 		{
-			Loads = FMath::Min(Loads, Spec.Rounds.InHand(ReloadAge));
+			const int32 Left = FMath::Min(Loads, Spec.Rounds.InHand(ReloadAge));
+			if (Left < Loads && Audio) Audio->Handle(*Pawn, { .Slot = Current, .bEmpty = bEmptyReload,
+				.Seconds = Spec.ReloadSeconds(bEmptyReload, Left), .Elapsed = ReloadAge }, true);
+			Loads = Left;
 		}
 		Reload = ReloadAge / (bCycling ? FieldTuning::CycleSeconds(Current) : Spec.ReloadSeconds(bEmptyReload, Loads));
 		const bool bDone = Reload >= 1.f - UE_KINDA_SMALL_NUMBER;

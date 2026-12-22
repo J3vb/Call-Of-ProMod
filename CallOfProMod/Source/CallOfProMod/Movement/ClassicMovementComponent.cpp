@@ -20,6 +20,7 @@ class FClassicSavedMove final : public FSavedMove_Character
 {
 	uint8 Requests = 0;
 	MatchMotion::FStamina Stamina;
+	FClassicMantle Mantle;
 
 	static UClassicMovementComponent& Movement(const ACharacter* Character)
 	{
@@ -32,20 +33,24 @@ public:
 		FSavedMove_Character::Clear();
 		Requests = 0;
 		Stamina = {};
+		Mantle = {};
 	}
 
 	virtual void SetMoveFor(ACharacter* Character, float MoveDelta, const FVector& NewAccel,
 		FNetworkPredictionData_Client_Character& ClientData) override
 	{
 		FSavedMove_Character::SetMoveFor(Character, MoveDelta, NewAccel, ClientData);
+		if (Movement(Character).IsHeldInPlace()) bPressedJump = false;
 		Requests = Movement(Character).RequestFlags;
 		Stamina = Movement(Character).Stamina;
+		Mantle = Movement(Character).Mantle;
 	}
 
 	virtual void PrepMoveFor(ACharacter* Character) override
 	{
 		FSavedMove_Character::PrepMoveFor(Character);
 		Movement(Character).Stamina = Stamina;
+		Movement(Character).Mantle = Mantle;
 	}
 
 	virtual void CombineWith(const FSavedMove_Character* OldMove, ACharacter* Character, APlayerController* PC,
@@ -54,7 +59,9 @@ public:
 		FSavedMove_Character::CombineWith(OldMove, Character, PC, OldStartLocation);
 		// The combined move starts again where the old one did.
 		Stamina = static_cast<const FClassicSavedMove*>(OldMove)->Stamina;
+		Mantle = static_cast<const FClassicSavedMove*>(OldMove)->Mantle;
 		Movement(Character).Stamina = Stamina;
+		Movement(Character).Mantle = Mantle;
 	}
 
 	// UE compares compressed flags when combining moves and decodes them again on replay.
@@ -175,6 +182,13 @@ void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSe
 	{
 		TryMountLadder();
 	}
+	// The acceleration of this move is known here, not yet when the jump itself is checked.
+	if (bUseClassicMovement && CharacterOwner->bPressedJump && IsFalling() && !IsCrouching() && !bWantsToCrouch
+		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !IsHeldInPlace() && !HasCustomGravity()
+		&& !bHasRequestedVelocity && !HasAnimRootMotion() && TryMantle())
+	{
+		Stamina.bJumped = false;
+	}
 	const double Height = UpdatedComponent->GetComponentLocation().Z;
 	FallTop = IsFalling() ? FMath::Max(FallTop, Height) : Height;
 	if (UsesMatchMotion() && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
@@ -269,6 +283,8 @@ void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProneActive, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxySprinting, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyLean, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyMantleEdge, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxyMantleOver, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ClassPace, COND_OwnerOnly);
 }
 
