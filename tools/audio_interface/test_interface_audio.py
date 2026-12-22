@@ -4,7 +4,7 @@ import json
 import math
 import unittest
 
-from audio_match.test_match_audio import read
+from audio_match.test_match_audio import length, read
 from . import cues, render
 
 
@@ -20,6 +20,9 @@ class InterfaceAudio(unittest.TestCase):
         for action, count, target, _ in cues.CUES:
             for take in range(1, count + 1):
                 name = f"{action}{take:02d}"
+                # Moving through a list must be over before the next row.
+                if action == "Navigate":
+                    self.assertLess(length(render.SOURCE / f"{name}.wav"), 4800)
                 pcm = read(render.SOURCE / f"{name}.wav")
                 if pcm is None:
                     continue
@@ -27,16 +30,13 @@ class InterfaceAudio(unittest.TestCase):
                     self.assertEqual((pcm[0], pcm[-1]), (0, 0))
                     peak = 20 * math.log10(max(map(abs, pcm)) / 32768)
                     self.assertAlmostEqual(peak, target, delta=.1)
-                    # Moving through a list must be over before the next row.
-                    if action == "Navigate":
-                        self.assertLess(len(pcm), 4800)
 
     def test_music_loops(self):
+        self.assertEqual(length(render.SOURCE / "Staging.wav", 2), cues.BAR * cues.BARS)
         samples = read(render.SOURCE / "Staging.wav")
         if samples is None:
             return
         frames = cues.BAR * cues.BARS
-        self.assertEqual(len(samples), 2 * frames)
         for side in (samples[::2], samples[1::2]):
             self.assertLess(abs(side[0] - side[-1]), 1200)
             self.assertLess(abs(sum(side) / frames), 3)
