@@ -51,10 +51,16 @@ public:
 	/** Share of the left hand that follows this pose instead of the weapon, for a clip that takes it away. */
 	void SetFreeHand(float Weight) { FreeHand = Weight; }
 	float GetGrasp() const { return GraspWeight; }
+	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
+	void SetStrike(float Amount) { Strike = Amount; }
+	float GetStrike() const { return Strike; }
 	virtual void FinalizeBoneTransform() override;
 
 private:
 	void FitArms();
+	/** How far the attack pushes the weapon out, from the grip. */
+	FVector GetThrust() const { return FVector(10., 0., 6.) * Strike; }
+	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
 	bool HasPlacement() const;
@@ -69,6 +75,7 @@ private:
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
+	float Strike = 0.f;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;

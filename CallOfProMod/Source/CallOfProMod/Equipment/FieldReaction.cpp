@@ -73,6 +73,29 @@ void UFieldPoseDriver::ApplyAim(double Weight)
 	}
 }
 
+void UFieldPoseDriver::ApplyStrike()
+{
+	// Throw the chest and the weapon into the attack while the eyes stay on the target.
+	auto& Pose = GetEditableComponentSpaceTransforms();
+	const auto& Rig = GetSkeletalMeshAsset()->GetRefSkeleton();
+	const auto& Bones = FillComponentSpaceTransformsRequiredBones;
+	const FQuat ToRig = GetRelativeRotation().Quaternion().Inverse();
+	auto Move = [&](FName Name, const FRotator& Turn)
+	{
+		const int32 Joint = Rig.FindBoneIndex(Name);
+		if (!Pose.IsValidIndex(Joint)) return;
+		const FQuat Rotation = ToRig * Turn.Quaternion() * ToRig.Inverse();
+		const FVector Pivot = Pose[Joint].GetLocation();
+		const FTransform Delta(Rotation, Pivot - Rotation.RotateVector(Pivot));
+		for (const int32 Index : Bones)
+		{
+			if (Index == Joint || Rig.BoneIsChildOf(Index, Joint)) Pose[Index] *= Delta;
+		}
+	};
+	Move(TEXT("spine_01"), FRotator(-14. * Strike, -38. * Strike, 0.));
+	Move(TEXT("neck_01"), FRotator(9. * Strike, 44. * Strike, 0.));
+}
+
 void UFieldPoseDriver::ApplyReaction()
 {
 	// Work on the freshly evaluated world rig before the followers and weapon socket read it.

@@ -389,9 +389,9 @@ void UPracticeEquipment::ToggleOutfit()
 
 bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 {
-	if (Key != EKeys::LeftMouseButton && Key != EKeys::RightMouseButton && Key != EKeys::R && Key != EKeys::V) return false;
+	if (Key != EKeys::LeftMouseButton && Key != EKeys::RightMouseButton && Key != EKeys::R && Key != EKeys::B) return false;
 	if (!IsFieldRange()) return false;
-	if (Key == EKeys::V)
+	if (Key == EKeys::B)
 	{
 		if (Event == IE_Pressed) ToggleOutfit();
 	}

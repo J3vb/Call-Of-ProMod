@@ -164,7 +164,7 @@ void UFieldPoseDriver::FitArms()
 	const int32 Grip = Rig.FindBoneIndex(FieldPose::Grip);
 	if (!Pose.IsValidIndex(Grip)) return;
 	const FQuat Barrel = Pose[Grip].GetRotation() * GripBasis;
-	const FVector Shift = Barrel.RotateVector(GripOffset);
+	const FVector Shift = Barrel.RotateVector(GripOffset + GetThrust());
 	Pose[Grip].AddToTranslation(Shift);
 	for (const bool bLeft : {true, false})
 	{
@@ -224,7 +224,7 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 	if (bNeedToFlipSpaceBaseBuffers && IsInGameThread())
 	{
 		auto& Pose = GetEditableComponentSpaceTransforms();
-		if (!GripOffset.IsZero() || !SupportOffset.IsZero()) FitArms();
+		if (!GripOffset.IsZero() || !SupportOffset.IsZero() || Strike > 0.f) FitArms();
 		const bool bAdjust = !Compensation.Equals(FTransform::Identity);
 		const bool bBlend = Blend < 1.f && PreviousPose.Num() == Pose.Num();
 		if (bAdjust || bBlend)
@@ -247,10 +247,11 @@ void UFieldPoseDriver::FinalizeBoneTransform()
 		const bool bAim = Weight > 0. && (AimPitch != 0. || CrouchLean + UprightLean != 0.f || ProneLean != 0.f);
 		const bool bPlaced = HasPlacement();
 		const bool bHands = GraspWeight > 0.f;
-		if (bAim || bPlaced || bHands) LevelPose.Append(Pose);
+		if (bAim || bPlaced || bHands || Strike > 0.f) LevelPose.Append(Pose);
 		if (bPlaced) ApplyPlacement();
 		if (bHands) ApplyHands();
 		if (bAim) ApplyAim(Weight);
+		if (Strike > 0.f) ApplyStrike();
 		if (HitWeight > 0.f || FallTime > 0.f) ApplyReaction();
 	}
 	Super::FinalizeBoneTransform();

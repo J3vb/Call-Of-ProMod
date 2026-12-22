@@ -24,8 +24,16 @@ void UFieldGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, bHasFrag, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, bHasFlash, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, bSmoke, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashAt, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashStrength, COND_OwnerOnly);
+}
+
+void UFieldGrenadeComponent::Issue(bool bTakeSmoke)
+{
+	if (!GetOwner()->HasAuthority()) return;
+	bSmoke = bTakeSmoke && IsProMod();
+	GetOwner()->ForceNetUpdate();
 }
 
 bool UFieldGrenadeComponent::HandleInput(FKey Key, EInputEvent Event)
@@ -70,7 +78,7 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	auto* Pawn = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Combat = Pawn->FindComponentByClass<USearchDestroyCombat>();
 	Pawn->GetClassicMovement()->EndSprint();
-	if (Pawn->GetClassicMovement()->IsSprinting() || (Combat && Combat->IsReloading())) return;
+	if (Pawn->GetClassicMovement()->IsSprinting() || (Combat && (Combat->IsReloading() || Combat->IsStriking()))) return;
 	if (!World->GetGameState<ASearchDestroyGameState>())
 	{
 		const auto* Range = Pawn->GetController()->FindComponentByClass<UPracticeEquipment>();
@@ -95,7 +103,11 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	auto* Grenade = World->SpawnActorDeferred<AFieldGrenade>(AFieldGrenade::StaticClass(), Transform,
 		Pawn, Pawn, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Grenade) return;
+	const bool bThrowSmoke = !bFrag && bSmoke;
 	Grenade->bFrag = bFrag;
+	Grenade->bSmoke = bThrowSmoke;
+	// A cloud changes what everybody can see, so distance never drops it.
+	Grenade->bAlwaysRelevant = bThrowSmoke;
 	Grenade->ThrowRound = Round;
 	Grenade->bProMod = IsProMod();
 	if (const auto* Player = Pawn->GetPlayerState<ASearchDestroyPlayerState>()) Grenade->Thrower = Player->Slot;
@@ -103,7 +115,7 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 
 	(bFrag ? bHasFrag : bHasFlash) = false;
 	const auto& Throw = FieldGrenadeTuning::Rules(IsProMod());
-	NextThrow = Now + (bFrag ? Throw.FragWait : Throw.FlashWait);
+	NextThrow = Now + (bThrowSmoke ? SmokeWait : bFrag ? Throw.FragWait : Throw.FlashWait);
 	Pawn->ForceNetUpdate();
 	// Practice targets return, so let solo players repeat the drill. A match
 	// always spawns a fresh pawn on the next life, even when hosted offline.
