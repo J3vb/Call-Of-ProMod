@@ -366,6 +366,8 @@ class PlayTestTests(unittest.TestCase):
         self.assertEqual(clean("Instance: 1 (JOS-LAPTOP-960), JosLaptop"), "Instance: 1 (<pc>-960), <pc>")
         self.assertEqual(clean(f"/X/run/a {Path.home()}/b"), "<test>/a <home>/b")
 
+        self.assertEqual(clean('Metadata set : loginid="4a0c"\nLogInit: MachineId=4a0c\nRegisterDevice: DeviceId=0 Name=Keys'),
+                         'Metadata set : loginid="<id>"\nLogInit: MachineId=<id>\nRegisterDevice: DeviceId=0 Name=Keys')
         self.assertEqual(clean("/Developers/JosdeVriend/x, Jos de Vriend, JosdeVriendin"), "/Developers/<user>/x, <user>, JosdeVriendin")
 
     def test_grenades_land_before_the_target_in_an_open_yard(self):

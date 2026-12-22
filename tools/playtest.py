@@ -969,7 +969,9 @@ def private(folder):
             text = re.sub(re.escape(place), lambda _: places[place], text, flags=re.IGNORECASE)
         # A player without an account is called after the computer, with an ID behind it.
         text = re.sub(r"(Name=|NULL:)[^\s?&:,]+-[0-9A-Fa-f]{32}", r"\1<pc>", text)
-        text = re.sub(r"(LogInit: (?:Computer|User): |(?:MachineId|LoginId|DeviceId|EpicAccountId)=)[^\r\n]+", r"\1<pc>", text)
+        text = re.sub(r"(LogInit: (?:Computer|User): |LogInit: DeviceId=)[^\r\n]+", r"\1<pc>", text)
+        # The anonymous ID of this Windows installation, with and without quotes.
+        text = re.sub(r"\b((?:Machine|Login|EpicAccount)Id=\"?)[^\s\"?&,]+", r"\1<id>", text, flags=re.IGNORECASE)
         # The editor has a folder per Windows user in the project.
         text = re.sub(r"(Content[/\\]Developers[/\\])[^/\\'\"\r\n]+", r"\1<user>", text)
         for pattern, mark in names:
