@@ -57,7 +57,7 @@ public class CallOfProMod : ModuleRules
 		// Copy only manifest entries into ignored build output. Both targets use
 		// the same UFS paths, without maintaining a second set of source assets.
 		string AudioRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../../ArtSource/Audio"));
-		foreach (string Bank in new[] { "Movement", "Weapons", "Match", "Interface", "Environment" })
+		foreach (string Bank in new[] { "Movement", "Weapons", "Shots", "Match", "Interface", "Environment" })
 		{
 			string Manifest = Path.Combine(AudioRoot, Bank, "manifest.json");
 			string Output = "$(ProjectDir)/Binaries/ProModAudio/" + Bank + "/";

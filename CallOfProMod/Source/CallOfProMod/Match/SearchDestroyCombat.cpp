@@ -778,6 +778,8 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
 		Audio->Weapon(Shooter, Slot, ProMod::FieldAudio::EWeapon::Shot);
+		// A client counts the shots that the server has not confirmed yet.
+		if (Slot == Pose.Slot && (Shooter.HasAuthority() ? GetAmmo() : Predicted.Left()) <= 0) Audio->LastShot(Shooter, Slot);
 	}
 	// Delayed cosmetics from the old gun must not kick the new model.
 	if (Slot != Pose.Slot) return;
@@ -847,8 +849,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		{
 			auto* PC = Cast<APlayerController>(Character->GetController());
 			if (PC) Recoil.Tick(*PC, Dt);
-			UpdateHandlingAudio(*Character);
 		}
+		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (LastMelee != Pose.MeleeAt)
@@ -899,29 +901,26 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)
 {
-	// Drive private handling from the same authoritative pose for hosts and owners.
+	// Drive the handling from the same authoritative pose for hosts, owners and players close by.
 	// Repeated replication of the same action (e.g. on injury) never starts it twice.
 	if (LastAudioSlot == Pose.Slot && LastActionEnd == Pose.ActionEnd) return;
 	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!Audio || !Game) return;
 	using ProMod::FieldAudio::EWeapon;
-	if (LastAudioSlot == Pose.Slot && LastActionEnd > 0. && Pose.ActionEnd > 0. && LastActionStart == Pose.ActionStart)
+	const double Now = Game->GetServerWorldTimeSeconds();
+	const bool bSameAction = LastAudioSlot == Pose.Slot && LastActionEnd > 0. && LastActionStart == Pose.ActionStart;
+	if (Pose.ActionEnd > Now)
 	{
-		// A shortened reload keeps its sound.
-		LastActionEnd = Pose.ActionEnd;
-		return;
-	}
-	if (Pose.ActionEnd > Game->GetServerWorldTimeSeconds())
-	{
-		Audio->Weapon(Character, Pose.Slot, Pose.bCycling ? EWeapon::Bolt : EWeapon::Reload,
-			float(Pose.ActionEnd - Pose.ActionStart));
+		// A shot can shorten the loading. What already sounds goes on and the closing contacts move forward.
+		Audio->Handle(Character, { .Slot = Pose.Slot, .bCycle = Pose.bCycling, .bEmpty = Pose.bEmptyReload, .bProMod = Pose.bProMod,
+			.Seconds = float(Pose.ActionEnd - Pose.ActionStart), .Elapsed = float(FMath::Max(0., Now - Pose.ActionStart)) }, bSameAction);
 	}
 	else if (LastAudioSlot != Pose.Slot)
 	{
 		Audio->Weapon(Character, Pose.Slot, LastAudioSlot == INDEX_NONE ? EWeapon::Equip : EWeapon::Switch);
 	}
-	else if (LastActionEnd > 0.) Audio->CancelHandling();
+	else if (LastActionEnd > 0.) Audio->CancelHandling(&Character);
 	LastAudioSlot = Pose.Slot;
 	LastActionStart = Pose.ActionStart;
 	LastActionEnd = Pose.ActionEnd;

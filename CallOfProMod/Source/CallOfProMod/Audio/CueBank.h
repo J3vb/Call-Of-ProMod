@@ -10,10 +10,11 @@ class FCueBank
 public:
 	// False when a clip or bank was skipped. Every valid clip still plays.
 	bool Load();
-	int32 Num() const { return Catalog ? Catalog->Num() : 0; }
+	bool Has(const FString& Family) const { return Bags.Contains(Family) || (Catalog && Catalog->Contains(Family)); }
 
 	// Pass an exact ID or omit the two-digit take. Hand the transient wave to Play immediately.
-	FClip Draw(const FString& Family, EProfile Profile, float ActionSeconds = 0.f);
+	// Skip leaves out the first seconds of a clip that starts late.
+	FClip Draw(const FString& Family, EProfile Profile, float Skip = 0.f);
 
 private:
 	struct FTake
