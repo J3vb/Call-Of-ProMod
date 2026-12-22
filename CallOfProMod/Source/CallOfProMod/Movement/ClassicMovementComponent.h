@@ -60,6 +60,8 @@ public:
 	/** For display while mantling, on every machine: the world height of the edge and whether the wall is thin. */
 	double GetMantleEdge() const;
 	bool IsMantlingOver() const;
+	/** Seconds until the running climb ends. */
+	float GetMantleSeconds() const;
 	int8 GetLeanDirection() const;
 
 	virtual float GetMaxSpeed() const override;

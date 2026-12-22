@@ -40,6 +40,19 @@ bool UClassicMovementComponent::IsMantlingOver() const
 	return CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy ? bProxyMantleOver : Mantle.bOver;
 }
 
+float UClassicMovementComponent::GetMantleSeconds() const
+{
+	if (!IsMantling() || !UpdatedComponent) return 0.f;
+	double Seconds = 0.;
+	FVector At = UpdatedComponent->GetComponentLocation();
+	for (uint8 Leg = Mantle.Leg; Leg < FClassicMantle::Legs; ++Leg)
+	{
+		Seconds += FVector::Dist(At, Mantle.Path[Leg]) / (Leg == 1 ? ClassicMantle::RiseSpeed : ClassicMantle::RunSpeed);
+		At = Mantle.Path[Leg];
+	}
+	return float(Seconds);
+}
+
 bool UClassicMovementComponent::TryMantle()
 {
 	using namespace ClassicMantle;

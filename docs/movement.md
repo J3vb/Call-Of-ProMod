@@ -49,7 +49,7 @@ Call of Duty 4 is the reference. The height limit, reach and angle match names a
 
 [ClassicMantle](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMantle.cpp) finds the way once and stores it in the saved moves, so the client predicts the climb and a server correction replays it. `verify.py` of the Crash map checks that climbing cannot leave the playable area. Run such a check for a new map as well.
 
-There is no climbing animation yet. Other players see the jump pose and the owner sees a lowered weapon.
+The owner sees the left hand take the edge, see [WeaponClips](art/WeaponClips.md#climbing). Other players still see the jump pose.
 
 ## ProMod matches
 

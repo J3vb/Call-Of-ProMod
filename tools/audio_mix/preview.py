@@ -10,7 +10,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 RATE = 48000
-PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu")
+PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu", "impact", "tail")
 
 
 def policy():
@@ -39,8 +39,8 @@ class Scene:
         self.constants, self.profiles = settings
 
     def add(self, time, samples, channels, profile, cm=None, pan=0., blocked=False):
-        omni, directional, muffle, hz, _ = self.constants
-        _, inner, outer, gain, _ = self.profiles[profile]
+        omni, directional, muffle, hz = self.constants
+        _, inner, outer, gain, *_ = self.profiles[profile]
         if cm is not None:
             if channels != 1 or outer <= inner:
                 raise ValueError("Spatial comparison needs a mono source and a distance profile")
@@ -114,7 +114,7 @@ def render(cues, out):
 
     distance = Scene(13, settings)
     comparison(distance, pcm(get("Movement.Concrete.Walk01", True), RATE), .5, "step", 200, 1500)
-    comparison(distance, pcm(get("Weapons.Kestrel.ShotWorld01", True), RATE), 6.5, "fire", 500, 8000)
+    comparison(distance, pcm(get("Shots.Kestrel.World01", True), RATE), 6.5, "fire", 500, 8000)
     distance.save(out / "Distance.wav")
 
     scene = Scene(11, settings)
@@ -131,8 +131,8 @@ def render(cues, out):
     for i in range(7):
         place(3.2 + i, f"Match.Case.Tick0{1 + i % 3}", "objective", 600, .4)
     for i in range(3):
-        place(4.1 + .1 * i, f"Weapons.Kestrel.ShotWorld0{i + 1}", "fire", 3200, -.7)
+        place(4.1 + .1 * i, f"Shots.Kestrel.World0{i + 1}", "fire", 3200, -.7)
     place(4.37, "Environment.Stone.Impact01", "ambience", 400, .75)
-    place(6.7, "Weapons.Kestrel.ShotWorld04", "fire", 3200, -.7, True)
-    place(8.2, "Weapons.Kestrel.ShotWorld05", "fire", 3200, -.7)
+    place(6.7, "Shots.Kestrel.World04", "fire", 3200, -.7, True)
+    place(8.2, "Shots.Kestrel.World05", "fire", 3200, -.7)
     scene.save(out / "Courtyard.wav")
