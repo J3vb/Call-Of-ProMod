@@ -190,6 +190,12 @@ public:
 			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
 			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
 		};
+		// Exact zones need the sights. A hip shot lands anywhere in its cone.
+		auto Sights = [&](bool bUp)
+		{
+			const FKey Key = CastChecked<AProModHUD>(Client[0]->GetHUD())->GetDesktopControls().KeyForAction(EKeys::RightMouseButton);
+			Client[0]->InputKey(FInputKeyEventArgs::CreateSimulated(Key, bUp ? IE_Pressed : IE_Released, bUp ? 1.f : 0.f));
+		};
 		switch (Step)
 		{
 		case 10:
@@ -204,6 +210,7 @@ public:
 				Owner[I]->ClientSetLocation(Pawn->GetActorLocation(), Look);
 				Client[I]->SetControlRotation(Look);
 			}
+			Sights(true);
 			Next = Now + .9;
 			break;
 		case 11:
@@ -235,6 +242,7 @@ public:
 			}
 			Test.AddInfo(TEXT("Both clients received one pine impact. Victim has 72 HP without a ProMod marker."));
 			Capture(Client[0], TEXT("00_FirstContact.png"));
+			Sights(false);
 			Next = Now + .4;
 			Step = 14;
 			return false;
@@ -299,9 +307,15 @@ public:
 			if (Gear->GetFlashAlpha() > 0.f || Exposed->GetFlashAlpha() > 0.f ||
 				!Owner[0]->GetControlRotation().Equals(FRotator::ZeroRotator, .1)) return false;
 			CheckLabels(Client[1], true);
+			Sights(true);
+			Next = Now + .5;
+			Step = 16;
+			return false;
+		case 16:
 			Tap(EKeys::LeftMouseButton);
 			Next = Now + .15;
-			break;
+			Step = 7;
+			return false;
 		case 7:
 			if (Health->GetHealth() == 100.f || Health->GetDamageAge() == MAX_flt) return false;
 			Test.TestTrue(TEXT("One close Kestrel headshot triggers critical injury"), Health->GetHealth() == 22.f &&
@@ -321,6 +335,8 @@ public:
 				Test.AddInfo(TEXT("Direct hit tone only. Both clients started wood and flash audio. Only victim started breathing."));
 			}
 			Capture(Client[1], TEXT("03_Wounded.png"));
+			// The kick of the first shot may still be settling. Finish on the chest.
+			Client[0]->SetControlRotation(FRotator(-4, 0, 0));
 			Tap(EKeys::LeftMouseButton);
 			break;
 		}

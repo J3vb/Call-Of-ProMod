@@ -117,13 +117,13 @@ public:
 			if (const auto* HUD = Cast<AProModHUD>(Clients[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
 			Clients[Id]->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
 		};
-		auto Move = [&](int32 Id, FVector At, double Yaw)
+		auto Move = [&](int32 Id, FVector At, double Yaw, double Pitch = 0.)
 		{
-			const FRotator Rotation(0, Yaw, 0);
+			const FRotator Rotation(Pitch, Yaw, 0);
 			APawn* Pawn = Owners[Id]->GetPawn();
 			if (Test.TestNotNull(TEXT("Move active operator"), Pawn))
 			{
-				Test.TestTrue(TEXT("Clear lane position"), Pawn->TeleportTo(At, Rotation));
+				Test.TestTrue(TEXT("Clear lane position"), Pawn->TeleportTo(At, FRotator(0, Yaw, 0)));
 				Owners[Id]->SetControlRotation(Rotation);
 				Owners[Id]->ClientSetLocation(Pawn->GetActorLocation(), Rotation);
 			}
@@ -245,7 +245,8 @@ public:
 			Key(7, EKeys::Six, false);
 			Move(1, Point, 180);
 			FirstCarrier = Owners[1]->GetPawn();
-			Move(6, Point + FVector(0,360,0), -90);
+			// Aim at the chest, so the hip spread of the burst stays on the body.
+			Move(6, Point + FVector(0,360,0), -90, -7.);
 			Next = Now + .8;
 			break;
 		}
