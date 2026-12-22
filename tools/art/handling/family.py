@@ -169,13 +169,16 @@ def right_handle(seconds, seat, mag, knob, travel, opens=False, up=LIFTED, tilt=
 
 
 def left_handle(seconds, seat, mag, knob, travel, slap=False, fingers=(.45, -.75, .35), facing=(-.62, -.6, 0), up=LIFTED,
-                pose=((3, 2, 4.5), (14, -13, 4)), pivot=None, reach=(1.5, 5, 0)):
-    """Empty: a handle that the left hand reaches. With `slap` it locks at the back and a blow sets it free."""
+                pose=((3, 2, 4.5), (14, -13, 4)), pivot=None, reach=(1.5, 5, 0), handle="bolt"):
+    """Empty: a handle that the left hand reaches. With `slap` it locks at the back and a blow sets it free.
+
+    `handle` is its bone, for a handle that stays still while the gun fires.
+    """
     s, u = seat, seconds - seat
     at = lambda share: s + share * u
     clip = mag.move(Clip("ReloadEmpty", seconds), s)
-    grip = "bolt", Tip(*knob, "bolt"), fingers, facing
-    near = "bolt", Tip(*add(knob, reach), "bolt"), fingers, facing
+    grip = handle, Tip(*knob, "bolt"), fingers, facing
+    near = handle, Tip(*add(knob, reach), "bolt"), fingers, facing
     back = (travel, 0, 0), STILL
     lock = (travel, 0, 0), (32, 0, 0)
     if slap:
@@ -202,7 +205,7 @@ def left_handle(seconds, seat, mag, knob, travel, slap=False, fingers=(.45, -.75
                  (at(.57), add(pose[0], (.8, 0, -.2)), add(pose[1], (0, 1, -.5)))]
     hand, shape = _opening(clip, mag, s, rest)
     return clip.gun(*lift(s, up), *track, (at(.84), *scaled(pose, .25)), (at(.93), (-.1, 0, -.4), (-.8, .9, -.2)), (seconds, *ZERO)).hand(
-        "l", *hand).fingers("l", *shape, *shapes).part("bolt", *bolt, pivot=pivot).jolt(shut, (.5, 0, -.2), (0, 1, .5)).event("bolt open", at(.36 if slap else .47)).event("bolt closes", shut)
+        "l", *hand).fingers("l", *shape, *shapes).part("bolt", *[(t, move, STILL, *word) for t, move, _, *word in bolt]).part(handle, *bolt, pivot=pivot).jolt(shut, (.5, 0, -.2), (0, 1, .5)).event("bolt open", at(.36 if slap else .47)).event("bolt closes", shut)
 
 
 # Pistols
@@ -382,10 +385,11 @@ def shells(port, slide=6.4, pump=0, each=.5667, opening=1, closing=.7667, cycle=
 
 # Belt-fed guns
 
-def belted(seconds, empty, mag, hinge, length, knob, travel, kick=1.5, rate=.09, swing=74, bring=0, away=(0, 0, 0)):
+def belted(seconds, empty, mag, hinge, length, knob, travel, kick=1.5, rate=.09, swing=74, bring=0, away=(0, 0, 0), handle="bolt"):
     """The cover opens at `hinge`, its free end lies `length` behind. Box out, box in, belt on the tray, cover shut.
 
     `bring` pulls the gun closer when the cover is out of reach, `away` moves it while the box is changed.
+    `handle` is the bone of the handle.
     """
     show, work = ((2 - bring, 3.4, 2.6), (15, 3, 8)), (add((3.6, 5, 7), away), (31, -13, 12))
     back = (travel, 0, 0), STILL
@@ -433,8 +437,8 @@ def belted(seconds, empty, mag, hinge, length, knob, travel, kick=1.5, rate=.09,
     full.gun(*track, (seconds - .42, (.6, .8, .9), (5, -.5, 2)), (seconds - .18, (-.2, 0, -.5), (-1, 1.2, -.3)), (seconds, *ZERO))
     last, track, held = body("ReloadEmpty", empty)
     at = lambda share: held + share * (empty - held)
-    grip = "bolt", Tip(*knob, "bolt"), (.9, .3, -.25), (-.15, .85, .5)
-    reach = "bolt", Tip(*add(knob, (-2.1, -3.3, -.8)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
+    grip = handle, Tip(*knob, "bolt"), (.9, .3, -.25), (-.15, .85, .5)
+    reach = handle, Tip(*add(knob, (-2.1, -3.3, -.8)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
     away = "gun", Tip(*add(knob, (-2, -4.5, -.4)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
     tilt = (-1, 2, 2), (-17, -1, 2)
     last.gun(*track, (at(.18), *tilt), (at(.46), add(tilt[0], (-1.5, 0, .3)), add(tilt[1], (-2, -2.4, 0))), (at(.6), add(tilt[0], (.6, 0, -.1)), tilt[1]),
@@ -444,5 +448,6 @@ def belted(seconds, empty, mag, hinge, length, knob, travel, kick=1.5, rate=.09,
         (at(.76), "open"), (at(.88), "hold")).part(
         "bolt", (0, *ZERO), (at(.27), *ZERO), (at(.43), *back, "hit"), (at(.46), *back), (at(.57), *ZERO, "hit")).jolt(
         at(.43), (-.5, 0, 0), (0, -1, .4)).event("bolt open", at(.43)).event("bolt closes", at(.57))
+    last.parts[handle] = last.parts["bolt"]
     # The handle of these guns stays still while firing.
     return [Clip("Hold", 1 / 30), *shots(kick, 0, rate), full, last, draw(.6)]

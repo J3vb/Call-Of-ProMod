@@ -26,7 +26,7 @@ UP = (11, 3, 0), (18, 6, 9)
 
 
 def clips():
-    empty = left_handle(3, 1.45, MAG, (12, 3, 6.7), -5, up=UP)
+    empty = left_handle(3, 1.45, MAG, (12, 3, 6.7), -5, up=UP, handle="handle")
     made = rifle(2.4, 1.45, MAG, empty, kick=.6, travel=-5, rate=.067, up=UP)
     for clip in made:
         if clip.name.startswith("Reload"):
