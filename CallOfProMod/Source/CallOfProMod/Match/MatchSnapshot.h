@@ -9,7 +9,8 @@ inline constexpr int PlayersPerTeam = 5;
 
 enum class ETeam : std::uint8_t { Unassigned, Blue, Orange };
 enum class ESite : std::uint8_t { Inactive, A, B };
-enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver };
+// Strategy is the frozen time before a competitive round goes live.
+enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver, Strategy };
 enum class ERoundResult : std::uint8_t { Pending, Elimination, Timeout, Detonation, Defused };
 
 struct FPlayerSnapshot
@@ -33,7 +34,7 @@ struct FMatchSnapshot
 	std::uint32_t HolderId = 0;
 	ESite HoldSite = ESite::Inactive;
 	std::uint64_t HoldStartMs = 0;
-	ETeam Winner = ETeam::Unassigned; // Settled round or match.
+	ETeam Winner = ETeam::Unassigned; // Settled round or match. Unassigned after a drawn match.
 	std::uint32_t WinnerId = 0; // Free-for-all winner, independent of team scores.
 	std::array<std::uint32_t, 2 * PlayersPerTeam> Kills{}; // Indexed by slot minus one.
 	ERoundResult Result = ERoundResult::Pending;
