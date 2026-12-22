@@ -36,6 +36,6 @@ It runs in Blender 4.3 or later, or in Python with the `bpy` package. `--weapons
 - `gun` moves the whole weapon from its Hold, `part` moves one bone, `jolt` adds a knock that rings out, `show` hides a loose part outside its spans.
 - `hand` keys name an anchor bone, the palm centre, the direction of straight fingers and the direction the palm looks. The builder derives the thumb side, so a hand cannot come out mirrored. A palm follows its anchor. Two equal keys keep it there. `(seconds, "hold", "pump")` keeps the resting grip on a moving part. `Tip(x, y, z)` places the point between thumb and index finger instead of the palm.
 - `"hit"` as the last word of a key stops dead, for metal on metal. `"go"` leaves at speed.
-- `fingers` keys name a shape. `pole` turns an elbow out.
+- `fingers` keys name a shape. Elbows need no keys: they point back at rest, and the left one drops while its hand is away. `pole` overrules that.
 
 `run.py` warns when a hand cannot reach its place, or when a wrist bends or turns too far. Look at every contact from outside as well.

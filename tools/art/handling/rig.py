@@ -13,6 +13,11 @@ import hands
 import motion
 import style
 
+try:
+    import grips
+except ImportError:  # The fitted holds come with the shared hands.
+    grips = None
+
 GRIP = motion.GRIP
 EYE = Vector((9, 0, 164))
 SIDES = ("l", "r")
@@ -52,7 +57,7 @@ class Rig:
         self.rest = {b.name: b.matrix_local.copy() for b in arms.data.bones}
         self.bones = {b.name: b.head_local.copy() for b in gun.data.bones}
         self.bones["gun"] = self.bones["world"] = Vector()
-        self.hold = hold or Hold(self.rest, **getattr(spec, "HOLD", {}))
+        self.hold = hold or (grips.Fitted(spec.NAME, self.rest) if grips else Hold(self.rest, **getattr(spec, "HOLD", {})))
         self.cache = {}
         self.base = motion.field_pose("Idle", 0, self.rest, True)
         pistol = getattr(spec, "PISTOL", False)

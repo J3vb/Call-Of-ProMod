@@ -9,4 +9,4 @@ HOLD = {"left": (6, 0, 1)}
 
 
 def clips():
-    return bolt_rifle((7.7, -4.3, 2.4), (13, 0, 4.6))
+    return bolt_rifle((7.7, -4.3, 2.4), (16.3, 0, 5.35))

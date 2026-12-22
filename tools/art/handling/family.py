@@ -4,6 +4,8 @@ Times run in shares: up to `seat` the old magazine leaves and the new one goes i
 closes the bolt and brings the weapon down.
 """
 
+from math import cos, radians, sin
+
 from clip import Clip, chain
 from hands import Tip
 
@@ -163,7 +165,7 @@ def right_handle(seconds, seat, mag, knob, travel, opens=False, up=LIFTED, tilt=
         "r", (0, "hold"), (at(.28), "hold"), (at(.40), *reach), (at(.47), *grip), (release, *grip), (release + .09, *away), (at(.88), "hold"),
     ).fingers("r", (0, "hold"), (at(.28), "hold"), (at(.36), "open"), (at(.42), "open"), (at(.48), "bolt"), (release, "bolt"),
               (release + .07, "open"), (at(.8), "open"), (at(.88), "hold"),
-    ).part("bolt", *first, *pull, (shut, *ZERO, "hit")).jolt(shut, (.5, 0, 0), (0, 1, -.5)).event("bolt closes", shut)
+    ).part("bolt", *first, *pull, (shut, *ZERO, "hit")).jolt(shut, (.5, 0, 0), (0, 1, -.5)).event("bolt open", at(.56 if opens else .60)).event("bolt closes", shut)
 
 
 def left_handle(seconds, seat, mag, knob, travel, slap=False, fingers=(.45, -.75, .35), facing=(-.62, -.6, 0), up=LIFTED,
@@ -200,7 +202,7 @@ def left_handle(seconds, seat, mag, knob, travel, slap=False, fingers=(.45, -.75
                  (at(.57), add(pose[0], (.8, 0, -.2)), add(pose[1], (0, 1, -.5)))]
     hand, shape = _opening(clip, mag, s, rest)
     return clip.gun(*lift(s, up), *track, (at(.84), *scaled(pose, .25)), (at(.93), (-.1, 0, -.4), (-.8, .9, -.2)), (seconds, *ZERO)).hand(
-        "l", *hand).fingers("l", *shape, *shapes).part("bolt", *bolt, pivot=pivot).jolt(shut, (.5, 0, -.2), (0, 1, .5)).event("bolt closes", shut)
+        "l", *hand).fingers("l", *shape, *shapes).part("bolt", *bolt, pivot=pivot).jolt(shut, (.5, 0, -.2), (0, 1, .5)).event("bolt open", at(.36 if slap else .47)).event("bolt closes", shut)
 
 
 # Pistols
@@ -249,31 +251,39 @@ def rifle(seconds, seat, mag, last, kick=1, travel=-6, rate=.09, opens=False, up
 
 UP = (0, 0, 0), (-68, 0, 0)
 AWAY = (-9, -15, -13), (-8, 10, 12)
-CHAMBER = (0, -.2, 2.8), (0, 0, 0)
 
 
-def bolt_rifle(knob, port, throw=9.2, cycle=1.05, each=.4333, opening=1.1333, closing=.7667):
-    """`knob` is the point between the fingers on the bolt handle, `port` the middle of the round in the magazine."""
+def bolt_rifle(knob, port, throw=9.2, cycle=1.05, each=.4333, opening=1.1333, closing=.7667, bring=5):
+    """`knob` is the point between the fingers on the bolt handle, `port` the middle of the round in the magazine.
+
+    `bring` pulls the gun closer, so the left hand keeps its place.
+    """
     back = (-throw, 0, 0), (-68, 0, 0)
     grip = "bolt", Tip(*knob, "bolt"), (.9, .3, -.25), (-.15, .85, .5)
     reach = "bolt", Tip(*add(knob, (-2.1, -3.3, -.8)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
     x = port[0]
     # A cartridge lies hidden in the magazine at rest. These are places from there.
+    chamber = (0, -.2, 7.4 - port[2]), STILL
     side = (0, -2.6, port[2]), (-12, 0, 8)
     held = "round", Tip(x, -.3, port[2]), (.85, .3, -.42), (.1, .72, -.68)
     push = "gun", (x - 6.2, -5.5, 11), (.85, .3, -.45), (.1, .72, -.68)
     clear = "gun", (x - 8.3, -10, 7), (.88, .3, -.3), (.05, .78, -.62)
+
+    def near(x, y, z):
+        return x - bring, y, z
+
+    tilt = near(*TILT[0]), TILT[1]
 
     def recoil():
         return [(0, *ZERO), (.04, (-4.2, .1, .9), (1.6, -3.4, -.8)), (.12, (-2.2, .1, .9), (-.8, -2.4, .4))]
 
     fire = Clip("Fire", .4, fps=60).gun(*recoil(), (.28, (.2, 0, -.15), (.2, .4, 0)), (.4, *ZERO))
     turn = Clip("Cycle", cycle).gun(
-        *recoil(), (.3, *TILT), (.40, (5.8, 2.6, 2.9), (-28, -2.4, 3.5)), (.52, (4.6, 2.4, 2.7), (-25, -4.4, 2)),
-        (.67, (6.8, 2.4, 2.3), (-25, -1, 3)), (.76, (5.8, 2.2, 1.7), (-20, -1.5, 2.6)), (.93, (.2, .3, -.3), (-1, .9, .4)), (cycle, *ZERO),
+        *recoil(), (.3, *tilt), (.40, near(5.8, 2.6, 2.9), (-28, -2.4, 3.5)), (.52, near(4.6, 2.4, 2.7), (-25, -4.4, 2)),
+        (.67, near(6.8, 2.4, 2.3), (-25, -1, 3)), (.76, near(5.8, 2.2, 1.7), (-20, -1.5, 2.6)), (.93, (.2, .3, -.3), (-1, .9, .4)), (cycle, *ZERO),
     ).part("bolt", (0, *ZERO), (.31, *ZERO), (.40, *UP), (.42, *UP), (.52, *back, "hit"), (.56, *back), (.68, *UP, "hit"),
            (.70, *UP), (.78, *ZERO, "hit"),
-    ).part("round", (0, *ZERO), (.42, *CHAMBER), (.52, (-6, -.6, 2.9), (0, 0, 0), "go"), (.60, (-9, -11, 9), (20, -120, 60)),
+    ).part("round", (0, *ZERO), (.42, *chamber), (.52, (-6, -.6, 2.9), (0, 0, 0), "go"), (.60, (-9, -11, 9), (20, -120, 60)),
            (.72, (-13, -24, 2), (40, -330, 100)), (.74, *ZERO)).show("round", (.41, .72),
     ).jolt(.52, (-.6, 0, 0), (0, -.8, .5)).jolt(.68, (.5, 0, 0), (0, .8, -.4)).hand(
         "r", (0, "hold"), (.06, "hold"), (.2, *reach), (.3, *grip), (.79, *grip), (.86, *reach), (1.0, "hold"),
@@ -281,26 +291,26 @@ def bolt_rifle(knob, port, throw=9.2, cycle=1.05, each=.4333, opening=1.1333, cl
               (.9, "open"), (1.0, "hold")).event("bolt open", .52).event("bolt closed", .78)
 
     # The opening brings the first round.
-    ready = (6, 3.6, 4.4), (-36, -4.9, 4)
+    ready = near(6, 3.6, 4.4), (-36, -4.9, 4)
     start = Clip("ReloadStart", opening).gun(
-        (0, *ZERO), (.24, *TILT), (.36, (5.8, 2.6, 3.1), (-28, -2.4, 3.5)), (.48, (4.6, 2.6, 3.4), (-29, -4.4, 2.5)),
-        (.8, (6, 3.6, 4.6), (-36, -5, 4)), (.97, (6, 3.6, 3.9), (-37, -4.2, 4)), (opening, *ready),
+        (0, *ZERO), (.24, *tilt), (.36, near(5.8, 2.6, 3.1), (-28, -2.4, 3.5)), (.48, near(4.6, 2.6, 3.4), (-29, -4.4, 2.5)),
+        (.8, near(6, 3.6, 4.6), (-36, -5, 4)), (.97, near(6, 3.6, 3.9), (-37, -4.2, 4)), (opening, *ready),
     ).part("bolt", (0, *ZERO), (.25, *ZERO), (.35, *UP), (.37, *UP), (.48, *back, "hit"),
-    ).part("round", (0, *AWAY), (.62, *AWAY), (.82, *side), (.88, *CHAMBER), (.96, *ZERO, "hit"),
+    ).part("round", (0, *AWAY), (.62, *AWAY), (.82, *side), (.88, *chamber), (.96, *ZERO, "hit"),
     ).show("round", (.6, opening)).jolt(.48, (-.6, 0, 0), (0, -.8, .5)).jolt(.95, (0, 0, -.3), (.8, .5, 0)).hand(
         "r", (0, "hold"), (.14, *reach), (.24, *grip), (.49, *grip), (.62, *held), (.88, *held), (.95, *push), (opening, *clear),
     ).fingers("r", (0, "hold"), (.12, "open"), (.17, "open"), (.25, "bolt"), (.49, "bolt"), (.6, "pinch"), (1.0, "pinch"),
               (opening, "open")).pole("r", (0, None), (.25, None), (.6, ELBOW), (opening, ELBOW)).event("bolt open", .48).event("round in", .96)
 
     one = Clip("ReloadRound", each).gun(
-        (0, *ready), (.13, (6.2, 3.6, 4.8), (-35, -5.5, 4)), (.27, (6, 3.6, 3.9), (-37, -4.2, 4)), (each, *ready),
-    ).part("bolt", (0, *back)).part("round", (0, *AWAY), (.07, *AWAY), (.18, *side), (.22, *CHAMBER), (.28, *ZERO, "hit"),
+        (0, *ready), (.13, near(6.2, 3.6, 4.8), (-35, -5.5, 4)), (.27, near(6, 3.6, 3.9), (-37, -4.2, 4)), (each, *ready),
+    ).part("bolt", (0, *back)).part("round", (0, *AWAY), (.07, *AWAY), (.18, *side), (.22, *chamber), (.28, *ZERO, "hit"),
     ).show("round", (.05, each)).jolt(.27, (0, 0, -.3), (.8, .5, 0)).hand(
         "r", (0, *clear), (.075, *held), (.22, *held), (.28, *push), (each, *clear),
     ).fingers("r", (0, "open"), (.07, "pinch"), (.3, "pinch"), (each, "open")).pole("r", (0, ELBOW)).event("round in", .27)
 
     end = Clip("ReloadEnd", closing).gun(
-        (0, *ready), (.14, (5.6, 3, 3.4), (-30, -4, 3.5)), (.30, (6.8, 2.6, 2.5), (-26, -1, 3)), (.40, (5.8, 2.3, 1.8), (-20, -1.5, 2.6)),
+        (0, *ready), (.14, near(5.6, 3, 3.4), (-30, -4, 3.5)), (.30, near(6.8, 2.6, 2.5), (-26, -1, 3)), (.40, near(5.8, 2.3, 1.8), (-20, -1.5, 2.6)),
         (.62, (.2, .3, -.3), (-1, .9, .4)), (closing, *ZERO),
     ).part("bolt", (0, *back), (.17, *back), (.30, *UP, "hit"), (.32, *UP), (.41, *ZERO, "hit"),
     ).jolt(.30, (.5, 0, 0), (0, .8, -.4)).hand(
@@ -312,10 +322,16 @@ def bolt_rifle(knob, port, throw=9.2, cycle=1.05, each=.4333, opening=1.1333, cl
 
 # Shotguns
 
-def shells(port, pump=0, each=.5667, opening=1, closing=.7667, cycle=.75):
-    """`port` is the middle of a shell inside the tube. The left hand feeds it from below. `pump` is the way of the fore end."""
-    ready = (4, 4.6, 6.6), (47, -13, 9)
-    under, gate = ((-6.8, .3, -4.4), (0, -8, 0)), ((-6.4, 0, .3), (0, -3, 0))
+def shells(port, slide=6.4, pump=0, each=.5667, opening=1, closing=.7667, cycle=.75, away=0):
+    """`port` is the middle of a shell inside the tube. The left hand feeds it from below, `slide` behind that.
+
+    `pump` is the way of the fore end, `away` how much farther from the eye the gun is held.
+    """
+    def far(x, y, z):
+        return x + away, y, z
+
+    ready = far(4, 4.6, 6.6), (47, -13, 9)
+    under, gate = ((-slide - .4, .3, -4.4), (0, -8, 0)), ((-slide, 0, .3), (0, -3, 0))
     pocket = (-15, 13, -26), (10, 14, 14)
     held = "round", Tip(port[0] - 1.8, .5, port[2] - .9), (.9, -.25, .35), (.25, -.55, .8)
     push = "gun", Tip(port[0] - 4.5, .2, port[2] - 1.6), (.88, -.25, .4), (.25, -.55, .8)
@@ -342,12 +358,12 @@ def shells(port, pump=0, each=.5667, opening=1, closing=.7667, cycle=.75):
         fire.part("bolt", (0, *ZERO, "go"), (.033, (-6, 0, 0), STILL), (.083, *ZERO, "hit"))
 
     start = feed(Clip("ReloadStart", opening), .6).gun(
-        (0, *ZERO), (.12, (.6, .9, .8), (12, -2, 2)), (.32, (4, 4.4, 6.6), (45, -14, 9)), (.5, (4.1, 4.6, 6.3), (48, -12, 9)),
-        (.64, (4.3, 4.6, 7.2), (46, -14, 9)), (opening, *ready)).hand(
+        (0, *ZERO), (.12, (.6, .9, .8), (12, -2, 2)), (.32, far(4, 4.4, 6.6), (45, -14, 9)), (.5, far(4.1, 4.6, 6.3), (48, -12, 9)),
+        (.64, far(4.3, 4.6, 7.2), (46, -14, 9)), (opening, *ready)).hand(
         "l", (0, "hold"), (.12, "gun", (port[0] + 1, 8, port[2] - 7), (.8, -.35, .5), (.25, -.55, .8)), (.37, *held), (.53, *held), (.63, *push), (opening, *clear),
     ).fingers("l", (0, "hold"), (.1, "open"), (.24, "open"), (.36, "pinch"), (.66, "pinch"), (opening, "open"))
     one = feed(Clip("ReloadRound", each), .25).gun(
-        (0, *ready), (.14, (3.9, 4.6, 6.3), (48, -12, 9)), (.28, (4.3, 4.6, 7.1), (46, -14.4, 9)), (each, *ready)).hand(
+        (0, *ready), (.14, far(3.9, 4.6, 6.3), (48, -12, 9)), (.28, far(4.3, 4.6, 7.1), (46, -14.4, 9)), (each, *ready)).hand(
         "l", (0, *clear), (.05, *held), (.18, *held), (.28, *push), (each, *clear)).fingers(
         "l", (0, "open"), (.05, "pinch"), (.3, "pinch"), (each, "open"))
     end = Clip("ReloadEnd", closing).show("round", (9, 9))
@@ -357,8 +373,76 @@ def shells(port, pump=0, each=.5667, opening=1, closing=.7667, cycle=.75):
             "pump", (0, *ZERO), (.27, *ZERO, "go"), (.40, *back, "hit"), (.43, *back, "go"), (.54, *ZERO, "hit")).part(
             "bolt", (0, *ZERO), (.27, *ZERO, "go"), (.40, *back, "hit"), (.43, *back, "go"), (.54, *ZERO, "hit")).jolt(
             .54, (.5, 0, 0), (0, .9, -.4)).hand("l", (0, *clear), (.22, "hold", "pump"), (closing, "hold", "pump")).fingers(
-            "l", (0, "open"), (.12, "open"), (.22, "hold")).event("pump forward", .54)
+            "l", (0, "open"), (.12, "open"), (.22, "hold")).event("pump back", .40).event("pump forward", .54)
     else:
         end.gun((0, *ready), (closing * .62, (.4, .5, .5), (4, -1, .8)), (closing * .84, (-.1, 0, -.3), (-.6, .8, -.2)), (closing, *ZERO)).hand(
             "l", (0, *clear), (closing * .8, "hold")).fingers("l", (0, "open"), (closing * .5, "open"), (closing * .8, "hold"))
     return [*clips, start, one, end, chain("Reload", start, one, one, end), draw()]
+
+
+# Belt-fed guns
+
+def belted(seconds, empty, mag, hinge, length, knob, travel, kick=1.5, rate=.09, swing=74, bring=0, away=(0, 0, 0)):
+    """The cover opens at `hinge`, its free end lies `length` behind. Box out, box in, belt on the tray, cover shut.
+
+    `bring` pulls the gun closer when the cover is out of reach, `away` moves it while the box is changed.
+    """
+    show, work = ((2 - bring, 3.4, 2.6), (15, 3, 8)), (add((3.6, 5, 7), away), (31, -13, 12))
+    back = (travel, 0, 0), STILL
+
+    def rim(angle, out=0):
+        a = radians(angle)
+        return add(hinge, (-length * cos(a) - out * sin(a), 1.2, length * sin(a) - out * cos(a)))
+
+    def body(name, total):
+        k = min(seconds / 6, 1.1)
+        lifting = (.78, -.6, .1), (.2, -.5, -.8)
+        push = (.62, -.72, 0), (-.45, -.3, -.85)
+        shut = (.65, -.75, -.1), (.05, -.25, -.95)
+        tray = add(hinge, (-length * .55, 0, .6))
+        clip = Clip(name, total)
+        seat = 3.55 * k
+        out = [(t * k, *pose) for t, *pose in (
+            (0, *ZERO), (1.72, *ZERO, "go"), (1.9, *mag.free), (2.1, *mag.drop), (2.4, (-14, 16, -46), (18, 24, 10)),
+            (2.85, (-14, 16, -46), (18, 24, 10)), (3.2, *mag.clear), (3.38, *mag.free), (3.55, *ZERO, "hit"))]
+        clip.part("magazine", *out).part("cover", *[(t * k, STILL, (0, a, 0), *w) for t, a, *w in (
+            (0, 0), (.66, 0), (1.04, swing + 4), (1.14, swing), (4.42, swing), (4.68, 0, "hit"))])
+        # The palm turns over by way of the side of the gun.
+        side = "gun", (hinge[0] - length * .4, 8, hinge[2] - 6), (.88, -.3, .35), (.1, -1, .1)
+        hand = [(0, "hold"), (.2 * k, *side), (.4 * k, "gun", Tip(*add(rim(0), (-1, 4, 2))), *lifting)]
+        hand += [(t * k, "gun", Tip(*rim(a)), *lifting) for t, a in ((.58, 0), (.67, 2), (.85, swing * .5), (1.04, swing))]
+        hand += [(1.42 * k, *mag.near), (1.6 * k, *mag.palm), (3.62 * k, *mag.palm), (3.74 * k, *mag.near),
+                 (3.92 * k, "gun", add(tray, (0, 3, 3.4)), *shut), (4.02 * k, "gun", add(tray, (0, 1.4, 1.9)), *shut),
+                 (4.12 * k, "gun", add(tray, (.6, 0, 2.1)), *shut), (4.30 * k, "gun", add(rim(swing), (3.4, 1, 1)), *push),
+                 (4.43 * k, "gun", add(rim(swing), (1.8, .5, .4)), *push), (4.68 * k, "gun", add(rim(0), (2, 0, 1.7)), *shut, "hit"),
+                 (4.78 * k, "gun", add(rim(0), (2, 0, 1.8)), *shut), (4.98 * k, *side), (5.2 * k, "hold")]
+        clip.hand("l", *hand).fingers(
+            "l", (0, "hold"), (.2 * k, "open"), (.45 * k, "open"), (.58 * k, "pinch"), (1.04 * k, "pinch"), (1.2 * k, "open"), (1.5 * k, "open"),
+            (1.64 * k, "magazine"), (3.6 * k, "magazine"), (3.72 * k, "open"), (3.9 * k, "flat"), (4.8 * k, "flat"), (4.95 * k, "open"),
+            (5.05 * k, "open"), (5.2 * k, "hold"))
+        track = [(t * k, *pose) for t, *pose in (
+            (0, *ZERO), (.45, *show), (.8, add(show[0], (0, 0, -.4)), add(show[1], (1, 1.5, 0))), (1.04, add(show[0], (-.3, 0, .7)), add(show[1], (-1, -2, 0))),
+            (1.55, *work), (1.95, add(work[0], (.2, -.3, .9)), add(work[1], (-3, -2, 0))), (2.6, add(work[0], (-.1, .1, .1)), add(work[1], (2, 0, -1))),
+            (3.42, add(work[0], (0, .1, -.7)), add(work[1], (3, 1.5, 0))), (3.6, add(work[0], (.2, 0, .9)), add(work[1], (0, -1.5, 0))),
+            (4.0, *show), (4.42, add(show[0], (0, 0, .3)), show[1]), (4.7, add(show[0], (0, -.1, -1)), add(show[1], (3, 2.5, -1))))]
+        clip.jolt(1.73 * k, (0, 0, -.4), (1.4, .5, 0)).jolt(seat, (0, 0, .8), (-2.6, -1.6, .4)).jolt(4.68 * k, (0, 0, -.6), (1, 1.5, 0)).event(
+            "cover open", 1.04 * k).event("box out", 1.72 * k).event("box in", seat).event("cover shut", 4.68 * k)
+        return clip, track, 5.2 * k
+
+    full, track, held = body("Reload", seconds)
+    full.gun(*track, (seconds - .42, (.6, .8, .9), (5, -.5, 2)), (seconds - .18, (-.2, 0, -.5), (-1, 1.2, -.3)), (seconds, *ZERO))
+    last, track, held = body("ReloadEmpty", empty)
+    at = lambda share: held + share * (empty - held)
+    grip = "bolt", Tip(*knob, "bolt"), (.9, .3, -.25), (-.15, .85, .5)
+    reach = "bolt", Tip(*add(knob, (-2.1, -3.3, -.8)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
+    away = "gun", Tip(*add(knob, (-2, -4.5, -.4)), "bolt"), (.9, .25, -.2), (-.1, .9, .4)
+    tilt = (-1, 2, 2), (-17, -1, 2)
+    last.gun(*track, (at(.18), *tilt), (at(.46), add(tilt[0], (-1.5, 0, .3)), add(tilt[1], (-2, -2.4, 0))), (at(.6), add(tilt[0], (.6, 0, -.1)), tilt[1]),
+             (at(.85), (-.1, 0, -.4), (-1, .9, .3)), (empty, *ZERO)).hand(
+        "r", (0, "hold"), (at(0), "hold"), (at(.15), *reach), (at(.25), *grip), (at(.58), *grip), (at(.68), *away), (at(.88), "hold")).fingers(
+        "r", (0, "hold"), (at(0), "hold"), (at(.1), "open"), (at(.17), "open"), (at(.26), "bolt"), (at(.57), "bolt"), (at(.66), "open"),
+        (at(.76), "open"), (at(.88), "hold")).part(
+        "bolt", (0, *ZERO), (at(.27), *ZERO), (at(.43), *back, "hit"), (at(.46), *back), (at(.57), *ZERO, "hit")).jolt(
+        at(.43), (-.5, 0, 0), (0, -1, .4)).event("bolt open", at(.43)).event("bolt closes", at(.57))
+    # The handle of these guns stays still while firing.
+    return [Clip("Hold", 1 / 30), *shots(kick, 0, rate), full, last, draw(.6)]

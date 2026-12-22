@@ -9,6 +9,12 @@ import style
 from curves import Track, follow, ring
 
 
+# Where an elbow points without a pole: back and a little out and down, which keeps the wrists straight.
+ELBOW = -1.5, .5, -.4
+# The left one while its hand works away from the hold: low, so the sleeve stays out of the player's eye.
+LOW = -.3, .8, -1
+
+
 def turn(angles):
     """Roll, pitch and yaw in degrees around X, Y and Z of the gun."""
     return Euler([radians(a) for a in angles]).to_matrix().to_4x4()
@@ -73,13 +79,15 @@ class Clip:
         return self
 
     def pole(self, side, *keys):
-        """(seconds, direction of the elbow in view axes). None is the usual place, low and a little out."""
+        """(seconds, direction of the elbow in view axes). None is the place at rest."""
         out = 1 if side == "l" else -1
-        self.poles[side] = Track([(t, way or (-.3, .8 * out, -1)) for t, way in keys])
+        self.poles[side] = Track([(t, way or (ELBOW[0], ELBOW[1] * out, ELBOW[2])) for t, way in keys])
         return self
 
     def pole_at(self, side, t):
-        return self.poles[side].at(t) if side in self.poles else Vector((-.3, .8 if side == "l" else -.8, -1))
+        if side not in self.poles:
+            self.pole(side, *[(key[0], None if key[1] == "hold" or side == "r" else LOW) for key in self.palms[side]])
+        return self.poles[side].at(t)
 
     def event(self, name, seconds):
         """A moment the game or the sound needs, for the table in the report."""

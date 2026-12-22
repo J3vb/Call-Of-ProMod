@@ -9,4 +9,4 @@ HOLD = {"left": (11, 0, 3)}
 
 
 def clips():
-    return shells((22, 0, 6.6), closing=.3667)
+    return shells((19.5, 0, 6.87), slide=2, closing=.3667, away=7)
