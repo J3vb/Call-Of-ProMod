@@ -7,8 +7,17 @@
 #include "FieldView.generated.h"
 
 class UAnimSequence;
+class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+
+namespace FieldPose
+{
+	/** Bounds of a part in first person: a ball around the eye. Unreal takes the bounds from the pose the model was
+	 *  made in and tests them against the narrow view of raised sights. The arms then fell outside it at some angles
+	 *  and disappeared, although the player looks straight at them. */
+	FBoxSphereBounds AroundEye(const USceneComponent& Part, const FBoxSphereBounds& Own);
+}
 
 /** Cosmetic translations for rigid moving parts on the Field rigs without their own animation. */
 UCLASS(Transient)
@@ -19,6 +28,7 @@ class UFieldWeaponDriver : public USkeletalMeshComponent
 public:
 	void SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump);
 	virtual void FinalizeBoneTransform() override;
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 
 private:
 	FVector BoltTravel = FVector::ZeroVector;
@@ -60,6 +70,7 @@ public:
 	 *  operator who stands straight, seen from the feet. */
 	void Wear(USceneComponent& Item, const FTransform& Place);
 	virtual void FinalizeBoneTransform() override;
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 
 private:
 	void FitArms();
@@ -128,6 +139,8 @@ public:
 		bool bWatched = false);
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
+	/** Sets the lens for the world and the one for the hands and weapon. WorldFOV is the angle without aim. */
+	static void Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
 	void SetAction(const FFieldAction& Now) { HandAction = Now; }

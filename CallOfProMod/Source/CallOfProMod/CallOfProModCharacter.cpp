@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldWeapons.h"
 #include "Match/SearchDestroyState.h"
@@ -386,6 +387,7 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
 	// The engine smooths remote pawns by moving their mesh inside the capsule.
 	if (bWatched) OutResult.Location += GetActorQuat().RotateVector(GetMesh()->GetRelativeLocation() - GetBaseTranslationOffset());
+	if (IsLocallyControlled() || bWatched) AFieldBlast::ShakeView(*GetWorld(), OutResult);
 	if (IsLocallyControlled())
 	{
 		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);

@@ -519,6 +519,13 @@ namespace LoadoutTests
 			Tap(*Clients[0], EKeys::M);
 			Test.TestEqual(TEXT("Client one queued Alder"), int32(First->GetActiveLoadout().Weapon), 1);
 			Test.TestEqual(TEXT("Client two retains Kestrel"), int32(Other->GetActiveLoadout().Weapon), 0);
+			Tap(*Clients[0], EKeys::M);
+			Tap(*Clients[0], EKeys::Six);
+			Test.TestTrue(TEXT("Online menu offers Disconnect"), First->GetPage() == EPage::Leave);
+			Test.TestEqual(TEXT("Disconnect starts on Cancel"), First->GetSelection(), 0);
+			Tap(*Clients[0], EKeys::One);
+			Test.TestTrue(TEXT("Cancel returns to the menu"), First->GetPage() == EPage::Home);
+			Tap(*Clients[0], EKeys::M);
 			Test.TestTrue(TEXT("Both menus closed"), First->GetPage() == EPage::Play && Other->GetPage() == EPage::Play);
 			return false;
 		}
@@ -625,6 +632,9 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Preferences.Volume = 71;
 		Preferences.bProModHost = true;
 		Preferences.HostTeams = 2;
+		Preferences.bKnifeHost = false;
+		for (int32 I = 0; I < FCrosshair::Count; ++I) Preferences.Crosshair.Set(I, FCrosshair::Rows[I].Min);
+		Preferences.Crosshair.Set(FCrosshair::Opacity, 999);
 		Preferences.ServerAddress = TEXT("192.168.1.5:7777");
 		Preferences.Save();
 		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
@@ -662,7 +672,13 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	Restored.Load();
 	TestTrue(TEXT("Profile, template preview, controls and settings preserved"), Restored.Callsign == TEXT("SCOUT") &&
 		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
-		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.HostTeams == 2 && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
+		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.HostTeams == 2 && !Restored.bKnifeHost &&
+		Restored.ServerAddress == TEXT("192.168.1.5:7777"));
+	for (int32 I = 0; I < FCrosshair::Count; ++I)
+	{
+		TestEqual(FString(TEXT("Crosshair preserved: ")) + ANSI_TO_TCHAR(FCrosshair::Rows[I].Label), Restored.Crosshair.Values[I],
+			I == FCrosshair::Opacity ? FCrosshair::Rows[I].Default : FCrosshair::Rows[I].Min);
+	}
 	LoadoutTests::StartSession(false);
 	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

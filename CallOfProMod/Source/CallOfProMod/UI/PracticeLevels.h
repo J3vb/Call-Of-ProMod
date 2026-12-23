@@ -19,19 +19,28 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Loadout, "Loadout", "Your weapon and outfit" },
 	{ EFrontPage::Profile, "Player profile", "Your name and highlight color" },
 	{ EFrontPage::Settings, "Settings", "Keys, mouse, graphics and sound" },
+	{ EFrontPage::Leave, "Disconnect", "Back to the main menu" },
 	{ EFrontPage::Quit, "Quit game", "" }
 };
 
 // Multiplayer and solo map travel are hidden online. The kit row opens the preset
 // editor in standard matches and the server class list with ProMod on.
+// Disconnect only exists online.
+inline constexpr int32 HomeCount(bool bSolo)
+{
+	return UE_ARRAY_COUNT(HomeItems) - (bSolo ? 1 : 2);
+}
+
 inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
 {
-	return HomeItems[Index + (!bSolo && Index > 0 ? 2 : 0)];
+	const int32 Item = Index + (!bSolo && Index > 0 ? 2 : 0);
+	return HomeItems[Item + (bSolo && HomeItems[Item].Page == EFrontPage::Leave ? 1 : 0)];
 }
 
 // Settings beside the match list. Up and Down skip them.
 inline constexpr int32 RulesShortcut = -3;
 inline constexpr int32 TeamsShortcut = -4;
+inline constexpr int32 KnifeShortcut = -6;
 
 struct FPracticeLevel
 {

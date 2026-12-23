@@ -9,13 +9,16 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldSmoke.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "Movement/MatchMotion.h"
@@ -149,8 +152,25 @@ void AFieldGrenade::BeginPlay()
 		bSmoke ? FieldGrenadeTuning::SmokeFuse : bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
+void AFieldGrenade::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A burst goes on without the grenade. One that never came goes with it.
+	if (IsValid(Blast) && !Blast->IsLit()) Blast->Destroy();
+	Super::EndPlay(EndPlayReason);
+}
+
+void AFieldGrenade::PrepareBlast()
+{
+	if (!bFrag || IsValid(Blast)) return;
+	FActorSpawnParameters Spawn;
+	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Blast = GetWorld()->SpawnActor<AFieldBlast>(GetActorLocation(), FRotator::ZeroRotator, Spawn);
+}
+
 void AFieldGrenade::Dress()
 {
+	PrepareBlast();
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
@@ -222,21 +242,31 @@ void AFieldGrenade::Detonate()
 		SetLifeSpan(FieldSmoke::Seconds + .5f);
 		return;
 	}
+	FFieldHitReport Report;
 	bApplying = true;
 	if (GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
 		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			auto* PC = It->Get();
-			if (PC && IsValid(PC->GetPawn())) Affect(*PC->GetPawn());
+			if (PC && IsValid(PC->GetPawn())) Affect(*PC->GetPawn(), Report);
 		}
 	}
 	else if (bFrag)
 	{
-		for (TActorIterator<AFieldPracticeTarget> It(GetWorld()); It; ++It) Affect(**It);
+		for (TActorIterator<AFieldPracticeTarget> It(GetWorld()); It; ++It) Affect(**It, Report);
 	}
-	else Affect(*Shooter);
+	else Affect(*Shooter, Report);
 	bApplying = false;
+	// One marker for the whole blast, after every victim. A thrower who is out gets none.
+	if (IsValid(Shooter) && Shooter->GetController())
+	{
+		if (Mode)
+		{
+			if (auto* Combat = Shooter->FindComponentByClass<USearchDestroyCombat>()) Combat->ConfirmHit(Report);
+		}
+		else if (auto* Range = Shooter->GetController()->FindComponentByClass<UPracticeEquipment>()) Range->ConfirmHit(*Shooter, Report);
+	}
 	bBurst = true;
 	ForceNetUpdate();
 	OnRep_Burst();
@@ -253,7 +283,7 @@ bool FieldGrenadeTuning::HasBlastPath(UWorld& World, FVector Origin, FVector Poi
 	return !World.LineTraceTestByChannel(Origin, Point, ECC_Visibility, Query);
 }
 
-void AFieldGrenade::Affect(AActor& Target)
+void AFieldGrenade::Affect(AActor& Target, FFieldHitReport& Report)
 {
 	auto* Pawn = Cast<ACallOfProModCharacter>(&Target);
 	auto* Health = Target.FindComponentByClass<UFieldHealthComponent>();
@@ -275,7 +305,9 @@ void AFieldGrenade::Affect(AActor& Target)
 
 	if (bFrag)
 	{
+		const float Before = Health->GetHealth();
 		Health->ReceiveGrenadeDamage(this, GetInstigator(), FieldGrenadeTuning::Damage(Distance, bProMod), Origin);
+		if (&Target != GetInstigator()) Report.Add(*Health, Before);
 	}
 	else if (Pawn)
 	{
@@ -317,13 +349,22 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->Blast(bFrag, GetActorLocation());
 	if (!FApp::CanEverRender()) return;
+	if (bFrag)
+	{
+		Body->SetVisibility(false);
+		Band->SetVisibility(false);
+		SetActorTickEnabled(false);
+		PrepareBlast();
+		if (IsValid(Blast)) Blast->Ignite(GetActorLocation());
+		return;
+	}
 	Visual->SetRelativeLocation(FVector::ZeroVector);
 	Body->SetUsingAbsoluteRotation(false);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
 	Band->SetStaticMesh(Cylinder);
-	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(11.f, 3.f, .25f) : FLinearColor(5.f, 8.f, 10.f), true);
-	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(4.f, .65f, .08f) : FLinearColor(.6f, 2.f, 4.f), true);
+	FieldGrenadeFX::Tint(Body, FLinearColor(5.f, 8.f, 10.f), true);
+	FieldGrenadeFX::Tint(Band, FLinearColor(.6f, 2.f, 4.f), true);
 	SetActorTickEnabled(true);
 }
 

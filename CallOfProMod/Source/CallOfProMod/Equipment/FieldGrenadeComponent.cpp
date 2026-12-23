@@ -29,9 +29,10 @@ void UFieldGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashStrength, COND_OwnerOnly);
 }
 
-void UFieldGrenadeComponent::Issue(bool bTakeSmoke)
+void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
+	if (!bGrenades) bHasFrag = bHasFlash = false;
 	bSmoke = bTakeSmoke && IsProMod();
 	GetOwner()->ForceNetUpdate();
 }
@@ -168,8 +169,7 @@ float UFieldGrenadeComponent::GetFlashAlpha() const
 	if (!Health || !Health->IsAlive()) return 0.f;
 	if (const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>())
 	{
-		const auto Phase = Match->Snapshot().Phase;
-		if (Phase != ProMod::EMatchPhase::Live && Phase != ProMod::EMatchPhase::Planted) return 0.f;
+		if (!ProMod::IsFighting(Match->Snapshot().Phase)) return 0.f;
 	}
 	return Alpha;
 }

@@ -74,6 +74,10 @@ public:
 	// Nobody moves or shoots before a competitive round goes live.
 	bool IsFrozen() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Strategy; }
 	int32 TimeoutSeconds() const;
+	// Only the knife works. Play before round one of a competitive match, without a score.
+	bool IsKnifeRound() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Knife; }
+	// Whole seconds left to pick a side after the knife round.
+	int32 SideSeconds() const;
 	// Whole seconds until the scheduled start or next match, or INDEX_NONE without a schedule.
 	int32 SecondsToStart() const;
 	bool IsCaseViewActive() const { return bCaseView; }
@@ -99,7 +103,7 @@ public:
 	UPROPERTY(Replicated) TArray<int32> FinalScores;
 	UPROPERTY(Replicated) TArray<int32> FinalAssists;
 	UPROPERTY(Replicated) double StartsAt = 0.;
-	// A competitive match waits for every player to ready up.
+	// Play waits for every player to ready up. True during a warm-up, half time and a timeout.
 	UPROPERTY(Replicated) bool bPaused = false;
 	UPROPERTY(Replicated) double TimeoutEnds = 0.;
 	UPROPERTY(Replicated) uint8 TimeoutTeam = 0; // The caller of the current or next timeout, 1 Blue or 2 Orange.
