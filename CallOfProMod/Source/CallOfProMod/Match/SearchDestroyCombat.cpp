@@ -637,6 +637,7 @@ FieldHitbox::FPose USearchDestroyCombat::BuildHitPose(const ACallOfProModCharact
 	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character) * (1. - Work), CrouchLean + HitMotion.GetLean(), ProneLean);
 	Result.Feet = Character.GetActorLocation() - FVector(0, 0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	Result.Yaw = Character.GetActorRotation().Yaw + WorkTurn;
+	Result.Feet -= FRotator(0, Result.Yaw, 0).Vector() * WorkBack;
 	return Result;
 }
 
@@ -911,16 +912,20 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	FFieldGait Gait = FFieldGait::Of(Character);
 	FVector Case = FVector::ZeroVector;
 	float Toward = 0.f;
+	float Back = 0.f;
 	if ((Gait.Mode == FFieldGait::EMode::Stand || Gait.Mode == FFieldGait::EMode::Crouch) &&
 		Gait.Velocity.SizeSquared2D() < FMath::Square(FieldStride::StandStill) && Game->FindCaseWork(Character, Case))
 	{
 		Gait.Mode = FFieldGait::EMode::Kneel;
 		const FVector Way = Case - Character.GetActorLocation();
+		// The hands of the clip work about 40 cm in front of the feet.
+		Back = float(FMath::Clamp(40. - Way.Size2D(), 0., 35.));
 		if (Way.SizeSquared2D() > FMath::Square(15.)) Toward = float(FRotator::NormalizeAxis(Way.Rotation().Yaw - Character.GetActorRotation().Yaw));
 	}
 	const bool bKneel = Gait.Mode == FFieldGait::EMode::Kneel;
 	Work = FMath::FInterpConstantTo(Work, bKneel ? 1.f : 0.f, Dt, 1.f / .3f);
 	WorkTurn = FRotator3f::NormalizeAxis(WorkTurn + FMath::Clamp(FRotator3f::NormalizeAxis(Toward - WorkTurn), -500.f * Dt, 500.f * Dt));
+	WorkBack = FMath::FInterpConstantTo(WorkBack, Back, Dt, 35.f / .3f);
 	if (bKneel) CrouchLean = FMath::FInterpConstantTo(CrouchLean, 0.f, Dt, 10.f);
 	LastGait = Gait;
 	HitMotion.Advance(Gait, Character.GetActorRotation().Yaw + WorkTurn, Aim, Dt);
@@ -988,6 +993,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	}
 	const double HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const FVector Smoothing = SearchDestroyHandling::SmoothingOffset(Character);
+	const FVector Behind = FRotator(0, WorkTurn, 0).RotateVector(FVector(-WorkBack, 0, 0));
 	const double Now = Game->GetServerWorldTimeSeconds();
 	const float Age = float(Now - Pose.WoundAt);
 	const float Weight = FMath::SmoothStep(0.f, .085f, Age) - FMath::SmoothStep(.1f, .4f, Age);
@@ -1020,7 +1026,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		}
 		const float Down = FMath::Max(.001f, float(Now - EliminatedAt));
 		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
-		Feet->SetRelativeLocation(Smoothing + FVector(0, 0, -HalfHeight - Drop));
+		Feet->SetRelativeLocation(Smoothing + Behind + FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
 		// Without a pawn the own view stays where the eyes were, inside the falling head. A watcher also
 		// stays there until the server picks the next teammate. The shadow remains.
@@ -1033,7 +1039,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const float Swing = GetSwing();
 	const FQuat Twist = FRotator(0, WorkTurn - 18.f * Swing, 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
-	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
+	Feet->SetRelativeLocationAndRotation(Smoothing + Behind + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
