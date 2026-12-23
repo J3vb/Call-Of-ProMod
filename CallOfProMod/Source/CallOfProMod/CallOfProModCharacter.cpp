@@ -304,7 +304,7 @@ void ACallOfProModCharacter::DoJumpEnd()
 float ACallOfProModCharacter::TargetEyeHeight() const
 {
 	const UClassicMovementComponent* Movement = GetClassicMovement();
-	return Movement->IsProne() ? ProneEyeHeight : Movement->IsCrouching() ? CrouchEyeHeight : StandingEyeHeight;
+	return Movement->IsProne() ? ProneEyeHeight : Movement->IsCrouching() || Movement->IsDucking() ? CrouchEyeHeight : StandingEyeHeight;
 }
 
 FVector ACallOfProModCharacter::ResolveView(float Height, float Lean, float& AllowedLean) const
