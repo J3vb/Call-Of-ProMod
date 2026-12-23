@@ -49,6 +49,24 @@ const AFieldGrenade* Smoke(UWorld* World)
 	return Found;
 }
 
+/** The drawn cloud, only if its material knows every puff. */
+UStaticMeshComponent* FindHaze(UWorld* World)
+{
+	const AFieldGrenade* Can = Smoke(World);
+	if (!Can) return nullptr;
+	TArray<UStaticMeshComponent*> Meshes;
+	Can->GetComponents(Meshes);
+	const FMaterialParameterInfo Last(*FString::Printf(TEXT("Puff%d"), FieldSmoke::PuffCount - 1));
+	for (auto* Mesh : Meshes)
+	{
+		const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+		FLinearColor Value;
+		if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage &&
+			Look->Parent->GetVectorParameterValue(Last, Value)) return Mesh;
+	}
+	return nullptr;
+}
+
 struct FPatch
 {
 	double Mean[3] = {};
@@ -93,8 +111,8 @@ struct FPicture
 	FPatch Weapon;
 };
 
-/** The hand with the weapon of the other player, as this client sees it. */
-bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
+/** The left hand of the other player from the weapon and whether it shows the knife, as this client sees it. */
+bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing, bool& bKnife)
 {
 	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
 	{
@@ -105,7 +123,13 @@ bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
 		// The hidden pose source behind the body does not count.
 		Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 		const auto* Body = Drivers.IsEmpty() ? nullptr : Drivers[0];
-		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
+		// The body turns into the slash, so the place in the world says little about the hand.
+		if (Body) Out = Body->GetSocketTransform(TEXT("weapon_r")).InverseTransformPosition(Body->GetSocketLocation(TEXT("hand_l")));
+		bKnife = false;
+		for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
+		{
+			bKnife |= Part->GetAttachParent() == Body && Part->GetAttachSocketName() == TEXT("hand_l") && Part->IsVisible();
+		}
 		return Body || !FApp::CanEverRender();
 	}
 	return false;
@@ -123,11 +147,14 @@ class FSession final : public IAutomationLatentCommand
 	bool bLevelSet = false;
 	bool bPlaced = false;
 	bool bMeleeShown = false;
+	bool bSlashSeen = false;
+	float LastSwing = 0.f;
 	TArray<FPicture> Views;
 	FPicture Seen;
 	bool bSeen = false;
 	FVector Spot = FVector::ZeroVector;
 	FVector RestHand = FVector::ZeroVector;
+	double Farthest = 0.;
 	FString Pending;
 	FDateTime Previous;
 
@@ -161,6 +188,34 @@ class FSession final : public IAutomationLatentCommand
 		Test.TestTrue(TEXT("Read the picture"), bSeen);
 	}
 
+	/** The same view with and without the drawn cloud, in turns. Reading waits for the graphics card. */
+	void Measure(APlayerController* PC, const TCHAR* Name)
+	{
+		UWorld* World = PC->GetWorld();
+		FViewport* Viewport = World->GetGameViewport()->Viewport;
+		UStaticMeshComponent* Haze = FindHaze(World);
+		if (!Test.TestNotNull(TEXT("A cloud to measure"), Haze)) return;
+		TArray<double> Times[2];
+		TArray<FColor> Pixels;
+		for (int32 Block = 0; Block < 8; ++Block)
+		{
+			const int32 Shown = Block % 2;
+			Haze->SetVisibility(Shown == 1);
+			World->SendAllEndOfFrameUpdates();
+			for (int32 I = -3; I < 10; ++I)
+			{
+				const double Start = FPlatformTime::Seconds();
+				Viewport->Draw(false);
+				Viewport->ReadPixels(Pixels);
+				if (I >= 0) Times[Shown].Add((FPlatformTime::Seconds() - Start) * 1000.);
+			}
+		}
+		for (auto& List : Times) List.Sort();
+		const double Without = Times[0][Times[0].Num() / 2], With = Times[1][Times[1].Num() / 2];
+		Test.AddInfo(FString::Printf(TEXT("%s: %.2f ms per frame with smoke, %.2f without, at %d x %d"), Name,
+			With, Without, Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y));
+	}
+
 	/** The pictures decide, not the state of a component. */
 	void CompareViews(const FPicture& Clear)
 	{
@@ -173,7 +228,8 @@ class FSession final : public IAutomationLatentCommand
 				View.Opponent.Mean[2], View.Weapon.Contrast, Clear.Weapon.Contrast));
 			Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), *View.Name), View.Opponent.Contrast < Clear.Opponent.Contrast * .35);
 			if (bInside) continue;
-			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 12.);
+			// The lumps move between the pictures, so the same view differs a little.
+			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 35.);
 			Test.TestTrue(FString::Printf(TEXT("%s keeps the own weapon clear"), *View.Name),
 				View.Weapon.Contrast > Clear.Weapon.Contrast * .5);
 		}
@@ -190,7 +246,7 @@ public:
 	{
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d"), Step));
+			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d, left hand at most %.0f cm off the weapon"), Step, Farthest));
 			return true;
 		}
 		if (!Pending.IsEmpty())
@@ -301,14 +357,7 @@ public:
 			{
 				for (int32 I = 1; I < 3; ++I)
 				{
-					TArray<UStaticMeshComponent*> Meshes;
-					Smoke(Worlds[I])->GetComponents(Meshes);
-					const UStaticMeshComponent* Haze = nullptr;
-					for (const auto* Mesh : Meshes)
-					{
-						const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
-						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage) Haze = Mesh;
-					}
+					const UStaticMeshComponent* Haze = FindHaze(Worlds[I]);
 					Test.TestTrue(TEXT("Every client draws the full cloud"), Haze && Haze->IsRegistered() && Haze->IsVisible() &&
 						Haze->GetComponentScale().Equals(FVector(FieldSmoke::CubeScale), .01) && Haze->Bounds.SphereRadius > 400.);
 				}
@@ -349,6 +398,7 @@ public:
 					return false;
 				}
 				const FString Name = Level < 4 ? FString::Printf(TEXT("Smoke%d.png"), Level) : Level == 4 ? TEXT("Wide.png") : TEXT("Inside.png");
+				if (Level == 3 || Level == 5) Measure(Client[1], *Name);
 				Capture(Client[1], Name);
 				if (Level != 4) Views.Add(Seen);
 				else Test.AddInfo(FString::Printf(TEXT("Wide.png from %.1f m"), (Client[1]->GetPawn()->GetActorLocation() - Spot).Size2D() / 100.));
@@ -372,14 +422,17 @@ public:
 				Capture(Client[1], TEXT("Clear.png"));
 				CompareViews(Seen);
 			}
-			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
-			Place(1, FVector(-50, -345, 105), FRotator(0, 180, 0));
+			// The attacker from the side, left of the viewer's own weapon.
+			Place(0, FVector(-300, -345, 105), FRotator(-8, 90, 0));
+			Place(1, FVector(-20, -345, 105), FRotator(-6, -162, 0));
 			Next = Now + .6;
 			break;
 		case 7:
 		{
 			float Swing = 0.f;
-			if (!FindHand(Client[1], RestHand, Swing)) return false;
+			bool bKnife = false;
+			if (!FindHand(Client[1], RestHand, Swing, bKnife)) return false;
+			Test.TestFalse(TEXT("No knife before the attack"), bKnife);
 			Test.TestEqual(TEXT("At rest before the attack"), Swing, 0.f);
 			Tap(Client[0], EKeys::V);
 			break;
@@ -389,13 +442,35 @@ public:
 			// Wait for the full stretch on the screen of the opponent.
 			FVector Hand = RestHand;
 			float Swing = 0.f;
-			if (!FindHand(Client[1], Hand, Swing) || Swing < .85f) return false;
-			const double Travel = FVector::Dist(Hand, RestHand);
-			if (FApp::CanEverRender() && Travel < 20.) return false;
-			Test.AddInfo(FString::Printf(TEXT("The opponent sees the weapon hand move %.0f cm"), Travel));
-			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
-			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
-			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
+			bool bKnife = false;
+			if (!FindHand(Client[1], Hand, Swing, bKnife)) return false;
+			if (bSlashSeen)
+			{
+				// A second picture at the end of the slash. Attack again when the first picture took too long.
+				const bool bEnds = Swing < LastSwing && Swing < .75f && Swing > .4f;
+				LastSwing = Swing;
+				if (Swing == 0.f) Tap(Client[0], EKeys::V);
+				if (!bEnds) return false;
+				Capture(Client[1], TEXT("MeleeEnd.png"));
+			}
+			else
+			{
+				if (Swing < .85f) return false;
+				const double Travel = FVector::Dist(Hand, RestHand);
+				Farthest = FMath::Max(Farthest, Travel);
+				if (FApp::CanEverRender() && Travel < 20.) return false;
+				Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand leave the weapon by %.0f cm"), Travel));
+				if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
+				Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
+				Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
+				if (bScreens)
+				{
+					bSlashSeen = true;
+					Capture(Client[1], TEXT("MeleeSeen.png"));
+					return Test.HasAnyErrors();
+				}
+			}
+			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
 			Tap(Client[0], EKeys::LeftMouseButton);
@@ -409,7 +484,7 @@ public:
 			break;
 		case 10:
 			Tap(Client[0], EKeys::V);
-			Next = Now + .1;
+			Next = Now + .18;
 			break;
 		default:
 			if (bScreens && !bMeleeShown)
@@ -453,7 +528,7 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 		Density(Seconds - 1.) < 1.f && Density(Seconds - 1.) > 0.f && Density(Seconds) == 0.f);
 
 	bool bFits = true;
-	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius < 50. * CubeScale;
+	for (int32 I = 0; I < PuffCount; ++I) bFits &= (Puff(I).Offset - Middle).GetAbsMax() + Puff(I).Radius * Swell < 50. * CubeScale;
 	TestTrue(TEXT("The drawn cube holds the whole cloud"), bFits);
 
 	FVector Rays[5];
@@ -463,6 +538,9 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A knife attack is a narrow bundle"), bNarrow);
 	TestTrue(TEXT("The swing starts and ends at rest"), FieldMelee::Swing(0.) == 0.f && FieldMelee::Swing(.13) > .95f &&
 		FieldMelee::Swing(.6) == 0.f && FieldMelee::Swing(FieldMelee::Seconds) == 0.f);
+
+	TestTrue(TEXT("The chest winds up, follows the slash and returns"), FieldMelee::Turn(0.) == 0.f && FieldMelee::Turn(.05) < -.95f &&
+		FieldMelee::Turn(.27) > .95f && FMath::IsNearlyZero(FieldMelee::Turn(.5), .001f));
 
 	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
 	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SmokeScreens"));

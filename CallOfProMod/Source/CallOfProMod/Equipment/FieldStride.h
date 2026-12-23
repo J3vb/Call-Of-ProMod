@@ -1,13 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Function.h"
 
 class ACallOfProModCharacter;
 
 /** Which way a world operator moves, read from the movement component. Presentation only. */
 struct CALLOFPROMOD_API FFieldGait
 {
-	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb, Mantle };
+	enum class EMode : uint8 { Stand, Crouch, Prone, Air, Climb, Mantle, Kneel };
 
 	EMode Mode = EMode::Stand;
 	FVector Velocity = FVector::ZeroVector; // World space.
@@ -49,14 +50,24 @@ namespace FieldStride
 	CALLOFPROMOD_API TArray<FName> Clips();
 }
 
-/** Progress of one world body through its strides. Owned by UFieldView. */
-struct FFieldBodyState
+/** Progress of one world body through its strides. UFieldView shows it and FieldHitbox follows the same steps. */
+struct CALLOFPROMOD_API FFieldBodyState
 {
+	/**
+	 * Chooses the clip for the current gait and returns the time in it. Length gives the seconds of a clip, or zero when
+	 * it is missing. A busy body does not play the lean clips.
+	 */
+	double Advance(double Yaw, bool bBusy, double Aim, bool bFired, double DeltaSeconds, TFunctionRef<double(FName)> Length);
+
+	/** Degrees from the body to both boots. */
+	void Offsets(double Yaw, double (&Out)[2]) const;
+
 	/** Keeps the boots in place while the view turns, then takes a step to catch up. */
 	void Plant(double Yaw, double Turn, bool bStill, double DeltaSeconds);
 
 	FFieldGait Gait;
 	bool bActive = false;
+	bool bHold = false; // The torso or the hands follow the handling take.
 	FName Clip;
 	FName FallClip;
 	double Time = 0.;

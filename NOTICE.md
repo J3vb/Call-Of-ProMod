@@ -46,7 +46,7 @@ Document author, source, applicable license, permitted redistribution, modificat
 
 ## Project audio
 
-[Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. External samples, recordings and Epic template sounds are excluded. This reference grants no additional rights.
+[Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. The Shots bank is built from CC0 1.0 recordings. The Movement, Environment, Match and Interface banks are built from recordings that their source library lists as CC0 1.0; the original pages have not all been opened to confirm it. The `Sources.csv` or `README.md` of each bank lists the maker and page of every recording. Other external samples, sounds of other games and Epic template sounds are excluded. This reference grants no additional rights.
 
 ## Field collection
 
