@@ -239,28 +239,28 @@ void AProModDemoController::Step(int32 Direction)
 
 void AProModDemoController::PlaceCamera()
 {
-	if (GetViewTarget() != Camera) GetPlayerViewPoint(Eye, Look);
+	if (GetViewTarget() != FreeCamera) GetPlayerViewPoint(Eye, Look);
 	Look.Roll = 0.;
 }
 
 void AProModDemoController::UpdateView(float Seconds)
 {
-	if (!IsValid(Camera))
+	if (!IsValid(FreeCamera))
 	{
 		// Owned by this controller, so a jump in time leaves it alone.
 		FActorSpawnParameters Spawn;
 		Spawn.Owner = this;
 		Spawn.ObjectFlags |= RF_Transient;
-		Camera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Spawn);
-		if (!Camera) return;
-		Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
+		FreeCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Spawn);
+		if (!FreeCamera) return;
+		FreeCamera->GetCameraComponent()->SetConstraintAspectRatio(false);
 	}
 	if (!bFree)
 	{
 		if (!Watched) Step(1);
-		if (APawn* Pawn = PawnOf(Watched))
+		if (APawn* Target = PawnOf(Watched))
 		{
-			if (GetViewTarget() != Pawn) SetViewTarget(Pawn);
+			if (GetViewTarget() != Target) SetViewTarget(Target);
 			else GetPlayerViewPoint(Eye, Look);
 			return;
 		}
@@ -274,6 +274,6 @@ void AProModDemoController::UpdateView(float Seconds)
 			FRotationMatrix(Look).GetUnitAxis(EAxis::Y) * Axis(EKeys::D, EKeys::A) + FVector::UpVector * Axis(EKeys::E, EKeys::Q);
 		Eye += Way.GetClampedToMaxSize(1.) * (Down.Contains(EKeys::LeftShift) ? 1800. : 600.) * Seconds;
 	}
-	Camera->SetActorLocationAndRotation(Eye, Look);
-	if (GetViewTarget() != Camera) SetViewTarget(Camera);
+	FreeCamera->SetActorLocationAndRotation(Eye, Look);
+	if (GetViewTarget() != FreeCamera) SetViewTarget(FreeCamera);
 }

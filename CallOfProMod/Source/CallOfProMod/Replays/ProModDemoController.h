@@ -51,7 +51,7 @@ private:
 	APawn* PawnOf(int32 Slot) const;
 
 	UPROPERTY(Transient)
-	TObjectPtr<ACameraActor> Camera;
+	TObjectPtr<ACameraActor> FreeCamera;
 
 	TSet<FKey> Down;
 	FVector Eye = FVector::ZeroVector;
