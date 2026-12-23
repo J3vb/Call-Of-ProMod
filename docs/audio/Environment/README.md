@@ -12,9 +12,10 @@
 | Smoke | Release 2 | The canister opens, heard within 25 m |
 | Courtyard | Air, Bird 6 | Wawa: wind in the bushes, calls every now and then |
 | Rooftops | Traffic, Canvas 6 | Crash: wind over the roofs, cloth in a gust |
+| Wreck | Fire | Crash: the burning helicopter, heard within 18 m |
 | Training | Room, Vent 6 | Ventilation, and its metal |
 
-Air, Traffic and Room are stereo loops. They stay quiet and lose their treble, so steps stand out. The rest is mono.
+Air, Traffic and Room are stereo loops. They stay quiet and lose their treble, so steps stand out. Fire is a mono loop at the wreck, softer than steps. The rest is mono.
 
 An impact has the snap of the bullet, the struck material, a low thud and falling debris.
 

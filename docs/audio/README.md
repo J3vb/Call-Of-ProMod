@@ -95,7 +95,7 @@ Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) v
 | Weapons | Fire 3–120, handling 1–12 | 14 sharing 8 gains | 0.115 through eight | 3 |
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 4 sharing 2 gains | 0.070 through two | 5 |
-| Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
+| Environment | Spatial source 2–40, burning wreck 2–18 | 3 | 0.026 | 1 |
 | Interface | Local 2D | 3 sharing 2 gains | 0.036 through two | 2 |
 | Impacts | Bullet on scenery 2–40 | 6 sharing 3 gains | 0.026 through three | 1.5 |
 | Tails | Street or room after a shot 6–120 | 6 sharing 4 gains | 0.050 through four | 2.5 |

@@ -7,7 +7,7 @@ namespace ProMod::FieldAudio
 {
 enum class EBus { Weapons, Movement, Match, Environment, Interface, Impacts, Tails, Count };
 enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Menu, Impact, Tail,
-	PassBy, Bounce, Body, Count };
+	PassBy, Bounce, Body, Blaze, Count };
 
 struct FBusSettings
 {
@@ -22,7 +22,7 @@ struct FBusSettings
 // Reserve independent voice budgets so a burst cannot evict a step or objective.
 // Weapons hold several overlapping shots, because each own shot plays two layers.
 inline constexpr std::array<FBusSettings, int(EBus::Count)> Buses{{
-	{.115f, 8, 14, 3.f, .57f}, {.060f, 4, 10, 4.f, .50f}, {.070f, 2, 4, 5.f, .57f}, {.026f, 2, 2, 1.f, .40f},
+	{.115f, 8, 14, 3.f, .57f}, {.060f, 4, 10, 4.f, .50f}, {.070f, 2, 4, 5.f, .57f}, {.026f, 3, 3, 1.f, .26f},
 	{.036f, 2, 3, 2.f, .57f}, {.055f, 4, 10, 3.5f, .50f}, {.050f, 4, 6, 2.5f, .50f}
 }};
 
@@ -38,7 +38,8 @@ inline constexpr std::array<FProfile, int(EProfile::Count)> Profiles{{
 	{EBus::Movement, 100, 2200}, {EBus::Movement, 100, 3200}, {EBus::Movement, 100, 600},
 	{EBus::Match, 100, 2500}, {EBus::Environment, 200, 4000}, {EBus::Interface, 0, 0},
 	{EBus::Impacts, 200, 4000}, {EBus::Tails, 600, 12000},
-	{EBus::Impacts, 50, 700}, {EBus::Impacts, 100, 2500}, {EBus::Impacts, 100, 2000}
+	{EBus::Impacts, 50, 700}, {EBus::Impacts, 100, 2500}, {EBus::Impacts, 100, 2000},
+	{EBus::Environment, 200, 1800}
 }};
 
 inline constexpr float OmniCm = 20.f;

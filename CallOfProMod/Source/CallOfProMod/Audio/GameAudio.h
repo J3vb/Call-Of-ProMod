@@ -63,7 +63,7 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling, Music };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling, Music, Blaze };
 	struct FHands
 	{
 		// Contacts of the running action that still have to sound.
@@ -84,7 +84,10 @@ private:
 	void ChangePawn();
 	void UpdateRound(APlayerController& PC);
 	/** Start, keep or stop one loop. A loop that could not start tries again after a second. */
-	void UpdateLoop(FLoop& Loop, bool bActive, ProMod::FieldAudio::EProfile Profile);
+	void UpdateLoop(FLoop& Loop, bool bActive, ProMod::FieldAudio::EProfile Profile,
+		ProMod::FieldAudio::ERoute Route = ProMod::FieldAudio::ERoute::Public2D, FVector Origin = FVector::ZeroVector);
+	/** Whether the listener is close enough to the burning wreck to hear it. */
+	bool NearFire(FVector& Origin) const;
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,
 		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f,
 		float Gain = 1.f, const void* Tail = nullptr);
@@ -108,4 +111,5 @@ private:
 	double LastMenuMove = -1.;
 	FLoop Bed{EStream::Bed};
 	FLoop Music{EStream::Music, TEXT("Interface.Music.Staging")};
+	FLoop Blaze{EStream::Blaze, TEXT("Environment.Wreck.Fire")};
 };
