@@ -183,7 +183,7 @@ void UMapMood::Choose()
 		FParse::Value(FCommandLine::Get(), TEXT("Mood="), Index);
 		Index = FMath::Clamp(Index, 0, Count() - 1);
 	}
-	// A jump in a demo removes every actor that was not saved in the map, this one too.
+	// Put it back if it was removed, for example by a jump in a demo.
 	const FMapMood& Mood = Get(Index);
 	const bool bLost = !IsValid(Weather) && (Mood.bOwnSky || Mood.bLamps || Mood.bRain);
 	if (Index == Current && !bLost) return;

@@ -68,6 +68,8 @@ namespace MapWeather
 AMapWeather::AMapWeather()
 {
 	bReplicates = false;
+	// A jump in a demo leaves it alone.
+	bReplayRewindable = true;
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
