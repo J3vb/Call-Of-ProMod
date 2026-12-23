@@ -27,7 +27,7 @@ Loose models for a WW2 village on a canal in Western Europe. It is a set to buil
 - Walls and quays are 4 m long. The quay face looks to -Y with land behind it. The water is at -1.3 m, the bed at -2.6 m. The canal is 6 m wide. The lock head replaces two quays on both banks.
 - The cap of the mill turns around Z, the sails around their own Y axis.
 - These have no collision on purpose: water, spire, bell, mill cap and sails, ruin rafters, ladder, bicycle, fallen chair, loose sandbags, loose bricks, dirt track, bush, reeds, grass, ivy and leaves. Players and bullets pass through them.
-- `Crater` has no collision either, but its rim is about 0.5 m high and can hide a prone player. Give it collision before using it in a map.
+- `Crater` has no boxes. Its own mesh is the collision, so the 0.5 m rim stops players and shots. Lying behind it in the game is not tested yet.
 - The ladders are models only. The game's climbing code knows one fixed ladder in Crash, so the first floor of the church tower cannot be reached yet.
 - Sandbag walls are about 1 m high. Hedges hide a player and have collision; bullets are not treated differently by the model.
 

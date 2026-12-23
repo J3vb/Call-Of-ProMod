@@ -75,6 +75,10 @@ def fbx_options():
     return ui
 
 
+# Bowls and rims that boxes cannot follow. Players and shots use the mesh itself.
+SOLID = {"Sluisdorp_Crater"}
+
+
 def model(name, spec, mats):
     mesh = load(f"SM_{name}.fbx", f"Meshes/{spec['group']}", fbx_options())
     slots = [str(slot.material_slot_name) for slot in mesh.get_editor_property("static_materials")]
@@ -92,6 +96,8 @@ def model(name, spec, mats):
         require(all(abs(a*100-b) < .35 for a, b in zip(expected, value)), f"{name} axis or scale {box}")
     hulls = mesh.get_editor_property("body_setup").get_editor_property("agg_geom").get_editor_property("box_elems")
     require(len(hulls) == len(spec["boxes"]), f"{name} has {len(hulls)} hulls, expected {len(spec['boxes'])}")
+    if name in SOLID:
+        mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", ue.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
 
 
 plan = json.loads((SOURCE/"layout.json").read_text(encoding="utf-8"))
