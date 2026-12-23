@@ -335,16 +335,16 @@ def shells(port, slide=6.4, pump=0, each=.5667, opening=1, closing=.7667, cycle=
 
     ready = far(4, 4.6, 6.6), (47, -13, 9)
     under, gate = ((-slide - .4, .3, -4.4), (0, -8, 0)), ((-slide, 0, .3), (0, -3, 0))
-    pocket = (-15, 13, -26), (10, 14, 14)
+    # Out of sight. The hand fetches every shell here, and the clips of a reload meet here.
+    pocket = (-17 - away, 13, -32), (10, 14, 14)
     held = "round", Tip(port[0] - 1.8, .5, port[2] - .9), (.9, -.25, .35), (.25, -.55, .8)
     push = "gun", Tip(port[0] - 4.5, .2, port[2] - 1.6), (.88, -.25, .4), (.25, -.55, .8)
-    clear = "gun", (port[0] - 10, 6.5, port[2] - 9), (.88, -.3, .38), (.2, -.6, .78)
 
     def feed(clip, t):
         """One shell, in at t."""
-        return clip.part("round", (0, *pocket), (max(.01, t - .22), *pocket), (t - .09, *under), (t - .04, *gate), (t + .02, *ZERO, "hit")).part(
+        return clip.part("round", (0, *pocket), (max(.01, t - .22), *pocket), (t - .09, *under), (t - .04, *gate), (t + .02, *ZERO, "hit"), (t + .07, *ZERO), (t + .08, *pocket)).part(
             "gate", (0, *ZERO), (t - .09, *ZERO), (t - .045, STILL, (0, -20, 0)), (t + .01, STILL, (0, -20, 0)), (t + .05, *ZERO)).show(
-            "round", (t - .22, t + .03)).jolt(t, (.35, 0, .3), (-1.2, -.7, .3)).event("round in", t)
+            "round", (max(0, t - .25), t + .03)).jolt(t, (.35, 0, .3), (-1.2, -.7, .3)).event("round in", t)
 
     back = (-pump, 0, 0), STILL
     kick = [(0, *ZERO), (.04, (-4.4, .1, 1), (1.8, -4.4, -1)), (.13, (-2, .1, .9), (-.6, -2.8, .4))]
@@ -363,23 +363,23 @@ def shells(port, slide=6.4, pump=0, each=.5667, opening=1, closing=.7667, cycle=
     start = feed(Clip("ReloadStart", opening), .6).gun(
         (0, *ZERO), (.12, (.6, .9, .8), (12, -2, 2)), (.32, far(4, 4.4, 6.6), (45, -14, 9)), (.5, far(4.1, 4.6, 6.3), (48, -12, 9)),
         (.64, far(4.3, 4.6, 7.2), (46, -14, 9)), (opening, *ready)).hand(
-        "l", (0, "hold"), (.12, "gun", (port[0] + 1, 8, port[2] - 7), (.8, -.35, .5), (.25, -.55, .8)), (.37, *held), (.53, *held), (.63, *push), (opening, *clear),
-    ).fingers("l", (0, "hold"), (.1, "open"), (.24, "open"), (.36, "pinch"), (.66, "pinch"), (opening, "open"))
+        "l", (0, "hold"), (.12, "gun", (port[0] + 1, 8, port[2] - 7), (.8, -.35, .5), (.25, -.55, .8)), (.37, *held), (.53, *held), (.63, *push), (.69, *push), (opening, *held),
+    ).fingers("l", (0, "hold"), (.1, "open"), (.24, "open"), (.36, "pinch"), (.66, "pinch"), (.78, "open"), (opening - .06, "open"), (opening, "pinch"))
     one = feed(Clip("ReloadRound", each), .25).gun(
         (0, *ready), (.14, far(3.9, 4.6, 6.3), (48, -12, 9)), (.28, far(4.3, 4.6, 7.1), (46, -14.4, 9)), (each, *ready)).hand(
-        "l", (0, *clear), (.05, *held), (.18, *held), (.28, *push), (each, *clear)).fingers(
-        "l", (0, "open"), (.05, "pinch"), (.3, "pinch"), (each, "open"))
-    end = Clip("ReloadEnd", closing).show("round", (9, 9))
+        "l", (0, *held), (.05, *held), (.18, *held), (.28, *push), (.34, *push), (each, *held)).fingers(
+        "l", (0, "pinch"), (.3, "pinch"), (.4, "open"), (each - .06, "open"), (each, "pinch"))
+    end = Clip("ReloadEnd", closing).part("round", (0, *pocket)).show("round", (9, 9))
     if pump:
         end.gun((0, *ready), (.24, (1.2, 1.4, 2.2), (14, -7, 4)), (.40, (-.8, .8, 1.4), (7, -5.5, 2)), (.54, (.9, .3, .1), (3, .4, .4)),
                 (.65, (.1, 0, -.3), (-.6, .8, -.2)), (closing, *ZERO)).part(
             "pump", (0, *ZERO), (.27, *ZERO, "go"), (.40, *back, "hit"), (.43, *back, "go"), (.54, *ZERO, "hit")).part(
             "bolt", (0, *ZERO), (.27, *ZERO, "go"), (.40, *back, "hit"), (.43, *back, "go"), (.54, *ZERO, "hit")).jolt(
-            .54, (.5, 0, 0), (0, .9, -.4)).hand("l", (0, *clear), (.22, "hold", "pump"), (closing, "hold", "pump")).fingers(
-            "l", (0, "open"), (.12, "open"), (.22, "hold")).event("pump back", .40).event("pump forward", .54)
+            .54, (.5, 0, 0), (0, .9, -.4)).hand("l", (0, *held), (.24, "hold", "pump"), (closing, "hold", "pump")).fingers(
+            "l", (0, "pinch"), (.1, "open"), (.15, "open"), (.24, "hold")).event("pump back", .40).event("pump forward", .54)
     else:
         end.gun((0, *ready), (closing * .62, (.4, .5, .5), (4, -1, .8)), (closing * .84, (-.1, 0, -.3), (-.6, .8, -.2)), (closing, *ZERO)).hand(
-            "l", (0, *clear), (closing * .8, "hold")).fingers("l", (0, "open"), (closing * .5, "open"), (closing * .8, "hold"))
+            "l", (0, *held), (closing * .8, "hold")).fingers("l", (0, "pinch"), (closing * .3, "open"), (closing * .5, "open"), (closing * .8, "hold"))
     return [*clips, start, one, end, chain("Reload", start, one, one, end), draw()]
 
 

@@ -46,16 +46,26 @@ namespace SearchDestroyHandling
 		return Move.IsProne() ? 2 : Move.IsCrouching() ? 1 : 0;
 	}
 
-	static FieldHitbox::EStance BodyStance(const ACallOfProModCharacter& Character)
+	/** The stance that UFieldView::PlaceBody shows. A busy or walking body leans at the waist instead. */
+	static FieldHitbox::EStance BodyStance(const ACallOfProModCharacter& Character, const FFieldGait& Gait, double Crossed, bool bBusy)
 	{
+		using EMode = FFieldGait::EMode;
 		using EStance = FieldHitbox::EStance;
-		const auto& Move = *Character.GetClassicMovement();
-		if (Move.IsFalling()) return EStance::Stand;
-		if (Move.IsProne()) return EStance::Prone;
-		if (Move.IsCrouching()) return EStance::Crouch;
-		if (Move.GetLeanDirection()) return Move.GetLeanDirection() < 0 ? EStance::LeanLeft : EStance::LeanRight;
-		if (Move.IsSprinting()) return EStance::Sprint;
-		return Character.GetVelocity().SizeSquared2D() > 25 ? EStance::Walk : EStance::Stand;
+		const bool bMoving = Gait.Velocity.SizeSquared2D() >= FMath::Square(FieldStride::StandStill);
+		switch (Gait.Mode)
+		{
+		case EMode::Climb: return EStance::Climb;
+		case EMode::Prone: return EStance::Prone;
+		case EMode::Crouch: return bMoving ? EStance::CrouchWalk : EStance::Crouch;
+		case EMode::Air: return EStance::Stand;
+		case EMode::Kneel: return EStance::Kneel;
+		case EMode::Mantle: return FieldHitbox::Obstacle(Gait.Edge - Gait.Height, Crossed, Gait.bOver);
+		default: break;
+		}
+		if (!bMoving) return !Gait.Lean || bBusy ? EStance::Stand : Gait.Lean < 0 ? EStance::LeanLeft : EStance::LeanRight;
+		if (Gait.bSprint) return EStance::Sprint;
+		const double Forward = FVector::DotProduct(Gait.Velocity, Character.GetActorForwardVector());
+		return Forward < -.9 * Gait.Velocity.Size2D() ? EStance::WalkBack : EStance::Walk;
 	}
 
 	static double AimPitch(const ACallOfProModCharacter& Character)
@@ -69,6 +79,14 @@ namespace SearchDestroyHandling
 	static FVector SmoothingOffset(const ACallOfProModCharacter& Character)
 	{
 		return Character.GetMesh()->GetRelativeLocation() - Character.GetBaseTranslationOffset();
+	}
+
+	// The dead local player that looks through these eyes. Everybody else sees the body.
+	static APlayerController* Watcher(const ACallOfProModCharacter& Character)
+	{
+		auto* Viewer = Character.GetWorld()->GetFirstPlayerController();
+		return Viewer && Viewer->IsLocalPlayerController() && Viewer->PlayerCameraManager && !Viewer->GetPawn() &&
+			!Character.IsLocallyControlled() && Viewer->GetViewTarget() == &Character ? Viewer : nullptr;
 	}
 }
 
@@ -574,6 +592,7 @@ void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotat
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!Mode || !Pose.bProMod || Attacker.GetClassicMovement()->IsClimbing() ||
+		Attacker.GetClassicMovement()->IsMantling() ||
 		GetHealth() <= 0 || Now < Pose.ReadyAt || !Mode->CanFight(&Attacker, TriggerRound)) return;
 	Attacker.GetClassicMovement()->EndSprint();
 	Trigger.Drop();
@@ -596,6 +615,16 @@ bool USearchDestroyCombat::IsStriking() const
 {
 	const auto* Game = GetWorld()->GetGameState();
 	return Game && Pose.MeleeAt >= 0. && Game->GetServerWorldTimeSeconds() < Pose.MeleeAt + FieldMelee::Seconds;
+}
+
+UFieldPoseDriver* USearchDestroyCombat::GetBody() const
+{
+	return Body ? Body->GetDriver() : nullptr;
+}
+
+UFieldPoseDriver* USearchDestroyCombat::GetArms() const
+{
+	return Arms ? Arms->GetDriver() : nullptr;
 }
 
 float USearchDestroyCombat::GetSwing() const
@@ -626,9 +655,9 @@ double USearchDestroyCombat::ShotDelay(const APawn& Shooter)
 FieldHitbox::FPose USearchDestroyCombat::BuildHitPose(const ACallOfProModCharacter& Character) const
 {
 	FieldHitbox::FPose Result = HitMotion.Get();
-	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character), CrouchLean, ProneLean);
+	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character) * (1. - Work), CrouchLean + UprightLean, ProneLean);
 	Result.Feet = Character.GetActorLocation() - FVector(0, 0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	Result.Yaw = Character.GetActorRotation().Yaw;
+	Result.Yaw = Character.GetActorRotation().Yaw + WorkTurn;
 	return Result;
 }
 
@@ -649,7 +678,7 @@ bool USearchDestroyCombat::GetHitPose(double SecondsAgo, FieldHitbox::FPose& Out
 bool USearchDestroyCombat::IsWeaponDown(const ACallOfProModCharacter& Shooter) const
 {
 	const auto& Move = *Shooter.GetClassicMovement();
-	return Move.IsSprinting() || (Pose.bProMod && Move.IsClimbing());
+	return Move.IsSprinting() || Move.IsMantling() || (Pose.bProMod && Move.IsClimbing());
 }
 
 bool USearchDestroyCombat::CanAct(const ACallOfProModCharacter& Character) const
@@ -659,6 +688,7 @@ bool USearchDestroyCombat::CanAct(const ACallOfProModCharacter& Character) const
 	if (!Game || !Player || Player->bHolding || EliminatedAt >= 0. || GetHealth() <= 0) return false;
 	const auto Phase = Game->Snapshot().Phase;
 	return (Phase == ProMod::EMatchPhase::Live || Phase == ProMod::EMatchPhase::Planted) &&
+		!Character.GetClassicMovement()->IsMantling() &&
 		!(Pose.bProMod && Character.GetClassicMovement()->IsClimbing());
 }
 
@@ -716,9 +746,12 @@ void USearchDestroyCombat::Eliminated(AActor* Victim, AController* InstigatedBy,
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
 	if (!Mode || Victim != GetOwner()) return;
 	auto* Pawn = CastChecked<APawn>(Victim);
+	// From the shooter or the grenade. The contact point belongs to a slightly older pose.
+	Pose.WoundYaw = IsValid(Causer) && Causer != Victim ? float(FRotator::NormalizeAxis(
+		(Causer->GetActorLocation() - Victim->GetActorLocation()).Rotation().Yaw - Victim->GetActorRotation().Yaw)) : 0.f;
 	const auto* Grenade = Cast<AFieldGrenade>(Causer);
 	if (Pose.bProMod && (Grenade || Causer == Victim)) Mode->Perish(Pawn, Grenade ? Grenade->GetThrower() : 0);
-	else if (IsValid(InstigatedBy)) Mode->Eliminate(Pawn, InstigatedBy->GetPawn());
+	else if (IsValid(InstigatedBy)) Mode->Eliminate(Pawn, InstigatedBy->GetPawn(), Grenade != nullptr);
 }
 
 void USearchDestroyCombat::Landed(const FHitResult& Hit)
@@ -778,6 +811,8 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
 		Audio->Weapon(Shooter, Slot, ProMod::FieldAudio::EWeapon::Shot);
+		// A client counts the shots that the server has not confirmed yet.
+		if (Slot == Pose.Slot && (Shooter.HasAuthority() ? GetAmmo() : Predicted.Left()) <= 0) Audio->LastShot(Shooter, Slot);
 	}
 	// Delayed cosmetics from the old gun must not kick the new model.
 	if (Slot != Pose.Slot) return;
@@ -809,7 +844,7 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 		Flash->SetRelativeScale3D(FVector(.085));
 		if (Arms)
 		{
-			Flash->SetOnlyOwnerSee(true);
+			Flash->SetOnlyOwnerSee(!bWatched);
 			Flash->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		}
 		auto* Glow = UMaterialInstanceDynamic::Create(GEngine->EmissiveMeshMaterial, Flash);
@@ -847,8 +882,8 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		{
 			auto* PC = Cast<APlayerController>(Character->GetController());
 			if (PC) Recoil.Tick(*PC, Dt);
-			UpdateHandlingAudio(*Character);
 		}
+		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
 	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
 	if (LastMelee != Pose.MeleeAt)
@@ -894,37 +929,69 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	const bool bProne = Move.IsProne();
 	CrouchLean = FMath::FInterpConstantTo(CrouchLean, Move.IsCrouching() && !bProne ? Lean : 0.f, Dt, 5.f);
 	ProneLean = FMath::FInterpConstantTo(ProneLean, bProne ? Lean : 0.f, Dt, 5.f);
-	HitMotion.Advance(SearchDestroyHandling::BodyStance(Character), Dt);
+	using EStance = FieldHitbox::EStance;
+	const bool bBusy = Pose.ActionEnd > 0. || Game->GetServerWorldTimeSeconds() < Pose.ReadyAt;
+	FFieldGait Gait = FFieldGait::Of(Character);
+	FVector Case = FVector::ZeroVector;
+	float Toward = 0.f;
+	if ((Gait.Mode == FFieldGait::EMode::Stand || Gait.Mode == FFieldGait::EMode::Crouch) &&
+		Gait.Velocity.SizeSquared2D() < FMath::Square(FieldStride::StandStill) && Game->FindCaseWork(Character, Case))
+	{
+		Gait.Mode = FFieldGait::EMode::Kneel;
+		const FVector Way = Case - Character.GetActorLocation();
+		if (Way.SizeSquared2D() > FMath::Square(15.)) Toward = float(FRotator::NormalizeAxis(Way.Rotation().Yaw - Character.GetActorRotation().Yaw));
+	}
+	const bool bKneel = Gait.Mode == FFieldGait::EMode::Kneel;
+	Work = FMath::FInterpConstantTo(Work, bKneel ? 1.f : 0.f, Dt, 1.f / .3f);
+	WorkTurn = FRotator3f::NormalizeAxis(WorkTurn + FMath::Clamp(FRotator3f::NormalizeAxis(Toward - WorkTurn), -500.f * Dt, 500.f * Dt));
+	if (bKneel) CrouchLean = FMath::FInterpConstantTo(CrouchLean, 0.f, Dt, 10.f);
+	LastGait = Gait;
+	Crossed = Gait.Mode == FFieldGait::EMode::Mantle && Gait.Edge <= Gait.Height ? Crossed + Gait.Velocity.Size2D() * Dt : 0.;
+	const EStance Stance = SearchDestroyHandling::BodyStance(Character, Gait, Crossed, bBusy);
+	const bool bWaist = Stance == EStance::Stand || Stance == EStance::Walk || Stance == EStance::WalkBack;
+	UprightLean = FMath::FInterpConstantTo(UprightLean, bWaist ? .8f * Lean : 0.f, Dt, 5.f);
+	HitMotion.Advance(Stance, Dt);
 }
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)
 {
-	// Drive private handling from the same authoritative pose for hosts and owners.
+	// Drive the handling from the same authoritative pose for hosts, owners and players close by.
 	// Repeated replication of the same action (e.g. on injury) never starts it twice.
 	if (LastAudioSlot == Pose.Slot && LastActionEnd == Pose.ActionEnd) return;
 	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!Audio || !Game) return;
 	using ProMod::FieldAudio::EWeapon;
-	if (LastAudioSlot == Pose.Slot && LastActionEnd > 0. && Pose.ActionEnd > 0. && LastActionStart == Pose.ActionStart)
+	const double Now = Game->GetServerWorldTimeSeconds();
+	const bool bSameAction = LastAudioSlot == Pose.Slot && LastActionEnd > 0. && LastActionStart == Pose.ActionStart;
+	if (Pose.ActionEnd > Now)
 	{
-		// A shortened reload keeps its sound.
-		LastActionEnd = Pose.ActionEnd;
-		return;
-	}
-	if (Pose.ActionEnd > Game->GetServerWorldTimeSeconds())
-	{
-		Audio->Weapon(Character, Pose.Slot, Pose.bCycling ? EWeapon::Bolt : EWeapon::Reload,
-			float(Pose.ActionEnd - Pose.ActionStart));
+		// A shot can shorten the loading. What already sounds goes on and the closing contacts move forward.
+		Audio->Handle(Character, { .Slot = Pose.Slot, .bCycle = Pose.bCycling, .bEmpty = Pose.bEmptyReload, .bProMod = Pose.bProMod,
+			.Seconds = float(Pose.ActionEnd - Pose.ActionStart), .Elapsed = float(FMath::Max(0., Now - Pose.ActionStart)) }, bSameAction);
 	}
 	else if (LastAudioSlot != Pose.Slot)
 	{
 		Audio->Weapon(Character, Pose.Slot, LastAudioSlot == INDEX_NONE ? EWeapon::Equip : EWeapon::Switch);
 	}
-	else if (LastActionEnd > 0.) Audio->CancelHandling();
+	else if (LastActionEnd > 0.) Audio->CancelHandling(&Character);
 	LastAudioSlot = Pose.Slot;
 	LastActionStart = Pose.ActionStart;
 	LastActionEnd = Pose.ActionEnd;
+}
+
+void USearchDestroyCombat::DropArms(ACallOfProModCharacter& Character)
+{
+	// The flash hangs on the weapon of the arms or of the body. The next shot makes a new one.
+	if (Flash) Flash->DestroyComponent();
+	Flash = nullptr;
+	if (Arms)
+	{
+		Arms->Clear();
+		Character.GetFirstPersonCameraComponent()->SetFieldOfView(BaseFov);
+	}
+	Arms = nullptr;
+	bWatched = false;
 }
 
 void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float Dt)
@@ -958,10 +1025,10 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		if (!bShowingFall)
 		{
 			bShowingFall = true;
-			if (Flash) Flash->DestroyComponent();
-			Flash = nullptr;
-			if (Arms) Arms->Clear();
-			Arms = nullptr;
+			const FVector Pace = Character.GetActorRotation().UnrotateVector(LastGait.Velocity);
+			Body->SetFall(FieldStride::Fall(LastGait.Mode, Pose.WoundYaw, Pace.X));
+			bOwnFall = Arms && !bWatched;
+			DropArms(Character);
 			if (Driver) Driver->SetBoundsScale(2.f);
 			// The disabled capsule must never block a live player. Settle just
 			// the visual body on the ground if the final hit came mid-jump.
@@ -982,27 +1049,36 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
 		Feet->SetRelativeLocation(Smoothing + FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
+		// Without a pawn the own view stays where the eyes were, inside the falling head. A watcher also
+		// stays there until the server picks the next teammate. The shadow remains.
+		const auto* Viewer = GetWorld()->GetFirstPlayerController();
+		const AActor* Seen = Viewer ? Viewer->GetViewTarget() : nullptr;
+		Body->SetHidden(Seen == &Character || (Viewer && bOwnFall && !Cast<APawn>(Seen)));
 		return;
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
 	const float Swing = GetSwing();
-	const FQuat Twist = FRotator(0, -18.f * Swing, 0).Quaternion();
+	const FQuat Twist = FRotator(0, WorkTurn - 18.f * Swing, 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
 	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
-		Driver->SetAim(SearchDestroyHandling::AimPitch(Character), CrouchLean, ProneLean);
+		Driver->SetAim(SearchDestroyHandling::AimPitch(Character) * (1.f - Work), CrouchLean, ProneLean);
 		// Someone lying down has no room to turn the chest.
 		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
 	}
-	auto* PC = Cast<APlayerController>(Character.GetController());
+	auto* Watcher = SearchDestroyHandling::Watcher(Character);
+	if (bWatched != (Watcher != nullptr)) DropArms(Character);
+	bWatched = Watcher != nullptr;
+	Body->SetHidden(bWatched);
+	auto* PC = bWatched ? Watcher : Cast<APlayerController>(Character.GetController());
 	auto* Camera = Character.GetFirstPersonCameraComponent();
 	if (!Arms && PC && PC->IsLocalPlayerController() && PC->PlayerCameraManager)
 	{
 		BaseFov = Camera->FieldOfView;
 		Arms = NewObject<UFieldView>(this);
-		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.Faction, Pose.Slot))
+		if (Arms->Setup(&Character, PC->PlayerCameraManager->GetRootComponent(), true, Pose.Faction, Pose.Slot, INDEX_NONE, bWatched))
 		{
 			Character.GetFirstPersonMesh()->SetVisibility(false);
 		}
@@ -1019,7 +1095,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	if (Flash && Kick < .6f) Flash->SetVisibility(false);
 
 	FName Motion = TEXT("Idle");
-	if (Move->IsFalling()) Motion = TEXT("Jump");
+	if (Move->IsFalling() || Move->IsMantling()) Motion = TEXT("Jump");
 	else if (Move->IsProne()) Motion = TEXT("Prone");
 	else if (Character.bIsCrouched) Motion = TEXT("Crouch");
 	else if (Move->GetLeanDirection()) Motion = Move->GetLeanDirection() < 0 ? TEXT("LeanL") : TEXT("LeanR");
@@ -1028,8 +1104,19 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 
 	const float Reload = Pose.ActionEnd > Pose.ActionStart ? float(FMath::Clamp(
 		(Now - Pose.ActionStart) / (Pose.ActionEnd - Pose.ActionStart), 0., 1.)) : 0.f;
-	// The world clip for aiming stands still. Keep the stride of a walking operator.
-	Body->Update(Dt, Pose.Slot, Motion == TEXT("Idle") ? Aim : 0.f, Reload, Kick, Motion, Pose.bCycling);
-	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f), Motion, Pose.bCycling);
+	FFieldAction Action;
+	Action.Seconds = float(FMath::Max(0., Pose.ActionEnd - Pose.ActionStart));
+	Action.bFromEmpty = Pose.bEmptyReload;
+	// Only the server and the owner know the magazine. A watched weapon looks loaded until its reload.
+	if (Character.HasAuthority()) Action.bEmpty = !GetAmmo();
+	else if (Arms && !bWatched) Action.bEmpty = !GetAmmo() || (EchoSlot == Pose.Slot && Predicted.Left() <= 0);
+	Action.Rounds = Spec.Rounds;
+	Body->SetAction(Action);
+	if (Arms) Arms->SetAction(Action);
+	Body->Move(LastGait);
+	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);
+	if (Arms) Arms->SetMantle(bWatched && !Character.HasAuthority() ? -1.f : Move->GetMantleSeconds());
+	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f),
+		Move->IsMantling() ? FName(TEXT("Mantle")) : Motion, Pose.bCycling);
 	if (Arms && Arms->GetDriver()) FieldMelee::PoseArms(*Arms->GetDriver(), Swing);
 }

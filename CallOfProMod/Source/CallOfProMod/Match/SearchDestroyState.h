@@ -34,6 +34,29 @@ struct FSearchDestroyRound
 	UPROPERTY() double Deadline = 0.;
 };
 
+// One line of the public kill list. Names stay readable after a player leaves.
+USTRUCT()
+struct FFieldKill
+{
+	GENERATED_BODY()
+
+	// Any other cause is a slot of the weapon table.
+	static constexpr uint8 Knife = 253;
+	static constexpr uint8 Grenade = 254;
+	static constexpr uint8 Fall = 255;
+
+	UPROPERTY() FString Killer; // Empty when nobody else caused it.
+	UPROPERTY() FString Victim;
+	UPROPERTY() uint8 KillerSlot = 0;
+	UPROPERTY() uint8 VictimSlot = 0;
+	UPROPERTY() uint8 Cause = Fall;
+	UPROPERTY() double At = 0.;
+
+	/** One until the last half second, then down to zero. */
+	float Alpha(double Now) const { return float(FMath::Clamp((At + Seconds - Now) / .5, 0., 1.)); }
+	static constexpr double Seconds = 6.;
+};
+
 UCLASS()
 class ASearchDestroyGameState : public AGameStateBase
 {
@@ -55,8 +78,13 @@ public:
 	int32 SecondsToStart() const;
 	bool IsCaseViewActive() const { return bCaseView; }
 	bool CanSeeCarrier(const APawn* Observer, const APawn* Carrier, uint8 Site) const;
+	/** Any part of the body in view, so that nobody shoots at a standing player who really kneels. */
+	bool CanSeeWorker(const APawn* Observer, const APawn* Worker) const;
 	bool CanReach(const APawn* Pawn, FVector Floor, float Radius) const;
+	/** The case that a player works on, as far as the local viewer may know. */
+	bool FindCaseWork(const APawn& Pawn, FVector& Floor) const;
 	void Publish(const ProMod::FMatchSnapshot& View, FVector CaseFloor);
+	void AddKill(const class ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause);
 
 	UPROPERTY(Replicated) bool bPractice = false;
 	UPROPERTY(Replicated) bool bProMod = false;
@@ -78,6 +106,8 @@ public:
 	UPROPERTY(Replicated) uint8 Timeouts = 0; // Teams with a timeout left in this half, one bit each.
 	UPROPERTY(Replicated) bool bDropped = false;
 	UPROPERTY(Replicated) FVector CaseLocation = FVector::ZeroVector;
+	static constexpr int32 KillLines = 4;
+	UPROPERTY(Replicated) TArray<FFieldKill> Kills; // Oldest first, at most KillLines.
 
 private:
 	UPROPERTY(Replicated) FSearchDestroyRound Status;
@@ -159,6 +189,7 @@ public:
 	// Before arming, only a viewer with a clear server sight line gets a prop.
 	UPROPERTY(Replicated) uint8 VisibleCarrier = 0;
 	UPROPERTY(Replicated) uint8 PlacementSite = 0;
+	UPROPERTY(Replicated) uint8 VisibleWorker = 0;
 	UPROPERTY(Replicated) bool bCarrier = false;
 	UPROPERTY(Replicated) bool bHolding = false;
 

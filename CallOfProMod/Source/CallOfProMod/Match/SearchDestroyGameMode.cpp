@@ -117,7 +117,7 @@ void ASearchDestroyGameMode::BuildLayout()
 			Starts[I] = FTransform(FRotator(0, I < PlayersPerTeam ? 180 : 0, 0), Positions[I]);
 		}
 		State()->SiteA = FVector(185,2500,8);     // Ground floor inside the north house.
-		State()->SiteB = FVector(-4775,-1110,0); // Eastern courtyard, clear of the palms.
+		State()->SiteB = FVector(-4690,-1040,0); // Eastern courtyard, clear of the palms and litter.
 		bLayoutReady = true;
 		return;
 	}
@@ -639,7 +639,7 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 		Respawn.AdvanceTo(Now);
 	}
 	const auto After = Current();
-	if (After.CarrierId && GetWorld()->GetTimeSeconds() >= NextSightCheck) UpdateCaseSight(After);
+	if (GetWorld()->GetTimeSeconds() >= NextSightCheck) UpdateCaseSight(After);
 	bool bChanged = Before.Phase != After.Phase || Before.HolderId != After.HolderId;
 	if (IsRoundRunning(After.Phase))
 	{
@@ -671,6 +671,9 @@ void ASearchDestroyGameMode::UpdateCaseSight(const FMatchSnapshot& View)
 	NextSightCheck = GetWorld()->GetTimeSeconds() + .1;
 	auto* CarrierController = View.CarrierId ? Seats[View.CarrierId - 1].Get() : nullptr;
 	const APawn* Carrier = CarrierController ? CarrierController->GetPawn().Get() : nullptr;
+	const uint32 Holder = View.HolderId;
+	auto* HolderController = Holder ? Seats[Holder - 1].Get() : nullptr;
+	const APawn* Worker = HolderController ? HolderController->GetPawn().Get() : nullptr;
 	for (const auto& Seat : Seats)
 	{
 		auto* PS = Seat.IsValid() ? Seat->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
@@ -678,9 +681,12 @@ void ASearchDestroyGameMode::UpdateCaseSight(const FMatchSnapshot& View)
 		const bool bVisible = Carrier && State()->CanSeeCarrier(Seat->GetPawn(), Carrier, uint8(View.HoldSite));
 		const uint8 Id = bVisible ? View.CarrierId : 0;
 		const uint8 Site = bVisible ? uint8(View.HoldSite) : 0;
-		if (Id == PS->VisibleCarrier && Site == PS->PlacementSite) continue;
+		// Whoever sees any part of the worker sees the pose that shots hit.
+		const uint8 Working = Worker && State()->CanSeeWorker(Seat->GetPawn(), Worker) ? uint8(Holder) : 0;
+		if (Id == PS->VisibleCarrier && Site == PS->PlacementSite && Working == PS->VisibleWorker) continue;
 		PS->VisibleCarrier = Id;
 		PS->PlacementSite = Site;
+		PS->VisibleWorker = Working;
 		PS->ForceNetUpdate();
 	}
 }
@@ -786,12 +792,12 @@ void ASearchDestroyGameMode::ClearWounds(AActor* Victim)
 	}
 }
 
-void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer)
+void ASearchDestroyGameMode::Eliminate(APawn* Victim, APawn* Killer, bool bGrenade)
 {
 	if (!IsValid(Victim) || (Killer && !CanDamage(Killer, Victim))) return;
 	const auto* PS = Victim->GetPlayerState<ASearchDestroyPlayerState>();
 	if (!PS || !PS->Slot || Seats[PS->Slot - 1].Get(true) != Victim->GetController()) return;
-	RemoveLife(PS->Slot, Victim, Killer ? Killer->GetPlayerState<ASearchDestroyPlayerState>()->Slot : 0);
+	RemoveLife(PS->Slot, Victim, Killer ? Killer->GetPlayerState<ASearchDestroyPlayerState>()->Slot : 0, false, bGrenade);
 }
 
 void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
@@ -799,10 +805,10 @@ void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
 	const auto* PS = IsValid(Victim) ? Victim->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 	if (!PS || !PS->Slot || Seats[PS->Slot - 1].Get(true) != Victim->GetController()) return;
 	const bool bScores = Killer && Killer <= Capacity && Killer != PS->Slot && Seats[Killer - 1].IsValid();
-	RemoveLife(PS->Slot, Victim, bScores ? Killer : 0, true);
+	RemoveLife(PS->Slot, Victim, bScores ? Killer : 0, true, bScores);
 }
 
-void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody)
+void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody, bool bGrenade)
 {
 	const auto Before = Current();
 	// ProMod allows friendly fire. It costs a life and never earns a score.
@@ -811,7 +817,8 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		Respawn.Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs(), bBody);
 	if (bAccepted)
 	{
-		NoteKill(Slot, Victim, Killer);
+		NoteKill(Slot, Victim, Killer, bGrenade);
+		ShowKill(Slot, Killer, bBody, bGrenade);
 		Spawned[Slot - 1] = false;
 		if (Before.CarrierId == Slot) DropAt(Victim);
 		// Eliminate is the only commit point for a kill, including lethal headshots.
@@ -839,7 +846,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 	Publish();
 }
 
-void ASearchDestroyGameMode::NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const
+void ASearchDestroyGameMode::NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer, bool bGrenade) const
 {
 	if (GetNetMode() == NM_Standalone) return;
 	const auto Find = [this](uint32 Id)
@@ -855,15 +862,35 @@ void ASearchDestroyGameMode::NoteKill(uint32 Slot, const APawn* Victim, uint32 K
 		UProModMatchLog::Note(this, TEXT("kill"), UProModMatchLog::Describe(To) + TEXT(" lost a life"));
 		return;
 	}
-	// A grenade can land after its owner died or changed weapons, so this is the weapon in hand.
 	const APawn* Shooter = From->GetPawn();
 	const auto* Combat = Shooter ? Shooter->FindComponentByClass<USearchDestroyCombat>() : nullptr;
-	UProModMatchLog::Note(this, TEXT("kill"), FString::Printf(TEXT("%s killed %s%s, holding %s, %.0f m, ping %d and %d ms"),
+	const FString Means = bGrenade ? FString(TEXT("with a grenade")) : Combat && Combat->IsStriking() ? FString(TEXT("with the knife")) :
+		TEXT("holding ") + FString(UTF8_TO_TCHAR(FieldTuning::Label(Combat ? Combat->GetWeaponIndex() : INDEX_NONE)));
+	UProModMatchLog::Note(this, TEXT("kill"), FString::Printf(TEXT("%s killed %s%s, %s, %.0f m, ping %d and %d ms"),
 		*UProModMatchLog::Describe(From), *UProModMatchLog::Describe(To),
 		State()->HasTeams() && From->IsBlue() == To->IsBlue() ? TEXT(" of the same team") : TEXT(""),
-		UTF8_TO_TCHAR(FieldTuning::Label(Combat ? Combat->GetWeaponIndex() : INDEX_NONE)),
+		*Means,
 		Shooter && Victim ? FVector::Dist(Shooter->GetActorLocation(), Victim->GetActorLocation()) * .01 : 0.,
 		FMath::RoundToInt32(From->GetPingInMilliseconds()), FMath::RoundToInt32(To->GetPingInMilliseconds())));
+}
+
+void ASearchDestroyGameMode::ShowKill(uint32 Slot, uint32 Killer, bool bBody, bool bGrenade)
+{
+	// A player who leaves or changes teams loses a life without a line.
+	if (!Killer && !bBody && !bGrenade) return;
+	const auto* To = Seats[Slot - 1].IsValid() ? Seats[Slot - 1]->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	const auto* From = Killer && Seats[Killer - 1].IsValid() ?
+		Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!To) return;
+	uint8 Cause = FFieldKill::Fall;
+	if (bGrenade) Cause = FFieldKill::Grenade;
+	else if (From)
+	{
+		const auto* Combat = From->GetPawn() ? From->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+		if (Combat && Combat->IsStriking()) Cause = FFieldKill::Knife;
+		else if (Combat && FieldTuning::IsWeapon(Combat->GetWeaponIndex())) Cause = uint8(Combat->GetWeaponIndex());
+	}
+	State()->AddKill(From, *To, Cause);
 }
 
 void ASearchDestroyGameMode::Fall(APawn& Victim)

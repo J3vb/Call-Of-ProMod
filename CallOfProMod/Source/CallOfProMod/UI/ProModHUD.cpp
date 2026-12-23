@@ -6,6 +6,7 @@
 #include "UI/FieldRadar.h"
 #include "UI/SettingsLayout.h"
 #include "UI/TextEntry.h"
+#include "UI/WeaponMarks.h"
 #include "UI/MatchHudAdapter.h"
 #include "Match/MatchRules.h"
 #include "Match/RespawnRules.h"
@@ -74,6 +75,10 @@ void AProModHUD::BeginPlay()
 	if (const auto* Plate = ProMod::RadarFor(CurrentLevel); Plate && FApp::CanEverRender())
 	{
 		RadarPlate = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd") / Plate->File);
+	}
+	if (FApp::CanEverRender())
+	{
+		WeaponMarks = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd/WeaponMarks.png"));
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
 	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
@@ -237,6 +242,29 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	if (bDuel) Model.Mode = EHudMode::Duel;
 	else if (bFree) Model.Mode = EHudMode::FreeForAll;
 	else if (State.Mode == EFieldMode::TeamDeathmatch) Model.Mode = EHudMode::TeamDeathmatch;
+	else Model.Target = int32(State.bProMod ? CompetitiveFormat.RoundsPerHalf : FMatchFormat().RoundsPerHalf) + 1;
+
+	const double Now = State.GetServerWorldTimeSeconds();
+	for (const FFieldKill& Kill : State.Kills)
+	{
+		const float Alpha = Kill.Alpha(Now);
+		if (Alpha <= 0.f) continue;
+		const auto Side = [&](uint8 Slot)
+		{
+			return bFree || !Slot ? EHudSide::Unassigned : Slot <= HudSlotsPerSide ? EHudSide::Blue : EHudSide::Orange;
+		};
+		FHudKill& Line = Model.Kills.emplace_back();
+		if (!Kill.Killer.IsEmpty()) Line.Killer = HudName(TCHAR_TO_UTF8(*Kill.Killer), Kill.KillerSlot);
+		Line.Victim = HudName(TCHAR_TO_UTF8(*Kill.Victim), Kill.VictimSlot);
+		Line.KillerSide = Side(Kill.KillerSlot);
+		Line.VictimSide = Side(Kill.VictimSlot);
+		Line.bLocalKiller = LocalId && Kill.KillerSlot == LocalId;
+		Line.bLocalVictim = LocalId && Kill.VictimSlot == LocalId;
+		Line.Alpha = Alpha;
+		if (WeaponMarks && HasWeaponMark(Kill.Cause)) Line.Drawing = Kill.Cause;
+		else Line.Cause = FieldTuning::IsWeapon(Kill.Cause) ? FieldTuning::Label(Kill.Cause) :
+			Kill.Cause == FFieldKill::Knife ? "KNIFE" : Kill.Cause == FFieldKill::Grenade ? "GRENADE" : Kill.Killer.IsEmpty() ? "DIED" : "KILLED";
+	}
 
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
@@ -358,7 +386,7 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1);
+	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 2);
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
@@ -383,6 +411,18 @@ int32 AProModHUD::ItemCount() const
 bool AProModHUD::IsBoardVisible() const
 {
 	return Page == EFrontPage::Play && (bTab || bView);
+}
+
+int32 AProModHUD::DigitItem(const FKey& Key) const
+{
+	const int32 Digit = ProMod::FMenuLayout::Digit(Key);
+	// The class page has its own keys. The two long lists have no numbers.
+	if (Digit == INDEX_NONE || Page == EFrontPage::Classes || Page == EFrontPage::Controls || Page == EFrontPage::Video) return INDEX_NONE;
+	if (Page == EFrontPage::Loadout) return Digit < ProMod::FLoadouts::Count ? Digit : INDEX_NONE;
+	// Back has no number either. Found servers and lobby rows follow it.
+	const int32 Item = Page == EFrontPage::Servers && Digit >= BackItem() ? Digit + 1 : Digit;
+	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit;
+	return Item < ItemCount() && !bBack ? Item : INDEX_NONE;
 }
 
 int32 AProModHUD::BackItem() const
@@ -685,7 +725,7 @@ void AProModHUD::Activate(int32 Direction)
 			return;
 		}
 		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
-		if (Destination == EFrontPage::Levels)
+		if (Destination == EFrontPage::Levels || Destination == EFrontPage::SearchDestroy)
 		{
 			OpenLevelMenu(Destination);
 			return;
@@ -874,13 +914,26 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		Preferences.bProModHost = !Preferences.bProModHost;
 		SavePreferences();
 	}
-	else if (Page == EFrontPage::Home && CanChooseLevel() && (bRight || Click == ProMod::MatchShortcut))
-	{
-		OpenLevelMenu(EFrontPage::SearchDestroy);
-	}
 	else if (Page == EFrontPage::Classes && Click == INDEX_NONE && (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
 		ChangeArms(bRight ? 1 : -1);
+	}
+	else if (const int32 Digit = Page == EFrontPage::Classes ? ProMod::FClassMenu::FromKey(Key) : INDEX_NONE; Digit != INDEX_NONE)
+	{
+		// One press chooses the class. The page closes when the server agrees.
+		if (PendingClass == INDEX_NONE)
+		{
+			Selection = Digit;
+			ChooseClass();
+		}
+	}
+	else if (const int32 Item = bMenuKey ? INDEX_NONE : DigitItem(Key); Item != INDEX_NONE)
+	{
+		Selection = Item;
+		// A value waits for Left or Right. Every other row acts at once.
+		const bool bValue = ProMod::FSettingsLayout::Adjustable(Page, Item, ItemCount()) || Page == EFrontPage::Mouse ||
+			(Page == EFrontPage::Profile && Item == 1);
+		if (!bValue) Activate();
 	}
 	else if (Page == EFrontPage::Classes && Click != INDEX_NONE && Direction)
 	{
@@ -921,10 +974,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		const bool bLeft = Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left;
 		using L = ProMod::FLoadoutLayout;
-		if (bRight && Selection < L::Name)
+		if (bRight && Selection < L::Weapon)
 		{
 			ActivateLoadout();
-			Selection = L::Name;
+			Selection = L::Weapon;
 		}
 		else if (bLeft && Selection == L::Name) Selection = Preferences.Loadouts.Active;
 		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout(bLeft ? -1 : 1);

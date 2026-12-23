@@ -2,10 +2,12 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/SkeletalMeshComponent.h"
 #include "Editor.h"
 #include "Effects/SkyLightCheck.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
@@ -14,9 +16,11 @@
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Misc/App.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "UI/FieldMatchHud.h"
 #include "UI/ProModHUD.h"
 
 namespace SearchDestroyNetwork
@@ -33,6 +37,8 @@ class FMatch final : public IAutomationLatentCommand
 	double Start = 0.;
 	int32 LastStep = -1;
 	TWeakObjectPtr<APawn> FirstCarrier;
+	int32 FirstWatched = 0;
+	FString ViewFault;
 
 public:
 	explicit FMatch(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -58,7 +64,7 @@ public:
 		}
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("5v5 timeout at step %d, server=%d, clients=%d"), Step, !!Server, Connected));
+			Test.AddError(FString::Printf(TEXT("5v5 timeout at step %d, server=%d, clients=%d. %s"), Step, !!Server, Connected, *ViewFault));
 			return true;
 		}
 		if (!Server || Server->GetTimeSeconds() < Next) return false;
@@ -166,6 +172,47 @@ public:
 				Owners[Id]->SetControlRotation(Rotation);
 				Owners[Id]->ClientSetLocation(Pawn->GetActorLocation(), Rotation);
 			}
+		};
+		// The slot that a dead player watches, or zero.
+		auto Watched = [&](int32 Id) -> int32
+		{
+			const auto* Target = Cast<APawn>(Clients[Id]->GetViewTarget());
+			const auto* PS = Target && Target != Clients[Id]->GetPawn() ? Target->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+			return PS ? PS->Slot : 0;
+		};
+		// Arms for the own soldier and the watched one, a visible body for everybody else.
+		auto DrawsRight = [&](int32 Id)
+		{
+			if (!FApp::CanEverRender()) return true;
+			const int32 Through = Watched(Id);
+			for (const APlayerState* Other : ClientState(Id)->PlayerArray)
+			{
+				const auto* PS = Cast<ASearchDestroyPlayerState>(Other);
+				const APawn* Pawn = PS ? PS->GetPawn() : nullptr;
+				const auto* Gun = Pawn ? Pawn->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+				if (!Gun || !PS->Slot) continue;
+				const bool bThrough = PS->Slot == Through;
+				if ((ProMod::WatchedCombat(*Clients[Id]) == Gun) != bThrough) return false;
+				const auto* Body = Gun->GetBody();
+				if (!Body || Body->bHiddenInGame != bThrough || Gun->IsWatched() != bThrough ||
+					(Gun->GetArms() != nullptr) != (bThrough || PS->Slot == Id))
+				{
+					ViewFault = FString::Printf(TEXT("Client %d watches slot %d. Slot %d: body %d, hidden %d, watched %d, arms %d"), Id, Through,
+						PS->Slot, !!Body, Body && Body->bHiddenInGame, Gun->IsWatched(), !!Gun->GetArms());
+					return false;
+				}
+				for (const USceneComponent* Part : Body->GetAttachChildren())
+				{
+					if (Part && Part->IsA<USkeletalMeshComponent>() && Part->bHiddenInGame != bThrough)
+					{
+						ViewFault = FString::Printf(TEXT("Client %d, slot %d: a part of the body is wrong"), Id, PS->Slot);
+						return false;
+					}
+				}
+				if (bThrough && Gun->GetArms()->bOnlyOwnerSee) return false;
+			}
+			ViewFault.Reset();
+			return true;
 		};
 		const double Now = Server->GetTimeSeconds();
 		const FVector Point = GS->SiteA + FVector(-120,0,105);
@@ -326,7 +373,7 @@ public:
 				const auto* Remote = ClientState(I);
 				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
 					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
-					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4690,-1040,0), 1.));
 				// Joined players once kept the dark sky light from loading.
 				const auto* Sky = Clients[I]->GetWorld()->GetSubsystem<USkyLightCheck>();
 				Test.TestTrue(TEXT("Joined player captures the sky light again"), Sky && Sky->GetCaptures() > 0);
@@ -367,6 +414,8 @@ public:
 				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
 			Test.TestTrue(TEXT("Both sidearm shortcuts draw the chosen sidearm"),
 				Equipped(2, FieldWeapon::Harrier) && Equipped(7, FieldWeapon::Wren));
+			// The planter went down on one knee. A level burst passes over.
+			Clients[6]->SetControlRotation(FRotator(-13., -90., 0.));
 			Key(6, EKeys::LeftMouseButton, true);
 			// A rejected switch must leave a held automatic burst running.
 			Key(6, EKeys::Eight, true);
@@ -397,6 +446,24 @@ public:
 		case 12:
 			if (!ClientState(2)->bDropped || !ClientState(6)->bDropped) { --Step; return false; }
 			Test.TestNotNull(TEXT("Eliminated player watches a teammate"), Cast<APawn>(Owners[1]->GetViewTarget()));
+			if (!Watched(1))
+			{
+				ViewFault = FString::Printf(TEXT("Client 1 looks at %s, the server at %s, pawn %s"), *GetNameSafe(Clients[1]->GetViewTarget()),
+					*GetNameSafe(Owners[1]->GetViewTarget()), *GetNameSafe(Clients[1]->GetPawn()));
+				--Step;
+				return false;
+			}
+			if (!DrawsRight(1)) { --Step; return false; }
+			if (!FirstWatched)
+			{
+				Test.TestTrue(TEXT("Only the watcher loses the body of the watched teammate"), DrawsRight(2) && DrawsRight(6));
+				FirstWatched = Watched(1);
+				Owners[1]->SetViewTarget(Owners[FirstWatched == 3 ? 4 : 3]->GetPawn());
+				--Step;
+				return false;
+			}
+			if (Watched(1) == FirstWatched) { --Step; return false; }
+			Test.AddInfo(TEXT("The watcher got the arms of a second teammate, and the body of the first came back."));
 			Key(2, EKeys::One, true);
 			Key(2, EKeys::One, false);
 			Move(2, Point, 180);
@@ -447,6 +514,7 @@ public:
 					return false;
 				}
 			}
+			for (int32 I = 1; I <= 10; ++I) if (Watched(I) || !DrawsRight(I)) { --Step; return false; }
 			if (Player(2)->GetScore() != 3.f || Player(6)->GetScore() != 8.f) { --Step; return false; }
 			Test.TestEqual(TEXT("Interrupted plant has no personal award"), Player(1)->GetScore(), 0.f);
 			Test.AddInfo(TEXT("Ten clients agree on 0-1 after drop, pickup, plant, defuse and restart. Planter +3, killer and defuser +8."));

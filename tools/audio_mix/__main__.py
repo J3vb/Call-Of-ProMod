@@ -35,9 +35,9 @@ def import_plan(cues):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("banks", nargs="*", type=Path, help="Bank folders, defaults to all five")
+    parser.add_argument("banks", nargs="*", type=Path, help="Bank folders, defaults to all")
     parser.add_argument("--prepare-import", action="store_true", help="Write local UE review settings")
-    parser.add_argument("--demo", action="store_true", help="Render the reference scene using all five banks")
+    parser.add_argument("--demo", action="store_true", help="Render the reference scene using all banks")
     parser.add_argument("--probe", action="store_true", help="Render a synthetic test without any banks")
     args = parser.parse_args()
     try:
