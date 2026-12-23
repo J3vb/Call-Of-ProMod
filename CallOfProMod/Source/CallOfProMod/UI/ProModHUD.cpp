@@ -56,6 +56,7 @@ void AProModHUD::BeginPlay()
 	}
 	Preferences.Load();
 	ProMod::FPictureOptions::Restore();
+	ProMod::FDlss::Restore();
 	// Another build can offer fewer teams.
 	if (!FieldFaction::IsInstalled(Preferences.HostTeams)) Preferences.HostTeams = 0;
 	ApplyVolume();

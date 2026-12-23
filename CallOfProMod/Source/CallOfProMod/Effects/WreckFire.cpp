@@ -15,18 +15,21 @@
 namespace WreckFire
 {
 	// Low fires stay under a metre. The tall ones stand on the wreck, above the heads of players, or inside the closed nose.
+	// Those on top hug the mast and the fin, so most of each flame has metal behind it instead of a sight line.
 	static const FFlame FlameList[] = {
-		{{7.2, -.8, 3.35}, 2.2f, 2.7f, 3.1f, 14.f}, // Left engine, a metre from the pale fin, so its light is weak
-		{{6.9, .85, 3.35}, 1.4f, 1.5f, 7.7f, 0.f}, // Right engine
-		{{-2.7, .17, 2.54}, 1.8f, 2.1f, 11.3f, 16.f}, // Roof of the nose, behind the rotor
-		{{-5.4, .4, 2.31}, 1.3f, 1.35f, 37.3f, 0.f}, // Above the windscreen
-		{{-4.63, -.14, .66}, 1.5f, 1.6f, 17.9f, 22.f}, // Cockpit
-		{{5.9, -1.25, .58}, .8f, .75f, 23.5f, 7.f}, // Bench in the hold
-		{{-3.78, -2.98, .05}, 1.1f, .75f, 29.1f, 12.f} // Coals on the street
+		{{8.5, -.95, 3.35}, 2.f, 2.3f, 3.1f, 14.f, 0.f}, // Fin, port side. The metal is pale, so its light is weak
+		{{8.5, .9, 3.35}, 1.5f, 1.6f, 7.7f, 0.f, 0.f}, // Fin, starboard side
+		{{-4.05, -.72, 2.55}, 1.8f, 1.7f, 11.3f, 16.f, 0.f}, // Mast on the nose, port side
+		{{-4.38, 1.1, 2.25}, 1.6f, 1.5f, 41.9f, 0.f, 0.f}, // Mast, starboard side
+		{{-5.41, .06, 2.39}, 1.6f, 1.7f, 37.3f, 0.f, 0.f}, // Mast, above the windscreen
+		{{-2.83, .4, 2.51}, 1.1f, .9f, 53.1f, 0.f, 0.f}, // Air scoop behind the mast
+		{{-4.63, -.14, .66}, 1.5f, 1.6f, 17.9f, 22.f, .8f}, // Cockpit
+		{{5.9, -1.25, .58}, .8f, .75f, 23.5f, 7.f, 0.f}, // Bench in the hold
+		{{-3.78, -2.98, .05}, 1.1f, .75f, 29.1f, 12.f, -5.f} // Coals on the street, where somebody can lie in the fire
 	};
 	static const FSmoke SmokeList[] = {
-		{{7.2, -.8, 4.5}, 16.f, 16.f, 5.3f, 4.9f},
-		{{-2.7, .3, 3.5}, 14.f, 13.f, 13.1f, 5.9f}
+		{{8.2, -.6, 4.5}, 16.f, 16.f, 5.3f, 4.9f},
+		{{-3.7, .2, 3.5}, 14.f, 13.f, 13.1f, 5.9f}
 	};
 	/** Lean of the smoke for every metre it rises, in the axes of the world. */
 	static const FLinearColor Wind(.35f, .18f, 0.f, 0.f);
@@ -113,7 +116,10 @@ void AWreckFire::Light(const FTransform& Wreck)
 	for (const auto& Flame : WreckFire::Flames())
 	{
 		const FVector Foot = Wreck.TransformPosition(WreckFire::ToMesh(Flame.Foot));
-		AddCube(FlameMaterial, Foot, Flame.Width, Flame.Height, Flame.Seed, 75);
+		auto* Look = CastChecked<UMaterialInstanceDynamic>(AddCube(FlameMaterial, Foot, Flame.Width, Flame.Height, Flame.Seed, 75)->GetMaterial(0));
+		Look->SetScalarParameterValue(TEXT("Room"), Flame.Room);
+		// Only low fires burn bright in front of the street. Behind the tall ones that would cut off at the foot of each wall.
+		Look->SetScalarParameterValue(TEXT("Floor"), Flame.Foot.Z < 1. && Flame.Height < 1.f ? float(Flame.Foot.Z) : 100.f);
 		if (Flame.Light <= 0.f) continue;
 		auto* Glow = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
 		Glow->SetupAttachment(GetRootComponent());
