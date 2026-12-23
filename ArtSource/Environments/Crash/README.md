@@ -20,7 +20,7 @@ The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at 
 ## Assets and placement
 
 - `Crash.blend` contains the editable scene with packed textures, linked mesh data for repeated objects, nine street and interior cameras, an aerial camera and a plan camera. Select a camera in the Outliner and use **View → Cameras → Set Active Object as Camera** to change views.
-- `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
+- `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. `furniture.py` and `dressing.py` add the contents of the rooms and the litter. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
 - `studio.py` builds the Blender assets, exports each model and its collision boxes, assembles the scene, and saves the packed file. Local interchange files go to `CallOfProMod/Saved/Crash/Export`. The placement and asset manifest is `layout.json`.
 - `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors. Rooms without a lamp, such as the one at bomb site A, depend on the sky light. The engine captures that light once while loading, and `Effects/SkyLightCheck.cpp` captures it again two or three times in the first 14 seconds of every map.
 
@@ -35,6 +35,14 @@ Copy-Item ArtSource/Environments/unreal_refresh.py -Destination $refresh
 ```
 
 This script needs the full editor, a `-run=pythonscript` commandlet has no static mesh tools. It takes about five minutes. Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
+
+## Furniture and litter
+
+`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. Everything is placed after the rest of the district, so older actors keep their names.
+
+`verify.py` fails when a piece stands in a wall or another piece, floats, cuts off or narrows a route, blocks a window or a start, stands where a player plants or defuses at site A, or gives a way up to a new roof.
+
+After `studio.py`, close the editor and run `unreal_dress.py` the same way as `unreal_refresh.py` above. It adds the new meshes and actors to the included level and leaves the rest alone. Check for `CRASH DRESSED`. Run it again after changing a piece or a placement. When a piece disappears from the kit, delete its package by hand.
 
 ## Rebuild in a disposable copy
 

@@ -123,8 +123,11 @@ def wear_graph(material, finish, edge_radius=.07):
         height = g.ramp(cell.outputs["Distance"], .62, .12)
     elif kind == "wood":
         warp = g.noise(stretch(.10, 1, 1), .8, 3.0)
-        ring = g.node("TexWave", wave_type='BANDS', bands_direction='Z', wave_profile='SAW', inputs={
-            "Vector": stretch(.05, .7, 1), "Scale": .3, "Distortion": g.math("MULTIPLY", warp, 16.0),
+        # Growth rings lie at a slant, so they run along the top as well as along the sides. Their edges are
+        # soft: a hard edge draws a circle wherever the surface curves through it.
+        slant = g.node("Mapping", inputs={"Vector": place, "Rotation": (1.0, 0, 0), "Scale": (.05, .7, 1)}).outputs[0]
+        ring = g.node("TexWave", wave_type='BANDS', bands_direction='Z', wave_profile='SIN', inputs={
+            "Vector": slant, "Scale": .55, "Distortion": g.math("MULTIPLY", warp, 16.0),
             "Detail": 3.0, "Detail Scale": 1.2}).outputs["Fac"]
         pore = g.noise(stretch(.22, 12, 12), 2.6, 3.0)
         dark = g.math("MULTIPLY", g.ramp(pore, .54, .72), .5)

@@ -269,6 +269,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
 		Model.Announcement = State.bPaused ? PauseText(State) : std::string(Model.Title()) + "    /    " + WaitingText(State);
+		if (View.Phase == EMatchPhase::WarmUp) Model.Objective = "WARM-UP";
 	}
 	else if (State.IsFrozen())
 	{
@@ -386,7 +387,7 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 2);
+	case EFrontPage::Home: return ProMod::HomeCount(CanChooseLevel());
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
@@ -403,6 +404,7 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
 	case EFrontPage::ResetBindings: return 2;
+	case EFrontPage::Leave:
 	case EFrontPage::Quit: return 2;
 	default: return 1; // Back
 	}
@@ -421,7 +423,7 @@ int32 AProModHUD::DigitItem(const FKey& Key) const
 	if (Page == EFrontPage::Loadout) return Digit < ProMod::FLoadouts::Count ? Digit : INDEX_NONE;
 	// Back has no number either. Found servers and lobby rows follow it.
 	const int32 Item = Page == EFrontPage::Servers && Digit >= BackItem() ? Digit + 1 : Digit;
-	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit;
+	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit && Page != EFrontPage::Leave;
 	return Item < ItemCount() && !bBack ? Item : INDEX_NONE;
 }
 
@@ -431,7 +433,7 @@ int32 AProModHUD::BackItem() const
 	// Discovery may complete between hover and click. Always append results
 	// below the fixed action rows so Back can never turn into Join.
 	if (Page == EFrontPage::Servers) return GetNetMode() == NM_Standalone ? 3 : 1;
-	if (Page == EFrontPage::Quit) return 0;
+	if (Page == EFrontPage::Quit || Page == EFrontPage::Leave) return 0;
 	if (Page == EFrontPage::Home) return INDEX_NONE;
 	return ItemCount() - 1;
 }
@@ -776,6 +778,17 @@ void AProModHUD::Activate(int32 Direction)
 	else if (ProMod::FSettingsLayout::IsSettings(Page))
 	{
 		ActivateSetting(Direction);
+	}
+	else if (Page == EFrontPage::Leave && Selection == 1)
+	{
+		auto* Browser = Servers();
+		if (Browser && !Browser->IsBusy())
+		{
+			Browser->Leave();
+			return;
+		}
+		Back();
+		SetNotice(TEXT("Wait for the LAN operation to finish."));
 	}
 	else if (Page == EFrontPage::Quit && Selection == 1)
 	{
