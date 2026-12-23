@@ -164,6 +164,7 @@ namespace FieldShotTests
 
 	private:
 		FAutomationTestBase& Test;
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 90.;
 		double Next = 0.;
 		int32 Step = 0;
