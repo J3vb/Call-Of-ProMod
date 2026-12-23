@@ -400,8 +400,9 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	Prepare(Weapon, Weapons[Slot], bViewArms, bPlayerOwner, bSpectated);
 	Mount(Slot);
 	Requested = Slot;
-	ActiveClip = Equip;
-	TakeInHand();
+	// A viewer who joins these eyes finds the weapon already raised.
+	ActiveClip = bSpectated ? Idle : Equip;
+	if (!bSpectated) TakeInHand();
 	HandState.Weight = HasHands(0.f, false) ? 1.f : 0.f;
 	Update(0.f, Slot, 0.f, 0.f, 0.f, Idle);
 	return true;

@@ -44,6 +44,7 @@ private:
 	void Jump(float To);
 	void OnJumped(bool bDone);
 	void UpdateClock();
+	void RelinkBodies();
 	void UpdateView(float Seconds);
 	void PlaceCamera();
 	void Watch(int32 Slot);

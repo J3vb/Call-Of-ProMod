@@ -1,15 +1,19 @@
 #include "Replays/ProModDemoController.h"
 
 #include "CallOfProModCameraManager.h"
+#include "CallOfProModCharacter.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/DemoNetDriver.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Level.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 #include "Misc/App.h"
 #include "Replays/ProModDemos.h"
@@ -24,7 +28,9 @@ constexpr int32 DemoSlots = 2 * ProMod::PlayersPerTeam;
 // Degrees per mouse count at 100%, the same as in play.
 constexpr double DemoTurn = .07 * 2.5;
 // Enough frames to build the arms and hide the body of another player.
-constexpr int32 DemoSettleFrames = 3;
+constexpr int32 DemoSettleFrames = 6;
+// The speed during those frames, so that the picture stands still.
+constexpr float DemoSettleSpeed = .01f;
 }
 
 AProModDemoController::AProModDemoController()
@@ -179,6 +185,7 @@ void AProModDemoController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
 	if (!IsWatching()) return;
+	RelinkBodies();
 	UpdateClock();
 	// The viewer moves in real time at any demo speed.
 	UpdateView(FMath::Min(float(FApp::GetDeltaTime()), .1f));
@@ -188,13 +195,34 @@ void AProModDemoController::PlayerTick(float DeltaSeconds)
 	}
 }
 
+void AProModDemoController::RelinkBodies()
+{
+	// After a jump the engine reports all bodies in any order. One of the round before can then take the seat
+	// of its player and leave it empty when it goes.
+	const auto& Actors = GetWorld()->PersistentLevel->Actors;
+	TMap<APlayerState*, ACallOfProModCharacter*> Newest;
+	for (TActorIterator<ACallOfProModCharacter> It(GetWorld()); It; ++It)
+	{
+		APlayerState* Seat = It->GetPlayerState();
+		const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
+		if (!IsValid(Seat) || !Combat || Combat->IsEliminated()) continue;
+		ACallOfProModCharacter*& Found = Newest.FindOrAdd(Seat, nullptr);
+		// A level lists its actors in the order in which they came.
+		if (!Found || Actors.Find(*It) > Actors.Find(Found)) Found = *It;
+	}
+	for (const auto& Entry : Newest)
+	{
+		if (Entry.Key->GetPawn() != Entry.Value) Entry.Value->SetPlayerState(Entry.Key);
+	}
+}
+
 void AProModDemoController::UpdateClock()
 {
 	auto* Settings = GetWorld()->GetWorldSettings();
 	if (!Settings) return;
 	if (bJumping && FPlatformTime::Seconds() - JumpedAt > DemoJumpLimit) bJumping = false;
 	if (!bJumping && IsAtEnd()) bHeld = true;
-	Settings->DemoPlayTimeDilation = GetSpeed();
+	Settings->DemoPlayTimeDilation = bHeld && !bJumping ? DemoSettleSpeed : GetSpeed();
 	const bool bStop = bHeld && !bJumping && Settle <= 0;
 	if (Settle > 0) --Settle;
 	// The engine stops a demo in the name of any player.
