@@ -28,6 +28,8 @@ public:
 	void Setup(const TSharedPtr<FBotMap>& InMap, int32 InLevel);
 	/** The class and weapons for the coming lives. The bot needs its seat first. */
 	void ChooseArms(ASearchDestroyGameMode& Mode);
+	/** At the end of a route, until it plans the next one. */
+	bool IsResting() const { return bPlanned && bArrived; }
 	virtual void PostInitializeComponents() override;
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -92,6 +94,8 @@ private:
 	bool UseObjective(const FView& V, bool bThreat);
 	FVector Walk(const FView& V);
 	bool WaitsForTeam(const FView& V);
+	/** Two or more players short after a plant, without a player on the team who may still try. */
+	bool IsHopeless(const FView& V) const;
 	bool IsWorkedOn(const FView& V, double Range) const;
 	/** Visits the living teammates with a body, players too. */
 	void VisitMates(const FView& V, TFunctionRef<void(const ASearchDestroyPlayerState&, const APawn&)> Visit) const;

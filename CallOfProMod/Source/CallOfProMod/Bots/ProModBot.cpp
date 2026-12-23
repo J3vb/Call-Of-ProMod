@@ -464,9 +464,10 @@ AProModBot::FPlan AProModBot::PlanObjective(const FView& V)
 			if (IsWorkedOn(V, 2000.)) return Guard(Case, 0.f, 350.f);
 			return View.RemainingMs < 6'000 ? Guard(Case, 1800.f, 3200.f) : Guard(Case, 250.f, 1100.f);
 		}
-		// Too late to defuse. A run takes about three milliseconds for each centimetre, corners included.
+		// Too few left, or too late to defuse. A run takes about three milliseconds for each centimetre, corners included.
 		const double Run = 3. * FVector::Dist2D(V.Body.GetActorLocation(), Case);
-		if (!V.Me.bHolding && !IsWorkedOn(V, BotSkill::SightRange) && View.RemainingMs < ProMod::FMatchRules::DefuseMs + Run)
+		if (!V.Me.bHolding && !IsWorkedOn(V, BotSkill::SightRange) &&
+			(View.RemainingMs < ProMod::FMatchRules::DefuseMs + Run || (Map->GivesUp(View.Round) && IsHopeless(V))))
 		{
 			return Guard(Case, 1800.f, 3200.f);
 		}
@@ -597,12 +598,11 @@ void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 	if (From == INDEX_NONE)
 	{
 		// A jump can end on a roof or a ladder that no route knows. Go back the same way.
+		if (!Map->IsReady()) return;
 		const FVector Back = LastFloor - BotSkill::Feet(V.Body);
-		if (!LastFloor.IsZero() && Back.SizeSquared2D() > FMath::Square(50.))
-		{
-			SlipWay = Back.GetSafeNormal2D();
-			SlipUntil = V.Now + .6;
-		}
+		const bool bKnown = !LastFloor.IsZero() && Back.SizeSquared2D() > FMath::Square(50.);
+		SlipWay = bKnown ? Back.GetSafeNormal2D() : FRotator(0, Dice.FRandRange(0.f, 360.f), 0).Vector();
+		SlipUntil = V.Now + .6;
 		return;
 	}
 	LastFloor = Map->At(From);
@@ -701,6 +701,22 @@ void AProModBot::VisitMates(const FView& V, TFunctionRef<void(const ASearchDestr
 		const APawn* Body = Other->GetPawn();
 		if (Body && Body->GetActorEnableCollision()) Visit(*Other, *Body);
 	}
+}
+
+bool AProModBot::IsHopeless(const FView& V) const
+{
+	int32 Mates = 1, Enemies = 0;
+	const auto View = V.State.Snapshot();
+	for (const APlayerState* Entry : V.State.PlayerArray)
+	{
+		const auto* Other = Cast<ASearchDestroyPlayerState>(Entry);
+		if (!IsValid(Other) || Other == &V.Me || !Other->Slot || Other->Slot > View.Players.size() ||
+			!View.Players[Other->Slot - 1].bAlive) continue;
+		if (IsEnemy(V, *Other)) ++Enemies;
+		else if (Other->IsABot()) ++Mates;
+		else return false;
+	}
+	return Enemies >= Mates + 2;
 }
 
 bool AProModBot::IsWorkedOn(const FView& V, double Range) const
