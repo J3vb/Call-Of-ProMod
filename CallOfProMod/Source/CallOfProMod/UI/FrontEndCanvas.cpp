@@ -635,6 +635,13 @@ void AProModHUD::DrawHUD()
 					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
 				}
 			}
+			else if (const auto* Watched = Match && !Body && PC->GetViewTarget() ?
+				PC->GetViewTarget()->FindComponentByClass<USearchDestroyCombat>() : nullptr; Watched && Watched->IsWatched())
+			{
+				// A teammate's scope hides the weapon in the same way as the own one.
+				const float Radius = ProMod::ScopeRadius(Watched->GetWeaponIndex(), Watched->GetAim(), W, H);
+				if (Radius > 0) P.Scope(Radius);
+			}
 			if (!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
 			{
 				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())

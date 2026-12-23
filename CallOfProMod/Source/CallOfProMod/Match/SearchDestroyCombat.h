@@ -175,6 +175,9 @@ public:
 	float GetSwing() const;
 	/** The body that other players see, or null while there is none. */
 	UFieldPoseDriver* GetBody() const;
+	/** The first person arms on this machine: of the own soldier, or of the teammate that a dead player watches. */
+	UFieldPoseDriver* GetArms() const;
+	bool IsWatched() const { return bWatched; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
@@ -225,6 +228,7 @@ private:
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
+	void DropArms(ACallOfProModCharacter& Character);
 
 	UPROPERTY(Replicated)
 	FSearchDestroyRifle Rifle;
@@ -275,6 +279,8 @@ private:
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
 	bool bOwnFall = false;
+	// The local player is dead and looks through the eyes of this soldier.
+	bool bWatched = false;
 	FFieldGait LastGait;
 	double FallDistance = 0.;
 	int32 ShownClass = INDEX_NONE;
