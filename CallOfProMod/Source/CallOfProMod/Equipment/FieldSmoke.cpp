@@ -3,7 +3,6 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldGrenade.h"
-#include "Equipment/FieldSynth.h"
 
 const FieldSmoke::FPuff& FieldSmoke::Puff(int32 Index)
 {
@@ -67,26 +66,4 @@ bool FieldSmoke::Hides(const UWorld& World, const FVector& From, const FVector& 
 		if (It->GetCloud(Origin, Age)) Total += Depth(Origin, Age, From, To, Swell);
 	}
 	return Total >= HiddenDepth;
-}
-
-void FieldSmoke::PlayRelease(const AFieldGrenade& Source)
-{
-	static const TArray<int16> Hiss = []
-	{
-		TArray<int16> Pcm;
-		Pcm.SetNumUninitialized(FieldSynth::Rate * 2);
-		FRandomStream Random(613);
-		float Low = 0.f;
-		for (int32 I = 0; I < Pcm.Num(); ++I)
-		{
-			const float Time = float(I) / FieldSynth::Rate;
-			const float Noise = Random.FRand() * 2.f - 1.f;
-			Low += .3f * (Noise - Low);
-			const float Envelope = FMath::Min(1.f, Time * 60.f) * (.35f + .65f * FMath::Exp(-Time * 5.f)) *
-				(1.f - FMath::SmoothStep(1.1f, 2.f, Time));
-			Pcm[I] = int16(FieldSynth::Peak * .6f * (Noise - Low) * Envelope);
-		}
-		return Pcm;
-	}();
-	FieldSynth::Play(Source, Source.GetActorLocation(), Hiss, .25f, 2200.f, TEXT("Field.Smoke"));
 }
