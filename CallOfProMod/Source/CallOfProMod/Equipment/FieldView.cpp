@@ -90,6 +90,8 @@ namespace FieldPose
 			Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 			Part->SetVisibleInRayTracing(false);
 			Part->SetCastShadow(false);
+			// The test against the view knows nothing of the wider lens of the first person. Keep a margin.
+			Part->SetBoundsScale(4.f);
 		}
 		else if (bPlayer)
 		{
@@ -136,6 +138,29 @@ namespace FieldPose
 		}
 		return FTransform::Identity;
 	}
+}
+
+FBoxSphereBounds FieldPose::AroundEye(const USceneComponent& Part, const FBoxSphereBounds& Own)
+{
+	// The arms hang on the eye and the weapon hangs on the arms.
+	const USceneComponent* Eye = Part.GetAttachParent();
+	if (const auto* Arms = Cast<UFieldPoseDriver>(Eye)) Eye = Arms->GetAttachParent();
+	if (!Eye) return Own;
+	// Longer than any weapon reaches from the eye.
+	constexpr double Radius = 150.;
+	return Own + FBoxSphereBounds(Eye->GetComponentLocation(), FVector(Radius), Radius);
+}
+
+FBoxSphereBounds UFieldWeaponDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
+}
+
+FBoxSphereBounds UFieldPoseDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
 }
 
 void UFieldWeaponDriver::SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump)

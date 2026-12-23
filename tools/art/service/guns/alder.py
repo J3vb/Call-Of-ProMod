@@ -1,7 +1,5 @@
 """Alder. Bolt-action service rifle of the 1930s: walnut stock, turned-down bolt, tangent sight."""
 
-from math import cos, radians, sin
-
 from solid import Sheet, curve
 
 S = Sheet([(0, 81 - 1277 / 11.5), (1277, 81)], [(480, 7), (680, 7 - 200 / 11.5)])
@@ -120,14 +118,9 @@ def build(g):
     g.add(g.rod((X(379), 0, 8.35), (X(410), 0, 8.35), .5, 24), "steel", "bolt", bevel=.06)
     wing = g.extrude([(-.42, 8.2), (.3, 8.0), (.55, 8.65, .2), (1.55, 8.95, .3), (1.65, 9.5, .3), (.3, 9.15, .4), (-.45, 9.0, .3)], X(379), X(387), "x")
     g.add(wing, "worn", "bolt", bevel=.1, segments=3)
-    # Handle: root on the bolt body, sweeping down to a pear-shaped knob.
-    sweep = curve([(-.6, 7.25), (-1.7, 7.1), (-2.55, 6.35), (-2.95, 5.2), (-3.1, 4.2)], 5)
-    arm = None
-    for (y0, z0), (y1, z1) in zip(sweep, sweep[1:]):
-        piece = g.rod((X(417), y0, z0), (X(417), y1, z1), .46, 18)
-        arm = piece if arm is None else g.join(arm, piece, g.lathe([(-.46 * cos(radians(t)), .46 * sin(radians(t))) for t in range(0, 181, 30)], (X(417), y0, z0), 18))
-    g.soften(arm, .16, 900, .08)
-    g.add(arm, "steel", "bolt")
+    # Handle: root in the bolt body, sweeping down into a pear-shaped knob. Both ends sit well inside their neighbour.
+    sweep = curve([(-.2, 7.2), (-1.0, 7.2), (-1.8, 7.0), (-2.55, 6.35), (-2.95, 5.2), (-3.1, 4.2), (-3.1, 3.4)], 5)
+    g.add(g.tube([(X(417), y, z) for y, z in sweep], .46), "steel", "bolt", bevel=0)
     pear = g.lathe([(-1.05, 0), (-1.0, .3), (-.75, .7), (-.3, .95), (.1, .97), (.5, .82), (.85, .56), (1.05, .46)], (X(416), RIGHT * 3.1, 3.55), 28, (0, -90, 0))
     g.add(pear, "steel", "bolt", bevel=0)
     # Magazine well: steel walls and the follower with its raised rib.
