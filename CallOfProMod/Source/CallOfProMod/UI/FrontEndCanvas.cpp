@@ -652,7 +652,7 @@ void AProModHUD::DrawHUD()
 				if (Grenades)
 				{
 					const float Flash = Grenades->GetFlashAlpha();
-					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
+					if (Flash > 0) DrawRect(FLinearColor(1.f,.995f,.97f,Flash),0,0,W,H);
 				}
 			}
 			else if (const auto* Watched = Match ? ProMod::WatchedCombat(*PC) : nullptr)

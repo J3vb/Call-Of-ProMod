@@ -159,6 +159,8 @@ def check_playable_assets(paths):
     required.add("CallOfProMod/Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset")
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Blast/M_Field{name}.uasset"
                     for name in ("Blast", "Shard", "Spark", "Scorch"))
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Flashbang/M_Field{name}.uasset"
+                    for name in ("Flashbang", "FlashSpark"))
     # Without this material a shot has no muzzle flash.
     required.add("CallOfProMod/Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset")
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Debris/M_Field{name}.uasset"

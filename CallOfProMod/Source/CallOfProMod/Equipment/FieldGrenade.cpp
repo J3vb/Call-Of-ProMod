@@ -161,11 +161,11 @@ void AFieldGrenade::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AFieldGrenade::PrepareBlast()
 {
-	if (!bFrag || IsValid(Blast)) return;
+	if (bSmoke || IsValid(Blast)) return;
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Blast = GetWorld()->SpawnActor<AFieldBlast>(GetActorLocation(), FRotator::ZeroRotator, Spawn);
+	Blast = GetWorld()->SpawnActor<AFieldBlast>(bFrag ? AFieldBlast::StaticClass() : AFieldFlashBlast::StaticClass(), GetActorLocation(), FRotator::ZeroRotator, Spawn);
 }
 
 void AFieldGrenade::Dress()
@@ -270,7 +270,7 @@ void AFieldGrenade::Detonate()
 	bBurst = true;
 	ForceNetUpdate();
 	OnRep_Burst();
-	SetLifeSpan(FieldGrenadeTuning::PulseTime + .12f);
+	SetLifeSpan(FieldGrenadeTuning::BurstLinger);
 }
 
 bool FieldGrenadeTuning::HasBlastPath(UWorld& World, FVector Origin, FVector Point)
@@ -281,6 +281,13 @@ bool FieldGrenadeTuning::HasBlastPath(UWorld& World, FVector Origin, FVector Poi
 	for (TActorIterator<APawn> It(&World); It; ++It) Query.AddIgnoredActor(*It);
 	for (TActorIterator<AFieldPracticeTarget> It(&World); It; ++It) Query.AddIgnoredActor(*It);
 	return !World.LineTraceTestByChannel(Origin, Point, ECC_Visibility, Query);
+}
+
+bool FieldGrenadeTuning::HasFlashPath(UWorld& World, FVector Origin, FVector Eye)
+{
+	if (HasBlastPath(World, Origin, Eye)) return true;
+	const FVector Above = Origin + FVector(0, 0, 40);
+	return HasBlastPath(World, Origin, Above) && HasBlastPath(World, Above, Eye);
 }
 
 void AFieldGrenade::Affect(AActor& Target, FFieldHitReport& Report)
@@ -299,9 +306,9 @@ void AFieldGrenade::Affect(AActor& Target, FFieldHitReport& Report)
 	const FVector Point = !bFrag && Pawn ? Pawn->GetPawnViewLocation() : Center;
 	const FVector ToBurst = Origin - Point;
 	const float Distance = float(ToBurst.Size());
-	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
-	if (ToBurst.ContainsNaN() || Distance >= (bFrag ? Throw.FragRange : Throw.FlashRange)) return;
-	if (!FieldGrenadeTuning::HasBlastPath(*GetWorld(), Origin, Point)) return;
+	if (ToBurst.ContainsNaN() || Distance >= (bFrag ? FieldGrenadeTuning::Rules(bProMod).FragRange : FieldGrenadeTuning::FlashRange)) return;
+	if (bFrag ? !FieldGrenadeTuning::HasBlastPath(*GetWorld(), Origin, Point) :
+		!FieldGrenadeTuning::HasFlashPath(*GetWorld(), Origin, Point)) return;
 
 	if (bFrag)
 	{
@@ -314,7 +321,7 @@ void AFieldGrenade::Affect(AActor& Target, FFieldHitReport& Report)
 		if (auto* Kit = Pawn->FindComponentByClass<UFieldGrenadeComponent>())
 		{
 			const float Facing = float(FVector::DotProduct(Pawn->GetControlRotation().Vector(), ToBurst.GetSafeNormal()));
-			Kit->Expose(FieldGrenadeTuning::Exposure(Distance, Facing, bProMod));
+			Kit->Expose(FieldGrenadeTuning::Exposure(Distance, Facing));
 		}
 	}
 }
@@ -349,23 +356,11 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->Blast(bFrag, GetActorLocation());
 	if (!FApp::CanEverRender()) return;
-	if (bFrag)
-	{
-		Body->SetVisibility(false);
-		Band->SetVisibility(false);
-		SetActorTickEnabled(false);
-		PrepareBlast();
-		if (IsValid(Blast)) Blast->Ignite(GetActorLocation());
-		return;
-	}
-	Visual->SetRelativeLocation(FVector::ZeroVector);
-	Body->SetUsingAbsoluteRotation(false);
-	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
-	Body->SetStaticMesh(Sphere);
-	Band->SetStaticMesh(Cylinder);
-	FieldGrenadeFX::Tint(Body, FLinearColor(5.f, 8.f, 10.f), true);
-	FieldGrenadeFX::Tint(Band, FLinearColor(.6f, 2.f, 4.f), true);
-	SetActorTickEnabled(true);
+	Body->SetVisibility(false);
+	Band->SetVisibility(false);
+	SetActorTickEnabled(false);
+	PrepareBlast();
+	if (IsValid(Blast)) Blast->Ignite(GetActorLocation());
 }
 
 void AFieldGrenade::Tick(float DeltaSeconds)
@@ -376,22 +371,9 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 		UpdateCloud();
 		return;
 	}
-	if (!bBurst)
-	{
-		if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
-		if (Body->IsUsingAbsoluteRotation()) Tumble();
-		return;
-	}
-	PulseAge += DeltaSeconds;
-	const float T = FMath::Min(1.f, PulseAge / FieldGrenadeTuning::PulseTime);
-	Body->SetRelativeScale3D(FVector(.78 * FMath::Sin(UE_PI * FMath::Sqrt(T))));
-	Band->SetRelativeScale3D(FVector(1.45 * T, 1.45 * T, .11 * (1. - T)));
-	if (T >= 1.f)
-	{
-		Body->SetVisibility(false);
-		Band->SetVisibility(false);
-		SetActorTickEnabled(false);
-	}
+	if (bBurst) return;
+	if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
+	if (Body->IsUsingAbsoluteRotation()) Tumble();
 }
 
 bool AFieldGrenade::IsSettled() const
