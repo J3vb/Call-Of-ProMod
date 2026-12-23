@@ -20,6 +20,8 @@ namespace WreckFire
 		float Seed;
 		/** Candela, zero without a light of its own. */
 		float Light;
+		/** How far the wreck goes on behind the flame, in metres. Beyond that the flame is faint, because somebody may stand there. */
+		float Room;
 	};
 	struct FSmoke
 	{
