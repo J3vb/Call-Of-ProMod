@@ -95,6 +95,7 @@ public:
 		const auto* Move = Climber[1]->GetClassicMovement();
 		const FRotator Facing(21, -90, 0);
 		const FRotator Oblique(0., bOtherSide ? -120. : -60., 0.);
+		const FRotator FromPallets(10., -49.5, 0.);
 		const FKey Strafe = bOtherSide ? EKeys::D : EKeys::A;
 		switch (Step)
 		{
@@ -213,14 +214,73 @@ public:
 			Key(Strafe, false);
 			Next = Now + .9;
 			break;
-		default:
+		case 21:
 			for (const auto* Player : Climber)
 				Test.TestTrue(TEXT("Strafing releases the ladder at an angle"),
 					Player->GetClassicMovement()->IsMovingOnGround() && Player->GetActorLocation().Z < 105.);
-			if (bOtherSide) return true;
+			if (bOtherSide) break;
 			bOtherSide = true;
 			Step = 12;
 			break;
+		case 22:
+			// On the pallets beside the ladder, looking at its side.
+			if (!Test.TestTrue(TEXT("Pallets clear"),
+				Climber[0]->TeleportTo(FVector(-3330, -615, 230), FromPallets))) return true;
+			Server->SetControlRotation(FromPallets);
+			Server->ClientSetLocation(Climber[0]->GetActorLocation(), FromPallets);
+			Next = Now + .6;
+			break;
+		case 23:
+			if (!Test.TestTrue(TEXT("Stands on the pallets"), Move->IsMovingOnGround() && At.Z > 220.)) return true;
+			PC->SetControlRotation(FromPallets);
+			Key(EKeys::W, true);
+			Key(EKeys::SpaceBar, true);
+			break;
+		case 24:
+			if (!Test.TestFalse(TEXT("Falls past the ladder"), Move->IsMovingOnGround() && At.Z < 110.)) return true;
+			if (!Move->IsClimbing()) return false;
+			Key(EKeys::SpaceBar, false);
+			Key(EKeys::W, false);
+			Next = Now + .6;
+			break;
+		case 25:
+			for (const auto* Player : Climber)
+			{
+				const FVector Grip = Player->GetActorLocation();
+				Test.TestTrue(TEXT("A jump from the pallets grips the ladder on all peers"),
+					Player->GetClassicMovement()->IsClimbing() && Grip.Z > 166. &&
+					FMath::Abs(Grip.X + 3220.) < 5. && FMath::Abs(Grip.Y + 691.) < 5.);
+			}
+			Capture(PC, TEXT("LadderJump.png"));
+			break;
+		case 26:
+			Key(EKeys::W, true);
+			break;
+		case 27:
+			if (!Move->IsMovingOnGround() || At.Z < 440.) return false;
+			Key(EKeys::W, false);
+			Next = Now + .5;
+			break;
+		case 28:
+			// Drop past the rungs with the back to them.
+			if (!Test.TestTrue(TEXT("Drop clear"),
+				Climber[0]->TeleportTo(FVector(-3220, -691, 330), FRotator(0, 90, 0)))) return true;
+			Server->SetControlRotation(FRotator(0, 90, 0));
+			Server->ClientSetLocation(Climber[0]->GetActorLocation(), FRotator(0, 90, 0));
+			PC->SetControlRotation(FRotator(0, 90, 0));
+			Next = Now + .15;
+			break;
+		case 29:
+			if (!Test.TestTrue(TEXT("Still falling past the rungs"), Move->IsFalling())) return true;
+			Key(EKeys::W, true);
+			break;
+		case 30:
+			if (!Test.TestFalse(TEXT("No grip with the back to the ladder"), Move->IsClimbing())) return true;
+			if (!Move->IsMovingOnGround() || At.Z > 110.) return false;
+			Key(EKeys::W, false);
+			break;
+		default:
+			return true;
 		}
 		Test.AddInfo(FString::Printf(TEXT("Ladder %d at %.2f s, client %s, server %s"),
 			Step, Now, *At.ToString(), *Climber[0]->GetActorLocation().ToString()));

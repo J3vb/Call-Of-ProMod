@@ -28,6 +28,8 @@ namespace FieldBlastTests
 		const double Deadline = FPlatformTime::Seconds() + 120.;
 		TWeakObjectPtr<AFieldBlast> Blast;
 		FPlayViewportCapture Shot;
+		const FieldBlast::FKind& Kind;
+		UClass* const Class;
 		double Next = 0.;
 		int32 Step = 0;
 		int32 Moment = 0;
@@ -51,13 +53,13 @@ namespace FieldBlastTests
 		}
 
 	public:
-		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
+		FSession(FAutomationTestBase& InTest, const FieldBlast::FKind& InKind, UClass* InClass) : Test(InTest), Kind(InKind), Class(InClass) {}
 
 		virtual bool Update() override
 		{
 			if (FPlatformTime::Seconds() > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Frag burst timed out at step %d"), Step));
+				Test.AddError(FString::Printf(TEXT("Burst of a %s timed out at step %d"), Kind.Name, Step));
 				return true;
 			}
 			UWorld* World = GEditor->PlayWorld;
@@ -88,7 +90,7 @@ namespace FieldBlastTests
 					ECC_Visibility, Query))) return true;
 				const FVector At = Hit.ImpactPoint + FVector(0, 0, 6);
 				PC->SetControlRotation((At + FVector(0, 0, 110) - Eye).Rotation());
-				Blast = World->SpawnActor<AFieldBlast>(At, FRotator::ZeroRotator);
+				Blast = World->SpawnActor<AFieldBlast>(Class, At, FRotator::ZeroRotator);
 				if (!Test.TestTrue(TEXT("A burst waits unseen"), Blast.IsValid() && !Blast->IsLit())) return true;
 				if (bScreens) Test.AddInfo(FString::Printf(TEXT("Without the burst: %.2f ms per frame"), Measure(*World)));
 				const double Start = FPlatformTime::Seconds();
@@ -99,7 +101,7 @@ namespace FieldBlastTests
 				TInlineComponentArray<UInstancedStaticMeshComponent*> Pieces(Blast.Get());
 				int32 Count = 0;
 				for (const auto* Part : Pieces) Count += Part->GetInstanceCount();
-				Test.TestEqual(TEXT("All lumps and splinters"), Count, FieldBlast::ShardCount + FieldBlast::SparkCount);
+				Test.TestEqual(TEXT("All lumps and splinters"), Count, Kind.ShardCount + Kind.SparkCount);
 				Test.TestNotNull(TEXT("A burnt spot on the ground"), Blast->FindComponentByClass<UDecalComponent>());
 				const auto* Light = Blast->FindComponentByClass<UPointLightComponent>();
 				Test.TestTrue(TEXT("Light at the start"), Light && Light->IsVisible() && Light->Intensity > 100.f);
@@ -119,12 +121,12 @@ namespace FieldBlastTests
 						Blast->SetActorHiddenInGame(false);
 						Test.AddInfo(FString::Printf(TEXT("%.2f s after the start: %.2f ms per frame, %.2f ms without the burst"),
 							Time, Measure(*World), Without));
-						Shot.Request(FString::Printf(TEXT("Blast/%d.png"), Moment));
+						Shot.Request(FString::Printf(TEXT("Blast/%s%d.png"), Kind.Name, Moment));
 						Next = World->GetTimeSeconds() + .3;
 					}
 					return Test.HasAnyErrors();
 				}
-				Blast->Present(FieldBlast::Seconds);
+				Blast->Present(Kind.Seconds);
 				for (const auto* Part : TInlineComponentArray<UPrimitiveComponent*>(Blast.Get()))
 				{
 					Test.TestFalse(TEXT("Nothing but the burnt spot after the end"), Part->IsVisible());
@@ -139,42 +141,13 @@ namespace FieldBlastTests
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldBlastTest, "CallOfProMod.Field.Blast",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
-
-bool FFieldBlastTest::RunTest(const FString& Parameters)
+namespace FieldBlastTests
 {
-	using namespace FieldBlast;
-	FRandomStream One(12), Two(12);
-	bool bSame = true, bUp = true;
-	for (int32 I = 0; I < 200; ++I)
-	{
-		const FFling A = I % 2 ? Shard(One) : Spark(One);
-		const FFling B = I % 2 ? Shard(Two) : Spark(Two);
-		bSame &= A.Velocity == B.Velocity && A.Size == B.Size && A.Life == B.Life;
-		bUp &= A.Velocity.Z > 0. && A.Velocity.Size() < 2601. && A.Life > 0.f && A.Life <= Seconds;
-	}
-	TestTrue(TEXT("The same numbers give the same pieces"), bSame);
-	TestTrue(TEXT("Every piece flies up and has an end"), bUp);
-	TestTrue(TEXT("A piece lands"), FMath::IsNearlyEqual(Landing(980., 0.), 2., 1.e-6) && Landing(0., 490.) == 1. && Landing(500., 100.) > Landing(500., 0.));
-
-	FVector Move;
-	float Near = 0.f, Far = 0.f;
-	bool bSmall = true;
-	for (int32 I = 0; I < 120; ++I)
-	{
-		const double Age = I / 120.;
-		Near = FMath::Max(Near, FMath::Abs(Shake(200., Age, Move)));
-		bSmall &= Move.GetAbsMax() <= 3.;
-		Far = FMath::Max(Far, FMath::Abs(Shake(1200., Age, Move)));
-	}
-	TestTrue(TEXT("The view shakes less with distance"), bSmall && Near > 1.f && Near <= 3.f && Far < Near * .5f && Far > 0.f);
-	TestTrue(TEXT("No shake out of reach, before or after"), Shake(ShakeReach, .02, Move) == 0.f && Move.IsZero() &&
-		Shake(100., -1., Move) == 0.f && Shake(100., 1., Move) == 0.f && Move.IsZero());
-
+static bool Start(FAutomationTestBase& Test, const FieldBlast::FKind& Kind, UClass* Class)
+{
 	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("BlastScreens"));
-	if (bScreens && !TestTrue(TEXT("Capture needs a renderer"), FApp::CanEverRender())) return false;
-	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	if (bScreens && !Test.TestTrue(TEXT("Capture needs a renderer"), FApp::CanEverRender())) return false;
+	if (!Test.TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
 	FRequestPlaySessionParams P;
 	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash.Lvl_Crash");
 	P.bAllowOnlineSubsystem = false;
@@ -186,9 +159,54 @@ bool FFieldBlastTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->NewWindowWidth = 1600;
 	P.EditorPlaySettings->NewWindowHeight = 900;
 	GEditor->RequestPlaySession(P);
-	ADD_LATENT_AUTOMATION_COMMAND(FieldBlastTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FieldBlastTests::FSession(Test, Kind, Class));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldBlastTest, "CallOfProMod.Field.Blast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFieldBlastTest::RunTest(const FString& Parameters)
+{
+	using namespace FieldBlast;
+	FRandomStream One(12), Two(12);
+	bool bSame = true, bUp = true;
+	for (int32 I = 0; I < 200; ++I)
+	{
+		const FFling A = I % 2 ? Shard(One, Frag) : Spark(One, Frag);
+		const FFling B = I % 2 ? Shard(Two, Frag) : Spark(Two, Frag);
+		bSame &= A.Velocity == B.Velocity && A.Size == B.Size && A.Life == B.Life;
+		bUp &= A.Velocity.Z > 0. && A.Velocity.Size() < 2601. && A.Life > 0.f && A.Life <= Frag.Seconds;
+	}
+	TestTrue(TEXT("The same numbers give the same pieces"), bSame);
+	TestTrue(TEXT("Every piece flies up and has an end"), bUp);
+	TestTrue(TEXT("A piece lands"), FMath::IsNearlyEqual(Landing(980., 0.), 2., 1.e-6) && Landing(0., 490.) == 1. && Landing(500., 100.) > Landing(500., 0.));
+
+	FVector Move;
+	float Near = 0.f, Far = 0.f;
+	bool bSmall = true;
+	for (int32 I = 0; I < 120; ++I)
+	{
+		const double Age = I / 120.;
+		Near = FMath::Max(Near, FMath::Abs(Shake(Frag, 200., Age, Move)));
+		bSmall &= Move.GetAbsMax() <= 3.;
+		Far = FMath::Max(Far, FMath::Abs(Shake(Frag, 1200., Age, Move)));
+	}
+	TestTrue(TEXT("The view shakes less with distance"), bSmall && Near > 1.f && Near <= 3.f && Far < Near * .5f && Far > 0.f);
+	TestTrue(TEXT("No shake out of reach, before or after"), Shake(Frag, Frag.ShakeReach, .02, Move) == 0.f && Move.IsZero() &&
+		Shake(Frag, 100., -1., Move) == 0.f && Shake(Frag, 100., 1., Move) == 0.f && Move.IsZero());
+
+	return FieldBlastTests::Start(*this, Frag, AFieldBlast::StaticClass());
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldFlashBlastTest, "CallOfProMod.Field.FlashBlast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FFieldFlashBlastTest::RunTest(const FString& Parameters)
+{
+	return FieldBlastTests::Start(*this, FieldBlast::Flash, AFieldFlashBlast::StaticClass());
 }
 
 #endif
