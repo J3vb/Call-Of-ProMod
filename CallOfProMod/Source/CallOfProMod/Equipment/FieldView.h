@@ -144,7 +144,10 @@ public:
 	UFieldPoseDriver* GetDriver() const { return Driver; }
 
 private:
+	/** Fills the row of a weapon when it is first shown, with its stand-in if it has no model of its own. */
+	bool LoadWeapon(int32 Slot);
 	bool AddWeapon(int32 Slot);
+	void Borrow(int32 Slot, int32 From);
 	void Mount(int32 Slot);
 	void PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool bBusy, float Aim, float Kick);
 	bool PlaceFall(float Dt, float Stagger, float Side, float Down);
@@ -168,6 +171,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Scope;
 
+	// By table row, together with Weapons, Mechanics and Rigs. Empty until LoadWeapon.
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> ScopeParts;
 
