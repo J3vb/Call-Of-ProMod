@@ -18,12 +18,22 @@ struct FBack
 	FTransform Place() const;
 };
 
+/** Hit shape around one headgear, in cm from the middle of an upright head. tools/art/hit_shapes.py --check measures it. */
+struct FCrown
+{
+	double Back = -3.;
+	double Front = 1.5;
+	double Height = 169.; // On the soldier of 180 cm in the bind pose.
+	double Radius = 10.3;
+};
+
 struct FSpec
 {
 	const TCHAR* Label;
 	const TCHAR* Outfit; // SKM_<outfit>_<module> in Characters/Field.
 	FBack Back;
 	const TCHAR* Heads[4] = { TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") }; // Assault, Spec Ops, Demolitions, Sniper.
+	const FCrown Crowns[4]; // In the same order.
 };
 
 struct FPairing
