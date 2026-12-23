@@ -3,7 +3,9 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Equipment/FieldTuning.h"
+#include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 
@@ -13,6 +15,9 @@ namespace FieldFlash
 	// Length, width and height in metres. The flame fills the middle of this box.
 	const FVector Box(.26, .16, .16);
 	constexpr float LightCandela = 5.f;
+	/** Closer to a wall the light gets weaker, so the wall never turns white. */
+	constexpr double FullLight = 60.;
+	constexpr double WallGap = 35.;
 }
 
 UFieldFlash::UFieldFlash()
@@ -85,6 +90,7 @@ void UFieldFlash::Fire(int32 Slot, float Aim)
 	Look->SetScalarParameterValue(TEXT("Seed"), FMath::FRandRange(0.f, 30.f));
 	Age = 0.f;
 	bFresh = true;
+	PlaceLight();
 	Show(1.f);
 	SetComponentTickEnabled(true);
 }
@@ -102,7 +108,27 @@ void UFieldFlash::Show(float Amount)
 	Strength = Amount;
 	Look->SetScalarParameterValue(TEXT("Strength"), Strength);
 	if (Strength <= 0.f) SetRelativeScale3D(FVector(.001));
-	if (Light) Light->SetIntensity(FieldFlash::LightCandela * Strength);
+	if (Light) Light->SetIntensity(FieldFlash::LightCandela * Strength * Dim);
+}
+
+void UFieldFlash::PlaceLight()
+{
+	Dim = 1.f;
+	if (!Light) return;
+	Light->SetRelativeLocation(FVector::ZeroVector);
+	const auto* Pawn = Cast<APawn>(GetOwner());
+	const auto* World = GetWorld();
+	if (!Pawn || !World) return;
+	// Right against a wall the muzzle sticks into it. A light in there leaves the wall dark and lights the edges around it.
+	const FVector Eye = Pawn->GetPawnViewLocation();
+	const FVector Muzzle = Light->GetComponentLocation();
+	const FVector Line = (Muzzle - Eye).GetSafeNormal();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldFlash), false, Pawn);
+	FHitResult Wall;
+	if (!World->LineTraceSingleByChannel(Wall, Eye, Muzzle + Line * FieldFlash::FullLight, ECC_Visibility, Query)) return;
+	const double Reach = FMath::Clamp(Wall.Distance - FieldFlash::WallGap, 0., FVector::Dist(Eye, Muzzle));
+	Light->SetWorldLocation(Eye + Line * Reach);
+	Dim = float(FMath::Clamp(FMath::Square((Wall.Distance - Reach) / FieldFlash::FullLight), 0., 1.));
 }
 
 void UFieldFlash::TickComponent(float DeltaSeconds, ELevelTick TickType, FActorComponentTickFunction* Tick)

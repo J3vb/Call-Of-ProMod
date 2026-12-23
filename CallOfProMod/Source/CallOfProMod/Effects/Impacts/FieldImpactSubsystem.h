@@ -6,6 +6,7 @@
 
 class UDecalComponent;
 class UMaterialInterface;
+class UStaticMeshComponent;
 struct FHitResult;
 
 namespace FieldImpacts
@@ -32,9 +33,13 @@ public:
 
 private:
 	void Place(const FHitResult& Surface);
+	/** The visible wall just behind an invisible limit of the map. */
+	bool FindFacade(const FHitResult& Hit, const FVector& Direction, FHitResult& Surface);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Material;
 
 	TArray<TWeakObjectPtr<UDecalComponent>> Marks;
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> Facades;
+	bool bFacadesListed = false;
 };
