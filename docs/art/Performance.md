@@ -15,26 +15,26 @@ The check opens every Blender master and imports the LOD1 meshes. It counts tria
 | Component | Near cap | LOD1 cap | Meshes / slots | Rig bones | Weights per vertex |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Arms and gloves | 20,000 | 18,000 | 1 / 1 | 64 | 4 |
-| Complete operator | 50,000 | 40,000 | 5 / 5 | 64 shared | 4 |
+| Complete operator | 53,000 | 40,000 | 5 / 5 | 64 shared | 4 |
 | Alder | 17,000 | 17,000 | 1 / 1 | 8 | 1 |
 | Kestrel | 23,000 | 23,000 | 1 / 1 | 8 | 1 |
 | Owner arms with weapon | 41,000 | — | 2 / 2 | 64 + 8 | — |
 | World operator with weapon | 73,000 | 63,000 | 6 / 6 | 64 + 8 | — |
 
-The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry rises from 36,524 to 39,908 triangles. The peak world loadout rises from 59,082 to 65,740. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
+The new close meshes spend additional geometry on clothing folds, the head and sleeves. Peak owner geometry is 38,176 triangles, against 36,524 for the first set. The peak world loadout rises from 59,082 to 72,778, just under its limit. Each baked outfit adds 16 MiB of textures to the 64 MiB shared atlas and each extra class head 4 MiB, so a match with two teams and all heads needs about 116 MiB. Every class wears one headgear module, so the count uses the heaviest one. The supplied LOD1 keeps the previous 63,000 equipped limit. A full-size weapon is included in both world counts.
 
 | Measured triangles | Near | LOD1 |
 | --- | ---: | ---: |
-| Modern, including arms | 45,236 | 35,032 |
-| Heritage, including arms | 44,904 | 33,788 |
-| Peak world loadout with Kestrel | 65,740 | 55,536 |
-| Owner at full detail plus 15 remote operators at the indicated level | 1,026,008 | 872,948 |
+| Modern, including arms and heaviest headgear | 52,274 | 37,632 |
+| Heritage, including arms and heaviest headgear | 48,404 | 34,846 |
+| Peak world loadout with Kestrel | 72,778 | 58,136 |
+| Owner at full detail plus 15 remote operators at the indicated level | 1,129,846 | 910,216 |
 
 Keep one opaque section per module and share pose evaluation through Leader Pose where possible. Each visible module still submits geometry. Budget a separate local pose evaluation. Verify bone palettes, section splits and compressed animation memory on the target RHI.
 
 ## Scaling in Unreal
 
-Keep owner arms and sights at LOD0. [Import the supplied levels](Import.md#world-detail-levels) on each world module. LOD1 reduces garment cross sections while retaining the joints, finger sweeps, fasteners, scarf fringe and thin visor. Some modules already have minimal geometry and keep their original count. For a competitive preset, try LOD1 as the nearest world level and keep the full-detail owner view.
+Keep owner arms and sights at LOD0. [Import the supplied levels](Import.md#world-detail-levels) on each world module. All levels of a baked outfit are thinned from the near mesh and share its texture set. For a competitive preset, try LOD1 as the nearest world level and keep the full-detail owner view.
 
 LOD2 and LOD3 are thinned from LOD1 to about 14,700 and 4,900 triangles per operator. Use the Skeletal Mesh Editor reduction tool for LOD4. The following screen sizes are starting points for the whole character. Synchronize body and attachments. Map both first world levels to the full weapon mesh, then reduce the weapon too. Independent bounds can switch small pieces too early.
 

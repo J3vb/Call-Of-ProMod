@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Audio/CueBank.h"
 #include "Audio/Footsteps.h"
+#include "Audio/HandlingPlan.h"
 #include "Audio/RoundAudio.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "GameAudio.generated.h"
@@ -12,7 +13,7 @@ namespace FieldImpacts { enum class EFinish : uint8; }
 namespace ProMod::FieldAudio
 {
 enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect };
-enum class EWeapon { Shot, Dry, Reload, Bolt, Equip, Switch };
+enum class EWeapon { Shot, Dry, Equip, Switch };
 }
 
 // One presentation path per game world. No input prediction, networking,
@@ -28,9 +29,18 @@ public:
 	virtual void Deinitialize() override;
 
 	void Menu(ProMod::FieldAudio::EMenu Action);
-	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action, float ActionSeconds = 0.f);
-	void CancelHandling();
+	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action);
+	/** Play the contacts of a reload or a bolt stroke. Players close by hear those of others as well.
+	 *  An action that only got another length keeps what already sounds. */
+	void Handle(APawn& Source, const ProMod::FieldAudio::FHandling& Action, bool bNewLength = false);
+	/** The shot that emptied the magazine. Some weapons throw out their clip. */
+	void LastShot(APawn& Source, int32 Slot);
+	/** Stop the handling of this pawn, or else of everybody. */
+	void CancelHandling(const APawn* Source = nullptr);
 	void SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin);
+	/** A public sound in the world. The source, if it is the listener's own pawn, hears it in 2D. */
+	void WorldSound(const FString& Family, ProMod::FieldAudio::EProfile Profile, FVector Origin,
+		const APawn* Source = nullptr);
 	void ConfirmedHit(APawn& Shooter);
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -46,14 +56,33 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling };
+	struct FHands
+	{
+		// Contacts of the running action that still have to sound.
+		TArray<ProMod::FieldAudio::FContact> Contacts;
+		int32 Slot = 0;
+		double Start = 0.;
+		float Last = 0.f;
+	};
+	struct FLoop
+	{
+		EStream Layer;
+		FString Family;
+		bool bPlaying = false;
+		double NextAttempt = 0.;
+	};
 	APlayerController* ResolveListener();
 	void ResetVoices();
 	void ChangePawn();
 	void UpdateRound(APlayerController& PC);
-	void Ambience(bool bActive);
+	/** Start, keep or stop one loop. A loop that could not start tries again after a second. */
+	void UpdateLoop(FLoop& Loop, bool bActive, ProMod::FieldAudio::EProfile Profile);
 	bool Play(EStream Layer, const FString& Family, ProMod::FieldAudio::EProfile Profile,
-		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float ActionSeconds = 0.f);
+		ProMod::FieldAudio::ERoute Route, FVector Origin = FVector::ZeroVector, bool bOwn = true, float Skip = 0.f,
+		float Gain = 1.f, const void* Tail = nullptr);
+	void Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn);
+	void UpdateHandling();
 
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;
 	TUniquePtr<ProMod::FieldAudio::FCueBank> Bank;
@@ -63,11 +92,10 @@ private:
 	TWeakObjectPtr<APawn> Controlled;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
+	TMap<TWeakObjectPtr<const APawn>, FHands> Hands;
 	uint32 Round = 0;
 	float Health = 0.f;
 	double LastDamage = -1.;
 	double LastMenuMove = -1.;
-	FString Bed;
-	bool bPlayingBed = false;
-	double NextBedAttempt = 0.;
+	FLoop Bed{EStream::Bed};
 };

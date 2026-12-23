@@ -22,12 +22,5 @@ def dye(**targets):
             for tile, target in targets.items()}
 
 
-# Light desert cloth and a covered round helmet against dark layers and a red
-# head wrap. The pair stays distinct in shade and at the size of a far target.
-MARINE = dye(glove=(92, 80, 62), wool=(148, 130, 100), webbing=(140, 122, 92))
-MILITIA = dye(wool=(58, 57, 58), webbing=(88, 80, 56), canvas=(82, 78, 55),
-              glove=(44, 41, 38), leather=(42, 34, 30))
-MILITIA_TROUSERS = MILITIA | dye(wool=(74, 63, 52))
-MILITIA_GEAR = MILITIA | dye(wool=(88, 84, 60))
 # Wool coat and brimmed helmet, kept for a Second World War faction.
 HERITAGE = dye(wool=(66, 60, 52), webbing=(84, 70, 48), canvas=(60, 56, 46))
