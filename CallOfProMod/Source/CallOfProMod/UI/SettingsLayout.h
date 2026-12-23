@@ -22,13 +22,13 @@ struct FSettingsLayout : FMenuLayout
 
 	static bool HasSlider(EFrontPage Page, int32 I)
 	{
-		return (Page == EFrontPage::Mouse && I < 2) || (Page == EFrontPage::Settings && I == 6);
+		return (Page == EFrontPage::Mouse && I < 3) || (Page == EFrontPage::Settings && I == 6);
 	}
 
 	static bool Adjustable(EFrontPage Page, int32 I, int32 Count)
 	{
 		if (Page == EFrontPage::Video) return I < Count - 2;
-		return ((Page == EFrontPage::Settings || Page == EFrontPage::Mouse) && I < 3) || HasSlider(Page, I);
+		return (Page == EFrontPage::Settings && I < 3) || (Page == EFrontPage::Mouse && I < 4) || HasSlider(Page, I);
 	}
 
 	static int32 ColumnSplit(int32 Count)
