@@ -23,7 +23,7 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 ## Server rules and tuning
 
 - [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
-- [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
+- [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. In a standard match and on the range the [surface decides](#bounce-and-roll) how far a grenade bounces and rolls. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover and is [the same in both modes](#flash-burst). The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
 - [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. No hand animation, stun or controller throw binding is included.
 
@@ -81,6 +81,14 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
 These parts are estimates because the settings do not describe them: how a flash fades, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
+
+### Bounce and roll
+
+- [FieldGrenadeFlight](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeFlight.h) runs on the server only, so everybody gets the same landing place. It uses no chance: the same throw always lands the same way.
+- **Standard and range.** Steel throws a grenade back most, then stone, wood and loose ground such as sand. After a few bounces it rolls until it lies still, longest on steel. It keeps rolling down a steep slope. The round frag rolls further than the flash. On flat stone a frag ends up to about two metres further than before. These numbers are a first tuning pass.
+- **ProMod.** Bounces the same on every surface, as before. The settings do not describe it.
+- **Picture, both modes.** Each PC turns the model itself: head over heels in the air, on its side while rolling. This never moves the grenade.
+- Test `CallOfProMod.Field.GrenadeFlight` covers all of this except how it looks.
 
 ### Frag burst
 
