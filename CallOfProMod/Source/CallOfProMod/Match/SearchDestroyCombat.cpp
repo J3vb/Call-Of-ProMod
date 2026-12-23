@@ -613,7 +613,11 @@ float USearchDestroyCombat::GetSwing() const
 void USearchDestroyCombat::StartSwing(ACallOfProModCharacter& Attacker)
 {
 	SwingAt = GetWorld()->GetTimeSeconds();
-	FieldMelee::PlaySwing(Attacker);
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		using ProMod::FieldAudio::EProfile;
+		Audio->WorldSound(TEXT("Movement.Melee.Swing"), EProfile::Handling, Attacker.GetPawnViewLocation(), &Attacker);
+	}
 }
 
 float USearchDestroyCombat::GetSpread() const
@@ -775,6 +779,12 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
+		Audio->BulletPath(Shooter, ShotSlot, Impact.Surface ? FVector(Impact.Point) :
+			Shooter.GetPawnViewLocation() + Shooter.GetBaseAimRotation().Vector() * 12000.);
+	}
 	if (Shooter.IsLocallyControlled() && !Shooter.HasAuthority())
 	{
 		if (Predicted.Report()) return;
@@ -1038,7 +1048,9 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
 	const float Swing = GetSwing();
 	const double SwingAge = SwingAt < 0. ? -1. : GetWorld()->GetTimeSeconds() - SwingAt;
-	Body->SetKnife(SwingAge);
+	// Someone lying down has no room to turn the chest.
+	const float Room = Character.GetClassicMovement()->IsProne() ? .3f : 1.f;
+	Body->SetKnife(SwingAge, Room);
 	const FQuat Twist = FRotator(0, WorkTurn - (Body->ShowsKnife() ? 0.f : 18.f * Swing), 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
 	Feet->SetRelativeLocationAndRotation(Smoothing + Behind + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
@@ -1046,8 +1058,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 		Driver->SetAim(SearchDestroyHandling::AimPitch(Character) * (1.f - Work), CrouchLean, ProneLean);
-		// Someone lying down has no room to turn the chest.
-		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
+		Driver->SetStrike(Room * Swing);
 	}
 	auto* Watcher = SearchDestroyHandling::Watcher(Character);
 	if (bWatched != (Watcher != nullptr)) DropArms(Character);
