@@ -93,6 +93,16 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
+## Fire at the wreck
+
+[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds seven fires, two smoke columns with sparks and five flickering lights around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
+
+- The fire is a picture only. It has no collision, does no damage and is the same on every quality level.
+- It may not take away a view. Fires in reach of players stay under 1.4 m, the tall ones stand on top of the wreck or in the closed nose, and flames never cover more than 72%. Smoke starts above the wreck and covers at most 55% up to 9.4 m, where the upper floors look across the map. It gets thick above that.
+- The lights have no shadows, bounces or rays, because a flickering light would redraw those all the time.
+- [field_fire.py](../../../tools/art/field_fire.py) authors the three materials as the only packages under `/Game/ProMod/Weapons/Field/Fire`, which is always cooked. Run it like the [impact generator](../../../docs/impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed. Without them the old still flames stay.
+- `CallOfProMod.Crash.Fire` checks these rules. With `-FireScreens` it also saves pictures under `CallOfProMod/Saved/WreckFire` and logs the milliseconds per frame with and without the fire.
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.

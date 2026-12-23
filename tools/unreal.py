@@ -64,6 +64,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Wawa.FieldPractice",
     "CallOfProMod.Crash.Arsenal",
     "CallOfProMod.Crash.FieldPractice",
+    "CallOfProMod.Crash.Fire",
     "CallOfProMod.Crash.Ladder",
     "CallOfProMod.Crash.Mantle",
     "CallOfProMod.Crash.Mood",
