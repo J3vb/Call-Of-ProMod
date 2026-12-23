@@ -976,7 +976,7 @@ void USearchDestroyCombat::DropArms(ACallOfProModCharacter& Character)
 	if (Arms)
 	{
 		Arms->Clear();
-		Character.GetFirstPersonCameraComponent()->SetFieldOfView(BaseFov);
+		UFieldView::Focus(*Character.GetFirstPersonCameraComponent(), BaseFov, 0, 1.f, 0.f);
 	}
 	Arms = nullptr;
 	bWatched = false;
@@ -1082,7 +1082,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		if (Arms->GetDriver()->GetVisibleFlag() != bVisible) Arms->GetDriver()->SetVisibility(bVisible, true);
 	}
 	const auto& Spec = Pose.Spec();
-	if (Arms) Camera->SetFieldOfView(BaseFov * FMath::Lerp(1.f, Spec.Zoom, FMath::SmoothStep(0.f, 1.f, Aim)));
+	if (Arms) UFieldView::Focus(*Camera, BaseFov, Pose.Slot, Spec.Zoom, Aim);
 	Kick = FMath::Max(0.f, Kick - Dt / .12f);
 	if (Flash && Kick < .6f) Flash->SetVisibility(false);
 

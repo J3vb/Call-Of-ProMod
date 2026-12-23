@@ -166,6 +166,9 @@ namespace FieldTuning
 		const char* Label;
 		const char* Type;
 		const TCHAR* Model; // /Game/ProMod/Weapons/Field/SKM_<Model>
+		// Share of FieldTuning::Closer. Below one for a weapon with large parts near the eye or an arm that crosses the
+		// view in its reload. Such a weapon moves back to the place in the clips while it is reloaded.
+		float Close = 1.f;
 		// One of the first six. It lends its sounds, and its model until the own one is imported.
 		int32 StandIn;
 		EAction Action = EAction::Magazine;
@@ -392,7 +395,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Rook, .Label = "ROOK", .Type = "SMG", .Model = TEXT("Rook"),
+			.Slot = FieldWeapon::Rook, .Label = "ROOK", .Type = "SMG", .Model = TEXT("Rook"), .Close = .3f,
 			.StandIn = FieldWeapon::Shrike, .MagazineX = 10.3f, .MagazineZ = -14.8f,
 			.Standard = {
 				.Spec = { 30, .086f, .19f, .21f, 2.3f, 3.f, .76f, .80f, true, 1.5f }, .Reserve = 120,
@@ -443,7 +446,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Petrel, .Label = "PETREL", .Type = "SMG", .Model = TEXT("Petrel"),
+			.Slot = FieldWeapon::Petrel, .Label = "PETREL", .Type = "SMG", .Model = TEXT("Petrel"), .Close = .5f,
 			.StandIn = FieldWeapon::Shrike, .Feed = EFeed::Above, .MagazineX = 4.f, .MagazineY = -3.6f, .MagazineZ = 8.6f,
 			.Standard = {
 				.Spec = { 50, .067f, .19f, .2f, 2.4f, 3.f, .76f, .55f, true }, .Reserve = 150,
@@ -535,7 +538,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Dipper, .Label = "DIPPER", .Type = "SMG", .Model = TEXT("Dipper"),
+			.Slot = FieldWeapon::Dipper, .Label = "DIPPER", .Type = "SMG", .Model = TEXT("Dipper"), .Close = .55f,
 			.StandIn = FieldWeapon::Shrike, .MagazineX = .3f, .MagazineZ = -9.f,
 			.Standard = {
 				.Spec = { 32, .063f, .16f, .18f, 1.9f, 2.4f, .78f, .66f, true }, .Reserve = 128,
@@ -561,7 +564,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Grouse, .Label = "GROUSE", .Type = "MACHINE GUN", .Model = TEXT("Grouse"),
+			.Slot = FieldWeapon::Grouse, .Label = "GROUSE", .Type = "MACHINE GUN", .Model = TEXT("Grouse"), .Close = .5f,
 			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.1f, .MagazineZ = -12.2f,
 			.Standard = {
 				.Spec = { 100, .07f, .4f, .36f, 6.f, 6.6f, .72f, .78f, true }, .Reserve = 200,
@@ -569,7 +572,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Ptarmigan, .Label = "PTARMIGAN", .Type = "MACHINE GUN", .Model = TEXT("Ptarmigan"),
+			.Slot = FieldWeapon::Ptarmigan, .Label = "PTARMIGAN", .Type = "MACHINE GUN", .Model = TEXT("Ptarmigan"), .Close = .5f,
 			.StandIn = FieldWeapon::Kestrel, .MagazineX = 20.1f, .MagazineZ = -11.f,
 			.Standard = {
 				.Spec = { 100, .085f, .38f, .35f, 5.6f, 6.2f, .72f, .88f, true }, .Reserve = 200,
@@ -577,7 +580,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Cormorant, .Label = "CORMORANT", .Type = "MACHINE GUN", .Model = TEXT("Cormorant"),
+			.Slot = FieldWeapon::Cormorant, .Label = "CORMORANT", .Type = "MACHINE GUN", .Model = TEXT("Cormorant"), .Close = .6f,
 			.StandIn = FieldWeapon::Kestrel, .MagazineX = 3.7f, .MagazineY = -8.8f, .MagazineZ = .2f,
 			.Standard = {
 				.Spec = { 100, .108f, .42f, .38f, 6.4f, 7.f, .72f, 1.f, true }, .Reserve = 200,
@@ -593,7 +596,7 @@ namespace FieldTuning
 			}
 		},
 		{
-			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"),
+			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"), .Close = .5f,
 			.StandIn = FieldWeapon::Kestrel, .Feed = EFeed::Above, .MagazineX = 15.7f, .MagazineY = -3.3f, .MagazineZ = 17.f,
 			.CarryRight = 7.f, .CarryDown = 9.f,
 			.Standard = {
@@ -763,6 +766,23 @@ namespace FieldTuning
 	constexpr const char* Label(int32 Slot) { return IsWeapon(Slot) ? Weapon(Slot).Label : "UNARMED"; }
 	constexpr bool HasScope(int32 Slot) { return IsWeapon(Slot) && Weapon(Slot).bScope; }
 	constexpr bool IsSidearm(int32 Slot) { return IsWeapon(Slot) && Weapon(Slot).Action == EAction::Pistol; }
+
+	// The lens for the owner's hands and weapon, apart from that for the world. Degrees across the screen.
+	inline constexpr float HipLens = 65.f;
+	/** With raised sights the weapon grows along with the world. Both lenses share their middle, so the aim stays exact. */
+	constexpr float AimLens(int32 Slot, float Zoom)
+	{
+		return IsSidearm(Slot) ? 55.f : FMath::Clamp(90.f * Zoom, 45.f, 62.f);
+	}
+	/** Centimetres from the place in the clips towards the eye of the owner: forward, right and up. Rest is zero during a reload. */
+	inline FVector Closer(int32 Slot, double Aim, double Rest)
+	{
+		const bool bSidearm = IsSidearm(Slot);
+		const double Share = HasScope(Slot) ? .45 : Weapon(Slot).Close;
+		const FVector Hip = (bSidearm ? FVector(-9., -3., 1.5) : FVector(-13., -3., 2.)) * (Share < 1. ? Rest : 1.);
+		return FMath::Lerp(Hip, FVector(bSidearm ? -5. : -14., 0., 0.), Aim) * Share;
+	}
+
 	constexpr bool Cycles(int32 Slot) { return IsWeapon(Slot) && Weapon(Slot).Cycle > 0.f; }
 	constexpr float CycleSeconds(int32 Slot, bool bProMod = false)
 	{

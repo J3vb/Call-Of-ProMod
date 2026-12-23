@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
@@ -116,7 +117,7 @@ void FFieldCombat::ClearView(APlayerController* PC)
 {
 	if (Camera.IsValid())
 	{
-		Camera->SetFieldOfView(BaseFOV);
+		UFieldView::Focus(*Camera, BaseFOV, Current, 1.f, 0.f);
 		if (IsValid(PC) && PC->GetPawn() == Camera->GetOwner()) ChangeRecoil(*PC, -RecoilPitch);
 		Camera.Reset();
 	}
@@ -320,7 +321,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	const bool bReady = RaiseTime == 0.f && Reload == 0.f;
 	const bool bAim = bReady && bAimDown;
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, DT, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
-	Lens->SetFieldOfView(BaseFOV * FMath::Lerp(1.f, Spec.Zoom, Aim * Aim * (3.f - 2.f * Aim)));
+	UFieldView::Focus(*Lens, BaseFOV, Current, Spec.Zoom, Aim);
 	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || Burst > 0 || (bTriggerDown && Spec.bAutomatic)))
 	{
 		if (Mag.Loaded > 0) Fire(*PC);
