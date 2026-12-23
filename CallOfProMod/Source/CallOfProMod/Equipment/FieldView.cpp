@@ -326,7 +326,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	bViewArms = bFirstPerson;
 	bSpectated = bWatched;
 	const auto* Pawn = Cast<APawn>(Owner);
-	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
+	bPlayerOwner = Pawn && Pawn->GetPlayerState();
 	const FString Outfit = FString::Printf(TEXT("SKM_%s_"), FieldFaction::Spec(Faction).Outfit);
 	auto* Mesh = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + (bViewArms ? TEXT("Arms") : TEXT("Body")));
 	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE)

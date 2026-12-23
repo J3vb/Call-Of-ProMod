@@ -101,6 +101,7 @@ private:
 	bool TryMantle();
 	void PhysMantle(float DeltaTime, int32 Iterations);
 	bool SetDuck(bool bLow, bool bKeepFeet);
+	bool StepAside(float HalfHeight);
 	void RestoreMantle(const FClassicMantle& Saved);
 	MatchMotion::EStance MatchStance() const;
 	uint8 RequestFlags = 0;

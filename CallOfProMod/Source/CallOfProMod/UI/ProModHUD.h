@@ -47,6 +47,7 @@ public:
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
 	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
+	int32 GetHostBots() const { return Preferences.HostBots; }
 
 	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
 	static FString WeaponArtFile(int32 Weapon);
