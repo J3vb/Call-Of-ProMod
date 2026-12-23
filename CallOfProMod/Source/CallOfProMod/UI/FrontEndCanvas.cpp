@@ -835,6 +835,10 @@ void AProModHUD::DrawFront()
 				Label = TEXT("Choose class");
 				Hint = TEXT("Your class and weapons");
 			}
+			else if (Item.Page == EFrontPage::Leave && GetNetMode() == NM_ListenServer)
+			{
+				Hint = TEXT("You are the host, so this ends the match for everyone");
+			}
 			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel() && !IsFieldMatch())
 			{
 				Hint = UTF8_TO_TCHAR(ProMod::PracticeLevels[CurrentLevel].Name) + FString(TEXT(", alone against targets"));
@@ -905,6 +909,14 @@ void AProModHUD::DrawFront()
 	}
 
 	Ink.Dim();
+	if (Page == EFrontPage::Leave)
+	{
+		Ink.Title(TEXT("DISCONNECT?"), GetNetMode() == NM_ListenServer ? TEXT("You are the host. The match ends for everyone.") :
+			TEXT("You leave the match and return to the main menu."));
+		for (int32 I = 0; I < Count; ++I) Ink.Item(Layout.Row(Page, I), I + 1, I ? TEXT("Disconnect") : TEXT("Cancel"), Selection == I);
+		Ink.Foot(FString(), FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 or 2.")) + Return);
+		return;
+	}
 	if (Page == EFrontPage::Quit)
 	{
 		Ink.Title(TEXT("QUIT THE GAME?"), FString());

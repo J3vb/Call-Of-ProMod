@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team };
 }
 
 /** Local front end and match display. Never advances game state. */
