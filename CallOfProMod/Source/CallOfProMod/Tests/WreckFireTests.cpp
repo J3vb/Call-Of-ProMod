@@ -16,6 +16,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
+#include "Materials/Material.h"
 #include "PlayInEditorDataTypes.h"
 #include "Scalability.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -129,6 +130,10 @@ namespace WreckFireTests
 				for (const auto* Cube : Cubes)
 				{
 					Test.TestTrue(TEXT("Fire never stops a player or a bullet"), Cube->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+					float Room = 0.f;
+					const FString Paint = Cube->GetMaterial(0)->GetBaseMaterial()->GetName();
+					Test.TestTrue(TEXT("The flames know what is behind them"), Paint != TEXT("M_WreckFlame") ||
+						Cube->GetMaterial(0)->GetBaseMaterial()->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Room")), Room));
 					Test.TestTrue(TEXT("The fire is at the wreck"), FVector::Dist2D(Cube->GetComponentLocation(), Fire->GetHeart()) < 900.);
 				}
 				int32 Coals = 0;
