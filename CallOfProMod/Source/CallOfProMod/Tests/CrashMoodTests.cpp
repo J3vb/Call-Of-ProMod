@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Editor.h"
 #include "Effects/MapMood.h"
+#include "Effects/MapWeather.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -18,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Match/Weather.h"
 #include "PlayInEditorDataTypes.h"
 #include "Scalability.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -95,7 +97,7 @@ namespace CrashMood
 		FAutomationTestBase& Test;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("MoodScreens"));
 		const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
-		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("MoodScreens")) ? 420. : 120.);
+		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("MoodScreens")) ? 900. : 120.);
 		double Next = 0.;
 		int32 View = -1;
 		int32 Mood = 0;
@@ -123,6 +125,14 @@ namespace CrashMood
 						Moods->ClearView(I, Distance) >= Moods->ClearView(0, Distance));
 				}
 			}
+			Moods->Apply(UMapMood::ForWeather(FieldWeather::Night));
+			const AMapWeather* Weather = Moods->GetWeather();
+			if (!Test.TestTrue(TEXT("Night and rain have their materials"), Weather && Weather->IsReady())) return;
+			Test.TestEqual(TEXT("A lamp at nine posts and in every room"), Weather->CountLamps(), 9 + AMapWeather::CountRooms());
+			Moods->Apply(UMapMood::ForWeather(FieldWeather::Rain));
+			Test.TestFalse(TEXT("Dry at bombsite A"), Weather->IsOpen(FVector(185, 2500, 20)));
+			Test.TestTrue(TEXT("Rain on bombsite B"), Weather->IsOpen(FVector(-4690, -1040, 10)));
+			Test.TestFalse(TEXT("Dry in the pharmacy"), Weather->IsOpen(FVector(2000, -280, 20)));
 			Test.TestFalse(TEXT("Unknown mood"), Moods->Apply(UMapMood::Count()));
 			Test.TestTrue(TEXT("The level comes back"), Moods->Apply(0) && FMath::IsNearlyEqual(Fog->GetComponent()->FogDensity, Saved));
 			Moods->Apply(Start);

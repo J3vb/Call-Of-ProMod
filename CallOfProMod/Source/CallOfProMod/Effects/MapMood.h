@@ -5,6 +5,7 @@
 #include "MapMood.generated.h"
 
 class ADirectionalLight;
+class AMapWeather;
 class AExponentialHeightFog;
 class APostProcessVolume;
 class ASkyLight;
@@ -30,10 +31,25 @@ struct FMapMood
 	FLinearColor Gain = FLinearColor::White;
 	FLinearColor Shadow = FLinearColor::White;
 	float Bloom = 0.f;
+	/** Direction of the sunlight, or of the moonlight. */
+	FRotator Turn = FRotator::ZeroRotator;
+	/** Another sky than the picture in the level. Brightness as in the level, where the horizon is about 1.6. */
+	bool bOwnSky = false;
+	FLinearColor Zenith = FLinearColor::Black;
+	FLinearColor Horizon = FLinearColor::Black;
+	/** Light around the sun or the moon. */
+	FLinearColor Glow = FLinearColor::Black;
+	float Clouds = 0.f;
+	float Stars = 0.f;
+	/** Street lamps and a bulb in every room. */
+	bool bLamps = false;
+	/** Drops, puddles and a wet street, but not under a roof. */
+	bool bRain = false;
 };
 
 /**
  * Applies the chosen mood of Crash when the map starts.
+ * In a match that is the weather of the host, see Match/Weather.h. A command line or console choice only counts offline.
  * Everyone gets the same haze and colours on every quality level, so no setting shows an enemy better.
  */
 UCLASS()
@@ -43,6 +59,12 @@ class UMapMood final : public UWorldSubsystem
 
 public:
 	virtual void OnWorldBeginPlay(UWorld& World) override;
+
+	/** Take the mood that belongs to this match. Runs again when the choice of the host arrives. */
+	void Choose();
+	/** The mood behind a row of FieldWeather. */
+	static int32 ForWeather(int32 Row);
+	const AMapWeather* GetWeather() const;
 
 	/** The level itself plus the moods in the code. */
 	static int32 Count();
@@ -68,6 +90,8 @@ private:
 	TObjectPtr<AExponentialHeightFog> Fog;
 	UPROPERTY(Transient)
 	TObjectPtr<APostProcessVolume> Colour;
+	UPROPERTY(Transient)
+	TObjectPtr<AMapWeather> Weather;
 
 	FMapMood Level;
 	int32 Current = INDEX_NONE;

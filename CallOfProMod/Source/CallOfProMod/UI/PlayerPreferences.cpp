@@ -1,6 +1,7 @@
 #include "UI/PlayerPreferences.h"
 
 #include "Equipment/FieldFaction.h"
+#include "Match/Weather.h"
 #include "Misc/ConfigCacheIni.h"
 #include "UI/TextEntry.h"
 
@@ -77,6 +78,7 @@ void FPlayerPreferences::Load()
 	GConfig->GetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
 	ReadIndex(TEXT("HostTeams"), HostTeams, FieldFaction::PairingCount - 1);
 	ReadIndex(TEXT("HostBots"), HostBots, BotLevels);
+	ReadIndex(TEXT("HostWeather"), HostWeather, FieldWeather::Count - 1);
 	GConfig->GetBool(ProfileSection, TEXT("HostKnife"), bKnifeHost, Ini);
 	GConfig->GetString(ProfileSection, TEXT("ServerAddress"), ServerAddress, Ini);
 	ServerAddress = FTextEntry::Address(ServerAddress);
@@ -102,6 +104,7 @@ void FPlayerPreferences::Save() const
 	GConfig->SetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HostTeams"), HostTeams, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HostBots"), HostBots, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("HostWeather"), HostWeather, Ini);
 	GConfig->SetBool(ProfileSection, TEXT("HostKnife"), bKnifeHost, Ini);
 	GConfig->SetString(ProfileSection, TEXT("ServerAddress"), *ServerAddress, Ini);
 	Desktop.Save(Ini);

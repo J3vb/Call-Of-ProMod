@@ -1,6 +1,7 @@
 #include "Match/SearchDestroyState.h"
 
 #include "Diagnostics/ProModMatchLog.h"
+#include "Effects/MapMood.h"
 #include "Engine/World.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Pawn.h"
@@ -37,6 +38,7 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
 	DOREPLIFETIME(ASearchDestroyGameState, Pairing);
+	DOREPLIFETIME(ASearchDestroyGameState, Weather);
 	DOREPLIFETIME(ASearchDestroyGameState, StartsAt);
 	DOREPLIFETIME(ASearchDestroyGameState, bPaused);
 	DOREPLIFETIME(ASearchDestroyGameState, TimeoutEnds);
@@ -45,6 +47,11 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bDropped);
 	DOREPLIFETIME(ASearchDestroyGameState, CaseLocation);
 	DOREPLIFETIME(ASearchDestroyGameState, Kills);
+}
+
+void ASearchDestroyGameState::OnRep_Weather()
+{
+	if (auto* Mood = GetWorld()->GetSubsystem<UMapMood>()) Mood->Choose();
 }
 
 void ASearchDestroyGameState::AddKill(const ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause)

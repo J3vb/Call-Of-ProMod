@@ -31,6 +31,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 #include "Misc/PackageName.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
@@ -576,7 +577,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost, Preferences.HostBots);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost, Preferences.HostBots, Preferences.HostWeather);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -927,6 +928,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 Teams = Preferences.HostTeams;
 	const int32 Bots = Preferences.HostBots;
 	const bool bKnife = Preferences.bKnifeHost;
+	const int32 Weather = Preferences.HostWeather;
 	ON_SCOPE_EXIT
 	{
 		if (!bCheck || bDragging) return;
@@ -945,7 +947,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Set != Settings()) Audio->Menu(EMenu::Confirm);
 		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
-			Bots != Preferences.HostBots || bKnife != Preferences.bKnifeHost ||
+			Bots != Preferences.HostBots || bKnife != Preferences.bKnifeHost || Weather != Preferences.HostWeather ||
 			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
 			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
@@ -978,6 +980,12 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		(Click == ProMod::KnifeShortcut || Key == EKeys::K || Key == EKeys::Gamepad_RightShoulder))
 	{
 		Preferences.bKnifeHost = !Preferences.bKnifeHost;
+		SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && OffersWeather() &&
+		(Click == ProMod::WeatherShortcut || Key == EKeys::W || Key == EKeys::Gamepad_RightShoulder))
+	{
+		Preferences.HostWeather = (Preferences.HostWeather + 1) % FieldWeather::Count;
 		SavePreferences();
 	}
 	else if (bHostRow && (Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))

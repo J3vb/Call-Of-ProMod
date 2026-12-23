@@ -95,6 +95,8 @@ public:
 	UPROPERTY(Replicated) EFieldMode Mode = EFieldMode::SearchDestroy;
 	// The factions of both sides, a row of FieldFaction::Pairings. Fixed for the whole match.
 	UPROPERTY(Replicated) uint8 Pairing = 0;
+	// Time of day and weather, a row of FieldWeather. Always the day in ProMod.
+	UPROPERTY(ReplicatedUsing=OnRep_Weather) uint8 Weather = 0;
 	UPROPERTY(Replicated) FVector SiteA = FVector::ZeroVector;
 	UPROPERTY(Replicated) FVector SiteB = FVector::ZeroVector;
 	// Freeze individual standings when players can still leave the final board.
@@ -114,6 +116,7 @@ public:
 	UPROPERTY(Replicated) TArray<FFieldKill> Kills; // Oldest first, at most KillLines.
 
 private:
+	UFUNCTION() void OnRep_Weather();
 	UPROPERTY(Replicated) FSearchDestroyRound Status;
 	UPROPERTY(Transient) TObjectPtr<AObjectiveCase> CaseVisual;
 	bool bCaseView = false;

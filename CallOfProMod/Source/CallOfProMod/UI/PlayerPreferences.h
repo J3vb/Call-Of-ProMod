@@ -24,6 +24,7 @@ struct FPlayerPreferences
 	int32 HostTeams = 0; // A row of FieldFaction::Pairings.
 	static constexpr int32 BotLevels = 3;
 	int32 HostBots = 0; // Off, easy, normal or hard.
+	int32 HostWeather = 0; // A row of FieldWeather, for Crash without ProMod.
 	bool bKnifeHost = true; // A knife round before a ProMod Search and Destroy match.
 	FString ServerAddress;
 	FDesktopControls Desktop;
