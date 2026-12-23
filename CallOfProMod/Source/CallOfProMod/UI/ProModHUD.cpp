@@ -400,6 +400,7 @@ int32 AProModHUD::ItemCount() const
 	// Two context-specific actions are hidden. The reset and back rows replace them.
 	case EFrontPage::Controls: return ProMod::FDesktopControls::Count();
 	case EFrontPage::Mouse: return 6;
+	case EFrontPage::Crosshair: return ProMod::FCrosshair::Count + 2;
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
 	case EFrontPage::ResetBindings: return 2;
@@ -467,9 +468,10 @@ void AProModHUD::Back()
 		Page = EFrontPage::Servers;
 		Selection = 1;
 	}
-	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video)
+	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video ||
+		Page == EFrontPage::Crosshair)
 	{
-		Selection = Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
+		Selection = Page == EFrontPage::Crosshair ? 1 : Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
 		Page = EFrontPage::Settings;
 	}
 	else if (Page != EFrontPage::Home)

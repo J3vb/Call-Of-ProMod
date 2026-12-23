@@ -213,16 +213,55 @@ namespace SettingsTests
 				Capture(TEXT("Settings.png"));
 				break;
 			case 4:
-				Tap(EKeys::Down, 3);
+			{
+				using ProMod::FCrosshair;
+				const FCrosshair& Look = HUD->GetCrosshair();
+				Tap(EKeys::Two);
+				Check(EPage::Crosshair, 0);
+				Test.TestTrue(TEXT("The default crosshair is a cross that follows the spread"), Look.HasCross() && !Look.HasDot() && Look.FollowsSpread());
+				Tap(EKeys::Right);
+				Test.TestTrue(TEXT("Next style adds a dot"), Look.HasCross() && Look.HasDot());
+				Tap(EKeys::Right);
+				Test.TestEqual(TEXT("Styles wrap"), Look.Values[FCrosshair::Style], int32(FCrosshair::Off));
+				Tap(EKeys::Left);
+				Tap(EKeys::Two);
+				Tap(EKeys::Right);
+				Test.TestFalse(TEXT("Fixed crosshair"), Look.FollowsSpread());
+				Tap(EKeys::Three);
+				Tap(EKeys::Right);
+				Tap(EKeys::Four);
+				Tap(EKeys::Right, 5);
+				Tap(EKeys::Six);
+				Tap(EKeys::Left, 50);
+				Check(EPage::Crosshair, 5);
+				Test.TestTrue(TEXT("Color, length and gap"), Look.Values[FCrosshair::Color] == 1 && Look.Values[FCrosshair::Length] == 30 &&
+					Look.Values[FCrosshair::Gap] == 0);
+				Capture(TEXT("Crosshair.png"));
+				break;
+			}
+			case 5:
+				Tap(EKeys::Up, 7);
+				Check(EPage::Crosshair, 9);
+				Tap(EKeys::Enter);
+				for (int32 I = 0; I < ProMod::FCrosshair::Count; ++I)
+				{
+					Test.TestEqual(FString(TEXT("Default ")) + ANSI_TO_TCHAR(ProMod::FCrosshair::Rows[I].Label),
+						HUD->GetCrosshair().Values[I], ProMod::FCrosshair::Rows[I].Default);
+				}
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 1);
+				break;
+			case 6:
+				Tap(EKeys::Down, 2);
 				Tap(EKeys::Enter);
 				Check(EPage::Controls, 0);
 				Capture(TEXT("Bindings.png"));
 				break;
-			case 5:
+			case 7:
 				Tap(EKeys::Enter);
 				Capture(TEXT("BindingPrompt.png"));
 				break;
-			case 6:
+			case 8:
 				PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::LeftMouseButton, IE_DoubleClick, 1.f));
 				Tap(EKeys::BackSpace);
 				Check(EPage::Controls, 0);
@@ -258,7 +297,7 @@ namespace SettingsTests
 				Tap(EKeys::Enter);
 				Check(EPage::Mouse, 0);
 				break;
-			case 7:
+			case 9:
 				Tap(EKeys::Right, 10);
 				Tap(EKeys::Down);
 				Tap(EKeys::Left, 10);
@@ -274,7 +313,7 @@ namespace SettingsTests
 				CheckDigitRow(Test);
 				Capture(TEXT("Mouse.png"));
 				break;
-			case 8:
+			case 10:
 				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 4);
 				Tap(EKeys::Down);
@@ -283,7 +322,7 @@ namespace SettingsTests
 				Tap(EKeys::Right);
 				Capture(TEXT("Video.png"));
 				break;
-			case 9:
+			case 11:
 				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 5);
 				Tap(EKeys::BackSpace);
@@ -292,20 +331,20 @@ namespace SettingsTests
 				CheckVideoDraft(Test);
 				Delay = .3f;
 				break;
-			case 10:
+			case 12:
 				Mouse();
 				break;
-			case 11:
+			case 13:
 				Test.TestTrue(TEXT("150% mouse and inverted pitch"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * 1.5, .01) &&
 					FMath::IsNearlyEqual(Turn.Pitch, Baseline.Pitch * -1.5, .01));
 				Key(EKeys::RightMouseButton, true);
 				Delay = .5f;
 				break;
-			case 12:
+			case 14:
 				Test.TestTrue(TEXT("Aiming down sights"), Combat.Aim > .99f);
 				Mouse();
 				break;
-			case 13:
+			case 15:
 				Key(EKeys::RightMouseButton, false);
 				Test.AddInfo(FString::Printf(TEXT("Yaw default %.3f, 150%% with half-speed ADS %.3f"), Baseline.Yaw, Turn.Yaw));
 				Test.TestTrue(TEXT("ADS multiplies mouse speed"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * .75, .01) &&
@@ -313,16 +352,16 @@ namespace SettingsTests
 				Tap(EKeys::Nine);
 				Delay = 1.f;
 				break;
-			case 14:
+			case 16:
 				Test.TestEqual(TEXT("Scoped rifle in hand"), Gear->GetEquippedIndex(), FieldWeapon::AlderScoped);
 				Key(EKeys::RightMouseButton, true);
 				Delay = .8f;
 				break;
-			case 15:
+			case 17:
 				Test.TestTrue(TEXT("Looking through the scope"), Combat.Aim > .99f);
 				Mouse();
 				break;
-			case 16:
+			case 18:
 			{
 				Key(EKeys::RightMouseButton, false);
 				// 150% mouse speed and 200% in the scope. The multiplier for other sights has no part in it.
@@ -333,14 +372,14 @@ namespace SettingsTests
 				Delay = 1.f;
 				break;
 			}
-			case 17:
+			case 19:
 				PC->SetControlRotation(SpawnRotation);
 				Start = Pawn->GetActorLocation();
 				Key(EKeys::W, true);
 				Tap(EKeys::LeftMouseButton);
 				Delay = .35f;
 				break;
-			case 18:
+			case 20:
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
 				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));

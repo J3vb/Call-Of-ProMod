@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team, Crosshair };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -34,6 +34,7 @@ public:
 	ProMod::EFrontPage GetPage() const { return Page; }
 	int32 GetSelection() const { return Selection; }
 	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
+	const ProMod::FCrosshair& GetCrosshair() const { return Preferences.Crosshair; }
 	const FString& GetCallsign() const { return Preferences.Callsign; }
 	bool IsBoardVisible() const;
 	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }

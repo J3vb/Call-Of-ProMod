@@ -457,6 +457,7 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	using EPage = ProMod::EFrontPage;
 	using Options = ProMod::FSettingsLayout;
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
+	Apart(TEXT("Crosshair"), ProMod::FCrosshair::Count + 2, [](int32 I) { return Options::Row(EPage::Crosshair, I, ProMod::FCrosshair::Count + 2); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
 	Apart(TEXT("Graphics"), ProMod::FVideoOptions().Count() + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions().Count() + 2); });
 	Apart(TEXT("Loadout"), ProMod::FLoadoutLayout::Count, [](int32 I) { return ProMod::FLoadoutLayout::Row(false, I); });
