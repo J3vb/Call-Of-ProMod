@@ -221,6 +221,8 @@ namespace
 				Tap(EKeys::Enter);
 				Test.TestEqual(TEXT("Scale wraps"), HUD->GetScaleIndex(), 0);
 				Tap(EKeys::Two);
+				Check(EPage::Crosshair, 0);
+				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 1);
 				Tap(EKeys::Eight);
 				Check(EPage::Settings, 1);
@@ -484,6 +486,7 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No demos during a match"), HomeRow(EPage::Demos, false), int32(INDEX_NONE));
 	TestTrue(TEXT("Every home row has a number key"), ProMod::HomeCount(true) <= 9 && ProMod::HomeCount(false) <= 9);
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
+	Apart(TEXT("Crosshair"), ProMod::FCrosshair::Count + 2, [](int32 I) { return Options::Row(EPage::Crosshair, I, ProMod::FCrosshair::Count + 2); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
 	Apart(TEXT("Graphics"), ProMod::FVideoOptions().Count() + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions().Count() + 2); });
 	Apart(TEXT("Loadout"), ProMod::FLoadoutLayout::Count, [](int32 I) { return ProMod::FLoadoutLayout::Row(false, I); });

@@ -281,6 +281,17 @@ private:
 	}
 };
 
+// Projects the edge of the shot cone, so the result also fits an ultrawide view.
+float ConeOnScreen(UCanvas& Canvas, const APlayerController& PC, float Degrees)
+{
+	FVector Eye;
+	FRotator View;
+	PC.GetPlayerViewPoint(Eye, View);
+	const FVector Rim = Eye + 1000. * (View.Vector() +
+		FRotationMatrix(View).GetUnitAxis(EAxis::Y) * FMath::Tan(FMath::DegreesToRadians(Degrees)));
+	return FMath::Max(0.f, float(Canvas.Project(Rim).X) - Canvas.ClipX / 2);
+}
+
 void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D& Plate,
 	const APlayerController& PC, const APawn& Body, const ASearchDestroyGameState* Match, float Scale)
 {
@@ -406,6 +417,7 @@ struct FFrontLayout : ProMod::FMenuLayout
 		case EFrontPage::SearchDestroy:
 			if (I == ProMod::RulesShortcut) return Box(620, 161, 460, 38);
 			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
+			if (I == ProMod::KnifeShortcut) return Box(620, 245, 460, 38);
 			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
 		case EFrontPage::Servers:
 		{
@@ -538,6 +550,13 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 
 }
 
+bool AProModHUD::OffersKnife() const
+{
+	if (Page != EFrontPage::SearchDestroy || Selection < 0 || Selection >= BackItem() || !Preferences.bProModHost) return false;
+	const TCHAR* Mode = ProMod::MatchDestinations[Selection].HostMode;
+	return Mode && !FCString::Strcmp(Mode, TEXT("SD"));
+}
+
 int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 {
 	const auto* PC = GetOwningPlayerController();
@@ -589,6 +608,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		{
 			if (Layout.Row(Page, Shortcut).IsInside(Local)) return Shortcut;
 		}
+		if (OffersKnife() && Layout.Row(Page, ProMod::KnifeShortcut).IsInside(Local)) return ProMod::KnifeShortcut;
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
@@ -695,39 +715,12 @@ void AProModHUD::DrawHUD()
 			ProMod::RenderGear(P, W, H, S*Controls.Scale(), Gear);
 			if (bArmed) ProMod::RenderHitMarker(P, W/2, H/2, S*Controls.Scale(), Action.HitFeedback, Action.bHitKill);
 		}
-		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
+		if (!Range || Range->GetCombat().Aim < .1f)
 		{
-			// The dark edge keeps it visible against a bright sky.
-			constexpr unsigned Edge = 0xA005080A;
-			if (Preferences.Crosshair == 1)
-			{
-				P.Rect(W / 2 - S * 1.75f, H / 2 - S * 1.75f, S * 3.5f, S * 3.5f, Edge);
-				P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
-			}
-			else
-			{
-				float Gap = 3 * S;
-				const auto* Weapon = !Match ? nullptr : PC->GetPawn() ?
-					PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : ProMod::WatchedCombat(*PC);
-				if (Weapon)
-				{
-					// Project the edge of the shot cone, so the cross also fits an ultrawide view.
-					FVector Eye;
-					FRotator View;
-					PC->GetPlayerViewPoint(Eye, View);
-					const FVector Rim = Eye + 1000. * (View.Vector() +
-						FRotationMatrix(View).GetUnitAxis(EAxis::Y) * FMath::Tan(FMath::DegreesToRadians(Weapon->GetSpread())));
-					Gap = FMath::Max(Gap, float(Canvas->Project(Rim).X) - W / 2);
-				}
-				for (float Sign : {-1.f, 1.f})
-				{
-					const float Near = Sign * (Gap - .75f * S), Far = Sign * (Gap + 5.75f * S);
-					P.Line(W / 2 + Near, H / 2, W / 2 + Far, H / 2, S * 3, Edge);
-					P.Line(W / 2, H / 2 + Near, W / 2, H / 2 + Far, S * 3, Edge);
-					P.Line(W / 2 + Sign * Gap, H / 2, W / 2 + Sign * (Gap + 5 * S), H / 2, S * 1.5f, C::Ink);
-					P.Line(W / 2, H / 2 + Sign * Gap, W / 2, H / 2 + Sign * (Gap + 5 * S), S * 1.5f, C::Ink);
-				}
-			}
+			const auto* Weapon = !Match ? nullptr : PC->GetPawn() ?
+				PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : ProMod::WatchedCombat(*PC);
+			ProMod::RenderCrosshair(P, Preferences.Crosshair, W / 2, H / 2, S,
+				ConeOnScreen(*Canvas, *PC, Weapon ? Weapon->GetSpread() : Range ? Range->GetCombat().Cone : 0.f));
 		}
 		return;
 	}
@@ -898,10 +891,17 @@ void AProModHUD::DrawFront()
 			Ink.Choice(Rules, 150, 440, Preferences.bProModHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::RulesShortcut);
 			Ink.Text(Teams.Min.X, Teams.GetCenter().Y, 130, 20, C::Muted, TEXT("Teams"));
 			Ink.Choice(Teams, 150, 440, FieldFaction::Label(Preferences.HostTeams), Pointer == ProMod::TeamsShortcut, false);
+			if (OffersKnife())
+			{
+				const auto Knife = Layout.Row(Page, ProMod::KnifeShortcut);
+				Ink.Text(Knife.Min.X, Knife.GetCenter().Y, 130, 20, C::Muted, TEXT("Knife round"));
+				Ink.Choice(Knife, 150, 440, Preferences.bKnifeHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::KnifeShortcut, false);
+			}
 		}
 		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
 		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams.") :
 			TEXT(" Left and right switch ProMod. T changes the teams.");
+		if (OffersKnife()) Help += bGamepad ? TEXT(" RB switches the knife round.") : TEXT(" K switches the knife round.");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;
 	}
@@ -1024,6 +1024,8 @@ void AProModHUD::DrawSettings()
 	const bool bVideo = Page == EFrontPage::Video;
 	const bool bKeys = Page == EFrontPage::Controls;
 	const bool bMouse = Page == EFrontPage::Mouse;
+	const bool bCross = Page == EFrontPage::Crosshair;
+	const auto& Cross = Preferences.Crosshair;
 	const auto& Keys = Preferences.Desktop;
 	const int32 Count = ItemCount();
 	const double Now = FPlatformTime::Seconds();
@@ -1051,24 +1053,24 @@ void AProModHUD::DrawSettings()
 	}
 
 	if (bVideo) Ink.Title(TEXT("GRAPHICS"), !Video.CanApply() ? TEXT("Preview only") : Video.IsDirty() ? TEXT("Changes not applied yet") : TEXT("Saved on this PC"));
-	else Ink.Title(bKeys ? TEXT("KEY BINDINGS") : bMouse ? TEXT("MOUSE") : TEXT("SETTINGS"), TEXT("Saved on this PC"));
+	else Ink.Title(bKeys ? TEXT("KEY BINDINGS") : bMouse ? TEXT("MOUSE") : bCross ? TEXT("CROSSHAIR") : TEXT("SETTINGS"), TEXT("Saved on this PC"));
 
 	const TCHAR* General[] = { TEXT("HUD scale"), TEXT("Crosshair"), TEXT("Menu rain"), TEXT("Key bindings"),
 		TEXT("Mouse"), TEXT("Graphics"), TEXT("Master volume") };
 	const TCHAR* MouseRows[] = { TEXT("Sensitivity"), TEXT("Aim multiplier"), TEXT("Scope multiplier"), TEXT("Invert Y-axis"), TEXT("Reset mouse") };
-	const TCHAR* Reticles[] = { TEXT("OFF"), TEXT("DOT"), TEXT("CROSS") };
+	const TCHAR* Styles[] = { TEXT("OFF"), TEXT("DOT"), TEXT("CROSS"), TEXT("CROSS + DOT") };
 	const int32 Speeds[] = { Keys.Sensitivity, Keys.AdsSensitivity, Keys.ScopeSensitivity };
 	for (int32 I = 0; I < Count - 1; ++I)
 	{
 		const auto Row = L.Row(Page, I, Count);
 		const double X = Row.Min.X, Y = Row.GetCenter().Y;
 		const bool bFocus = Selection == I;
-		if (bVideo || bKeys)
+		if (bVideo || bKeys || (bCross && I == Count - 2))
 		{
-			// These lists are too long for numbers.
+			// These lists are too long for numbers. So is the reset below the crosshair.
 			const bool bButton = I == Count - 2;
 			const unsigned Tint = bFocus ? C::Signal : C::Ink;
-			const FString Name = bButton ? FString(bKeys ? TEXT("Reset all keys") : TEXT("Apply changes")) :
+			const FString Name = bButton ? FString(bKeys ? TEXT("Reset all keys") : bCross ? TEXT("Reset crosshair") : TEXT("Apply changes")) :
 				L.Plain(bKeys ? Keys.Label(BindingIndex(I)) : Video.Label(I));
 			Ink.Text(X, Y, bKeys ? 330 : 250, 20, Tint, Name);
 			if (bButton) Ink.Middle(X + 200, Y, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
@@ -1083,25 +1085,37 @@ void AProModHUD::DrawSettings()
 			if (I < 3) Value = Percent(Speeds[I]);
 			if (I == 3) Value = Keys.bInvertY ? TEXT("ON") : TEXT("OFF");
 		}
+		else if (bCross)
+		{
+			const int32 Number = Cross.Values[I];
+			if (I == Cross.Style) Value = Styles[Number];
+			else if (I == Cross.Spread) Value = Number ? TEXT("ON") : TEXT("OFF");
+			else if (I == Cross.Color) Value = ANSI_TO_TCHAR(Cross.Tints[Number].Name);
+			else if (I == Cross.Opacity) Value = Percent(Number);
+			else if (I == Cross.Outline && !Number) Value = TEXT("OFF");
+			else Value = FString::Printf(TEXT("%.2f"), Number * .25f);
+		}
 		else
 		{
 			if (I == 0) Value = Percent(100 + 15 * Controls.ScaleIndex);
-			if (I == 1) Value = Reticles[Preferences.Crosshair];
 			if (I == 2) Value = Preferences.bRain ? TEXT("ON") : TEXT("OFF");
 			if (I == 6) Value = Percent(Preferences.Volume);
 		}
-		Ink.Item(Row, I + 1, bMouse ? MouseRows[I] : General[I], bFocus);
+		// A row that the chosen style does not use stays readable but steps back.
+		const unsigned Tone = bCross && !Cross.Uses(I) ? C::Muted : C::Ink;
+		Ink.Item(Row, I + 1, bMouse ? MouseRows[I] : bCross ? ANSI_TO_TCHAR(Cross.Rows[I].Label) : General[I], bFocus, FString(), Tone);
 		if (L.HasSlider(Page, I))
 		{
-			const float Fraction = !bMouse ? Preferences.Volume / 100.f :
+			const float Fraction = bCross ? Cross.Fraction(I) : !bMouse ? Preferences.Volume / 100.f :
 				(Speeds[I] - 5) / (I == 1 ? 195.f : 395.f);
 			const float Track = L.SliderEnd - L.SliderStart;
 			Ink.Rect(L.SliderStart, Y - 2, Track, 4, 0x59C6D0D6);
 			Ink.Rect(L.SliderStart, Y - 2, Track * Fraction, 4, bFocus ? C::Signal : C::Ink);
 			Ink.Rect(L.SliderStart + Track * Fraction - 2, Y - 8, 4, 16, C::Ink);
-			Ink.Middle(545, Y, 66, 20, C::Ink, Value);
+			Ink.Middle(545, Y, 66, 20, Tone, Value);
 		}
-		else if (L.Adjustable(Page, I, Count)) Ink.Choice(Row, L.PreviousX, L.NextX, Value, bFocus);
+		else if (L.Adjustable(Page, I, Count)) Ink.Choice(Row, L.PreviousX, L.NextX, Value, bFocus, true,
+			bCross && I == Cross.Color && Cross.Uses(I) ? Cross.Tint() : Tone);
 		else Ink.Middle(X + L.NextX, Y, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
 	}
 	Ink.Back(Selection == Count - 1);
@@ -1124,6 +1138,26 @@ void AProModHUD::DrawSettings()
 			Ink.Rect(700, Y + 20, 400, 4, 0x59C6D0D6);
 			Ink.Rect(700, Y + 20, Factor * Scale, 4, C::Ink);
 		}
+	}
+	else if (bCross)
+	{
+		// The same drawing at the same size as in play, on a dark, a middle and a bright background.
+		const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+		const auto& Rifle = FieldTuning::Spread(FieldWeapon::Kestrel, Match && Match->bProMod);
+		const unsigned Backgrounds[] = { 0x1B2126, 0x77746A, 0xC9DAE4 };
+		const auto Show = [&](const FBox2D& Area, unsigned Behind, float Degrees)
+		{
+			Ink.Rect(Area.Min.X, Area.Min.Y, Area.GetSize().X, Area.GetSize().Y, Behind);
+			const FVector2D At = (Area.GetCenter() + L.Origin) * L.Scale;
+			// Keep a very wide spread inside its picture.
+			const float Room = (float(Area.GetSize().Y) / 2 - 3 - (Cross.Values[Cross.Length] + Cross.Values[Cross.Outline]) * .25f) * L.Scale;
+			ProMod::RenderCrosshair(P, Cross, float(At.X), float(At.Y), L.Scale,
+				FMath::Min(Room, ConeOnScreen(*Canvas, *GetOwningPlayerController(), Degrees)));
+		};
+		Ink.Text(660, 168, 504, 20, C::Muted, TEXT("Standing still with a rifle"));
+		for (int32 I = 0; I < 3; ++I) Show(L.Box(660 + 172 * I, 184, 160, 134), Backgrounds[I], Rifle.Rest[0]);
+		Ink.Text(660, 340, 504, 20, C::Muted, Cross.FollowsSpread() ? TEXT("After running or firing from the hip") : TEXT("After running or firing: stays the same"));
+		Show(L.Box(660, 356, 504, 200), Backgrounds[1], Rifle.Full[0]);
 	}
 	else if (!bVideo && !bKeys)
 	{
@@ -1153,9 +1187,20 @@ void AProModHUD::DrawSettings()
 			TEXT("Start the game outside the editor to apply graphics settings."));
 		Help = bGamepad ? TEXT("D-pad changes a value.") : TEXT("Left and right change a value. Apply saves it.");
 	}
+	else if (bCross)
+	{
+		const TCHAR* Notes[] = { TEXT("The crosshair disappears while you aim, whatever you choose."),
+			TEXT("On: the lines show where your next shot can land. Off: they stay still, but your shots spread just as much."),
+			TEXT("Pick a color that stands out on the map."), TEXT("How long each line is."), TEXT("How thick each line is."),
+			TEXT("The space in the middle. With Follow spread on, this is the smallest gap."), TEXT("Only for the styles with a dot."),
+			TEXT("The dark edge keeps the crosshair visible against a bright sky."), TEXT("Lower lets you see through the crosshair."),
+			TEXT("Puts the whole crosshair back to its default.") };
+		if (Selection < Count - 1) Note = Notes[Selection];
+		Help = bGamepad ? TEXT("D-pad and A change a row.") : TEXT("Press 1 to 9 to go to a row. Left and right change it.");
+	}
 	else
 	{
-		const TCHAR* Notes[] = { TEXT("The size of the HUD and the scoreboard."), TEXT("The cross opens with the real spread of your next shot."),
+		const TCHAR* Notes[] = { TEXT("The size of the HUD and the scoreboard."), TEXT("Choose the style, color and size of your crosshair."),
 			TEXT("Rain on the title screen."), TEXT("Choose your own keys."), TEXT("Mouse speed and direction."),
 			TEXT("Picture quality and display."), TEXT("The volume of all game sound.") };
 		const TCHAR* MouseNotes[] = { TEXT("How fast you turn."), TEXT("At 100% you turn at the same speed while aiming."),

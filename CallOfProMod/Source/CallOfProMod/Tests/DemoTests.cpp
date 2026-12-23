@@ -47,6 +47,7 @@ bool FDemoFilesTest::RunTest(const FString& Parameters)
 	using EPhase = EMatchPhase;
 	TestTrue(TEXT("Rounds are recorded"), FDemoInfo::Records(EPhase::Strategy, false) && FDemoInfo::Records(EPhase::Live, false) &&
 		FDemoInfo::Records(EPhase::Planted, false) && FDemoInfo::Records(EPhase::RoundOver, false));
+	TestTrue(TEXT("The knife round is recorded"), FDemoInfo::Records(EPhase::Knife, false) && FDemoInfo::Records(EPhase::Knife, true));
 	TestTrue(TEXT("A pause belongs to the match, the wait before it does not"),
 		FDemoInfo::Records(EPhase::Waiting, true) && !FDemoInfo::Records(EPhase::Waiting, false) && !FDemoInfo::Records(EPhase::MatchOver, false) &&
 		!FDemoInfo::Records(EPhase::WarmUp, true) && !FDemoInfo::Records(EPhase::WarmUp, false));

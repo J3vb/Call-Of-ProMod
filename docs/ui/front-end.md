@@ -31,7 +31,7 @@ Number keys act at once, with one exception: on a row with a value they only mov
 - **Server Browser** opens offline. Choose **Refresh LAN** to search for compatible hosts or **Host a Game** to open the Multiplayer page. Found servers and, during a match, the lobby rows stand on the right. **Direct Connect** accepts a numerical IPv4 address with an optional port, such as `127.0.0.1:7777`. It starts from the last address you used. Use the browser again to leave a server or stop hosting.
 - **Loadout** selects a weapon and outfit for [solo practice](../art/FieldPractice.md). Fire with left mouse, hold right mouse to aim and reload with R. Use B to change outfit on Training and Wawa. Crash solo uses a Modern squad and Heritage targets. In multiplayer, the server applies the [match loadout rules](loadouts.md).
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
-- **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The crosshair can be off, a dot or a cross. New profiles start with the cross. In a match it widens with the spread of the next shot. It disappears while aiming. Menu rain controls the animated streaks.
+- **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The [crosshair](#crosshair) has its own page. Menu rain controls the animated streaks.
 - **Demos** lists your recorded online matches and plays them. It also holds the switch for recording. See [demos](../match/demos.md).
 - **Disconnect** only appears during a network match. It defaults to **Cancel**. Confirming returns to the title menu. When the host confirms, the match ends for everyone.
 - **Quit Game** defaults to **Cancel**. Confirming ends the current play session in the editor and exits a standalone game.
@@ -46,7 +46,26 @@ The keys above are defaults. Select **Settings** on the title screen or open the
 - **Key Bindings** shows 26 of the 28 actions for the current context. Click an action or press Enter, then press the desired keyboard key or mouse button. An occupied button swaps the two actions. Backspace cancels capture. Reset Bindings asks for confirmation. The wheel, system shortcuts and reserved keys are unavailable. Escape always opens the menu in standalone play. Fire, aim and reload apply on all three solo maps. The outfit binding applies on Training and Wawa. Melee applies in ProMod matches.
 - **Mouse** adjusts normal look speed (5–400%), the aiming multiplier (5–200%), the scope multiplier (5–400%) and vertical inversion. Drag the sliders or use the arrows. All percentages default to 100%. For example, 150% sensitivity with a 50% multiplier gives 75% of the original turn angle at full aim. All three solo maps blend the multiplier as the sights come up. Weapons with a scope use the scope multiplier instead. It also takes the zoom into account: at 100% the picture in the scope moves about as fast as the normal view, so with a 4.5x zoom the turn angle is 22% of the normal one. Reset Mouse leaves key bindings intact.
 - **Graphics** offers Low, Medium, High and Epic presets. New players start on High in a packaged build. A per-group override can result in Custom. Render scale, frame limit and V-Sync are independent. Borderless uses the desktop resolution. Launch the standalone game to use **Apply Changes**. When changing resolution or display mode, select **Keep** within 15 seconds or the previous display returns. Back discards the draft. The editor and automated tests only preview choices.
+- **Crosshair** opens the [crosshair editor](#crosshair).
 - **Master Volume** adjusts game audio from 0 to 100%. Mouse, key, audio and HUD changes are stored locally in GameUserSettings.ini. Changing these preferences does not change project assets.
+
+### Crosshair
+
+The page shows the crosshair at its real size on a dark, a middle and a bright background, and below that how far it opens after running or firing with a rifle. Every change is visible at once and saved on this PC.
+
+| Row | Choices | Default |
+| --- | --- | --- |
+| Style | Off, dot, cross, cross and dot | Cross |
+| Follow spread | On or off | On |
+| Color | White, green, cyan, blue, yellow, orange, red, magenta | White |
+| Line length | 1 to 15 | 5 |
+| Line thickness | 0.5 to 6 | 1.5 |
+| Gap | 0 to 15 | 3 |
+| Dot size | 1 to 8 | 2 |
+| Outline | Off to 2 | 0.75 |
+| Opacity | 10 to 100% | 100% |
+
+Sizes count in pixels on a 720p screen and grow with the resolution, rounded to whole pixels. The HUD scale does not change them. With **Follow spread** on, the lines stand at the edge of the area where the next shot can land, in a match and on the practice range, never closer than the gap. Off keeps them still. That changes the picture only: the shots spread just as much. The crosshair disappears while aiming. **Reset crosshair** restores the defaults.
 
 To check input and persistence, run `CallOfProMod.UI.Settings` from the default level or Wawa. Run `CallOfProMod.UI.TrainingSettings` from the default level to check the Training range. For menu captures add `-SettingsScreens` to a rendering editor session. Images appear under `Saved/Options`. The test writes a separate temporary control profile.
 

@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
@@ -151,8 +152,25 @@ void AFieldGrenade::BeginPlay()
 		bSmoke ? FieldGrenadeTuning::SmokeFuse : bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
+void AFieldGrenade::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A burst goes on without the grenade. One that never came goes with it.
+	if (IsValid(Blast) && !Blast->IsLit()) Blast->Destroy();
+	Super::EndPlay(EndPlayReason);
+}
+
+void AFieldGrenade::PrepareBlast()
+{
+	if (!bFrag || IsValid(Blast)) return;
+	FActorSpawnParameters Spawn;
+	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Blast = GetWorld()->SpawnActor<AFieldBlast>(GetActorLocation(), FRotator::ZeroRotator, Spawn);
+}
+
 void AFieldGrenade::Dress()
 {
+	PrepareBlast();
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
@@ -331,13 +349,22 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->Blast(bFrag, GetActorLocation());
 	if (!FApp::CanEverRender()) return;
+	if (bFrag)
+	{
+		Body->SetVisibility(false);
+		Band->SetVisibility(false);
+		SetActorTickEnabled(false);
+		PrepareBlast();
+		if (IsValid(Blast)) Blast->Ignite(GetActorLocation());
+		return;
+	}
 	Visual->SetRelativeLocation(FVector::ZeroVector);
 	Body->SetUsingAbsoluteRotation(false);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
 	Band->SetStaticMesh(Cylinder);
-	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(11.f, 3.f, .25f) : FLinearColor(5.f, 8.f, 10.f), true);
-	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(4.f, .65f, .08f) : FLinearColor(.6f, 2.f, 4.f), true);
+	FieldGrenadeFX::Tint(Body, FLinearColor(5.f, 8.f, 10.f), true);
+	FieldGrenadeFX::Tint(Band, FLinearColor(.6f, 2.f, 4.f), true);
 	SetActorTickEnabled(true);
 }
 

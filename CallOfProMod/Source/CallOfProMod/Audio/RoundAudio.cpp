@@ -33,7 +33,7 @@ void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 		LowestCount = MAX_int32;
 		EndAt = -1;
 		// Baseline late joins silently. Do not replay announcements on possession.
-		if (!bFirst && View.Phase == EMatchPhase::Live)
+		if (!bFirst && (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Knife))
 		{
 			Emit(bSearch ? TEXT("Match.Round.Start") : View.Mode == EMode::Team ?
 				TEXT("Match.TeamDeathmatch.Start") : TEXT("Match.Deathmatch.Start"), {});

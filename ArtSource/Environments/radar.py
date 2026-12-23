@@ -39,7 +39,7 @@ def bake(name, kit, center, size, perimeter, width):
     for index, x, y, z, w, d, h, angle in verify.boxes(kit):
         key = kit.layout[index][0]
         group = kit.parts[key]["group"]
-        if key in ("Roads", "Parcels", "Kerbs", "Court") or group == "Planting":
+        if key in ("Roads", "Parcels", "Kerbs", "Court") or group in ("Planting", "Furniture", "Litter"):
             continue
         shape = [project(*verify.transform(x, y, angle, dx*w, dy*d))
                  for dx, dy in ((-1,-1), (1,-1), (1,1), (-1,1))]

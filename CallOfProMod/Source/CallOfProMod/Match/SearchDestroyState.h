@@ -76,6 +76,10 @@ public:
 	// Nobody moves or shoots before a competitive round goes live.
 	bool IsFrozen() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Strategy; }
 	int32 TimeoutSeconds() const;
+	// Only the knife works. Play before round one of a competitive match, without a score.
+	bool IsKnifeRound() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Knife; }
+	// Whole seconds left to pick a side after the knife round.
+	int32 SideSeconds() const;
 	// Whole seconds until the scheduled start or next match, or INDEX_NONE without a schedule.
 	int32 SecondsToStart() const;
 	bool IsCaseViewActive() const { return bCaseView; }

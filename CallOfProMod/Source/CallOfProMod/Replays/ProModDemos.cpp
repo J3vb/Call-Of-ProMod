@@ -103,6 +103,7 @@ bool FDemoInfo::Records(EMatchPhase Phase, bool bPaused)
 {
 	switch (Phase)
 	{
+	case EMatchPhase::Knife: // The choice of sides after it is a RoundOver, so both are in the same demo as round one.
 	case EMatchPhase::Strategy:
 	case EMatchPhase::Live:
 	case EMatchPhase::Planted:

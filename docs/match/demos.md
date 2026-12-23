@@ -21,8 +21,8 @@ off for the next match. The demo starts in the view of the player who recorded i
 
 ## What is recorded
 
-- Recording starts with the strat time or the first live round and ends five seconds after the
-  match. The warm-up and the wait before a match are left out. Solo practice is never recorded.
+- Recording starts with the knife round, the strat time or the first live round, whichever comes
+  first, and ends five seconds after the match. The warm-up and the wait before a match are left out. Solo practice is never recorded.
 - A demo holds what that PC received. The host's demo is the most complete.
 - The game records 30 samples per second. Unreal's default of 8 is too coarse for a shooter.
 - The files are `Demo-<date>-<time>.replay` in `%LOCALAPPDATA%\CallOfProMod\Saved\Demos`. The game

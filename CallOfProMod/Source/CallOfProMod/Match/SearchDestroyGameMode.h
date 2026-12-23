@@ -75,6 +75,7 @@ private:
 	bool bLayoutReady = false;
 	bool bObjectiveMode = true;
 	bool bCompetitive = false; // Search and Destroy with the ProMod rules.
+	bool bKnifeRound = false; // The host wants one before each competitive match.
 	bool bExploded = false;
 	uint64 NowMs() const;
 	ProMod::FMatchSnapshot Current() const;
@@ -89,6 +90,7 @@ private:
 	void StartIfReady();
 	bool HoldForReadyUp(uint64 Now);
 	void OpenRules();
+	void PickSide(const ASearchDestroyPlayerState& PS, bool bAttack);
 	void ResetMatch();
 	void Connect(uint32 Slot, bool bConnected);
 	void AdvanceTo(uint64 Now);
