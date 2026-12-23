@@ -341,7 +341,8 @@ void UClassicMovementComponent::OnRep_Prone()
 void UClassicMovementComponent::UpdateCharacterStateAfterMovement(float DeltaSeconds)
 {
 	Super::UpdateCharacterStateAfterMovement(DeltaSeconds);
-	if (bUseClassicMovement && CharacterOwner->HasAuthority())
+	// The moving player's own PC fills these too, because a demo recorded there reads them from this body.
+	if (bUseClassicMovement && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
 		bProxySprinting = IsSprinting();
 		ProxyLean = GetLeanDirection();
