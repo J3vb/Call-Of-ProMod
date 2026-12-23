@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
@@ -223,6 +224,13 @@ namespace FieldImpactTests
 					Material->GetMaterial()->MaterialDomain == MD_DeferredDecal && Material->GetFName() == TEXT("M_FieldImpacts"));
 				Test.TestTrue(TEXT("Cosmetic component on hit mesh"), Mark->GetAttachParent() == Hit.GetComponent() &&
 					Mark->HasAnyFlags(RF_Transient) && !Mark->GetIsReplicated() && !Mark->bDestroyOwnerAfterFade);
+				for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(Pawn))
+				{
+					const auto* Face = Part->GetMaterial(0);
+					if (Face && Face->GetMaterial() == GEngine->EmissiveMeshMaterial.Get())
+						Test.TestTrue(TEXT("Only the muzzle glows, never the point of impact"),
+							Part->GetAttachParent() == Kit->GetFieldView()->GetWeapon());
+				}
 				const FLinearColor UV = Mark->DecalColor;
 				const int32 Tile = FMath::RoundToInt(4*UV.R + 16*UV.G);
 				const FVector Center = Mark->GetComponentLocation();

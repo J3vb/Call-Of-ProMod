@@ -2,6 +2,17 @@
 
 namespace ProMod::FieldAudio
 {
+namespace
+{
+	// The fuse beats once per second, twice in the last ten and four times in the last five.
+	// Returns the time left at the latest beat, so a correction of the clock cannot repeat one.
+	uint32 FuseBeat(uint32 RemainingMs)
+	{
+		const uint32 Step = RemainingMs > 10000 ? 1000 : RemainingMs > 5000 ? 500 : 250;
+		return (RemainingMs + Step - 1) / Step * Step;
+	}
+}
+
 void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 {
 	const bool bFirst = !Last.IsSet();
@@ -10,7 +21,7 @@ void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 	const bool bSearch = View.Mode == EMode::Search;
 	const bool bPlanted = bSearch && View.Phase == EMatchPhase::Planted;
 	const bool bSettled = View.Phase == EMatchPhase::MatchOver || View.Phase == EMatchPhase::RoundOver;
-	const uint32 Second = (View.RemainingMs + 999u) / 1000u;
+	const uint32 Beat = FuseBeat(View.RemainingMs);
 
 	if (bNewRound) bCaseFell = bOut = false;
 	if (Last.IsSet() && !bNewRound) UpdateSelf(View, bChanged, Emit);
@@ -18,7 +29,8 @@ void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 	{
 		bLostCase = false;
 		LastKey = -1;
-		LowestSecond = Second;
+		LowestBeat = Beat;
+		LowestCount = MAX_int32;
 		EndAt = -1;
 		// Baseline late joins silently. Do not replay announcements on possession.
 		if (!bFirst && View.Phase == EMatchPhase::Live)
@@ -33,25 +45,43 @@ void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 			if (bSearch && (View.Result == ERoundResult::Defused || View.Result == ERoundResult::Detonation))
 			{
 				Emit(View.Result == ERoundResult::Defused ? TEXT("Match.Case.Defused") : TEXT("Match.Case.Expired"), {});
-				EndAt += .75;
+				// Let the result of the case speak before the result of the round.
+				EndAt += View.Result == ERoundResult::Defused ? .9 : 1.4;
 			}
 		}
 	}
 	if (bSettled && EndAt >= 0 && Now >= EndAt)
 	{
-		const bool bPersonal = View.Phase == EMatchPhase::MatchOver && View.LocalWin.IsSet();
-		Emit(bPersonal ? (*View.LocalWin ? TEXT("Match.Result.Win") : TEXT("Match.Result.Loss")) :
-			TEXT("Match.Round.End"), {});
+		const bool bWon = View.LocalWin.Get(false);
+		if (!View.LocalWin) Emit(TEXT("Match.Round.End"), {});
+		else if (View.Phase == EMatchPhase::MatchOver && !View.bProMod)
+		{
+			Emit(bWon ? TEXT("Match.Result.Win") : TEXT("Match.Result.Loss"), {});
+		}
+		else Emit(bWon ? TEXT("Match.Round.Won") : TEXT("Match.Round.Lost"), {});
 		EndAt = -1;
 	}
-	if (bPlanted && Second < LowestSecond)
+	if (bPlanted && Beat < LowestBeat)
 	{
-		LowestSecond = Second;
-		if (View.PublicCase && Second && (Second <= 10 || Second % 5 == 0))
+		LowestBeat = Beat;
+		if (View.PublicCase && Beat)
 		{
-			Emit(Second <= 5 ? TEXT("Match.Case.Urgent") : TEXT("Match.Case.Tick"), View.PublicCase);
+			Emit(Beat <= 5000 ? TEXT("Match.Case.Critical") : Beat <= 10000 ? TEXT("Match.Case.Urgent") :
+				TEXT("Match.Case.Tick"), View.PublicCase);
 		}
 	}
+
+	// Count down the last three seconds before a match or a frozen round goes live.
+	const int32 Count = View.Phase == EMatchPhase::Strategy ? int32((View.RemainingMs + 999u) / 1000u) :
+		View.Phase == EMatchPhase::Live || bPlanted ? INDEX_NONE : View.StartSeconds;
+	if (Count < 0) LowestCount = MAX_int32;
+	else if (Count < LowestCount)
+	{
+		LowestCount = Count;
+		if (!bFirst && Count >= 1 && Count <= 3) Emit(TEXT("Match.Round.Countdown"), {});
+	}
+	if (!bFirst && !bChanged && View.Phase == EMatchPhase::Live && Last->RemainingMs > 30000 &&
+		View.RemainingMs <= 30000 && View.RemainingMs) Emit(TEXT("Match.Round.Warning"), {});
 
 	if (bSearch && (View.Phase == EMatchPhase::Live || bPlanted) && View.LocalHold >= 0.f)
 	{
@@ -73,6 +103,7 @@ void FRoundAudio::Update(const FRoundView& View, double Now, FEmit Emit)
 void FRoundAudio::UpdateSelf(const FRoundView& View, bool bChanged, FEmit Emit)
 {
 	if (View.Kills && Last->Kills && *View.Kills > *Last->Kills) Emit(TEXT("Match.Combat.Elimination"), {});
+	if (View.bReady && !Last->bReady) Emit(TEXT("Match.Round.Ready"), {});
 	if (bChanged) return;
 	const bool bAlive = View.Alive.Get(false);
 	const bool bLive = View.Phase == EMatchPhase::Live;
@@ -85,6 +116,11 @@ void FRoundAudio::UpdateSelf(const FRoundView& View, bool bChanged, FEmit Emit)
 			Emit(TEXT("Match.Respawn.Ready"), {});
 		}
 		return;
+	}
+	if (!View.bProMod && (bLive || View.Phase == EMatchPhase::Planted) && bAlive && Last->Alive.Get(false) &&
+		Last->LivingMates > 0 && !View.LivingMates)
+	{
+		Emit(TEXT("Match.Round.LastAlive"), {});
 	}
 	if (bLive)
 	{
