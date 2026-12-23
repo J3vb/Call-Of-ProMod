@@ -113,6 +113,7 @@ void FBotMap::Roll(uint32 Round)
 	RolledRound = Round;
 	bAttackB = FMath::RandBool();
 	bExpectB = FMath::RandBool();
+	bGiveUp = FMath::RandBool();
 	for (auto& Team : Reports)
 	{
 		for (FReport& Report : Team) Report = FReport();
@@ -129,4 +130,10 @@ bool FBotMap::ExpectsB(uint32 Round)
 {
 	Roll(Round);
 	return bExpectB;
+}
+
+bool FBotMap::GivesUp(uint32 Round)
+{
+	Roll(Round);
+	return bGiveUp;
 }

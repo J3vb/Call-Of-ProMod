@@ -37,6 +37,8 @@ public:
 	bool AttacksB(uint32 Round);
 	/** The site that most defenders expect. */
 	bool ExpectsB(uint32 Round);
+	/** Whether bots without enough defenders leave a planted case alone in this round. */
+	bool GivesUp(uint32 Round);
 
 	/** One row per team. The slot is zero based. */
 	FReport Reports[2][10];
@@ -52,4 +54,5 @@ private:
 	uint32 RolledRound = 0;
 	bool bAttackB = false;
 	bool bExpectB = false;
+	bool bGiveUp = false;
 };
