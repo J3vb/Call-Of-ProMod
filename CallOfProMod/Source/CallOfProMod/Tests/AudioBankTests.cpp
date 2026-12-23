@@ -179,6 +179,8 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	};
 	TestTrue(TEXT("One sound per shell"), Loaded(1) == 1 && Loaded(4) == 4 && Loaded(7) == 7);
 	TestNotNull(TEXT("Menu group"), Bank.Draw(TEXT("Interface.Menu.Select"), EProfile::Menu).Wave);
+	const FClip Music = Bank.Draw(TEXT("Interface.Music.Staging"), EProfile::Menu);
+	TestTrue(TEXT("Menu music loops in stereo"), Music.Wave && Music.bLoop && Music.Wave->NumChannels == 2);
 	return true;
 }
 
