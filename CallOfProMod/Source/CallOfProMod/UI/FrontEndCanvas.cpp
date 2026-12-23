@@ -971,7 +971,8 @@ void AProModHUD::DrawFront()
 		if (Count == BackIndex + 1)
 		{
 			Ink.Text(80, 220, 900, 20, C::Muted, List && List->IsListing() ? TEXT("Looking for demos...") :
-				TEXT("No demos yet. The game records your next online match."));
+				Preferences.bRecordDemos ? TEXT("No demos yet. The game records your next online match.") :
+				TEXT("No demos yet. Recording is off."));
 		}
 		Ink.Back(Selection == BackIndex);
 		Ink.Foot(bNotice ? Notice : Note, FString(bGamepad ? TEXT("D-pad and A choose.") :
