@@ -1038,7 +1038,9 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
 	const float Swing = GetSwing();
 	const double SwingAge = SwingAt < 0. ? -1. : GetWorld()->GetTimeSeconds() - SwingAt;
-	Body->SetKnife(SwingAge);
+	// Someone lying down has no room to turn the chest.
+	const float Room = Character.GetClassicMovement()->IsProne() ? .3f : 1.f;
+	Body->SetKnife(SwingAge, Room);
 	const FQuat Twist = FRotator(0, WorkTurn - (Body->ShowsKnife() ? 0.f : 18.f * Swing), 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
 	Feet->SetRelativeLocationAndRotation(Smoothing + Behind + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
@@ -1046,8 +1048,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
 		Driver->SetAim(SearchDestroyHandling::AimPitch(Character) * (1.f - Work), CrouchLean, ProneLean);
-		// Someone lying down has no room to turn the chest.
-		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
+		Driver->SetStrike(Room * Swing);
 	}
 	auto* Watcher = SearchDestroyHandling::Watcher(Character);
 	if (bWatched != (Watcher != nullptr)) DropArms(Character);
