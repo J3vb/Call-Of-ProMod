@@ -111,7 +111,7 @@ struct FPicture
 	FPatch Weapon;
 };
 
-/** The left hand of the other player and whether it shows the knife, as this client sees it. */
+/** The left hand of the other player from the weapon and whether it shows the knife, as this client sees it. */
 bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing, bool& bKnife)
 {
 	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
@@ -123,7 +123,8 @@ bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing, bool&
 		// The hidden pose source behind the body does not count.
 		Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 		const auto* Body = Drivers.IsEmpty() ? nullptr : Drivers[0];
-		if (Body) Out = Body->GetSocketLocation(TEXT("hand_l"));
+		// The body turns into the slash, so the place in the world says little about the hand.
+		if (Body) Out = Body->GetSocketTransform(TEXT("weapon_r")).InverseTransformPosition(Body->GetSocketLocation(TEXT("hand_l")));
 		bKnife = false;
 		for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
 		{
@@ -151,6 +152,7 @@ class FSession final : public IAutomationLatentCommand
 	bool bSeen = false;
 	FVector Spot = FVector::ZeroVector;
 	FVector RestHand = FVector::ZeroVector;
+	double Farthest = 0.;
 	FString Pending;
 	FDateTime Previous;
 
@@ -242,7 +244,7 @@ public:
 	{
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d"), Step));
+			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d, left hand at most %.0f cm off the weapon"), Step, Farthest));
 			return true;
 		}
 		if (!Pending.IsEmpty())
@@ -441,8 +443,9 @@ public:
 			bool bKnife = false;
 			if (!FindHand(Client[1], Hand, Swing, bKnife) || Swing < .85f) return false;
 			const double Travel = FVector::Dist(Hand, RestHand);
+			Farthest = FMath::Max(Farthest, Travel);
 			if (FApp::CanEverRender() && Travel < 20.) return false;
-			Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand move %.0f cm"), Travel));
+			Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand leave the weapon by %.0f cm"), Travel));
 			if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
 			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
 			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());

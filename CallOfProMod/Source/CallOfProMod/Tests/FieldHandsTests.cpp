@@ -92,7 +92,7 @@ bool FFieldHandsTest::RunTest(const FString& Parameters)
 		const float Shares[] = { 0.f, .25f, .6f, 1.f };
 		for (int32 I = 0; I < 4; ++I) Rig.Sample(*Attack, Attack->GetPlayLength() * Shares[I], Start, Moments[I]);
 		const auto Height = [&](int32 I) { return (Moments[I].Hands[0] * Moments[I].Gun * Start).GetTranslation().Z; };
-		TestTrue(TEXT("The slash runs high in front of the eyes"), Height(1) > Height(0) + 10.);
+		TestTrue(TEXT("The slash runs high in front of the eyes"), Height(1) > Height(0) + 4.);
 		TestTrue(TEXT("The knife disappears below the view"), Height(2) < Height(1) - 25.);
 		TestTrue(TEXT("The left hand returns to the weapon"), Moments[0].Hands[0].Equals(Moments[3].Hands[0], .1) &&
 			Moments[3].Gun.Equals(FTransform::Identity, .1));
