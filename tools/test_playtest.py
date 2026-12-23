@@ -74,8 +74,7 @@ class FakeGame:
         elif verb == "connect":
             self.connect(args[0])
         elif verb == "leave":
-            self.net, self.page, self.slot, self.body, self.left = "alone", "home", 0, None, world.time
-            self.late, self.kind = [], 255
+            self.leave()
         elif verb == "class":
             self.kind = int(args[0])
         elif verb == "arms":
@@ -97,6 +96,10 @@ class FakeGame:
         if address == self.machine.address:
             self.net, self.page = "client", "team"
 
+    def leave(self):
+        self.net, self.page, self.slot, self.body, self.left = "alone", "home", 0, None, self.machine.time
+        self.late, self.kind = [], 255
+
     def press(self, key):
         world, body = self.machine, self.body
         if self.page == "home" and key == "Enter" and self.index == 3:
@@ -115,6 +118,12 @@ class FakeGame:
             self.index = int(key == "Right")
         elif self.page == "classes" and key == "Enter":
             self.kind, self.page = 0, "play"
+        elif self.page == "play" and key == "Escape":
+            self.page = "home"
+        elif self.page == "home" and key == "Six" and self.net == "client":
+            self.page = "leave"
+        elif self.page == "leave" and key == "Two" and "disconnect" not in world.faults:
+            self.leave()
         elif key == "F" and world.paused:
             self.ready = not self.ready
         if self.page != "play" or not body or world.phase not in (LIVE, PLANTED):
@@ -367,6 +376,11 @@ class PlayTestTests(unittest.TestCase):
         test = self.play("crash")
         self.assertTrue(any("SPELER-3: het spel stopte vanzelf (code 3)" in text for text in self.texts), self.texts)
         self.assertGreater(test.round, 2 if not test.steps.get("Match uitspelen") else 0)
+
+    def test_broken_disconnect_is_reported_and_the_match_goes_on(self):
+        test = self.play("disconnect")
+        self.assertEqual(self.texts, ["SPELER-4: Disconnect in het menu brengt de speler niet terug in het hoofdmenu."])
+        self.assertTrue(test.steps["Weggaan en opnieuw meedoen"])
 
     def test_different_score_is_reported(self):
         self.play("score")

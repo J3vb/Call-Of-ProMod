@@ -39,7 +39,7 @@ of the PC and the name of the Windows user are replaced in the logs. Look at a r
 4. Walk, sprint, crouch, prone, lean and jump, compared between player and host.
    Throw a flash and a frag at an opponent.
 5. A joined player shoots an opponent. Everybody has to see the kill.
-6. One player leaves and returns. Another process is killed and a new one joins.
+6. One player leaves with **Disconnect** in the menu and returns. Another process is killed and a new one joins.
 7. The sides change, the match ends, and the next match has to begin with everybody in it.
 
 After every round it compares the score, result and round number between all

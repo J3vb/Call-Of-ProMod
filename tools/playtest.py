@@ -724,9 +724,16 @@ class PlayTest:
             return
         self.say(f"{player.name} verlaat de server.")
         player.away = True
-        player.send("leave")
-        if not (yield from self.until(lambda: player.state["net"] == "alone" and player.state["page"] == "home", 20)):
-            self.problem("komt na Leave Server niet terug in het hoofdmenu.", player)
+        home = lambda: player.state["net"] == "alone" and player.state["page"] == "home"
+        player.key("Escape")
+        yield from self.until(lambda: player.state["page"] == "home", 3)
+        player.key("Six")
+        yield from self.until(lambda: player.state["page"] == "leave", 3)
+        player.key("Two")
+        if not (yield from self.until(home, 20)):
+            self.problem("Disconnect in het menu brengt de speler niet terug in het hoofdmenu.", player)
+            player.send("leave")
+            yield from self.until(home, 20)
         gone = lambda: all(entry["name"] != player.name for entry in self.host.match["players"])
         if not (yield from self.until(gone, 10)):
             self.problem(f"de host houdt de plek van {player.name} bezet nadat die wegging.")
