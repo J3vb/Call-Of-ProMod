@@ -39,7 +39,8 @@ A climb over an obstacle uses three of those poses: `Haul` up to 85 cm below the
 
 A player who plants or defuses kneels toward the case. The server uses the hit shape `Kneel` in the same place. Other
 clients learn about the hold as soon as they see any part of the player, so they never aim at a standing pose that is
-not there. See `CanSeeWorker` and `FindCaseWork`.
+not there. See `CanSeeWorker` and `FindCaseWork`. With the case under the feet, body and hit shape move back up to 35 cm
+so that the hands reach it.
 
 ## Change a clip
 
