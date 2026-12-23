@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
 #include "GameFramework/PlayerController.h"
@@ -189,7 +190,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 		if (bCycling) Audio->Handle(*PC.GetPawn(), { .Slot = Current, .bCycle = true, .Seconds = FieldTuning::CycleSeconds(Current) });
 	}
 
-	bool bConfirmed = false;
+	FFieldHitReport Report;
 	for (const auto& Shot : Shots)
 	{
 		AActor* Target = Shot.Hit.GetActor();
@@ -199,14 +200,18 @@ void FFieldCombat::Fire(APlayerController& PC)
 		const float Before = Health->GetHealth();
 		const FVector Ray = (Shot.Hit.ImpactPoint - PC.GetPawn()->GetPawnViewLocation()).GetSafeNormal();
 		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Ray, Shot.Hit, &PC, PC.GetPawn(), nullptr);
-		bConfirmed |= Health->GetHealth() < Before;
+		Report.Add(*Health, Before);
 	}
-	if (bConfirmed)
-	{
-		++HitCount;
-		HitFeedback = 1.f;
-		if (Audio) Audio->ConfirmedHit(*PC.GetPawn());
-	}
+	if (Report.bHit) ++HitCount;
+	ConfirmHit(*PC.GetPawn(), Report);
+}
+
+void FFieldCombat::ConfirmHit(APawn& Shooter, const FFieldHitReport& Report)
+{
+	if (!Report.bHit) return;
+	HitFeedback = 1.f;
+	bHitKill = Report.bKill;
+	if (auto* Audio = Shooter.GetWorld()->GetSubsystem<UGameAudio>()) Audio->ConfirmedHit(Shooter);
 }
 
 void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, bool bEnabled)
@@ -253,7 +258,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	}
 	const float DT = FMath::Max(0.f, DeltaSeconds);
 	Kick = FMath::Max(0.f, Kick - DT / .12f);
-	HitFeedback = FMath::Max(0.f, HitFeedback - DT / .19f);
+	HitFeedback = FMath::Max(0.f, HitFeedback - DT / FieldFeedback::HitDuration);
 	ChangeRecoil(*PC, -FMath::Min(RecoilPitch, DT * (Spec.bAutomatic ? 6.f : 9.f)));
 	if (PulseTime > 0.f && (PulseTime -= DT) <= 0.f)
 	{

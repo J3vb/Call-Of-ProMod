@@ -5,10 +5,12 @@
 #include "Equipment/FieldTuning.h"
 #include "InputCoreTypes.h"
 
+class APawn;
 class APlayerController;
 class UCameraComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+struct FFieldHitReport;
 struct FHitResult;
 
 /** Local practice session. No client-side ammo or hit decisions in network play. */
@@ -25,12 +27,15 @@ struct FFieldCombat
 	void CancelInput();
 	void SetWeapon(USkeletalMeshComponent* Gun);
 	void Reset(APlayerController* PC);
+	/** Marker and sound for the damage of one shot or grenade. */
+	void ConfirmHit(APawn& Shooter, const FFieldHitReport& Report);
 
 	// Unit interval values drive the presentation. Reload also plays the Alder bolt.
 	float Aim = 0.f;
 	float Reload = 0.f;
 	float Kick = 0.f;
 	float HitFeedback = 0.f;
+	bool bHitKill = false;
 	bool bCycling = false;
 	bool bEmptyReload = false;
 	int32 Ammo = 0;

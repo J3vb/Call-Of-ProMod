@@ -151,6 +151,8 @@ struct FSearchDestroyImpact
 	FHitResult ToHit() const;
 };
 
+struct FFieldHitReport;
+
 /** Installed on the playable character. Inactive outside multiplayer game modes. */
 UCLASS()
 class USearchDestroyCombat : public UActorComponent
@@ -180,7 +182,12 @@ public:
 	UFieldPoseDriver* GetArms() const;
 	bool IsWatched() const { return bWatched; }
 	uint8 GetFaction() const { return Pose.Faction; }
+	/** Runs from 1 to 0 after a hit that the server confirmed. */
 	float GetHitFeedback() const { return HitFeedback; }
+	/** The confirmed hit was a kill. ProMod never tells the two apart. */
+	bool IsHitKill() const { return bHitKill; }
+	/** Server only. Tells the owner about the damage of one shot, attack or grenade. */
+	void ConfirmHit(const FFieldHitReport& Report);
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
 	float GetSpread() const;
@@ -205,7 +212,7 @@ private:
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
 	UFUNCTION(Client, Reliable)
-	void ClientHit();
+	void ClientHit(bool bKill);
 
 	void Wounded(FVector Point);
 	void Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer);
@@ -274,6 +281,7 @@ private:
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
+	bool bHitKill = false;
 	float Kick = 0.f;
 	float Stagger = 0.f;
 	int32 LastAudioSlot = INDEX_NONE;
