@@ -219,6 +219,13 @@ public:
 			if (Step == 6 && Slot == 2)
 			{
 				Key(EKeys::LeftMouseButton, true);
+				Step = 10;
+				return false;
+			}
+			if (Step == 10)
+			{
+				// The kick turns the real view of the client, so the next shot leaves from there.
+				if (PC->GetControlRotation().GetNormalized().Pitch < -9.5) return false;
 				Next = Now + 600;
 				Step = 7;
 				return false;

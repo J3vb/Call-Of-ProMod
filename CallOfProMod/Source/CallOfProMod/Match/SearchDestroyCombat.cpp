@@ -41,11 +41,6 @@ namespace SearchDestroyHandling
 		return Held > 0. && Now - Previous <= FMath::Min(Held, Interval * .9) ? Previous + Interval : Now + Interval;
 	}
 
-	static int32 SpreadStance(const UClassicMovementComponent& Move)
-	{
-		return Move.IsProne() ? 2 : Move.IsCrouching() ? 1 : 0;
-	}
-
 	static double AimPitch(const ACallOfProModCharacter& Character)
 	{
 		const auto* Controller = Character.GetController();
@@ -624,7 +619,7 @@ float USearchDestroyCombat::GetSpread() const
 {
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto& Move = *CastChecked<ACallOfProModCharacter>(GetOwner())->GetClassicMovement();
-	return Spread.Cone(FieldTuning::Spread(Pose.Slot, Game && Game->bProMod), SearchDestroyHandling::SpreadStance(Move), Aim);
+	return Spread.Cone(FieldTuning::Spread(Pose.Slot, Game && Game->bProMod), FFieldSpread::Stance(Move), Aim);
 }
 
 double USearchDestroyCombat::ShotDelay(const APawn& Shooter)
@@ -911,8 +906,7 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 
 	if (Character.IsLocallyControlled()) Move.SetAimPace(FMath::Lerp(1.f, AimPace, Aim));
 
-	const double Pace = Move.IsFalling() ? 1. : Character.GetVelocity().Size2D() / FMath::Max(1., Move.GetWalkSpeed());
-	Spread.Tick(FieldTuning::Spread(Pose.Slot, Game->bProMod), Pace, Dt);
+	Spread.Tick(FieldTuning::Spread(Pose.Slot, Game->bProMod), FFieldSpread::Motion(Move), Dt);
 
 	const float Lean = Move.GetLeanDirection();
 	const bool bProne = Move.IsProne();
