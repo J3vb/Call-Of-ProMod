@@ -1,1 +1,1 @@
-"""Offline Call Of ProMod weapon sources and audition tools."""
+"""Weapon sounds: the shots, the reloads and the moments at which a reload sounds."""

@@ -7,7 +7,23 @@ S = Sheet([(0, -29), (14, -28), (395, 0), (450, 3), (690, 15.6), (812, 16.6), (1
           [(20, 12), (56, 7), (97, 4.15), (280, -8.4)])
 X, Z, P, L = S.X, S.Z, S.P, S.L
 RIGHT = -1
-BONES = {"muzzle": (60, 0, 7), "pump": (21, 0, 3)}
+# "gate" is the hinged loading gate: its front swings up. "round" is one shell, placed by its middle
+# behind the gate, and it parks in the mouth of the magazine tube.
+BONES = {"muzzle": (60, 0, 7), "pump": (21, 0, 3), "gate": (9.1, 0, 3.4), "round": (12.2, 0, 4.5)}
+LOOSE = {"round": (6.4, 0, -.35)}
+
+
+def shell(g, place, bone):
+    """12 gauge shell, base at the given place, crimp forward."""
+    head = g.lathe([(0, 1.0), (.03, 1.12), (.15, 1.12), (.2, 1.03), (1.5, 1.03), (1.53, 1.0)], place, 28)
+    g.cut(head, g.lathe([(-.1, .36), (.03, .36)], place, 16))
+    g.add(head, "brass", bone, bevel=0)
+    g.add(g.lathe([(0, .34), (.02, .34), (.04, .3)], place, 16), "satin", bone, bevel=0)
+    hull = g.lathe([(1.4, 1.0), (5.8, 1.0), (5.93, .93), (5.95, .82), (5.8, .7), (5.7, 0)], place, 28)
+    for turn in (0, 60, 120):
+        crease = g.box((5.85, 0, 0), (.3, 1.7, .05))
+        g.cut(hull, g.move(crease, place, (turn, 0, 0)))
+    g.add(hull, "shell", bone, bevel=0)
 
 
 def build(g):
@@ -15,6 +31,8 @@ def build(g):
     body = g.plate(L((446, 100), (448, 74, .5), (482, 50, 1.5), (560, 43, 2), (692, 43, .1), (692, 112, .1), (468, 112, .3)), 8)
     g.meet(body, g.extrude([(-1.8, 2), (-1.8, 7.5, 1.3), (-.95, 8.9, .9), (.95, 8.9, .9), (1.8, 7.5, 1.3), (1.8, 2)], -10, 30, "x"))
     g.cut(body, g.box(((X(566) + X(664)) / 2, RIGHT * 1.7, 7.15), (X(664) - X(566), 1.5, 1.9)))
+    # Loading port underneath, open to the magazine tube.
+    g.cut(body, g.box((12.2, 0, 4.1), (6.5, 2.36, 3.0)), g.lathe([(15, 1.21), (17, 1.21)], (0, 0, 4.15), 32))
     for s in (-1, 1):
         g.cut(body, g.plate(L((470, 92), (692, 92), (692, 94), (470, 94)), .08, 1.8 * s))
     g.add(body, "black", bevel=.1)
@@ -43,7 +61,13 @@ def build(g):
     g.cut(barrel, g.lathe([(57, .92), (61, .92)], (0, 0, 7), 28))
     g.add(barrel, "blued", bevel=.04)
     g.add(g.lathe([(57, .9), (57.1, .9)], (0, 0, 7), 20), "void", bevel=0)
-    g.add(g.lathe([(X(684), 1.22), (55.4, 1.22)], (0, 0, 4.15), 32), "blued", bevel=0)
+    tube = g.lathe([(X(684), 1.22), (55.4, 1.22)], (0, 0, 4.15), 32)
+    g.cut(tube, g.lathe([(14, 1.14), (23, 1.14)], (0, 0, 4.15), 32))
+    g.add(tube, "blued", bevel=0)
+    gate = g.extrude([(-1.1, 3.2, .1), (1.1, 3.2, .1), (1.1, 3.6), (.95, 3.6), (.6, 3.36, .3), (-.6, 3.36, .3), (-.95, 3.6), (-1.1, 3.6)], 9.05, 15.15, "x")
+    g.add(gate, "satin", "gate", bevel=.03)
+    x, y, z = BONES["round"]
+    shell(g, (x - 2.975, y, z), "round")
     cap = g.lathe([(55.2, 1.3), (55.4, 1.42), (57.4, 1.42), (57.7, 1.2), (57.7, .55), (58.7, .55), (58.8, .4)], (0, 0, 4.15), 32)
     g.cut(cap, *[g.box((56.6, a, 4.15 + b), (2.2, .22, .22), (0, 0, 0)) for a, b in ring(12, 1.45)])
     g.add(cap, "black", bevel=.04)

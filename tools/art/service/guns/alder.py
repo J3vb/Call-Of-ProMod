@@ -7,7 +7,10 @@ from solid import Sheet, curve
 S = Sheet([(0, 81 - 1277 / 11.5), (1277, 81)], [(480, 7), (680, 7 - 200 / 11.5)])
 X, Z, P, L = S.X, S.Z, S.P, S.L
 RIGHT = -1
-BONES = {"muzzle": (81, 0, 7)}
+# Reload parts, placed by the centre of the lowest cartridge base in the open action. They park in the butt.
+SEAT = {"clip": (10.0, 0, 8.9), "rounds": (10.0, 0, 8.9), "round": (10.0, 0, 6.35)}
+BONES = {"muzzle": (81, 0, 7), **SEAT}
+LOOSE = {"clip": (-37.5, 0, -13.1), "rounds": (-37.5, 0, -13.1), "round": (-37.5, 0, -4.35)}
 
 # Stock outline: drawing X, top and bottom edge, half width, squareness of the section.
 STOCK = [(0, 527, 662, 2.05, 2.5), (130, 516, 620, 2.1, 2.4), (205, 507, 590, 2.03, 2.3), (240, 503.5, 580, 1.97, 2.25), (262, 510, 583, 1.9, 2.2),
@@ -44,11 +47,33 @@ def lean(obj):
     return obj
 
 
+CASE = [(0, .5), (.03, .56), (.06, .597), (.13, .597), (.16, .52), (.24, .52), (.34, .592), (4.55, .545), (5.02, .456), (5.7, .45), (5.71, .41)]
+NOSE = [(5.6, .41), (5.75, .41), (6.1, .405), (6.6, .36), (7.1, .28), (7.6, .175), (7.95, .075), (8.05, .0)]
+
+
+def reload_parts(g):
+    """Metal strip, the stack of five cartridges that sits in it, and one loose cartridge."""
+    pitch = 1.2
+    for i in range(5):
+        x, y, z = SEAT["rounds"]
+        g.cartridge(CASE, NOSE, (x, y, z + i * pitch), "rounds")
+    x, y, z = SEAT["clip"]
+    low, high = z - .56, z + 4 * pitch + .56
+    # Folded steel: back plate and two lips that hook over the rims.
+    half = [(-.13, 0), (-.13, .74, .08), (.27, .74, .05), (.27, .52, .05), (.17, .52), (.17, .66), (-.03, .66), (-.03, 0)]
+    for s in (-1, 1):
+        fold = g.extrude([(x + p[0], y + s * p[1], *p[2:]) for p in half], low, high, "z")
+        g.cut(fold, *[g.box((x - .1, y, z + (i + .5) * pitch), (.5, .5, .42)) for i in range(4)])
+        g.add(fold, "gunmetal", "clip", bevel=.02)
+    g.cartridge(CASE, NOSE, SEAT["round"], "round")
+
+
 def build(g):
     # One-piece stock, skinned over oval sections. The semi-grip sits where the authored right hand closes.
     stock = g.loft([section(g, u) for u in range(16, 1065, 12)] + [section(g, 1064)])
     lean(stock)
-    g.cut(stock, g.lathe([(3.0, 1.45), (63, 1.0)], (0, 0, 7), 28), g.box((10, 0, 8.6), (15, 2.5, 2.6)))
+    g.cut(stock, g.lathe([(3.0, 1.45), (63, 1.0)], (0, 0, 7), 28), g.box((10, 0, 8.6), (15, 2.5, 2.6)),
+          g.box((14.15, 0, 5.2), (8.5, 1.4, 2.4)))
     # Sling slot through the butt.
     g.cut(stock, g.plate(L((196, 535, .25), (203, 535, .25), (203, 561, .25), (196, 561, .25)), 9),
           g.plate(L((188, 528, .5), (220, 528, .5), (220, 568, .5), (188, 568, .5)), .9, RIGHT * 2.1),
@@ -73,11 +98,15 @@ def build(g):
         g.add(guard, "walnut", bevel=.1)
     # Receiver: ring, bridge, open action between them.
     ring_ = g.lathe([(X(548), 1.72), (X(606), 1.72), (X(610), 1.5), (X(668), 1.35)], (0, 0, 7), 36)
+    # Bored for the bolt, with a chamber in front and a notch for the bullet tips.
+    g.cut(ring_, g.lathe([(X(540), 1.04), (20.4, 1.04), (20.7, .62), (30, .62)], (0, 0, 7), 32), g.box((17.4, 0, 8.4), (2.0, 1.1, 2.4)))
     g.add(ring_, "steel", bevel=.05)
+    g.add(g.lathe([(21.9, .7), (22.0, .7)], (0, 0, 7), 20), "void", bevel=0)
     bridge = g.lathe([(X(424), 1.68), (X(468), 1.68)], (0, 0, 7), 36)
     g.cut(bridge, g.box((X(434), RIGHT * 1.6, 7.6), (1.4, 1.6, 2.6)))
     g.join(bridge, g.box((X(458), 0, 8.45), (1.6, 1.8, .9)))
-    g.cut(bridge, g.box((X(458), 0, 8.95), (.35, 1.3, .8)))
+    # Guide for the stripper clip, open towards the magazine.
+    g.cut(bridge, g.box((9.82, 0, 8.9), (.5, 1.64, 1.7)), g.box((10.5, 0, 8.9), (1.0, 1.28, 1.7)), g.lathe([(-10, 1.02), (20, 1.02)], (0, 0, 7), 32))
     g.add(bridge, "steel", bevel=.07)
     g.add(g.box(((X(466) + X(552)) / 2, 1.35, 7.2), (X(552) - X(466), .5, 1.5)), "steel", bevel=.06)
     g.add(g.box(((X(466) + X(552)) / 2, RIGHT * 1.35, 6.4), (X(552) - X(466), .5, .8)), "steel", bevel=.06)
@@ -101,6 +130,17 @@ def build(g):
     g.add(arm, "steel", "bolt")
     pear = g.lathe([(-1.05, 0), (-1.0, .3), (-.75, .7), (-.3, .95), (.1, .97), (.5, .82), (.85, .56), (1.05, .46)], (X(416), RIGHT * 3.1, 3.55), 28, (0, -90, 0))
     g.add(pear, "steel", "bolt", bevel=0)
+    # Magazine well: steel walls and the follower with its raised rib.
+    well = g.box((14.15, 0, 4.9), (8.5, 1.56, 1.6))
+    g.cut(well, g.box((14.15, 0, 5.6), (8.2, 1.26, 2.6)))
+    g.add(well, "steel", bevel=0)
+    floor = g.lathe([(10.4, 1.43), (17.8, 1.43)], (0, 0, 7), 32)
+    g.cut(floor, g.lathe([(9, 1.12), (19, 1.12)], (0, 0, 7), 32), g.box((14, 0, 8.2), (10, 4, 3.4)), g.box((14.15, 0, 5.6), (8.2, 1.26, 2.6)))
+    g.add(floor, "steel", bevel=0)
+    follower = g.box((14.15, 0, 4.95), (8.1, 1.24, .4))
+    g.join(follower, g.plate([(10.6, 5.0), (17.4, 5.0), (17.2, 5.4, .1), (10.8, 5.4, .1)], .5, .3))
+    g.add(follower, "satin", bevel=.04)
+    reload_parts(g)
     # Barrel, bands, bayonet lug, cleaning rod.
     barrel = g.lathe([(X(600), 1.3), (X(700), 1.15), (X(980), .92), (X(1272), .82), (81, .68)], (0, 0, 7), 32)
     g.cut(barrel, g.lathe([(78, .38), (80.8, .38), (81.2, .6)], (0, 0, 7), 20))

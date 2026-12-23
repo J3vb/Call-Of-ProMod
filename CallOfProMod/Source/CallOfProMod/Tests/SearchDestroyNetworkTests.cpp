@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Effects/SkyLightCheck.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -149,6 +150,11 @@ public:
 		};
 		// Slots three and ten first try to exceed a specialist limit, then complete these lineups.
 		constexpr uint8 Classes[] = {255, 0,3,1,1,2, 1,2,3,1,0};
+		// Slot one picks the Kestrel for its Assault class. The others keep the default of their class.
+		auto Carries = [&](int32 Id, uint8 Class)
+		{
+			return Equipped(Id, Id == 1 ? FieldWeapon::Kestrel : FieldTuning::ClassWeapon(Class));
+		};
 		auto Key = [&](int32 Id, FKey Button, bool bDown) { Press(Clients[Id], Button, bDown); };
 		auto Move = [&](int32 Id, FVector At, double Yaw)
 		{
@@ -247,6 +253,13 @@ public:
 					return false;
 				}
 			}
+			// Every menu has sent its saved choices by now. These requests replace two of them.
+			Player(1)->RequestArms(0, FieldWeapon::Kestrel, FieldWeapon::Harrier);
+			// The server keeps a class to its own weapons, whatever a client asks for.
+			Player(1)->RequestArms(0, FieldWeapon::Merlin, FieldWeapon::Harrier);
+			Player(1)->RequestArms(0, FieldWeapon::Falcon, FieldWeapon::Shrike);
+			Player(1)->RequestArms(255, FieldWeapon::Falcon, FieldWeapon::Harrier);
+			Player(7)->RequestArms(Classes[7], FieldWeapon::Osprey, FieldWeapon::Wren);
 			for (int32 I = 1; I <= 9; ++I)
 			{
 				Key(I, EKeys::F, true);
@@ -296,7 +309,8 @@ public:
 				if (!Clients[I]->GetPawn() || ClientState(I)->Snapshot().Round != 1 ||
 					!Owners[I]->GetPawn() || CastChecked<AProModHUD>(Clients[I]->GetHUD())->GetPage() != EFrontPage::Play ||
 					!Player(I)->bReadyForSpawn || !Player(1)->bCarrier || Player(I)->SelectedClass != Classes[I] ||
-					!Equipped(I, FieldTuning::ClassWeapon(Classes[I])) ||
+					!Carries(I, Classes[I]) ||
+					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetClassId() != Classes[I] ||
 					Clients[I]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetHealth() != 100) { --Step; return false; }
 			}
 			Test.AddInfo(TEXT("Dedicated server plus 10 connected clients, 5v5 live"));
@@ -312,7 +326,10 @@ public:
 				const auto* Remote = ClientState(I);
 				Test.TestTrue(TEXT("North room A and palm court B replicated"), Remote &&
 					Remote->SiteA.Equals(GS->SiteA, 1.) && Remote->SiteB.Equals(GS->SiteB, 1.) &&
-					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4775,-1110,0), 1.));
+					GS->SiteA.Equals(FVector(185,2500,8), 1.) && GS->SiteB.Equals(FVector(-4690,-1040,0), 1.));
+				// Joined players once kept the dark sky light from loading.
+				const auto* Sky = Clients[I]->GetWorld()->GetSubsystem<USkyLightCheck>();
+				Test.TestTrue(TEXT("Joined player captures the sky light again"), Sky && Sky->GetCaptures() > 0);
 			}
 			int32 Exposed = 0;
 			for (int32 Attacker = 1; Attacker <= 5; ++Attacker)
@@ -324,7 +341,7 @@ public:
 			Test.TestTrue(TEXT("Full roster with unique carrier and ProMod friendly fire"),
 				!GS->bPractice && !Player(2)->bCarrier && Mode->CanDamage(Owners[1]->GetPawn(), Owners[2]->GetPawn()));
 			Player(2)->RequestClass(0);
-			Test.TestTrue(TEXT("ProMod keeps the scoped rifle despite custom loadout and class requests"), Equipped(2, 5));
+			Test.TestTrue(TEXT("ProMod keeps the scoped rifle despite custom loadout and class requests"), Equipped(2, FieldWeapon::Merlin));
 			Key(2, EKeys::Seven, true);
 			Key(2, EKeys::Seven, false);
 			Key(7, EKeys::Six, true);
@@ -338,17 +355,18 @@ public:
 			break;
 		}
 		case 9:
-			if (!Equipped(7, 2) || Player(2)->SelectedClass != 0) { --Step; return false; }
-			Test.TestTrue(TEXT("Sniper cannot switch to Shrike"), Equipped(2, 5));
+			if (!Equipped(7, FieldWeapon::Wren) || Player(2)->SelectedClass != 0) { --Step; return false; }
+			Test.TestTrue(TEXT("Sniper cannot switch to Shrike"), Equipped(2, FieldWeapon::Merlin));
 			Key(1, EKeys::F, true);
 			Key(2, EKeys::Two, true);
 			Key(2, EKeys::Two, false);
 			break;
 		case 10:
-			if (!Player(1)->bHolding || !Equipped(2, 2)) { --Step; return false; }
+			if (!Player(1)->bHolding || !Equipped(2, FieldWeapon::Harrier)) { --Step; return false; }
 			Test.TestTrue(TEXT("Plant blocks new fire but keeps earlier throws live"),
 				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
-			Test.TestTrue(TEXT("Both sidearm shortcuts equip Harrier"), Equipped(2, 2) && Equipped(7, 2));
+			Test.TestTrue(TEXT("Both sidearm shortcuts draw the chosen sidearm"),
+				Equipped(2, FieldWeapon::Harrier) && Equipped(7, FieldWeapon::Wren));
 			Key(6, EKeys::LeftMouseButton, true);
 			// A rejected switch must leave a held automatic burst running.
 			Key(6, EKeys::Eight, true);
@@ -359,8 +377,8 @@ public:
 			if (Owners[1]->GetPawn() && Now < Start + 2.) { --Step; return false; }
 			Key(6, EKeys::LeftMouseButton, false);
 			Key(1, EKeys::F, false);
-			Test.TestTrue(TEXT("Forbidden Osprey switch preserves the Shrike burst"), Equipped(6, 3) &&
-				Owners[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetAmmo() <= FieldTuning::MatchShrike.Capacity - 2);
+			Test.TestTrue(TEXT("Forbidden Osprey switch preserves the Shrike burst"), Equipped(6, FieldWeapon::Shrike) &&
+				Owners[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>()->GetAmmo() <= FieldTuning::Spec(FieldWeapon::Shrike, true).Capacity - 2);
 			Test.TestTrue(TEXT("Server shots kill carrier, cancel plant and drop case"),
 				!View.Players[0].bAlive && GS->bDropped && !Owners[1]->GetPawn() && View.Phase == EMatchPhase::Live);
 			Test.TestTrue(TEXT("Eliminated Field body is non-blocking and cannot recover"),
@@ -385,8 +403,8 @@ public:
 			Next = Now + .6;
 			break;
 		case 13:
-			if (!Equipped(2, 5)) { --Step; return false; }
-			Test.AddInfo(TEXT("Both teams equipped all four classes. A new class waits for the next life. Harrier switched back to scoped Alder. Shrike stopped the plant."));
+			if (!Equipped(2, FieldWeapon::Merlin)) { --Step; return false; }
+			Test.AddInfo(TEXT("Both teams equipped all four classes. A new class waits for the next life. Harrier switched back to Merlin. Shrike stopped the plant."));
 			Test.TestTrue(FString::Printf(TEXT("Living carrier replacement near case %s, pawn %s"),
 				*GS->CaseLocation.ToString(), Owners[2]->GetPawn() ? *Owners[2]->GetPawn()->GetActorLocation().ToString() : TEXT("absent")),
 				View.Players[1].bAlive && GS->CanReach(Owners[2]->GetPawn(), GS->CaseLocation, 180));
@@ -423,7 +441,7 @@ public:
 			{
 				const auto Local = ClientState(I)->Snapshot();
 				if (Local.Round != 2 || Local.OrangeScore != 1 || Local.Phase != EMatchPhase::Live ||
-					!Equipped(I, FieldTuning::ClassWeapon(I == 2 ? 0 : Classes[I])))
+					!Carries(I, I == 2 ? 0 : Classes[I]))
 				{
 					--Step;
 					return false;

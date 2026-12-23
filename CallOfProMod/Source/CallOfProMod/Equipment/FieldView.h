@@ -2,13 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Equipment/FieldHands.h"
+#include "Equipment/FieldStride.h"
 #include "FieldView.generated.h"
 
 class UAnimSequence;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-/** Cosmetic translations for rigid moving parts on the three unanimated Field rigs. */
+/** Cosmetic translations for rigid moving parts on the Field rigs without their own animation. */
 UCLASS(Transient)
 class UFieldWeaponDriver : public USkeletalMeshComponent
 {
@@ -31,31 +33,82 @@ class UFieldPoseDriver : public USkeletalMeshComponent
 	GENERATED_BODY()
 
 public:
-	void Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment);
+	void Sample(UAnimSequence* Sequence, float Time, float DeltaSeconds, const FTransform& Adjustment, float Fade = .105f);
 	void SetGripOffsets(const FQuat& Basis, const FVector& Grip, const FVector& Support);
 	void SetReaction(float Stagger, float Side, float Down);
 	/** World body only. Pitch in degrees, both low leans from -1 to 1. FieldHitbox bends its shapes the same way. */
 	void SetAim(double Pitch, float InCrouchLean, float InProneLean);
+	/** World body only, see FieldBody.cpp. Lays the hands or the whole torso of another take over this pose. */
+	void SetOverlay(UFieldPoseDriver* Source, float InTorso, float InHands, float InRise);
+	/** Degrees between each boot and the view, and the height of a boot during a step. */
+	void SetBoots(const double (&Yaw)[2], const double (&Lift)[2]);
+	void SetCarriage(float InLean, float InKick, float InRelease);
+	/** Lays the hands of a weapon's own clip over this pose, see FieldHands.cpp. Facing turns the rig forward. */
+	void SetHands(const FieldHands::FMoment& Moment, const FQuat& Facing, float Weight, bool bView);
+	bool BuildHandRig() { return HandRig.Build(*GetSkeletalMeshAsset()); }
+	const FieldHands::FRig& GetHandRig() const { return HandRig; }
+	void SetGrasp(float Weight) { GraspWeight = Weight; }
+	/** Share of the left hand that follows this pose instead of the weapon, for a clip that takes it away. */
+	void SetFreeHand(float Weight) { FreeHand = Weight; }
+	float GetGrasp() const { return GraspWeight; }
+	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
+	void SetStrike(float Amount) { Strike = Amount; }
+	float GetStrike() const { return Strike; }
+	/** World body only. Hangs an item on the back, so it follows every stance. Place is where it sits on an
+	 *  operator who stands straight, seen from the feet. */
+	void Wear(USceneComponent& Item, const FTransform& Place);
 	virtual void FinalizeBoneTransform() override;
 
 private:
 	void FitArms();
+	/** How far the attack pushes the weapon out, from the grip. */
+	FVector GetThrust() const { return FVector(10., 0., 6.) * Strike; }
+	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
+	bool HasPlacement() const;
+	void ApplyPlacement();
+	void ApplyHands();
+	FieldHands::FRig HandRig;
+	FieldHands::FMoment HandPose;
+	FQuat HandsFacing = FQuat::Identity;
+	float GraspWeight = 0.f;
+	float FreeHand = 0.f;
+	bool bViewHands = false;
 	FQuat GripBasis = FQuat::Identity;
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
+	float Strike = 0.f;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
 	double AimPitch = 0.;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	UPROPERTY(Transient)
+	TObjectPtr<UFieldPoseDriver> Overlay;
+	float TorsoWeight = 0.f;
+	float HandsWeight = 0.f;
+	float HandsRise = 0.f;
+	float UprightLean = 0.f;
+	float BodyKick = 0.f;
+	float Release = 0.f;
+	double BootYaw[2] = {};
+	double BootLift[2] = {};
 	// The last pose before the aim, so a clip change never blends the aim in twice.
 	TArray<FTransform> LevelPose;
 	TArray<FTransform> PreviousPose;
 	FTransform Compensation = FTransform::Identity;
 	float Blend = 1.f;
+	float FadeSeconds = .105f;
+};
+
+/** A weapon model in the artist's axes: forward, right and up from the grip. */
+struct FFieldRig
+{
+	int32 Weapon = 0; // The table row of the model. It differs from the slot while a stand-in is shown.
+	FVector Sight = FVector::ZeroVector;
+	FVector Support = FVector::ZeroVector;
 };
 
 /** One presentation of a Field operator. The caller owns input, combat state and lifetime. */
@@ -66,21 +119,43 @@ class CALLOFPROMOD_API UFieldView : public UObject
 
 public:
 	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, bool bHeritage, int32 Slot);
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE);
+	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
+	static const TCHAR* Headgear(uint8 Faction, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
+	/** The running reload and the state of the magazine. Call it before Update. */
+	void SetAction(const FFieldAction& Now) { HandAction = Now; }
+	/** Owner's view, for the motion Mantle. Seconds until the climb ends, so that the clip fits every height. */
+	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
+	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
+	void Move(const FFieldGait& Gait);
+	/** Clip for the next fall. Without one the body sits down backwards. */
+	void SetFall(FName Clip);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
 	UStaticMeshComponent* GetScope() const { return Scope; }
-	USkeletalMeshComponent* GetDriver() const { return Driver; }
+	UFieldPoseDriver* GetDriver() const { return Driver; }
 
 private:
+	bool AddWeapon(int32 Slot);
 	void Mount(int32 Slot);
-	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling);
+	void PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool bBusy, float Aim, float Kick);
+	bool PlaceFall(float Dt, float Stagger, float Side, float Down);
+	bool HasHands(float Reload, bool bCycling);
+	const FFieldClips& LoadHands(int32 Slot);
+	void UpdateHands(float Dt, float Aim, float Phase, float Kick, bool bCycling, bool bActive);
+	void ShowGunClip(UAnimSequence* Clip, float Time);
+	void TakeInHand();
+	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling, bool bHands);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldPoseDriver> Driver;
+
+	/** Never drawn. Evaluates the standing take for the hands of a moving body. */
+	UPROPERTY(Transient)
+	TObjectPtr<UFieldPoseDriver> Take;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFieldWeaponDriver> Weapon;
@@ -89,7 +164,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> Scope;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> ScopeMesh;
+	TArray<TObjectPtr<UStaticMesh>> ScopeParts;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> Followers;
@@ -100,13 +175,25 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimSequence>> Mechanics;
 
+	TArray<FFieldRig> Rigs;
+
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UAnimSequence>> Clips;
 
 	FQuat Alignment = FQuat::Identity;
 	FQuat GripBasis = FQuat::Identity;
+	FFieldBodyState State;
+	/** By table row. Filled when a weapon is first taken in hand. */
+	UPROPERTY(Transient)
+	TArray<FFieldClips> HandClips;
+	FFieldAction HandAction;
+	FFieldHandState HandState;
 	FName ActiveClip;
 	float ClipTime = 0.f;
+	float MantleTime = 0.f;
+	float MantleLeft = 0.f;
+	float FreeHand = 0.f;
+	float Carry = 1.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;
 	bool bViewArms = false;
