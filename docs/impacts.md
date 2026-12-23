@@ -11,6 +11,20 @@ In matches and on the solo range, all six Field weapons leave temporary marks on
 
 The hit filter excludes direct operator hits. Field view parts also disable decal reception before registration to exclude even a resting glove or gun intersecting the projection.
 
+## Dust and bits
+
+[FieldDebris](../CallOfProMod/Source/CallOfProMod/Effects/Impacts/FieldDebris.h) adds one to three puffs of dust and a few loose bits to every mark, in a paler colour than the material. Stone and soil give the most, metal the least. The bits fall for at most 0.65 seconds and the dust is gone within a second. A puff stays under 48 cm and 45 percent cover, and new puffs beside others are thinner, so automatic fire does not build a wall of dust.
+
+The world has two instanced meshes with room for 48 puffs and 96 bits. The oldest ones make room for new ones, and nothing updates while no dust is in the air. They give no light and have no shadow or collision. They only follow from the shown hit, so nothing extra goes over the network. Bits further than 35 m from the camera are skipped.
+
+[field_debris.py](../tools/art/field_debris.py) makes both materials in `/Game/ProMod/Weapons/Field/Debris`. Run it like the generator below, into an empty folder. Without the materials the game plays without dust.
+
+## Muzzle flash
+
+[FieldFlash](../CallOfProMod/Source/CallOfProMod/Equipment/FieldFlash.h) draws the flash in matches and in solo play: a flame along the barrel with a few side jets, different for every shot, for 0.05 seconds. It is smaller for pistols and with raised sights. The material adds light to the picture and is not solid, because Lumen lets a solid glowing object light any wall behind it on the screen. A point light at the muzzle lights only what is within 2.2 m. It has no shadow and no bounced light.
+
+[field_flash.py](../tools/art/field_flash.py) makes the material in `/Game/ProMod/Weapons/Field/Flash`, into an empty folder like the others. Without it there is no flash.
+
 ## Multiplayer
 
 `USearchDestroyCombat::MulticastShot` carries only the first static mesh contact and the final 32 cm of the incoming path. It sends an empty hit for misses and characters. Clients show the cosmetic mark once, including on the listen host. This message never contains a secondary hit or victim. ProMod suppresses the shooter's hit marker through wood. The existing health and pose replication still updates relevant clients. Cosmetic events can be lost without affecting damage. The dedicated server creates no decals. `CallOfProMod.Match.CombatView` checks the owner and observing client in Wawa.

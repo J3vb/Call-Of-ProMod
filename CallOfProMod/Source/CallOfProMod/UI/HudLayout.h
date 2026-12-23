@@ -422,7 +422,7 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 		X += Ink.Left(X, Y + 657, 200, 62, HurryColor(Model.Hurry), Model.PlayClock) + 16;
 	}
 	Ink.Left(X, Y + 646, 190, 18, C::Ink, Model.Caption());
-	const bool bRole = bSearch && Model.Phase == EHudPhase::Live && Model.LocalTeam != EHudSide::Unassigned;
+	const bool bRole = bSearch && !Model.bKnife && Model.Phase == EHudPhase::Live && Model.LocalTeam != EHudSide::Unassigned;
 	const bool bAttacking = Model.LocalTeam == EHudSide::Blue ? Model.Blue.bAttacking : Model.Orange.bAttacking;
 	Ink.Left(X, Y + 670, 210, 18, Model.Phase == EHudPhase::Planted ? C::Signal : C::Muted,
 		bRole ? std::string_view(bAttacking ? "ATTACK" : "DEFEND") : std::string_view(Model.Objective));

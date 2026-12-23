@@ -52,13 +52,13 @@ def build(g):
     g.add(ring, "gunblue", bevel=.08)
     g.add(d.plate([(556, 12), (557, 5, 1), (566, 5, 1), (567, 12)], 10), "gunblue", bevel=.06)
     g.add(d.plate([(568, 12), (572, 4.5, 3), (636, 9, 2), (642, 14)], 19), "gunblue", bevel=.08)
-    g.add(d.plate([(570, 1.5, 1), (640, 7.5, 1), (640, 10.5, 1), (570, 5.5, 1)], 12), "gunblue", bevel=.05)
+    g.add(d.plate([(570, 5, 1), (640, 8, 1), (640, 10.5, 1), (570, 8, 1)], 12), "gunblue", bevel=.05)
     for s in (-1, 1):
         g.add(d.plate([(570, 0, 2), (584, 0, 2), (584, 9, 2), (570, 9, 2)], 5, 12.6 * s), "gunblue", bevel=.09)
         g.add(d.cross(577, 4.5, 9 * s, 10.4 * s, 3.2, 16), "gunblue", bevel=.03)
         g.add(d.cross(577, 4.5, 15 * s, 17 * s, 3.4, 20), "worn", bevel=.05)
     notch = d.plate([(570, 9), (570, -1, .8), (574, -1, .8), (575, 9)], 21)
-    g.cut(notch, d.plate([(560, -5), (580, -5), (580, 3), (560, 3)], 3))
+    g.cut(notch, d.plate([(560, -5), (580, -5), (580, 4.2), (560, 4.2)], 4))
     g.add(notch, "black", bevel=.03)
     # Wooden upper guard with vent slots.
     guard = d.body([(570, 9.5, 34, 19.6, 2.5), (640, 9.8, 34, 19.4, 2.5), (770, 10, 34, 18.8, 2.4), (886, 11.5, 34, 18, 2.4)], step=60, n=36)
@@ -95,7 +95,7 @@ def build(g):
     hood = d.turn([(1139, 7.4), (1155, 7.4)], 6.5, 32)
     g.cut(hood, d.turn([(1100, 6), (1200, 6)], 6.5, 32))
     g.add(hood, "gunblue", bevel=.03)
-    g.add(g.extrude([(-.12, d.Z(13)), (-.04, d.Z(2)), (.04, d.Z(2)), (.12, d.Z(13))], d.X(1145), d.X(1149), "x"), "black", bevel=0)
+    g.add(g.extrude([(-.16, d.Z(13)), (-.09, d.Z(2)), (.09, d.Z(2)), (.16, d.Z(13))], d.X(1145), d.X(1149), "x"), "black", bevel=0)
     g.add(d.turn([(895, 2.3), (1196, 2.3), (1197, 3.2), (1205, 3.2)], 53, 14), "worn", bevel=.02)
     g.add(d.plate([(1118, 42), (1134, 42), (1134, 60, 2), (1120, 60, 2), (1118, 54, 1)], 8), "gunblue", bevel=.08)
     # Trigger group, magazine and its catch.

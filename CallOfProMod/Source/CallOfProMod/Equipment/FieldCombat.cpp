@@ -5,19 +5,15 @@
 #include "Camera/PlayerCameraManager.h"
 #include "CallOfProModCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
-#include "Engine/Engine.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldFeedback.h"
+#include "Equipment/FieldFlash.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/Material.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Movement/ClassicMovementComponent.h"
 
 using ProMod::FieldAudio::EWeapon;
@@ -27,38 +23,6 @@ namespace FieldPractice
 	// Durations follow the authored 30 Hz clips. Only the local game clock advances them.
 	constexpr float RaiseSeconds = 9.f / 30.f;
 	constexpr float SwitchSeconds = 14.f / 30.f;
-	constexpr float PulseSeconds = .052f;
-
-	UStaticMeshComponent* MuzzleFlash(USkeletalMeshComponent* Gun)
-	{
-		if (!GEngine || !GEngine->EmissiveMeshMaterial || !FApp::CanEverRender()) return nullptr;
-		auto* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-		if (!Sphere) return nullptr;
-
-		auto* Mesh = NewObject<UStaticMeshComponent>(Gun->GetOwner(), NAME_None, RF_Transient);
-		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Mesh->SetGenerateOverlapEvents(false);
-		Mesh->SetCanEverAffectNavigation(false);
-		Mesh->SetCastShadow(false);
-		Mesh->SetVisibleInRayTracing(false);
-		Mesh->SetStaticMesh(Sphere);
-		auto* Glow = UMaterialInstanceDynamic::Create(GEngine->EmissiveMeshMaterial, Mesh);
-		Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(12.f, 5.f, .8f));
-		Mesh->SetMaterial(0, Glow);
-		const FName Muzzle(TEXT("muzzle"));
-		Mesh->SetOnlyOwnerSee(true);
-		Mesh->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-		Mesh->SetupAttachment(Gun, Muzzle);
-		const FTransform Frame = Gun->GetSocketTransform(Muzzle, RTS_Component);
-		const FQuat Barrel = FQuat::FindBetweenNormals(FVector::ForwardVector, Frame.GetLocation().GetSafeNormal2D());
-		const FQuat Local = Frame.GetRotation().Inverse() * Barrel;
-		Mesh->SetRelativeLocationAndRotation(Local.RotateVector(FVector(4, 0, 0)), Local);
-		Mesh->SetRelativeScale3D(FVector(.15, .052, .052));
-		Mesh->SetVisibility(false);
-		Mesh->RegisterComponent();
-		return Mesh;
-	}
 }
 
 void FFieldCombat::SetWeapon(USkeletalMeshComponent* Gun)
@@ -68,10 +32,7 @@ void FFieldCombat::SetWeapon(USkeletalMeshComponent* Gun)
 	Flash.Reset();
 	ViewWeapon = Gun;
 	if (IsValid(Gun)) RaiseTime = FieldPractice::RaiseSeconds;
-	if (IsValid(Gun) && Gun->DoesSocketExist(TEXT("muzzle")))
-	{
-		Flash = FieldPractice::MuzzleFlash(Gun);
-	}
+	Flash = UFieldFlash::Build(Gun, true, true);
 }
 
 void FFieldCombat::Input(FKey Key, EInputEvent Event)
@@ -114,10 +75,10 @@ void FFieldCombat::ClearView(APlayerController* PC)
 		if (IsValid(PC) && PC->GetPawn() == Camera->GetOwner()) Recoil.Clear(*PC);
 		Camera.Reset();
 	}
-	if (Flash.IsValid()) Flash->SetVisibility(false);
+	if (Flash.IsValid()) Flash->Stop();
 	Recoil = {};
 	Spread.Reset();
-	Aim = Kick = HitFeedback = PulseTime = Cone = 0.f;
+	Aim = Kick = HitFeedback = Cone = 0.f;
 }
 
 void FFieldCombat::Reset(APlayerController* PC)
@@ -129,8 +90,7 @@ void FFieldCombat::Reset(APlayerController* PC)
 
 void FFieldCombat::ShowEffects(const FHitResult& Hit)
 {
-	PulseTime = FieldPractice::PulseSeconds;
-	if (Flash.IsValid()) Flash->SetVisibility(true);
+	if (Flash.IsValid()) Flash->Fire(Current, Aim);
 	UFieldImpactSubsystem::Show(Hit);
 }
 
@@ -235,10 +195,6 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	Kick = FMath::Max(0.f, Kick - DT / .12f);
 	HitFeedback = FMath::Max(0.f, HitFeedback - DT / FieldFeedback::HitDuration);
 	Recoil.Tick(*PC, DT);
-	if (PulseTime > 0.f && (PulseTime -= DT) <= 0.f)
-	{
-		if (Flash.IsValid()) Flash->SetVisibility(false);
-	}
 
 	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting() || Pawn->GetClassicMovement()->IsMantling();
 	RaiseTime = FMath::Max(RaiseTime - DT, bSprint ? .1f : 0.f);
