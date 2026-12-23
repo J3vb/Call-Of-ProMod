@@ -9,6 +9,7 @@ struct FHitResult;
 
 namespace ProMod::FieldAudio
 {
+/** Concrete, Wood, Metal, Gravel, Sand, Dirt or Snow. */
 const TCHAR* StepSurface(const FHitResult& Hit);
 
 /** One observer per listening world. Sample resolved movement once, outside saved-move replay. */
@@ -25,6 +26,11 @@ private:
 		float Phase = .6f;
 		float PendingSeconds = 0.f;
 		float AirSeconds = 0.f;
+		double Top = 0.;
+		double Rung = 0.;
+		bool bClimbing = false;
+		bool bMantling = false;
+		bool bOverEdge = false;
 		bool bObserved = false;
 		bool bGrounded = false;
 	};
