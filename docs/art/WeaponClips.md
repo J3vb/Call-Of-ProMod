@@ -76,6 +76,9 @@ for the owner and for others. The game draws `SM_Nuthatch` in the hand from 6% t
 the view. After a change of the grip in `knife_motion.py`, copy the numbers that `build_body.py` prints to `KnifePlace`
 in [FieldView.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldView.cpp). Without the clip the weapon only thrusts.
 
+In the knife round `UFieldView::SetKnifeOnly` keeps the knife in the left hand between attacks, in the pose of 16% of the
+same clip but lower, and hides the weapon. An attack then returns to that guard. The right hand waits below the view.
+
 ## Import
 
 1. Run `tools/art/update_field.py` for the operators. It also renews the reference pose of the skeleton.
