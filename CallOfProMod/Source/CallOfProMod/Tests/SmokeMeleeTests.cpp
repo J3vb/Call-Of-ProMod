@@ -148,6 +148,8 @@ class FSession final : public IAutomationLatentCommand
 	bool bPlaced = false;
 	bool bMeleeShown = false;
 	bool bSlashSeen = false;
+	bool bHitMarked = false;
+	bool bKillMarked = false;
 	float LastSwing = 0.f;
 	TArray<FPicture> Views;
 	FPicture Seen;
@@ -293,6 +295,11 @@ public:
 		if (Step > 2 && Step < 10)
 		{
 			for (int32 I = 0; I < 2; ++I) if (!Owner[I]->GetPawn() || !Client[I]->GetPawn()) return false;
+		}
+		if (const auto* Combat = Part<USearchDestroyCombat>(Client[0]))
+		{
+			bHitMarked |= Combat->GetHitFeedback() > 0.f;
+			bKillMarked |= Combat->IsHitKill();
 		}
 		switch (Step)
 		{
@@ -496,6 +503,8 @@ public:
 			if (Attacker->Kills != 1 || Victim->Deaths != 1) return false;
 			Test.TestTrue(TEXT("One attack within reach kills and scores"), State->Snapshot().BlueScore == 1 &&
 				State->Snapshot().OrangeScore == 0);
+			if (!bHitMarked) return false;
+			Test.TestFalse(TEXT("ProMod does not mark a kill differently from a hit"), bKillMarked);
 			Test.TestTrue(TEXT("The kill list names the knife"), State->Kills.Num() == 1 &&
 				State->Kills[0].Cause == FFieldKill::Knife && State->Kills[0].KillerSlot == Attacker->Slot);
 			Test.AddInfo(TEXT("Dedicated Wawa ProMod duel: smoke choice, shared cloud, reach, pace and kill of the knife"));
