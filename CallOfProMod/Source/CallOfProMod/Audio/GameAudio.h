@@ -44,7 +44,7 @@ public:
 	void BulletPath(const APawn& Shooter, int32 Slot, FVector End);
 	/** The burst of a grenade, with another recording far away. */
 	void Blast(bool bFrag, FVector Origin);
-	/** A public sound in the world. The source, if it is the listener's own pawn, hears it in 2D. */
+	/** A public sound in the world. The source, if it is the pawn that the listener is or watches, hears it in 2D. */
 	void WorldSound(const FString& Family, ProMod::FieldAudio::EProfile Profile, FVector Origin,
 		const APawn* Source = nullptr);
 	void ConfirmedHit(APawn& Shooter);
@@ -55,6 +55,7 @@ public:
 	TMap<FString, int32> RemoteContacts;
 	TMap<FString, int32> Started;
 	bool bMuteAmbienceForTest = false;
+	const APawn* GetHearing() const { return Hearing.Get(); }
 	bool ProbeStep(FVector Point, ProMod::FieldAudio::EProfile Profile = ProMod::FieldAudio::EProfile::Heavy);
 #endif
 
@@ -96,7 +97,8 @@ private:
 	ProMod::FieldAudio::FWorldSounds Surrounding;
 	ProMod::FieldAudio::FRoundAudio Rounds;
 	TWeakObjectPtr<APlayerController> Listener;
-	TWeakObjectPtr<APawn> Controlled;
+	/** The own pawn. After a death the watched teammate. */
+	TWeakObjectPtr<APawn> Hearing;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
 	TMap<TWeakObjectPtr<const APawn>, FHands> Hands;

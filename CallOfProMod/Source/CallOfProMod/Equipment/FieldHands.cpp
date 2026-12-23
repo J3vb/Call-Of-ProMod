@@ -360,7 +360,10 @@ void UFieldView::UpdateHands(float Dt, float Aim, float Phase, float Kick, bool 
 	auto& S = HandState;
 	const bool bShot = Kick > S.Kick + .05f;
 	S.Kick = Kick;
-	const bool bSkip = !bViewArms && State.bActive && State.Gait.Mode == FFieldGait::EMode::Climb && State.Armed <= 0.f && Phase <= 0.f;
+	// The weapon hangs on the back during work on the case, and on a ladder until it is used.
+	using EMode = FFieldGait::EMode;
+	const bool bSkip = !bViewArms && State.bActive && ((State.Gait.Mode == EMode::Kneel && Clips.Contains(TEXT("Kneel"))) ||
+		(State.Gait.Mode == EMode::Climb && State.Armed <= 0.f && Phase <= 0.f));
 	S.Weight = FMath::FInterpConstantTo(S.Weight, bActive && !bSkip ? 1.f : 0.f, Dt, 1.f / .12f);
 	if (!bActive)
 	{

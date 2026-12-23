@@ -126,6 +126,7 @@ namespace FieldStride
 		Names.Add(TEXT("Climb"));
 		Names.Add(TEXT("Mantle"));
 		Names.Add(TEXT("Vault"));
+		Names.Add(TEXT("Kneel"));
 		return Names;
 	}
 }

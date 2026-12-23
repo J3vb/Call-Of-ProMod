@@ -10,6 +10,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldWeapons.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
 
@@ -59,13 +60,27 @@ namespace FieldPose
 		return false;
 	}
 
-	void PreparePart(UPrimitiveComponent* Part, bool bView, bool bPlayer)
+	/** Loading happens in the frame that needs it. This names a slow one, so that a hitch in a match can be found. */
+	struct FLoadTimer
+	{
+		const TCHAR* What;
+		int32 Slot;
+		double Start = FPlatformTime::Seconds();
+
+		~FLoadTimer()
+		{
+			const double Spent = 1000. * (FPlatformTime::Seconds() - Start);
+			if (Spent > 10.) UE_LOG(LogCallOfProMod, Log, TEXT("Field view: %s %s took %.0f ms"), What, FieldTuning::Weapon(Slot).Model, Spent);
+		}
+	};
+
+	void PreparePart(UPrimitiveComponent* Part, bool bView, bool bPlayer, bool bSpectated)
 	{
 		Part->SetCollisionProfileName(TEXT("NoCollision"));
 		Part->SetGenerateOverlapEvents(false);
 		Part->SetCanEverAffectNavigation(false);
 		Part->SetReceivesDecals(false);
-		Part->SetOnlyOwnerSee(bView);
+		Part->SetOnlyOwnerSee(bView && !bSpectated);
 		Part->SetOwnerNoSee(!bView && bPlayer);
 		if (bView)
 		{
@@ -80,9 +95,9 @@ namespace FieldPose
 		}
 	}
 
-	void Prepare(USkeletalMeshComponent* Part, USkeletalMesh* Mesh, bool bView, bool bPlayer)
+	void Prepare(USkeletalMeshComponent* Part, USkeletalMesh* Mesh, bool bView, bool bPlayer, bool bSpectated)
 	{
-		PreparePart(Part, bView, bPlayer);
+		PreparePart(Part, bView, bPlayer, bSpectated);
 		Part->SetSkeletalMesh(Mesh);
 		if (bView) Part->SetForcedLOD(1); // One-based. Keep the highest detail at the camera.
 		Part->RegisterComponent();
@@ -263,13 +278,15 @@ const TCHAR* UFieldView::Headgear(uint8 Faction, int32 Class)
 	return Class >= 0 && Class < int32(UE_ARRAY_COUNT(Heads)) ? Heads[Class] : TEXT("Helmet");
 }
 
-bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class)
+bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class, bool bWatched)
 {
 	using namespace FieldPose;
 	Clear();
 	if (!IsValid(Owner) || !IsValid(Parent) || !FieldTuning::IsWeapon(Slot)) return false;
+	const FLoadTimer Timer{ bFirstPerson ? TEXT("arms with") : TEXT("body with"), Slot };
 
 	bViewArms = bFirstPerson;
+	bSpectated = bWatched;
 	const auto* Pawn = Cast<APawn>(Owner);
 	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
 	const FString Outfit = FString::Printf(TEXT("SKM_%s_"), FieldFaction::Spec(Faction).Outfit);
@@ -284,16 +301,11 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	const FTransform Bind(Mesh->GetComposedRefPoseMatrix(Grip));
 	Alignment = FQuat::FindBetweenNormals(Bind.GetLocation().GetSafeNormal2D(), FVector(33,12,0).GetSafeNormal());
 	GripBasis = Bind.GetRotation().Inverse() * Alignment.Inverse();
-	for (int32 Index = 0; Index < FieldTuning::WeaponCount; ++Index)
-	{
-		if (AddWeapon(Index)) continue;
-		const int32 StandIn = FieldTuning::Weapon(Index).StandIn;
-		if (StandIn >= Index) return false;
-		Weapons.Add(Weapons[StandIn].Get());
-		Mechanics.Add(Mechanics[StandIn].Get());
-		ScopeParts.Add(ScopeParts[StandIn].Get());
-		Rigs.Add(FFieldRig(Rigs[StandIn]));
-	}
+	Weapons.SetNum(FieldTuning::WeaponCount);
+	Mechanics.SetNum(FieldTuning::WeaponCount);
+	ScopeParts.SetNum(FieldTuning::WeaponCount);
+	Rigs.SetNum(FieldTuning::WeaponCount);
+	if (!LoadWeapon(Slot)) return false;
 	const FString Prefix = bViewArms ? TEXT("AS_FieldFP_") : TEXT("AS_Field_");
 	for (const FName Name : {Idle, FName("Walk"), FName("Sprint"), FName("Jump"), FName("Land"),
 		 Crouch, Prone, LeanLeft, LeanRight, Equip, Switch, ReloadAlder, ReloadKestrel, AimDownSights})
@@ -316,7 +328,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	Driver->SetupAttachment(Parent);
 	Driver->SetRelativeRotation(Alignment);
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	Prepare(Driver, Mesh, bViewArms, bPlayerOwner);
+	Prepare(Driver, Mesh, bViewArms, bPlayerOwner, bSpectated);
 	Driver->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	if (!Driver->BuildHandRig())
 	{
@@ -337,7 +349,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 			}
 			auto* Part = NewObject<USkeletalMeshComponent>(Owner, NAME_None, RF_Transient);
 			Part->SetupAttachment(Driver);
-			Prepare(Part, Skin, false, bPlayerOwner);
+			Prepare(Part, Skin, false, bPlayerOwner, false);
 			Part->SetLeaderPoseComponent(Driver);
 			Followers.Add(Part);
 		}
@@ -346,7 +358,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	Weapon = NewObject<UFieldWeaponDriver>(Owner, NAME_None, RF_Transient);
 	Weapon->SetupAttachment(Driver, Grip);
 	Weapon->SetRelativeRotation(Bind.GetRotation().Inverse());
-	Prepare(Weapon, Weapons[Slot], bViewArms, bPlayerOwner);
+	Prepare(Weapon, Weapons[Slot], bViewArms, bPlayerOwner, bSpectated);
 	Mount(Slot);
 	Requested = Slot;
 	ActiveClip = Equip;
@@ -354,6 +366,23 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	HandState.Weight = HasHands(0.f, false) ? 1.f : 0.f;
 	Update(0.f, Slot, 0.f, 0.f, 0.f, Idle);
 	return true;
+}
+
+bool UFieldView::LoadWeapon(int32 Slot)
+{
+	if (Weapons[Slot] || AddWeapon(Slot)) return true;
+	const int32 StandIn = FieldTuning::Weapon(Slot).StandIn;
+	if (StandIn == Slot || !LoadWeapon(StandIn)) return false;
+	Borrow(Slot, StandIn);
+	return true;
+}
+
+void UFieldView::Borrow(int32 Slot, int32 From)
+{
+	Weapons[Slot] = Weapons[From];
+	Mechanics[Slot] = Mechanics[From];
+	ScopeParts[Slot] = ScopeParts[From];
+	Rigs[Slot] = Rigs[From];
 }
 
 bool UFieldView::AddWeapon(int32 Slot)
@@ -386,10 +415,10 @@ bool UFieldView::AddWeapon(int32 Slot)
 	{
 		return Alignment.RotateVector(FVector(Model->GetComposedRefPoseMatrix(FName(Bone)).GetOrigin()));
 	};
-	Weapons.Add(Model);
-	Mechanics.Add(Action);
-	ScopeParts.Add(ScopePart);
-	FFieldRig& Rig = Rigs.AddDefaulted_GetRef();
+	Weapons[Slot] = Model;
+	Mechanics[Slot] = Action;
+	ScopeParts[Slot] = ScopePart;
+	FFieldRig& Rig = Rigs[Slot];
 	Rig.Weapon = Slot;
 	Rig.Sight = Place(TEXT("sight"));
 	Rig.Support = Place(TEXT("support_l"));
@@ -399,6 +428,8 @@ bool UFieldView::AddWeapon(int32 Slot)
 
 void UFieldView::Mount(int32 Slot)
 {
+	// A model that does not load is in the log. Keep showing the weapon in hand and do not try again every frame.
+	if (!LoadWeapon(Slot)) Borrow(Slot, Mounted);
 	Mounted = Slot;
 	HandState.Clip = NAME_None;
 	Weapon->SetTravel(FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector);
@@ -415,9 +446,9 @@ void UFieldView::Mount(int32 Slot)
 		Scope->SetMobility(EComponentMobility::Movable);
 		Scope->SetupAttachment(Weapon);
 		Scope->SetStaticMesh(ScopeParts[Slot]);
-		FieldPose::PreparePart(Scope, bViewArms, bPlayerOwner);
+		FieldPose::PreparePart(Scope, bViewArms, bPlayerOwner, bSpectated);
 		Scope->SetVisibility(Weapon->GetVisibleFlag());
-		Scope->SetHiddenInGame(bThroughScope);
+		Scope->SetHiddenInGame(bThroughScope || bHidden);
 		Scope->RegisterComponent();
 	}
 }
@@ -549,6 +580,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	const float Duration = Clips[ActiveClip]->GetPlayLength();
 	if (Requested != Mounted && (bKeepStance || (bSwitch && ClipTime >= Duration * .5f)))
 	{
+		const FLoadTimer Timer{ TEXT("switch to"), Requested };
 		Mount(Requested);
 		TakeInHand();
 	}
@@ -587,7 +619,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	if (ActiveClip == Mantle)
 	{
 		MantleTime += Dt;
-		const float Whole = MantleTime + FMath::Max(0.f, MantleLeft);
+		const float Whole = MantleLeft < 0.f ? 0.f : MantleTime + MantleLeft;
 		const float Phase = FMath::Max((ClipTime - Dt) / Length, Whole > 0.f ? MantleTime / Whole : 0.f);
 		ClipTime = Length * FMath::Clamp(Phase, 0.f, 1.f);
 		Free = Pulse(Phase, 0.f, .12f, .84f, 1.f);
@@ -659,12 +691,22 @@ void UFieldView::UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, flo
 	if (Down > 0.f) Driver->SetGrasp(HandState.Weight * (1.f - FMath::SmoothStep(0.f, .15f, Down)));
 }
 
+void UFieldView::SetHidden(bool bHide)
+{
+	if (bHidden == bHide) return;
+	bHidden = bHide;
+	// Never pass it on to children: a case on the back would stay hidden after it drops.
+	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get() };
+	for (const auto& Part : Followers) Parts.Add(Part.Get());
+	for (auto* Part : Parts) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
+}
+
 void UFieldView::Clear()
 {
 	if (IsValid(Scope)) Scope->DestroyComponent();
 	Scope = nullptr;
 	ScopeParts.Reset();
-	bThroughScope = false;
+	bThroughScope = bHidden = false;
 	if (IsValid(Weapon)) Weapon->DestroyComponent();
 	Weapon = nullptr;
 	for (USkeletalMeshComponent* Part : Followers)
