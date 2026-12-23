@@ -15,8 +15,9 @@ namespace FieldFlash
 	// Length, width and height in metres. The flame fills the middle of this box.
 	const FVector Box(.26, .16, .16);
 	constexpr float LightCandela = 5.f;
-	/** Closer to a wall the light gets weaker, so the wall never turns white. */
-	constexpr double FullLight = 60.;
+	/** Closer to a wall than this the light gets weaker, so the wall is never lit brighter than from here.
+		That is just over 1 lux. A shaded street turned white at 14. */
+	constexpr double FullLight = 200.;
 	constexpr double WallGap = 35.;
 }
 
