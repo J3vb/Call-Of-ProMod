@@ -12,7 +12,9 @@
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldWeapons.h"
 #include "Match/SearchDestroyState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
@@ -237,18 +239,22 @@ void ACallOfProModCharacter::MouseLookInput(const FInputActionValue& Value)
 	// Mouse samples are deltas. Only scale them once, independent of frame time and gamepad look.
 	const auto& Settings = Display->GetDesktopControls();
 	// The controller already maps the player's aim binding to the canonical button.
-	const float AdsGain = .01f * Settings.AdsSensitivity;
-	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? AdsGain : 1.f;
-	// Field consumes the button itself and blends the sights over time.
-	if (GetWorld()->GetGameState<ASearchDestroyGameState>())
+	const auto AimGain = [&Settings](int32 Slot, bool bProMod)
 	{
-		Multiplier = FMath::Lerp(1.f, AdsGain, FindComponentByClass<USearchDestroyCombat>()->GetAim());
+		return Settings.AimGain(FieldTuning::HasScope(Slot), FieldTuning::Spec(Slot, bProMod).Zoom);
+	};
+	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? Settings.AimGain(false, 1.f) : 1.f;
+	// Field consumes the button itself and blends the sights over time.
+	if (const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>())
+	{
+		const auto* Combat = FindComponentByClass<USearchDestroyCombat>();
+		Multiplier = FMath::Lerp(1.f, AimGain(Combat->GetWeaponIndex(), Match->bProMod), Combat->GetAim());
 	}
 	else if (Display->IsFieldRange())
 	{
 		if (const auto* Gear = Player->FindComponentByClass<UPracticeEquipment>())
 		{
-			Multiplier = FMath::Lerp(1.f, AdsGain, Gear->GetCombat().Aim);
+			Multiplier = FMath::Lerp(1.f, AimGain(Gear->GetEquippedIndex(), false), Gear->GetCombat().Aim);
 		}
 	}
 	const float Gain = .01f * Settings.Sensitivity * Multiplier;
@@ -354,11 +360,34 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 
 	// Smooth relative to the feet so the jump arc remains immediate and capsule resizing never jolts the view.
 	const float Alpha = 1.f - FMath::Exp(-ViewResponse * FMath::Max(0.f, DeltaTime));
+	// A watching teammate looks through these eyes. The camera component only follows a local controller.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bStillWatched = WatchedAt >= 0. && Now - WatchedAt < .25;
+	const bool bWatched = !IsLocallyControlled() && (IsPlayerControlled() || bStillWatched);
+	if (bWatched)
+	{
+		if (IsPlayerControlled())
+		{
+			const FRotator Aim = GetBaseAimRotation().GetNormalized();
+			const FRotator Wanted(FMath::Clamp(Aim.Pitch, -89., 89.), Aim.Yaw, 0.);
+			WatchedView = bStillWatched ? WatchedView + (Wanted - WatchedView).GetNormalized() * Alpha : Wanted;
+		}
+		if (!bStillWatched)
+		{
+			CurrentEyeHeight = TargetEyeHeight();
+			CurrentLean = GetClassicMovement()->GetLeanDirection();
+		}
+		WatchedAt = Now;
+		OutResult.Rotation = WatchedView;
+	}
 	CurrentEyeHeight = FMath::Lerp(CurrentEyeHeight, TargetEyeHeight(), Alpha);
 	CurrentLean = FMath::Lerp(CurrentLean, float(GetClassicMovement()->GetLeanDirection()), Alpha);
 	float AllowedLean;
 	OutResult.Location = ResolveView(CurrentEyeHeight, CurrentLean, AllowedLean);
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
+	// The engine smooths remote pawns by moving their mesh inside the capsule.
+	if (bWatched) OutResult.Location += GetActorQuat().RotateVector(GetMesh()->GetRelativeLocation() - GetBaseTranslationOffset());
+	if (IsLocallyControlled() || bWatched) AFieldBlast::ShakeView(*GetWorld(), OutResult);
 	if (IsLocallyControlled())
 	{
 		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);

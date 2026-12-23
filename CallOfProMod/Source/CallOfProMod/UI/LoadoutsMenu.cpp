@@ -62,7 +62,7 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 		return;
 	}
 	const auto Previous = GetActiveLoadout();
-	if (Selection >= 0 && Selection < L::Name) Slots.Active = Selection;
+	if (Selection >= 0 && Selection < L::Weapon) Slots.Active = Selection;
 	else if (Selection == L::Weapon)
 	{
 		auto& Weapon = Slots.Presets[Slots.Active].Choice.Weapon;
@@ -135,6 +135,14 @@ void AProModHUD::RefreshLoadoutRules()
 		{
 			State.Available[I] = Player->CanSelectClass(I);
 			if (State.bTeam) State.Taken[I] = Player->ClassCount(I);
+			if (!State.bTeam || !State.Limits[I]) continue;
+			for (const APlayerState* Other : Rules->PlayerArray)
+			{
+				const auto* Mate = Cast<ASearchDestroyPlayerState>(Other);
+				if (!Mate || !Mate->Slot || Mate->SelectedClass != I || Mate->IsBlue() != Player->IsBlue()) continue;
+				if (!State.Holders[I].IsEmpty()) State.Holders[I] += TEXT(", ");
+				State.Holders[I] += UTF8_TO_TCHAR(ProMod::HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot).c_str());
+			}
 		}
 	}
 	UpdateClassMenu(State);

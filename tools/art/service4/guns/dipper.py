@@ -39,8 +39,10 @@ def receiver(g):
     # Top cover seam and the knurled cocking knob.
     g.add(g.plate(L((126, 59), (128, 53, .2), (160, 52, .2), (164, 58)), 1.6), "phosphate", bevel=.07)
     g.add(g.rod((X(378), 0, Z(52)), (X(378), 0, Z(40)), .55, 18), "steel", "bolt", bevel=0)
-    g.add(knob(g, (X(378), 0, Z(43)), .95, 1.35, teeth=20), "phosphate", "bolt", bevel=0)
-    g.add(g.lathe([(0, .88), (.12, .8)], (X(378), 0, Z(43) + 1.35), 20, (0, -90, 0)), "phosphate", "bolt", bevel=0)
+    # A wide slot through the knob keeps the line of sight free.
+    for part in (knob(g, (X(378), 0, Z(43)), .95, 1.35, teeth=20), g.lathe([(0, .88), (.12, .8)], (X(378), 0, Z(43) + 1.35), 20, (0, -90, 0))):
+        g.cut(part, g.box((X(378), 0, SIGHT + .6), (4, .9, 2.0)))
+        g.add(part, "phosphate", "bolt", bevel=0)
     for s in (-1, 1):
         for u, v in ((58, 122), (540, 120), (398, 96)):
             rivet(g, X(u), Z(v), s, 1.57, .18, "steel")
@@ -55,8 +57,8 @@ def sights(g):
             ear = g.plate(L(*arc), w, 1.08 * s)
             g.add(ear, "soot", bevel=.08)
             g.add(g.lathe([(0, .82), (.14, .82), (.2, .7), (.2, .3), (.1, .24)], (X(u), 1.22 * s, Z(34)), 22, (0, 0, 90 * s)), "steel", bevel=0)
-    leaf = g.box((X(88), 0, Z(40)), (.3, 1.5, 1.9))
-    g.cut(leaf, g.lathe([(-20, .17), (20, .17)], (0, 0, SIGHT), 14))
+    leaf = g.box((X(88), 0, Z(40) + .12), (.3, 1.5, 2.14))
+    g.cut(leaf, g.lathe([(-20, .2), (20, .2)], (0, 0, SIGHT), 20))
     g.add(leaf, "steel", bevel=.05)
     g.add(g.lathe([(0, .3), (.4, .2), (SIGHT - Z(56), .1)], (X(524), 0, Z(56)), 12, (0, -90, 0)), "steel", "sight", bevel=0)
 

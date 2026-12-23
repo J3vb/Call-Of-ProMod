@@ -148,7 +148,9 @@ class FSession final : public IAutomationLatentCommand
 				const bool bOrange = PS->Slot == 6;
 				const FName ExpectedBody = Uniform(!bOrange, TEXT("Body"));
 				const FName ExpectedArms = Uniform(!bOrange, TEXT("Arms"));
-				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				// The undrawn take that only feeds the hands of the world body.
+				Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
 				int32 Bodies = 0, Arms = 0;
 				for (const auto* Driver : Drivers)
@@ -197,6 +199,18 @@ class FSession final : public IAutomationLatentCommand
 			const FVector Floor = GS->bDropped ? GS->CaseLocation : GS->SiteA;
 			const FVector At = Case->GetActorLocation();
 			Test.TestTrue(Context + TEXT("case placement"), bCarried ? At.Z > Floor.Z + 40. : At.Equals(Floor, 20.));
+			const auto* Body = Cast<UFieldPoseDriver>(Case->GetRootComponent()->GetAttachParent());
+			Test.TestEqual(Context + TEXT("case hangs on the body"), Body != nullptr, bCarried);
+			if (Body)
+			{
+				const double Gap = FVector::Dist(At, Body->GetSocketLocation(TEXT("spine_03")));
+				const auto* Combat = Body->GetOwner()->FindComponentByClass<USearchDestroyCombat>();
+				if (Test.TestNotNull(Context + TEXT("carrier"), Combat))
+				{
+					const FVector Place = FieldFaction::Spec(Combat->GetFaction()).Back.Place().GetLocation();
+					Test.TestNearlyEqual(Context + TEXT("case to the chest bone"), Gap, FVector::Dist(Place, FVector(0, 0, 130)), 1.);
+				}
+			}
 		}
 		if (bHand)
 		{
@@ -271,6 +285,17 @@ public:
 		{
 			if (const auto* HUD = Cast<AProModHUD>(Local[Id]->GetHUD())) Button = HUD->GetDesktopControls().KeyForAction(Button);
 			Local[Id]->InputKey(FInputKeyEventArgs::CreateSimulated(Button, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+		};
+		// Whether this viewer sees the player on one knee at the case.
+		auto Kneels = [&](int32 Viewer, uint32 Worker)
+		{
+			for (TActorIterator<APawn> It(Local[Viewer]->GetWorld()); It; ++It)
+			{
+				const auto* PS = It->GetPlayerState<ASearchDestroyPlayerState>();
+				const auto* Combat = It->FindComponentByClass<USearchDestroyCombat>();
+				if (PS && Combat && PS->Slot == Worker) return Combat->GetGait().Mode == FFieldGait::EMode::Kneel;
+			}
+			return false;
 		};
 		const auto* GS = State(1);
 		const auto View = GS->Snapshot();
@@ -379,10 +404,13 @@ public:
 			Test.TestTrue(TEXT("No public plant location before confirmation"),
 				GS->CaseLocation.IsZero() && !Player(2)->PlacementSite && !Player(2)->VisibleCarrier &&
 				Player(6)->PlacementSite == uint8(ESite::A));
+			Test.TestTrue(TEXT("Host and enemy in sight see the planter kneel"), Kneels(1, 1) && Kneels(6, 1));
+			Test.TestFalse(TEXT("A client without a clear view does not learn about the plant"), Kneels(2, 1));
 			Key(1, false);
 			Next = Now + .7;
 			break;
 		case 6:
+			Test.TestFalse(TEXT("The planter stands up again"), Kneels(1, 1) || Kneels(6, 1));
 			Test.TestTrue(TEXT("Plant released"), !Player(1)->bHolding && View.Phase == EMatchPhase::Live);
 			Carried();
 			Capture.Request(Local[6]->GetWorld(), TEXT("02_Carry.png"));
@@ -443,6 +471,7 @@ public:
 			Check(Local[6]->GetWorld(), TEXT("DEFUSE"), Player(6)->HoldProgress());
 			Check(Host, TEXT("ARMED"));
 			Check(Local[2]->GetWorld(), TEXT("ARMED"));
+			Test.TestTrue(TEXT("The defuser kneels"), Kneels(1, 6) && Kneels(6, 6));
 			Capture.Request(Host, TEXT("04_Observer.png"));
 			break;
 		case 12:

@@ -5,6 +5,8 @@
 #include "Animation/AnimationAsset.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Audio/GameAudio.h"
+#include "CallOfProModCharacter.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -28,6 +30,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -39,6 +42,57 @@ namespace FieldPracticeTests
 	enum class ERange { Training, Wawa, Crash };
 	constexpr const TCHAR* CrashMap = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
 	constexpr const TCHAR* WawaMap = TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa");
+
+	// The opponents of Crash solo wait at the far spawn. Check that, then bring them into clear
+	// lanes near the player for the checks on aim, hits and falls.
+	bool StageCrashOpponents(FAutomationTestBase& Test, UWorld& World, const APawn& Pawn)
+	{
+		TArray<AFieldPracticeTarget*> Opponents;
+		for (TActorIterator<AFieldPracticeTarget> It(&World); It; ++It)
+			if (It->ActorHasTag(TEXT("FieldTarget"))) Opponents.Add(*It);
+		if (!Test.TestEqual(TEXT("Three opponents on Crash"), Opponents.Num(), 3)) return false;
+
+		const FVector Origin = Pawn.GetActorLocation(), Eye = Pawn.GetPawnViewLocation();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldTestLane), false, &Pawn);
+		for (const AFieldPracticeTarget* Opponent : Opponents)
+		{
+			const FVector Floor = Opponent->GetActorLocation();
+			bool bAtStart = false;
+			for (TActorIterator<APlayerStart> It(&World); It; ++It)
+			{
+				bAtStart |= (It->GetActorLocation().X > 0.) != (Origin.X > 0.) &&
+					FVector::Dist2D(It->GetActorLocation(), Floor) < 5. && FMath::Abs(It->GetActorLocation().Z - Floor.Z) < 130. &&
+					FVector::DotProduct(It->GetActorForwardVector(), Opponent->GetActorForwardVector()) > .99;
+			}
+			Test.TestTrue(TEXT("Opponent stands at a spawn of the other team"), bAtStart);
+			Test.TestTrue(TEXT("Opponent is across the map"), FVector::Dist2D(Origin, Floor) > 9000.);
+			FHitResult Hit;
+			World.LineTraceSingleByChannel(Hit, Eye, Floor + FVector(0,0,130), ECC_Visibility, Query);
+			Test.TestTrue(TEXT("Opponent is out of sight at spawn"), Hit.bBlockingHit && Hit.GetActor() != Opponent);
+		}
+
+		int32 Placed = 0;
+		for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
+		{
+			if (Placed == Opponents.Num()) break;
+			const FVector Direction = FRotator(0, Pawn.GetActorRotation().Yaw + Offset, 0).Vector();
+			for (const float Distance : {1000.f, 750.f, 500.f, 390.f, 195.f})
+			{
+				const FVector Start = Origin + Direction * Distance;
+				FHitResult Hit;
+				if (!World.LineTraceSingleByObjectType(Hit, Start, Start - FVector(0,0,230),
+					FCollisionObjectQueryParams(ECC_WorldStatic), Query) || Hit.bStartPenetrating || Hit.ImpactNormal.Z < .99f ||
+					World.OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0,0,92), FQuat::Identity,
+						ECC_Pawn, FCollisionShape::MakeCapsule(45.f, 90.f), Query) ||
+					World.SweepTestByChannel(Eye, Hit.ImpactPoint + FVector(0,0,130), FQuat::Identity,
+						ECC_Visibility, FCollisionShape::MakeSphere(12.f), Query)) continue;
+				Opponents[Placed++]->SetActorLocationAndRotation(Hit.ImpactPoint, (-Direction).Rotation(),
+					false, nullptr, ETeleportType::TeleportPhysics);
+				break;
+			}
+		}
+		return Test.TestEqual(TEXT("Clear test lanes"), Placed, 3);
+	}
 
 	class FSession final : public IAutomationLatentCommand
 	{
@@ -113,6 +167,7 @@ namespace FieldPracticeTests
 				const auto* Mannequin = Cast<ACharacter>(Pawn);
 				Test.TestTrue(TEXT("Hidden mannequin stops animating"), Mannequin && !Mannequin->GetMesh()->IsVisible() &&
 					!Mannequin->GetMesh()->IsComponentTickEnabled());
+				if (bCrash && !StageCrashOpponents(Test, *World, *Pawn)) return true;
 				TSet<FName> Bodies;
 				int32 TargetCount = 0, VisibleTargets = 0, Allies = 0;
 				double BestAlignment = -2.;
@@ -272,9 +327,19 @@ namespace FieldPracticeTests
 				Delay = .5f;
 				break;
 			case 17:
-				CheckAim(*Kit, *PC->PlayerCameraManager);
-				CheckLane(false);
-				Capture(TEXT("FieldAlderADS.png"));
+				if (Look == 0)
+				{
+					CheckAim(*Kit, *PC->PlayerCameraManager);
+					CheckLane(false);
+					Capture(TEXT("FieldAlderADS.png"));
+				}
+				if (LookAround(*Kit, *PC))
+				{
+					Next = World->GetTimeSeconds() + .2f;
+					return false;
+				}
+				FaceTarget(false);
+				Delay = .35f;
 				break;
 			case 18:
 				Key(EKeys::LeftMouseButton, true);
@@ -557,7 +622,35 @@ namespace FieldPracticeTests
 			const FVector Offset = Gun->GetSocketLocation(TEXT("sight")) - Camera.GetCameraLocation();
 			const double Error = FVector::CrossProduct(Offset, Axis).Size();
 			Test.AddInfo(FString::Printf(TEXT("ADS %.1f degrees, sight offset %.2f cm"), Camera.GetFOVAngle(), Error));
+			const auto* Pawn = Cast<ACallOfProModCharacter>(Camera.GetOwningPlayerController()->GetPawn());
+			const auto* Lens = Pawn ? Pawn->GetFirstPersonCameraComponent() : nullptr;
+			Test.TestTrue(TEXT("The weapon grows along with the world"),
+				Lens && Lens->FirstPersonFieldOfView < FieldTuning::HipLens - 2.f && Lens->FirstPersonFieldOfView > 40.f);
 			Test.TestTrue(TEXT("Sight centered in front of camera"), FVector::DotProduct(Offset, Axis) > 10 && Error < 2);
+		}
+
+		/** Raised sights over the whole range of looking down and up. False once every angle is done. */
+		bool LookAround(UPracticeEquipment& Kit, APlayerController& PC)
+		{
+			constexpr double Pitches[] = { -69., -45., -20., -5., 0., 5., 10., 15., 20., 30., 45., 60., 79. };
+			if (Look > 0)
+			{
+				const double Pitch = Pitches[Look - 1];
+				auto* View = Kit.GetFieldView();
+				if (!Test.TestTrue(TEXT("Arms while looking around"), View && View->GetDriver() && View->GetWeapon())) return false;
+				const FVector Eye = PC.PlayerCameraManager->GetCameraLocation();
+				for (const USkeletalMeshComponent* Part : { static_cast<USkeletalMeshComponent*>(View->GetDriver()), View->GetWeapon() })
+				{
+					const FString What = FString::Printf(TEXT("%s at %.0f degrees"), *GetNameSafe(Part->GetSkeletalMeshAsset()), Pitch);
+					Test.TestTrue(What + TEXT(" surrounds the eye"), Part->Bounds.GetBox().IsInside(Eye) &&
+						FVector::Dist(Part->Bounds.Origin, Eye) < Part->Bounds.SphereRadius);
+					if (FApp::CanEverRender()) Test.TestTrue(What + TEXT(" is drawn"), Part->WasRecentlyRendered(.1f));
+				}
+				Capture(*FString::Printf(TEXT("FieldAlderLook%d.png"), Look));
+			}
+			if (Look == UE_ARRAY_COUNT(Pitches)) return false;
+			PC.SetControlRotation(FRotator(Pitches[Look++], PC.GetControlRotation().Yaw, 0));
+			return true;
 		}
 
 		void CheckReload(UPracticeEquipment& Kit, FName GunClip)
@@ -566,6 +659,16 @@ namespace FieldPracticeTests
 			auto* Gun = View && View->GetWeapon() ? View->GetWeapon()->GetSingleNodeInstance() : nullptr;
 			auto* Arms = View && View->GetDriver() ? View->GetDriver()->GetSingleNodeInstance() : nullptr;
 			if (!Test.TestTrue(TEXT("Both animation players present"), Gun && Arms)) return;
+			const bool bKestrel = Kit.GetEquippedIndex() == 0;
+			if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_%s_Hold"), bKestrel ? TEXT("Kestrel") : TEXT("Alder"))))
+			{
+				// Imported clips of this weapon replace the shared reload.
+				Test.TestEqual(TEXT("Own mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()),
+					FName(bKestrel ? TEXT("AS_Kestrel_Reload") : TEXT("AS_Alder_Cycle")));
+				Test.TestTrue(TEXT("Hands on the weapon"), Kit.GetCombat().Reload > 0 && Gun->GetCurrentTime() > 0 &&
+					View->GetDriver()->GetGrasp() > .99f);
+				return;
+			}
 			Test.TestEqual(TEXT("Mechanical action"), GetFNameSafe(Gun->GetCurrentAsset()), GunClip);
 			const FName Clip = Kit.GetEquippedIndex() == 0 ? TEXT("AS_FieldFP_ReloadKestrel") : TEXT("AS_FieldFP_ReloadAlder");
 			Test.TestEqual(TEXT("Matching arms pose"), GetFNameSafe(Arms->GetCurrentAsset()), Clip);
@@ -582,9 +685,10 @@ namespace FieldPracticeTests
 		const bool bWawa;
 		const bool bCrash;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FieldScreens"));
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 120;
 		float Next = 0, BaseFOV = 0;
-		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
+		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0, Look = 0;
 		bool bFirstKit = false;
 		TWeakObjectPtr<AActor> Target;
 		TWeakObjectPtr<AActor> FirstOpponent, SecondOpponent;
@@ -656,11 +760,13 @@ namespace FieldPracticeTests
 			}
 			case 2:
 			{
+				if (!StageCrashOpponents(Test, *World, *PC->GetPawn())) return true;
 				int32 Visible = 0;
 				bool bAimed = false;
 				FollowUp.Reset();
 				const FVector Eye = PC->GetPawn()->GetPawnViewLocation();
-				TArray<FVector> Allies, Opponents;
+				TArray<FVector> Allies;
+				int32 Opponents = 0;
 				bool bLeft = false, bRight = false;
 				for (TActorIterator<AFieldPracticeTarget> It(World); It; ++It)
 				{
@@ -683,7 +789,7 @@ namespace FieldPracticeTests
 						Allies.Add(Offset);
 						continue;
 					}
-					Opponents.Add(Offset);
+					++Opponents;
 					Test.TestTrue(Tag + TEXT(" opposing Heritage target"), It->ActorHasTag(TEXT("FieldTarget")) &&
 						Outfit == TEXT("SKM_FieldHeritage_Body") && It->CanBeDamaged() &&
 						FVector::DotProduct(Offset.GetSafeNormal(), It->GetActorForwardVector()) < -.99);
@@ -706,11 +812,7 @@ namespace FieldPracticeTests
 				}
 				Test.TestEqual(Tag + TEXT(" three fresh allies"), Allies.Num(), 3);
 				Test.TestTrue(Tag + TEXT(" both flanks occupied"), bLeft && bRight);
-				Test.TestEqual(Tag + TEXT(" three fresh opponents"), Opponents.Num(), 3);
-				for (const FVector& Ally : Allies)
-					for (const FVector& Opponent : Opponents)
-						Test.TestTrue(Tag + TEXT(" unobstructed shot lane"),
-							FMath::PointDistToSegment(Ally, FVector::ZeroVector, Opponent) > 50.);
+				Test.TestEqual(Tag + TEXT(" three fresh opponents"), Opponents, 3);
 				Test.TestEqual(Tag + TEXT(" visible targets"), Visible, 3);
 				if (!Test.TestTrue(Tag + TEXT(" separate shot lanes"), bAimed && FollowUp.IsValid())) return true;
 				Tap(Keys[Slot]);
@@ -800,6 +902,7 @@ namespace FieldPracticeTests
 
 	private:
 		FAutomationTestBase& Test;
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
 		FVector SpawnForward = FVector::ZeroVector;
 		int32 Start = 0, Step = 0, Sounds = 0;

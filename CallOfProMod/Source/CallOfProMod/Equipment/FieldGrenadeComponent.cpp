@@ -29,9 +29,10 @@ void UFieldGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashStrength, COND_OwnerOnly);
 }
 
-void UFieldGrenadeComponent::Issue(bool bTakeSmoke)
+void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
+	if (!bGrenades) bHasFrag = bHasFlash = false;
 	bSmoke = bTakeSmoke && IsProMod();
 	GetOwner()->ForceNetUpdate();
 }
@@ -78,7 +79,8 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 	auto* Pawn = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Combat = Pawn->FindComponentByClass<USearchDestroyCombat>();
 	Pawn->GetClassicMovement()->EndSprint();
-	if (Pawn->GetClassicMovement()->IsSprinting() || (Combat && (Combat->IsReloading() || Combat->IsStriking()))) return;
+	const auto& Move = *Pawn->GetClassicMovement();
+	if (Move.IsSprinting() || Move.IsMantling() || (Combat && (Combat->IsReloading() || Combat->IsStriking()))) return;
 	if (!World->GetGameState<ASearchDestroyGameState>())
 	{
 		const auto* Range = Pawn->GetController()->FindComponentByClass<UPracticeEquipment>();
@@ -167,8 +169,7 @@ float UFieldGrenadeComponent::GetFlashAlpha() const
 	if (!Health || !Health->IsAlive()) return 0.f;
 	if (const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>())
 	{
-		const auto Phase = Match->Snapshot().Phase;
-		if (Phase != ProMod::EMatchPhase::Live && Phase != ProMod::EMatchPhase::Planted) return 0.f;
+		if (!ProMod::IsFighting(Match->Snapshot().Phase)) return 0.f;
 	}
 	return Alpha;
 }

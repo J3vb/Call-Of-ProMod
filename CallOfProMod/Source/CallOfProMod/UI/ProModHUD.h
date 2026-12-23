@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team, Crosshair };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -32,8 +32,11 @@ public:
 	const ProMod::FVideoOptions& GetVideoOptions() const { return Video; }
 
 	ProMod::EFrontPage GetPage() const { return Page; }
+	/** The menu before anything is played in this world. The pause menu of a match or level is not. */
+	bool IsMainMenu() const { return Page != ProMod::EFrontPage::Play && !bEnteredPlay; }
 	int32 GetSelection() const { return Selection; }
 	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
+	const ProMod::FCrosshair& GetCrosshair() const { return Preferences.Crosshair; }
 	const FString& GetCallsign() const { return Preferences.Callsign; }
 	bool IsBoardVisible() const;
 	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }
@@ -42,7 +45,11 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
+
+	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
+	static FString WeaponArtFile(int32 Weapon);
 
 protected:
 	virtual void BeginPlay() override;
@@ -55,6 +62,9 @@ private:
 	void Activate(int32 Direction = 1);
 	int32 ItemCount() const;
 	int32 BackItem() const;
+	/** The row behind a number key on the open page, or INDEX_NONE. */
+	int32 DigitItem(const FKey& Key) const;
+	bool OffersKnife() const;
 	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
@@ -76,7 +86,10 @@ private:
 	void UpdateTeamMenu(const ProMod::FTeamMenu& State);
 	void ChooseTeam();
 	void DrawTeams();
+	void DrawFront();
+	void DrawSupport();
 	void DrawLoadouts();
+	void DrawClasses();
 	UFUNCTION()
 	void OnLoadoutPawnChanged(APawn* Previous, APawn* Current);
 	void SavePreferences();
@@ -98,6 +111,7 @@ private:
 	FString LobbyLabel(int32 Item) const;
 	void ActivateLobby(int32 Item);
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
+	std::string SideText(const ASearchDestroyGameState& State) const;
 	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
 	void PasteDraft(int32 Limit);
@@ -114,6 +128,20 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTexture2D>> LevelPreviews;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponMarks;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponSmall;
+
+	// Only the drawing on screen stays in memory.
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> WeaponArt;
+
+	int32 WeaponArtId = INDEX_NONE;
+	void DrawWeapon(int32 Weapon, const FBox2D& Area);
+	void DrawSmallWeapon(int32 Weapon, FVector2D Middle, float Scale);
 
 	int32 CurrentLevel = INDEX_NONE;
 	ProMod::FHudModel Model;

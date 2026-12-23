@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldView.h"
@@ -15,6 +16,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -49,6 +51,31 @@ namespace
 			return true;
 		}
 		return false;
+	}
+
+	// The two teams of Crash start at opposite ends of the X axis.
+	TArray<FTransform> FindOpposingStarts(const ACallOfProModCharacter& Player)
+	{
+		TArray<FTransform> Starts;
+		const UWorld* World = Player.GetWorld();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldOpponentPlacement), false, &Player);
+		for (int32 I = 1; I <= 10; ++I)
+		{
+			const FName Tag(*FString::Printf(TEXT("Quarter%d"), I));
+			for (TActorIterator<APlayerStart> It(World); It; ++It)
+			{
+				const FVector Start = It->GetActorLocation();
+				if (It->PlayerStartTag != Tag || (Start.X > 0.) == (Player.GetActorLocation().X > 0.)) continue;
+				FHitResult Hit;
+				if (World->LineTraceSingleByObjectType(Hit, Start, Start - FVector(0,0,180),
+					FCollisionObjectQueryParams(ECC_WorldStatic), Query) && !Hit.bStartPenetrating)
+				{
+					Starts.Emplace(FRotator(0., It->GetActorRotation().Yaw, 0.), Hit.ImpactPoint);
+				}
+				break;
+			}
+		}
+		return Starts;
 	}
 
 	// Reserve the left and right flanks first, then fill a third opening. The narrower
@@ -310,9 +337,24 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 		SpawnTarget(FVector(140, -1090, 0), FRotator(0, 90, 0));
 		SpawnTarget(FVector(0, 1140, 0), FRotator(0, -90, 0));
 	}
+	else if (bCrashRange)
+	{
+		// The opposing team waits at its own end of the map, as in a match.
+		for (const FTransform& Start : FindOpposingStarts(*Character))
+		{
+			if (Targets.Num() == 3) break;
+			SpawnTarget(Start.GetLocation(), Start.Rotator());
+		}
+		const FRotator Facing(0., Character->GetActorRotation().Yaw, 0.);
+		for (int32 Flank : {-1, 1, 0})
+		{
+			FVector Floor;
+			if (FindAllyFloor(*Character, Facing.Vector(), Flank, Targets, Floor)) SpawnTarget(Floor, Facing, true);
+		}
+	}
 	else
 	{
-		// Training and Crash have multiple starts. Find clear lanes from the selected spawn.
+		// Find clear lanes from the player start on Training.
 		const FVector Eye = Character->GetPawnViewLocation();
 		const double Yaw = Character->GetActorRotation().Yaw;
 		for (const int32 Offset : {0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120, -144, 144, 180})
@@ -321,15 +363,6 @@ void UPracticeEquipment::StartRange(APlayerController* PC, ACallOfProModCharacte
 			const FVector Direction = FRotator(0, Yaw + Offset, 0).Vector();
 			FVector Floor;
 			if (FindTargetFloor(*Character, Eye, Direction, Floor)) SpawnTarget(Floor, (-Direction).Rotation());
-		}
-		if (bCrashRange)
-		{
-			const FRotator Facing(0., Yaw, 0.);
-			for (int32 Flank : {-1, 1, 0})
-			{
-				FVector Floor;
-				if (FindAllyFloor(*Character, Facing.Vector(), Flank, Targets, Floor)) SpawnTarget(Floor, Facing, true);
-			}
 		}
 	}
 	SetComponentTickEnabled(true);
@@ -402,6 +435,11 @@ bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 FName UPracticeEquipment::MovementPose(const ACallOfProModCharacter& Character, float Dt)
 {
 	const auto* Move = Character.GetClassicMovement();
+	if (Move->IsMantling())
+	{
+		bInAir = true;
+		return TEXT("Mantle");
+	}
 	if (Move->IsFalling())
 	{
 		bInAir = true;
@@ -430,7 +468,20 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	const FName Motion = MovementPose(*Character,Dt);
 	if (View && BodyView)
 	{
+		FFieldAction Action;
+		if (FieldTuning::IsWeapon(EquippedIndex))
+		{
+			const auto& Spec = FieldTuning::Spec(EquippedIndex);
+			Action.Seconds = Spec.ReloadSeconds(Combat.bEmptyReload, Combat.GetLoads());
+			Action.Rounds = Spec.Rounds;
+			Action.bFromEmpty = Combat.bEmptyReload;
+			Action.bEmpty = !Combat.Ammo;
+		}
+		View->SetAction(Action);
+		BodyView->SetAction(Action);
+		View->SetMantle(Character->GetClassicMovement()->GetMantleSeconds());
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
+		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 	}
 	for (AFieldPracticeTarget* Target : Targets)

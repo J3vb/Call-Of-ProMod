@@ -56,10 +56,11 @@ void UFieldPoseDriver::ApplyAim(double Weight)
 		Move(Left, Turn, Pivot);
 		Move(Right, Turn, Pivot);
 	};
-	if (CrouchLean != 0.f || ProneLean != 0.f)
+	const float Roll = CrouchLean + UprightLean;
+	if (Roll != 0.f || ProneLean != 0.f)
 	{
-		Move(Waist, FRotator(0., 30. * ProneLean * Weight, 30. * CrouchLean * Weight), Pose[Waist].GetLocation());
-		const FRotator Level(0., -30. * ProneLean * Weight, -22.5 * CrouchLean * Weight);
+		Move(Waist, FRotator(0., 30. * ProneLean * Weight, 30. * Roll * Weight), Pose[Waist].GetLocation());
+		const FRotator Level(0., -30. * ProneLean * Weight, -22.5 * Roll * Weight);
 		MoveArms(Level);
 		Move(Neck, Level, Pose[Neck].GetLocation());
 	}
@@ -91,6 +92,14 @@ void UFieldPoseDriver::ApplyStrike()
 			if (Index == Joint || Rig.BoneIsChildOf(Index, Joint)) Pose[Index] *= Delta;
 		}
 	};
+	if (bSlash)
+	{
+		// The hand crosses the view of its owner. The chest turns along, so that others see a wide slash too.
+		const double Yaw = 28. * SlashTurn * FMath::Min(1.f, 4.f * Strike);
+		Move(TEXT("spine_01"), FRotator(-12. * Strike, Yaw, 0.));
+		Move(TEXT("neck_01"), FRotator(9. * Strike, -.9 * Yaw, 0.));
+		return;
+	}
 	Move(TEXT("spine_01"), FRotator(-14. * Strike, -38. * Strike, 0.));
 	Move(TEXT("neck_01"), FRotator(9. * Strike, 44. * Strike, 0.));
 }
@@ -191,9 +200,9 @@ void UFieldPoseDriver::ApplyReaction()
 		const int32 Hand = Bone(bLeft ? TEXT("hand_l") : TEXT("hand_r"));
 		if (Arm != INDEX_NONE && Elbow != INDEX_NONE && Hand != INDEX_NONE)
 		{
-			const double Release = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
+			const double LetGo = bLeft ? Ease(.14f, .71f) : Ease(.21f, .68f);
 			const FVector Wrist = Local(bLeft ? -70. : -45., Side * (bLeft ? 60. : 42.), 8. + 4. * Rebound);
-			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), Release);
+			Bend(Arm, Elbow, Hand, Wrist, Local(-.3, Side, -.6), LetGo);
 		}
 	}
 

@@ -77,9 +77,7 @@ namespace LevelSelectionTests
 			auto OpenLevels = [&](int32 Current)
 			{
 				Check(EPage::Home, 0);
-				Tap(EKeys::Down);
-				Check(EPage::Home, 1);
-				Tap(EKeys::Enter);
+				Tap(EKeys::Three);
 				Check(EPage::Levels, Current);
 			};
 			auto Arrived = [&]()
@@ -110,7 +108,7 @@ namespace LevelSelectionTests
 				Tap(EKeys::Up);
 				Check(EPage::Levels, 3);
 				Tap(EKeys::Enter);
-				Check(EPage::Home, 1);
+				Check(EPage::Home, 2);
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down);
 				Check(EPage::Levels, 1);
@@ -139,10 +137,11 @@ namespace LevelSelectionTests
 				Tap(EKeys::Gamepad_Special_Right);
 				Check(EPage::Home, 0);
 				Tap(EKeys::Gamepad_DPad_Down);
+				Tap(EKeys::Gamepad_DPad_Down);
 				Tap(EKeys::Gamepad_FaceButton_Bottom);
 				Check(EPage::Levels, 1);
 				Tap(EKeys::Gamepad_FaceButton_Right);
-				Check(EPage::Home, 1);
+				Check(EPage::Home, 2);
 				Tap(EKeys::Gamepad_FaceButton_Bottom);
 				Tap(EKeys::Gamepad_DPad_Down);
 				Check(EPage::Levels, 2);

@@ -69,6 +69,8 @@ class FDrill final : public IAutomationLatentCommand
 	TWeakObjectPtr<AActor> Obstruction;
 	double Deadline = FPlatformTime::Seconds() + 150;
 	double Next = 0;
+	// The server ignores presses that follow each other too fast in world time, which stands still during a hitch.
+	double WorldNext = 0;
 	int32 Step = 0;
 
 	void Shot(const TCHAR* Name)
@@ -99,12 +101,19 @@ public:
 		if (Step == 0)
 		{
 			Test.TestFalse(TEXT("Training has no case"), bool(TActorIterator<AObjectiveCase>(World)));
-			Tap(PC, EKeys::Right);
+			Tap(PC, EKeys::Two);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
+			Test.TestTrue(TEXT("Knife round by default"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestFalse(TEXT("Host can skip the knife round"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("Host can bring it back"), HUD->IsKnifeHostSelected());
 			Tap(PC, EKeys::Left);
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("No knife round to switch without ProMod"), HUD->IsKnifeHostSelected());
 			Test.TestFalse(TEXT("Host can return to normal"), HUD->IsProModHostSelected());
 			Test.TestEqual(TEXT("Marines and OpFor by default"), HUD->GetHostTeams(), 0);
 			Tap(PC, EKeys::T);
@@ -129,6 +138,8 @@ public:
 		const auto View = GS->Snapshot();
 		const FVector Site = bCrash ? GS->SiteB : GS->SiteA;
 		const FVector Offset = bCrash ? FVector(0, -135, 105) : FVector(-135, 0, 105);
+		if (World->GetTimeSeconds() < WorldNext) return false;
+		WorldNext = World->GetTimeSeconds() + .1;
 		APawn* Pawn = PC->GetPawn();
 		auto Move = [&](FVector Floor, FVector Delta)
 		{

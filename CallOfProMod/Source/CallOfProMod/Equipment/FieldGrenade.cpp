@@ -1,24 +1,24 @@
 #include "Equipment/FieldGrenade.h"
-#if WITH_DEV_AUTOMATION_TESTS
-#include "Audio/GameAudio.h"
-#endif
 
+#include "Audio/Footsteps.h"
+#include "Audio/GameAudio.h"
 #include "CallOfProModCharacter.h"
-#include "Components/AudioComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldSmoke.h"
+#include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ProjectileMovementComponent.h"
-#include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "Movement/MatchMotion.h"
@@ -26,66 +26,11 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
-#include "Sound/SoundAttenuation.h"
-#include "Sound/SoundWaveProcedural.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace FieldGrenadeFX
 {
-	// A muted low thump for frag, a short bright crack for flash. Mono for
-	// positional playback. Neither sound contains a sustained ringing effect.
-	constexpr int32 Rate = 24000;
-	TArray<int16> Burst(bool bFrag)
-	{
-		TArray<int16> Pcm;
-		Pcm.SetNumUninitialized(bFrag ? Rate / 2 : Rate / 4);
-		FRandomStream Random(bFrag ? 439 : 921);
-		float Low = 0.f;
-		for (int32 I = 0; I < Pcm.Num(); ++I)
-		{
-			const float Time = float(I) / Rate;
-			const float Noise = Random.FRand() * 2.f - 1.f;
-			Low += .08f * (Noise - Low);
-			const float Envelope = FMath::Exp(-Time * (bFrag ? 14.f : 28.f));
-			const float Body = FMath::Sin(2.f * UE_PI * (bFrag ? 67.f : 320.f) * Time);
-			const float Sample = bFrag ? Low * 1.4f + .42f * Body + .38f * Noise * Envelope : .16f * Body + .7f * Noise;
-			Pcm[I] = int16(18000.f * FMath::Clamp(Sample, -1.f, 1.f) * Envelope * FMath::Min(1.f, Time * 1200.f));
-		}
-		return Pcm;
-	}
-
-	void Play(const AFieldGrenade& Source)
-	{
-		if (!GEngine || !GEngine->UseSound()) return;
-		if (GIsAutomationTesting && !(FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio")) &&
-			FParse::Param(FCommandLine::Get(), TEXT("MuteAudio")))) return;
-		static const auto Thump = Burst(true);
-		static const auto Crack = Burst(false);
-		const auto& Pcm = Source.IsFrag() ? Thump : Crack;
-		auto* Wave = NewObject<USoundWaveProcedural>();
-		Wave->SetSampleRate(Rate);
-		Wave->NumChannels = 1;
-		Wave->Duration = float(Pcm.Num()) / Rate;
-		Wave->bLooping = false;
-		Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
-		auto* Spatial = NewObject<USoundAttenuation>();
-		Spatial->Attenuation.AttenuationShapeExtents = FVector(350.);
-		Spatial->Attenuation.FalloffDistance = 2700.f;
-		if (auto* Player = UGameplayStatics::SpawnSoundAtLocation(&Source, Wave, Source.GetActorLocation(),
-			FRotator::ZeroRotator, .25f, 1.f, 0.f, Spatial))
-		{
-			Player->StopDelayed(Wave->Duration + .02f);
-#if WITH_DEV_AUTOMATION_TESTS
-			if (GIsAutomationTesting && Player->IsPlaying())
-			{
-				if (auto* AudioState = Source.GetWorld()->GetSubsystem<UGameAudio>())
-					++AudioState->Started.FindOrAdd(Source.IsFrag() ? TEXT("Field.Frag") : TEXT("Field.Flash"));
-			}
-#endif
-		}
-	}
-
 	void Tint(UStaticMeshComponent* Mesh, FLinearColor Color, bool bGlow)
 	{
 		auto* Material = Mesh->CreateDynamicMaterialInstance(0, bGlow && GEngine ? GEngine->EmissiveMeshMaterial.Get() : nullptr);
@@ -173,6 +118,7 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bFrag, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, bBurst);
+	DOREPLIFETIME(AFieldGrenade, Bounce);
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bSmoke, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, Cloud);
 }
@@ -180,7 +126,15 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void AFieldGrenade::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!bBurst && GetNetMode() != NM_DedicatedServer && FApp::CanEverRender()) Dress();
+	if (!bBurst && GetNetMode() != NM_DedicatedServer)
+	{
+		if (FApp::CanEverRender()) Dress();
+		if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>(); Audio && Cloud.At < 0.)
+		{
+			using namespace ProMod::FieldAudio;
+			Audio->WorldSound(TEXT("Environment.Grenade.Throw"), EProfile::Soft, GetActorLocation(), GetInstigator());
+		}
+	}
 	if (!HasAuthority() || GetNetMode() == NM_Client)
 	{
 		Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -191,14 +145,32 @@ void AFieldGrenade::BeginPlay()
 	Flight->Velocity = GetActorForwardVector() * (bSmoke ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
 		FVector(0, 0, bSmoke ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
 	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
+	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
 	FTimerHandle Fuse;
 	GetWorldTimerManager().SetTimer(Fuse, this, &AFieldGrenade::Detonate,
 		bSmoke ? FieldGrenadeTuning::SmokeFuse : bFrag ? Throw.FragFuse : Throw.FlashFuse, false);
 }
 
+void AFieldGrenade::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A burst goes on without the grenade. One that never came goes with it.
+	if (IsValid(Blast) && !Blast->IsLit()) Blast->Destroy();
+	Super::EndPlay(EndPlayReason);
+}
+
+void AFieldGrenade::PrepareBlast()
+{
+	if (!bFrag || IsValid(Blast)) return;
+	FActorSpawnParameters Spawn;
+	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Blast = GetWorld()->SpawnActor<AFieldBlast>(GetActorLocation(), FRotator::ZeroRotator, Spawn);
+}
+
 void AFieldGrenade::Dress()
 {
+	PrepareBlast();
 	LastLocation = GetActorLocation();
 	Glide.Reset(LastLocation);
 	SetActorTickEnabled(true);
@@ -270,21 +242,31 @@ void AFieldGrenade::Detonate()
 		SetLifeSpan(FieldSmoke::Seconds + .5f);
 		return;
 	}
+	FFieldHitReport Report;
 	bApplying = true;
 	if (GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
 		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			auto* PC = It->Get();
-			if (PC && IsValid(PC->GetPawn())) Affect(*PC->GetPawn());
+			if (PC && IsValid(PC->GetPawn())) Affect(*PC->GetPawn(), Report);
 		}
 	}
 	else if (bFrag)
 	{
-		for (TActorIterator<AFieldPracticeTarget> It(GetWorld()); It; ++It) Affect(**It);
+		for (TActorIterator<AFieldPracticeTarget> It(GetWorld()); It; ++It) Affect(**It, Report);
 	}
-	else Affect(*Shooter);
+	else Affect(*Shooter, Report);
 	bApplying = false;
+	// One marker for the whole blast, after every victim. A thrower who is out gets none.
+	if (IsValid(Shooter) && Shooter->GetController())
+	{
+		if (Mode)
+		{
+			if (auto* Combat = Shooter->FindComponentByClass<USearchDestroyCombat>()) Combat->ConfirmHit(Report);
+		}
+		else if (auto* Range = Shooter->GetController()->FindComponentByClass<UPracticeEquipment>()) Range->ConfirmHit(*Shooter, Report);
+	}
 	bBurst = true;
 	ForceNetUpdate();
 	OnRep_Burst();
@@ -301,7 +283,7 @@ bool FieldGrenadeTuning::HasBlastPath(UWorld& World, FVector Origin, FVector Poi
 	return !World.LineTraceTestByChannel(Origin, Point, ECC_Visibility, Query);
 }
 
-void AFieldGrenade::Affect(AActor& Target)
+void AFieldGrenade::Affect(AActor& Target, FFieldHitReport& Report)
 {
 	auto* Pawn = Cast<ACallOfProModCharacter>(&Target);
 	auto* Health = Target.FindComponentByClass<UFieldHealthComponent>();
@@ -323,7 +305,9 @@ void AFieldGrenade::Affect(AActor& Target)
 
 	if (bFrag)
 	{
+		const float Before = Health->GetHealth();
 		Health->ReceiveGrenadeDamage(this, GetInstigator(), FieldGrenadeTuning::Damage(Distance, bProMod), Origin);
+		if (&Target != GetInstigator()) Report.Add(*Health, Before);
 	}
 	else if (Pawn)
 	{
@@ -335,18 +319,52 @@ void AFieldGrenade::Affect(AActor& Target)
 	}
 }
 
+void AFieldGrenade::Bounced(const FHitResult& Hit, const FVector& Velocity)
+{
+	const double Force = FMath::Abs(FVector::DotProduct(Velocity, Hit.ImpactNormal));
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bBurst || Force < 60. || Now - BouncedAt < .05) return;
+	BouncedAt = Now;
+	const FString Surface = ProMod::FieldAudio::StepSurface(Hit);
+	Bounce.Surface = Surface == TEXT("Concrete") ? EFieldBounce::Hard : Surface == TEXT("Metal") ? EFieldBounce::Metal :
+		Surface == TEXT("Wood") ? EFieldBounce::Wood : EFieldBounce::Loose;
+	Bounce.bStrong = Force > 220.;
+	++Bounce.Count;
+	OnRep_Bounce();
+}
+
+void AFieldGrenade::OnRep_Bounce()
+{
+	if (GetNetMode() == NM_DedicatedServer || bBurst || Cloud.At >= 0. || !Bounce.Count) return;
+	static const TCHAR* Families[] = { TEXT("Environment.Grenade.BounceHard"), TEXT("Environment.Grenade.BounceMetal"),
+		TEXT("Environment.Grenade.BounceWood"), TEXT("Environment.Grenade.BounceSoft") };
+	if (int32(Bounce.Surface) >= UE_ARRAY_COUNT(Families)) return;
+	using ProMod::FieldAudio::EProfile;
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+		Audio->WorldSound(Families[int32(Bounce.Surface)], Bounce.bStrong ? EProfile::Bounce : EProfile::Soft, GetActorLocation());
+}
+
 void AFieldGrenade::OnRep_Burst()
 {
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
-	FieldGrenadeFX::Play(*this);
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->Blast(bFrag, GetActorLocation());
 	if (!FApp::CanEverRender()) return;
+	if (bFrag)
+	{
+		Body->SetVisibility(false);
+		Band->SetVisibility(false);
+		SetActorTickEnabled(false);
+		PrepareBlast();
+		if (IsValid(Blast)) Blast->Ignite(GetActorLocation());
+		return;
+	}
 	Visual->SetRelativeLocation(FVector::ZeroVector);
 	Body->SetUsingAbsoluteRotation(false);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Body->SetStaticMesh(Sphere);
 	Band->SetStaticMesh(Cylinder);
-	FieldGrenadeFX::Tint(Body, bFrag ? FLinearColor(11.f, 3.f, .25f) : FLinearColor(5.f, 8.f, 10.f), true);
-	FieldGrenadeFX::Tint(Band, bFrag ? FLinearColor(4.f, .65f, .08f) : FLinearColor(.6f, 2.f, 4.f), true);
+	FieldGrenadeFX::Tint(Body, FLinearColor(5.f, 8.f, 10.f), true);
+	FieldGrenadeFX::Tint(Band, FLinearColor(.6f, 2.f, 4.f), true);
 	SetActorTickEnabled(true);
 }
 
@@ -402,7 +420,11 @@ void AFieldGrenade::OnRep_Cloud()
 	Visual->SetRelativeLocation(FVector::ZeroVector);
 	FVector Origin;
 	double Age;
-	if (GetCloud(Origin, Age) && Age < 1.) FieldSmoke::PlayRelease(*this);
+	auto* Audio = GetWorld()->GetSubsystem<UGameAudio>();
+	if (Audio && GetCloud(Origin, Age) && Age < 1.)
+	{
+		Audio->WorldSound(TEXT("Environment.Smoke.Release"), ProMod::FieldAudio::EProfile::Bounce, Origin);
+	}
 	if (!FApp::CanEverRender() || Haze) return;
 	if (!SmokeMaterial)
 	{
@@ -431,6 +453,7 @@ void AFieldGrenade::OnRep_Cloud()
 		HazeLook->SetVectorParameterValue(*FString::Printf(TEXT("Puff%d"), I),
 			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
 	}
+	HazeLook->SetScalarParameterValue(TEXT("Swell"), FieldSmoke::Swell);
 	Haze->RegisterComponent();
 	UpdateCloud();
 }

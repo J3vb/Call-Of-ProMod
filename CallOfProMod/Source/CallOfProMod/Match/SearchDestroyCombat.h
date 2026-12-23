@@ -7,12 +7,14 @@
 #include "InputCoreTypes.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
 class ACallOfProModCharacter;
 class AController;
 class ASearchDestroyGameMode;
+class UFieldPoseDriver;
 class UFieldView;
 class UPrimitiveComponent;
 struct FHitResult;
@@ -33,6 +35,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() float WoundYaw = 0.f;
 	UPROPERTY() bool bAiming = false;
 	UPROPERTY() bool bProMod = false;
 	UPROPERTY() double MeleeAt = -1.;
@@ -148,6 +151,8 @@ struct FSearchDestroyImpact
 	FHitResult ToHit() const;
 };
 
+struct FFieldHitReport;
+
 /** Installed on the playable character. Inactive outside multiplayer game modes. */
 UCLASS()
 class USearchDestroyCombat : public UActorComponent
@@ -167,10 +172,25 @@ public:
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
+	bool IsEliminated() const { return EliminatedAt >= 0.; }
+	/** Server time of the last wound of this life, or below zero. Everybody sees the reaction to it. */
+	double GetWoundAt() const { return Pose.WoundAt; }
 	bool IsStriking() const;
 	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
 	float GetSwing() const;
+	/** The body that other players see, or null while there is none. */
+	UFieldPoseDriver* GetBody() const;
+	const FFieldGait& GetGait() const { return LastGait; }
+	/** The first person arms on this machine: of the own soldier, or of the teammate that a dead player watches. */
+	UFieldPoseDriver* GetArms() const;
+	bool IsWatched() const { return bWatched; }
+	uint8 GetFaction() const { return Pose.Faction; }
+	/** Runs from 1 to 0 after a hit that the server confirmed. */
 	float GetHitFeedback() const { return HitFeedback; }
+	/** The confirmed hit was a kill. ProMod never tells the two apart. */
+	bool IsHitKill() const { return bHitKill; }
+	/** Server only. Tells the owner about the damage of one shot, attack or grenade. */
+	void ConfirmHit(const FFieldHitReport& Report);
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
 	float GetSpread() const;
@@ -195,7 +215,7 @@ private:
 	void MulticastShot(const FSearchDestroyImpact& Impact, uint8 ShotSlot);
 
 	UFUNCTION(Client, Reliable)
-	void ClientHit();
+	void ClientHit(bool bKill);
 
 	void Wounded(FVector Point);
 	void Eliminated(AActor* Victim, AController* InstigatedBy, AActor* Causer);
@@ -215,11 +235,12 @@ private:
 	/** Alive in a live round with free hands. */
 	bool CanAct(const ACallOfProModCharacter& Character) const;
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
-	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	/** A sprint or a climb over an obstacle lowers the weapon. In ProMod a ladder needs both hands. */
 	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
 	void UpdateView(ACallOfProModCharacter& Character, float Dt);
+	void DropArms(ACallOfProModCharacter& Character);
 
 	UPROPERTY(Replicated)
 	FSearchDestroyRifle Rifle;
@@ -257,9 +278,13 @@ private:
 	FieldHitbox::FHistory HitHistory;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	float Work = 0.f; // Share of the pose at the case.
+	float WorkTurn = 0.f; // Degrees from the view to the case.
+	float WorkBack = 0.f; // Distance behind the capsule, so that the hands reach a case under the feet.
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
+	bool bHitKill = false;
 	float Kick = 0.f;
 	float Stagger = 0.f;
 	int32 LastAudioSlot = INDEX_NONE;
@@ -267,6 +292,10 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	bool bOwnFall = false;
+	// The local player is dead and looks through the eyes of this soldier.
+	bool bWatched = false;
+	FFieldGait LastGait;
 	double FallDistance = 0.;
 	int32 ShownClass = INDEX_NONE;
 
@@ -280,5 +309,5 @@ private:
 	TObjectPtr<USceneComponent> Feet;
 
 	UPROPERTY(Transient)
-	TObjectPtr<class UStaticMeshComponent> Flash;
+	TObjectPtr<class UFieldFlash> Flash;
 };

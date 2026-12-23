@@ -1,6 +1,7 @@
 // Standalone portable test executable, deliberately outside Unreal's source tree.
 #include "Match/LobbyRules.h"
 #include "Match/MatchRules.h"
+#include "Match/RespawnRules.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -14,13 +15,12 @@ using Seats = FLobbyRules::Seats;
 } } while (false)
 
 static constexpr Seats Slot(unsigned Id) { return static_cast<Seats>(1u << (Id - 1)); }
-static constexpr Seats Full = FMatchRules::AllSlots;
 static constexpr Seats Blue = Slot(1) | Slot(2) | Slot(3) | Slot(4) | Slot(5);
 
-static FLobbyRules Lobby(bool bTeams = true, int PerTeam = 5, bool bCountdown = true)
+static FLobbyRules Lobby(bool bTeams = true, int PerTeam = 5)
 {
 	FLobbyRules Rules;
-	Rules.Configure(bTeams, PerTeam, bCountdown);
+	Rules.Configure(bTeams, PerTeam);
 	return Rules;
 }
 
@@ -43,7 +43,7 @@ static void SeatOrder()
 	REQUIRE(Rules.FreeSeat(Blue, true) == -1);
 	REQUIRE(Rules.FreeSeat(Blue, false) == 5);
 	REQUIRE(Rules.FreeSeat(Blue) == 5);
-	const auto Duel = Lobby(true, 1, false);
+	const auto Duel = Lobby(true, 1);
 	REQUIRE(Duel.FreeSeat(0) == 0);
 	REQUIRE(Duel.FreeSeat(Slot(1)) == 5);
 	REQUIRE(Duel.FreeSeat(Slot(1) | Slot(6)) == -1);
@@ -57,66 +57,9 @@ static void Opponents()
 	REQUIRE(!Teams.HasOpponents(Slot(6) | Slot(7)));
 	REQUIRE(Teams.HasOpponents(Slot(5) | Slot(6)));
 	REQUIRE(Teams.HasOpponents(Blue | Slot(10)));
-	const auto Free = Lobby(false, 5, false);
+	const auto Free = Lobby(false, 5);
 	REQUIRE(!Free.HasOpponents(Slot(4)));
 	REQUIRE(Free.HasOpponents(Slot(1) | Slot(2)));
-}
-
-static void Countdown()
-{
-	auto Rules = Lobby();
-	REQUIRE(!Rules.CanStart(Slot(1), Slot(1), 1'000));
-	REQUIRE(!Rules.StartsAt());
-	const Seats Pair = Slot(1) | Slot(6);
-	// The clock starts once both sides have a ready player, not when the second one connects.
-	REQUIRE(!Rules.CanStart(Pair, Slot(1), 2'000));
-	REQUIRE(!Rules.StartsAt());
-	REQUIRE(!Rules.CanStart(Pair, Pair, 3'000));
-	REQUIRE(Rules.StartsAt() == 23'000u);
-	REQUIRE(!Rules.CanStart(Pair, Pair, 22'999));
-	// An early arrival changes nothing. A late arrival gets time to pick.
-	REQUIRE(!Rules.CanStart(Pair | Slot(2), Pair, 5'000));
-	REQUIRE(Rules.StartsAt() == 23'000u);
-	REQUIRE(!Rules.CanStart(Pair | Slot(2) | Slot(7), Pair, 20'000));
-	REQUIRE(Rules.StartsAt() == 30'000u);
-	REQUIRE(!Rules.CanStart(Pair | Slot(2) | Slot(7), Pair, 29'999));
-	REQUIRE(Rules.CanStart(Pair | Slot(2) | Slot(7), Pair, 30'000));
-
-	// Losing one side cancels the countdown. The next opponent gets a fresh one.
-	Rules = Lobby();
-	REQUIRE(!Rules.CanStart(Pair, Pair, 0));
-	REQUIRE(!Rules.CanStart(Slot(1), Slot(1), 5'000));
-	REQUIRE(!Rules.StartsAt());
-	REQUIRE(!Rules.CanStart(Pair, Pair, 9'000));
-	REQUIRE(Rules.StartsAt() == 29'000u);
-}
-
-static void ImmediateStart()
-{
-	auto Rules = Lobby();
-	REQUIRE(!Rules.CanStart(Full, Full & ~Slot(4), 100));
-	REQUIRE(Rules.CanStart(Full, Full, 101));
-
-	// Modes without a countdown start with the first pair.
-	auto Duel = Lobby(true, 1, false);
-	REQUIRE(!Duel.CanStart(Slot(1), Slot(1), 0));
-	REQUIRE(Duel.CanStart(Slot(1) | Slot(6), Slot(1) | Slot(6), 1));
-	auto Free = Lobby(false, 5, false);
-	REQUIRE(Free.CanStart(Slot(1) | Slot(6), Slot(1) | Slot(6), 1));
-
-	// A rematch needs everyone present, or the normal countdown for whoever is away.
-	const Seats Four = Slot(1) | Slot(2) | Slot(6) | Slot(7);
-	Rules = Lobby();
-	Rules.Open(true);
-	REQUIRE(Rules.CanStart(Four, Four, 500));
-	Rules = Lobby();
-	Rules.Open(true);
-	REQUIRE(!Rules.CanStart(Four, Four & ~Slot(7), 500));
-	REQUIRE(!Rules.CanStart(Four, Four & ~Slot(7), 20'499));
-	REQUIRE(Rules.CanStart(Four, Four & ~Slot(7), 20'500));
-	Rules.Open(false);
-	REQUIRE(!Rules.StartsAt());
-	REQUIRE(!Rules.CanStart(Four, Four, 21'000));
 }
 
 static void MissingClasses()
@@ -147,7 +90,7 @@ static void Abandoned()
 	REQUIRE(Rules.IsAbandoned(Slot(1), 70'000));
 	REQUIRE(!Rules.IsAbandoned(Pair, 70'001));
 	REQUIRE(!Rules.IsAbandoned(Slot(6), 80'000));
-	Rules.Open(false);
+	Rules.Open();
 	REQUIRE(!Rules.IsAbandoned(Slot(6), 200'000));
 }
 
@@ -159,9 +102,6 @@ static void UnevenMatch()
 	for (unsigned Id = 1; Id <= 10; ++Id) REQUIRE(Match.AddPlayer(Id, Id <= 5 ? ETeam::Blue : ETeam::Orange));
 	const Seats Present = Slot(1) | Slot(2) | Slot(3) | Slot(6);
 	std::uint64_t Now = 0;
-	REQUIRE(!Rules.CanStart(Present, Present, Now));
-	Now = *Rules.StartsAt();
-	REQUIRE(Rules.CanStart(Present, Present, Now));
 	unsigned Round = 0;
 	while (Match.Snapshot().Phase != EMatchPhase::MatchOver)
 	{
@@ -175,14 +115,42 @@ static void UnevenMatch()
 	REQUIRE(Match.Snapshot().BlueScore == Round);
 }
 
+static void WarmUp()
+{
+	FRespawnRules Rules;
+	REQUIRE(Rules.StartWarmUp(1'000) && !Rules.StartWarmUp(1'000) && Rules.IsWarmUp());
+	REQUIRE(!Rules.Snapshot().Round && !Rules.Snapshot().Players[0].bAlive);
+	REQUIRE(!Rules.Start(false, 1'000));
+	// An arrival lives at once, also after a team change.
+	REQUIRE(Rules.SetConnected(1, true, 1'100) && Rules.SetConnected(6, true, 1'100));
+	REQUIRE(Rules.Snapshot().Players[0].bAlive && Rules.Snapshot().Players[5].bAlive && !Rules.Snapshot().Players[1].bAlive);
+	REQUIRE(Rules.SetConnected(6, false, 1'200) && !Rules.Snapshot().Players[5].bAlive);
+	REQUIRE(Rules.SetConnected(7, true, 1'200) && Rules.Snapshot().Players[6].bAlive);
+	// Far more kills than a match allows, without a score or an end.
+	std::uint64_t Now = 2'000;
+	for (int I = 0; I < 60; ++I, Now += 3'000)
+	{
+		REQUIRE(Rules.Eliminate(7, 1, Now) && !Rules.Snapshot().Players[6].bAlive);
+		REQUIRE(Rules.AdvanceTo(Now + 2'999) && !Rules.Snapshot().Players[6].bAlive);
+		REQUIRE(Rules.AdvanceTo(Now + 3'000) && Rules.Snapshot().Players[6].bAlive);
+	}
+	REQUIRE(!Rules.Snapshot().BlueScore && !Rules.Snapshot().Kills[0]);
+	REQUIRE(Rules.Eliminate(1, 0, Now) && Rules.AdvanceTo(Now + 86'400'000) && Rules.IsWarmUp());
+
+	// In a match the same arrival waits for its respawn.
+	FRespawnRules Match;
+	REQUIRE(!Match.IsWarmUp() && Match.Start(false, 0) && !Match.StartWarmUp(0));
+	REQUIRE(Match.SetConnected(6, false, 0) && Match.SetConnected(6, true, 0) && !Match.Snapshot().Players[5].bAlive);
+	REQUIRE(Match.Eliminate(7, 1, 0) && Match.Snapshot().BlueScore == 1);
+}
+
 int main()
 {
 	SeatOrder();
 	Opponents();
-	Countdown();
-	ImmediateStart();
 	MissingClasses();
 	Abandoned();
 	UnevenMatch();
+	WarmUp();
 	std::cout << "Lobby rule tests passed\n";
 }

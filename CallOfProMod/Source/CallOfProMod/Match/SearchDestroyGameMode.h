@@ -46,7 +46,7 @@ public:
 	bool CanBlast(uint32 Thrower, uint32 Round, const APawn* Victim);
 	void RecordWound(AActor* Victim, const APawn* Shooter);
 	void ClearWounds(AActor* Victim);
-	void Eliminate(APawn* Victim, APawn* Killer);
+	void Eliminate(APawn* Victim, APawn* Killer, bool bGrenade = false);
 	// A fall or a ProMod blast. Zero or the victim's own slot means nobody scores.
 	void Perish(APawn* Victim, uint32 Killer);
 	const TArray<FTransform>& GetSpawnPoints() const { return SpawnPoints; }
@@ -57,6 +57,8 @@ private:
 	ProMod::ETeam PauseCaller = ProMod::ETeam::Unassigned;
 	ProMod::FMatchRules Rules;
 	ProMod::FRespawnRules Respawn;
+	// Runs from joining a team match until everybody is ready. Replaces the match rules in that time.
+	ProMod::FRespawnRules WarmUp;
 	ProMod::FFieldWounds Wounds;
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
 	TWeakObjectPtr<APlayerController> Seats[Capacity];
@@ -71,6 +73,7 @@ private:
 	bool bLayoutReady = false;
 	bool bObjectiveMode = true;
 	bool bCompetitive = false; // Search and Destroy with the ProMod rules.
+	bool bKnifeRound = false; // The host wants one before each competitive match.
 	bool bExploded = false;
 	uint64 NowMs() const;
 	ProMod::FMatchSnapshot Current() const;
@@ -85,7 +88,10 @@ private:
 	void StartIfReady();
 	bool HoldForReadyUp(uint64 Now);
 	void OpenRules();
-	void ResetMatch(bool bRematch);
+	void PickSide(const ASearchDestroyPlayerState& PS, bool bAttack);
+	void ResetMatch();
+	void Connect(uint32 Slot, bool bConnected);
+	void AdvanceTo(uint64 Now);
 	void NextMatch();
 	void TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index);
 	void Vacate(ASearchDestroyPlayerState& PS, APawn* Pawn);
@@ -99,6 +105,7 @@ private:
 	void Explode();
 	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
-	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false);
-	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const;
+	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false, bool bGrenade = false);
+	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer, bool bGrenade) const;
+	void ShowKill(uint32 Slot, uint32 Killer, bool bBody, bool bGrenade);
 };

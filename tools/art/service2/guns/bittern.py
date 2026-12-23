@@ -58,8 +58,8 @@ def build(g):
     for s in (-1, 1):
         g.add(d.plate([(368, 19), (376, 14, 5), (380, 6.6, 3), (385, 5.6, 3), (389, 10, 4), (398, 19)], 2.2, 7.8 * s), "phosphate", bevel=.05)
         g.pin(d.X(384), d.Z(15.5), s, .84, .2, "worn")
-    leaf = d.plate([(381, 19), (381, 9.5, 1), (383.5, 9.5, 1), (383.5, 19)], 12)
-    g.cut(leaf, d.box(378, 386, 5, 12, -1.1, 1.1))
+    leaf = d.plate([(381, 19), (381, 11.9, 1), (383.5, 11.9, 1), (383.5, 19)], 12)
+    g.cut(leaf, d.box(378, 386, 5, 14.8, -1.4, 1.4))
     g.add(leaf, "black", bevel=.03)
     # Barrel jacket: folded sheet with long slots, slanted compensator, visible barrel.
     jacket = d.plate([(433, 27), (838, 25), (843.5, 25.5), (841, 38, 8), (836, 52, 10), (824, 62), (620, 62), (596, 64, 20), (574, 74, 10), (536, 75), (433, 75)], 60)
