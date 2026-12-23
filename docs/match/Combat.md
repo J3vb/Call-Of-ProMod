@@ -25,7 +25,7 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 - [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
 - [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s, or 6 s in ProMod. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
-- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes are original runtime placeholders. No hand animation, stun, controller throw binding or dedicated result for blast hitmarkers is included.
+- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. The burst of a flash is an original runtime placeholder. The [frag burst](#frag-burst) and the sounds are not. No hand animation, stun, controller throw binding or dedicated result for blast hitmarkers is included.
 
 ## Shot handling
 
@@ -74,6 +74,15 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
 These parts are estimates because the settings do not describe them: the flash formula between those limits, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
+
+### Frag burst
+
+- Both modes show the same burst: a white flash, a ball of fire that turns into dark smoke, thrown up earth, a ring of dust over the ground, glowing splinters, flying lumps, light on the surroundings and a burnt spot. The smoke thins out quickly and is gone after 2.8 s, so it does not replace a smoke grenade. The burnt spot fades after 14 s. Damage and range have nothing to do with the picture.
+- [FieldBlast](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldBlast.cpp) draws it on each PC, from the replicated burst of the grenade. It is created hidden at the throw, so the burst does not have to create or load anything. The dedicated server never has one. The place decides the random numbers.
+- One cube with the unlit material `M_FieldBlast` marches through the burst for every pixel, up to the scenery. Six directions are measured at the burst: a straight wall, a ceiling or the ground keeps the cloud on its own side. A slanted wall does not. In the air there is no dust, earth or burnt spot. The light follows the strength of the sun in the map.
+- The view of a player within 15 m shakes for less than a second. It rolls by at most 3 degrees and moves by at most 3 cm per axis. It never turns up or sideways, so the crosshair keeps pointing where the shot goes.
+- [field_blast.py](../../tools/art/field_blast.py) authors the four materials as the only packages under `/Game/ProMod/Weapons/Field/Blast`. Run it like the [impact generator](../impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed.
+- `CallOfProMod.Field.Blast` with `-BlastScreens` saves the burst at nine moments under `Saved/Blast` and logs the milliseconds per frame with and without it.
 
 ### Smoke
 
