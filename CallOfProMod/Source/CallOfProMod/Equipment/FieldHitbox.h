@@ -9,8 +9,8 @@
  */
 namespace FieldHitbox
 {
-	enum class EStance : uint8 { Stand, Walk, Sprint, Crouch, Prone, LeanLeft, LeanRight };
-	inline constexpr int32 StanceCount = 7;
+	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb, Haul, Ledge, Vault };
+	inline constexpr int32 StanceCount = 13;
 
 	enum EJoint : int32
 	{
@@ -38,6 +38,9 @@ namespace FieldHitbox
 		FieldTuning::EZone Zone = FieldTuning::EZone::Limb;
 	};
 
+	/** The stance on the way over an obstacle, from the height left to its edge and then the distance across it. */
+	CALLOFPROMOD_API EStance Obstacle(double Left, double Across, bool bOver);
+
 	/** The resting shape of one stance at the origin. */
 	CALLOFPROMOD_API FPose Rest(EStance Stance);
 	CALLOFPROMOD_API FPose Mix(const FPose& From, const FPose& To, double Alpha);
@@ -49,7 +52,7 @@ namespace FieldHitbox
 	/** First contact within range. A line through an arm into the chest counts as the chest. */
 	CALLOFPROMOD_API bool Trace(const FPose& Pose, const FVector& Start, const FVector& Direction, double Range, FImpact& Out);
 
-	/** Changes stance over the length of the visible clip. */
+	/** Changes stance over the length or the fade of the visible clip. */
 	struct CALLOFPROMOD_API FMotion
 	{
 		void Advance(EStance Next, double DeltaSeconds);
@@ -58,6 +61,7 @@ namespace FieldHitbox
 	private:
 		FPose From = Rest(EStance::Stand);
 		EStance Stance = EStance::Stand;
+		double Length = .1;
 		double Age = 1.;
 	};
 

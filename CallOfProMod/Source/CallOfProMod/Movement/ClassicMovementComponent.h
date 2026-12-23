@@ -6,6 +6,16 @@
 #include "Movement/MatchMotion.h"
 #include "ClassicMovementComponent.generated.h"
 
+/** The way over one obstacle: up to the wall, up to its edge and across. */
+struct FClassicMantle
+{
+	static constexpr uint8 Legs = 3;
+	FVector Path[Legs] = {};
+	uint8 Leg = Legs;
+	double Edge = 0.;
+	bool bOver = false;
+};
+
 /** Custom inputs travel in the same predicted moves as acceleration, jump and crouch. */
 UCLASS()
 class CALLOFPROMOD_API UClassicMovementComponent : public UCharacterMovementComponent
@@ -45,6 +55,13 @@ public:
 	bool IsSprinting() const;
 	bool IsProne() const;
 	bool IsClimbing() const;
+	/** Pulling up onto a ledge or swinging over a thin wall. Both hands are busy. */
+	bool IsMantling() const;
+	/** For display while mantling, on every machine: the world height of the edge and whether the wall is thin. */
+	double GetMantleEdge() const;
+	bool IsMantlingOver() const;
+	/** Seconds until the running climb ends. */
+	float GetMantleSeconds() const;
 	int8 GetLeanDirection() const;
 
 	virtual float GetMaxSpeed() const override;
@@ -75,9 +92,12 @@ private:
 	// Server and client read the same replicated phase, so prediction holds still too.
 	bool IsHeldInPlace() const;
 	void TryMountLadder();
+	bool TryMantle();
+	void PhysMantle(float DeltaTime, int32 Iterations);
 	MatchMotion::EStance MatchStance() const;
 	uint8 RequestFlags = 0;
 	MatchMotion::FStamina Stamina;
+	FClassicMantle Mantle;
 	bool bSprintKey = false;
 	float AimPace = 1.f;
 	double FallTop = -UE_BIG_NUMBER;
@@ -94,6 +114,12 @@ private:
 
 	UPROPERTY(Replicated)
 	int8 ProxyLean = 0;
+
+	UPROPERTY(Replicated)
+	float ProxyMantleEdge = 0.f;
+
+	UPROPERTY(Replicated)
+	bool bProxyMantleOver = false;
 
 	UFUNCTION()
 	void OnRep_Prone();

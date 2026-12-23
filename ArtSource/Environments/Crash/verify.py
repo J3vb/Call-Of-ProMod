@@ -2,13 +2,17 @@
 from collections import defaultdict, deque
 from math import ceil, cos, floor, radians, sin
 from pathlib import Path
+import re
 import sys
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "Wawa"))
 import district
 import town
 
+MODE = Path(__file__).resolve().parents[3] / "CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp"
 RADIUS, HEIGHT, STEP = .42, 1.92, .21
+# The highest edge a player can pull up to, see Movement/ClassicMantle.cpp.
+CLIMB = 1.45
 SCALE = 5  # Cells per metre, finer than each stair tread.
 
 
@@ -59,6 +63,60 @@ def reachable(cells, start):
     return {(x, y, round(z, 2)) for x, y, z in seen}
 
 
+def climbable(cells, seen):
+    """Everything within reach once players climb and drop as well as walk. A generous estimate."""
+    near = [(i*n, j*n) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j for n in (1, 3)]
+    queue = deque(seen)
+    found = set(seen)
+    while queue:
+        x, y, z = queue.popleft()
+        for dx, dy in near:
+            cell = x+dx, y+dy
+            column = cells.get(cell, ())
+            for top in {hi for _, hi, _ in column if hi-z <= CLIMB}:
+                spot = (*cell, round(top, 2))
+                if spot in found or any(lo < top+HEIGHT and hi > top+.01 for lo, hi, _ in column):
+                    continue
+                found.add(spot)
+                queue.append(spot)
+    return found
+
+
+def sites(source):
+    """Crash objectives in Unreal centimetres, with the yaw of the operator view."""
+    found = re.findall(r"State\(\)->Site([AB]) = FVector\(([-\d.]+), *([-\d.]+), *([-\d.]+)\);", source)
+    if [name for name, *_ in found] != ["A", "B"]:
+        raise ValueError(f"Expected one Crash site A and B in {MODE.name}, found {found}")
+    return [(name, (float(x), float(y), float(z)), 90 if name == "B" else 0) for name, x, y, z in found]
+
+
+def case_blockers(kit, floor, yaw):
+    """Parts in the space of the open case and the operator view, collision or not.
+
+    The space covers the case and the camera of SearchDestroyPresentation.cpp.
+    It starts 2 cm above the floor to leave out the ground itself.
+    """
+    low, high = (-60, -30, 2), (25, 30, 55)
+    reach, blockers = max(map(abs, low + high)), set()
+    for key, (x, y, z), angle in kit.layout:
+        if key in ("Sky", "Hills"):
+            continue
+        part = kit.parts[key]
+        points = []
+        for u, v, h in part["verts"]:
+            px, py = transform(x, y, angle, u, v)
+            points.append((-100*px-floor[0], 100*py-floor[1], 100*(z+h)-floor[2]))
+        if any(min(p[i] for p in points) > reach or max(p[i] for p in points) < -reach for i in range(3)):
+            continue
+        points = [(*transform(0, 0, -yaw, px, py), pz) for px, py, pz in points]
+        for face in part["faces"]:
+            spans = [(min(axis), max(axis)) for axis in zip(*(points[i] for i in face))]
+            if all(lo < top and hi > bottom for (lo, hi), bottom, top in zip(spans, low, high)):
+                blockers.add(key)
+                break
+    return sorted(blockers)
+
+
 def verify(kit):
     cells = columns(kit)
 
@@ -87,6 +145,10 @@ def verify(kit):
             u, v = transform(0, 0, -angle, x-cx, y-cy)
             if max(0, abs(u)-w)**2 + max(0, abs(v)-d)**2 < RADIUS**2:
                 errors.append(f"Start {n} overlaps {kit.layout[index][0]}")
+
+    for name, floor, yaw in sites(MODE.read_text(encoding="utf-8")):
+        if blockers := case_blockers(kit, floor, yaw):
+            errors.append(f"Site {name} case stands inside {', '.join(blockers)}")
 
     for pixel in ((276, 307), (300, 308), (315, 306)):
         check(f"Plaza {pixel}", town.xy(*pixel))
@@ -137,13 +199,13 @@ def verify(kit):
     # the outer road unless another collider seals the opening.
     xs, ys = zip(*(town.xy(*point) for point in town.EDGE))
     west, east, south, north = min(xs), max(xs), min(ys), max(ys)
-    for i, j, _ in seen:
+    for i, j, _ in climbable(cells, seen):
         if not (west <= i/SCALE <= east and south <= j/SCALE <= north):
             errors.append(f"Escaped perimeter at {(i/SCALE, j/SCALE)} m")
             break
     if errors:
         raise ValueError("\n".join(errors))
-    print(f"{len(seen)} reachable samples, 10 starts, plaza, tail, gates, shops, "
+    print(f"{len(seen)} reachable samples, 10 starts, 2 clear sites, plaza, tail, gates, shops, "
           "stairs, kitchen terrace and balconies connected, two interiors sealed, perimeter contained")
 
 

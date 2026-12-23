@@ -8,7 +8,7 @@ game, a film or a video.
 | Library | The Free Firearm Sound Library |
 | Made by | Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney |
 | Original page | https://opengameart.org/content/the-free-firearm-sound-library |
-| Licence | CC0 1.0, no rights reserved. Read on the original page on 22 December 2026. |
+| Licence | CC0 1.0, no rights reserved. The project owner confirmed it on the original page on 2026-12-22. |
 | Copy that the tools fetch | https://github.com/buddingmonkey/FreeFirearmsSFXLibrary, one fixed commit |
 
 [Sources.csv](Sources.csv) lists every recording in use with its licence, its link and the weapons that use it.

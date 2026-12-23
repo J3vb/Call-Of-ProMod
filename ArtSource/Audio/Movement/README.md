@@ -1,6 +1,6 @@
 # Movement sounds and their sources
 
-These WAVs are layered from field and foley recordings: shoes on tiles, boards, metal, stones, sand, earth and snow,
+These WAVs are layered from field and foley recordings: shoes on tiles, boards, metal, stones, sand, grass and snow,
 a heavy boot, cloth, belts and pouches. Nothing comes from a game, a film or a video.
 
 [Sources.csv](Sources.csv) lists every recording in use with its maker, licence, original page and the cues that use it.

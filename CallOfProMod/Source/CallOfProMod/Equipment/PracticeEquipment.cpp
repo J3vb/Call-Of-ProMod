@@ -402,6 +402,11 @@ bool UPracticeEquipment::HandleFieldInput(FKey Key, EInputEvent Event)
 FName UPracticeEquipment::MovementPose(const ACallOfProModCharacter& Character, float Dt)
 {
 	const auto* Move = Character.GetClassicMovement();
+	if (Move->IsMantling())
+	{
+		bInAir = true;
+		return TEXT("Mantle");
+	}
 	if (Move->IsFalling())
 	{
 		bInAir = true;
@@ -430,7 +435,20 @@ void UPracticeEquipment::TickComponent(float Dt, ELevelTick TickType, FActorComp
 	const FName Motion = MovementPose(*Character,Dt);
 	if (View && BodyView)
 	{
+		FFieldAction Action;
+		if (FieldTuning::IsWeapon(EquippedIndex))
+		{
+			const auto& Spec = FieldTuning::Spec(EquippedIndex);
+			Action.Seconds = Spec.ReloadSeconds(Combat.bEmptyReload, Combat.GetLoads());
+			Action.Rounds = Spec.Rounds;
+			Action.bFromEmpty = Combat.bEmptyReload;
+			Action.bEmpty = !Combat.Ammo;
+		}
+		View->SetAction(Action);
+		BodyView->SetAction(Action);
+		View->SetMantle(Character->GetClassicMovement()->GetMantleSeconds());
 		View->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
+		BodyView->Move(FFieldGait::Of(*Character));
 		BodyView->Update(Dt,EquippedIndex,Combat.Aim,Combat.Reload,Combat.Kick,Motion,Combat.bCycling);
 	}
 	for (AFieldPracticeTarget* Target : Targets)

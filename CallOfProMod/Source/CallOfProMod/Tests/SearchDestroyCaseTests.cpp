@@ -148,7 +148,9 @@ class FSession final : public IAutomationLatentCommand
 				const bool bOrange = PS->Slot == 6;
 				const FName ExpectedBody = Uniform(!bOrange, TEXT("Body"));
 				const FName ExpectedArms = Uniform(!bOrange, TEXT("Arms"));
-				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				// The undrawn take that only feeds the hands of the world body.
+				Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
 				int32 Bodies = 0, Arms = 0;
 				for (const auto* Driver : Drivers)
@@ -197,6 +199,13 @@ class FSession final : public IAutomationLatentCommand
 			const FVector Floor = GS->bDropped ? GS->CaseLocation : GS->SiteA;
 			const FVector At = Case->GetActorLocation();
 			Test.TestTrue(Context + TEXT("case placement"), bCarried ? At.Z > Floor.Z + 40. : At.Equals(Floor, 20.));
+			const auto* Body = Cast<UFieldPoseDriver>(Case->GetRootComponent()->GetAttachParent());
+			Test.TestEqual(Context + TEXT("case hangs on the body"), Body != nullptr, bCarried);
+			if (Body)
+			{
+				const double Gap = FVector::Dist(At, Body->GetSocketLocation(TEXT("spine_03")));
+				Test.TestTrue(FString::Printf(TEXT("%scase %.1f cm from the chest bone"), *Context, Gap), Gap > 20. && Gap < 28.);
+			}
 		}
 		if (bHand)
 		{

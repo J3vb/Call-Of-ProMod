@@ -11,7 +11,7 @@
 | Grenade | Throw 4, BounceHard, BounceMetal, BounceWood and BounceSoft 5 each | |
 | Smoke | Release 2 | The canister opens, heard within 25 m |
 | Courtyard | Air, Bird 6 | Wawa: wind in the bushes, calls every now and then |
-| Rooftops | Traffic, Canvas 6 | Crash: wind over the roofs, a far road and rolling thunder, cloth in a gust |
+| Rooftops | Traffic, Canvas 6 | Crash: wind over the roofs, cloth in a gust |
 | Training | Room, Vent 6 | Ventilation, and its metal |
 
 Air, Traffic and Room are stereo loops. They stay quiet and lose their treble, so steps stand out. The rest is mono.

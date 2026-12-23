@@ -21,6 +21,13 @@ def gear(rng, seconds, db, take=None):
     return level(fade(highpass(x[start:start + frames(seconds)], 500), .02, .08), db)
 
 
+def rustle(i, seconds):
+    """Heavy cloth: one piece played slowly, and a second while the body keeps moving."""
+    piece = loads("kenney-rpg-cloth-{}", (1, 2, 3, 4))
+    first, second = pitch(piece[i % 4], .62), pitch(piece[(i + 1 + i // 4) % 4], .72)
+    return fade(mix((level(first, -20), 0), (level(second, -22), seconds * .4))[:frames(seconds)], .02, .1)
+
+
 def concrete(run, i, rng):
     if run:
         takes = cuts("footsteps-tile-male-tennis-shoes-fast-pace-170501", 8, .3)
@@ -56,29 +63,34 @@ def gravel(run, i, rng):
             takes[i % 8 + 8 * run])
 
 
+def grit():
+    return loads("terrain-sand-left-{}", (1, 2, 3)) + loads("terrain-sand-right-{}", (1, 2, 3))
+
+
 def sand(run, i, rng):
-    takes = cuts("shore-beach-sand-footsteps-0", 16, .32, .2, .45)
-    grit = loads("terrain-sand-left-{}", (1, 2, 3)) + loads("terrain-sand-right-{}", (1, 2, 3))
-    x = level(takes[i % 8 + 8 * run], -20)
-    y = level(pitch(grit[(i * 5) % 6], .85), -27)
-    return (.88 if run else .82), lambda x: bell(lowpass(x, 7500, 1), 500, 4), -6, mix((x, 0), (y, .01))
+    stones = cuts("walking-fast-on-stones-249922", 16, .34, .22, .5)
+    i += 8 * run
+    x, y = level(grit()[i % 6], -20), level(pitch(grit()[(i * 5 + 2) % 6], .8), -24)
+    z = level(lowpass(stones[(i * 3 + 1) % 16], 5000), -31)
+    return (.88 if run else .82), lambda x: bell(lowpass(x, 7500, 1), 500, 4), -6, mix((x, 0), (y, .01), (z, .01))
 
 
 def dirt(run, i, rng):
-    dust = cuts("walking-on-dust-431893", 12, .3, .2, .4)
-    earth = cuts("footsteps-dirt-422854", 4, .34, .3, .4) + [load("dirt-gravel-footstep-223154", 0, .4),
-                                                             load("dirt-gravel-footstep-166510", 0, .2)]
-    i += 3 * run
-    x, y = level(highpass(earth[i % 6], 90), -20), level(dust[(i * 5) % 12], -23)
+    turf = loads("kenney-impact-footstep-grass-00{}", (0, 1, 2, 4))
+    stones = cuts("walking-fast-on-stones-249922", 16, .34, .22, .5)
+    i += 8 * run
+    x = level(fade(attack(lowpass(turf[i % 4], 6000), .05)[:frames(.34)], .004, .1), -20)
+    y = level(lowpass(pitch(stones[(i * 5 + 2) % 16], .85), 6500), -23)
+    z = level(decay(pitch(grit()[(i * 5 + i // 4) % 6], 1.1), .4), -26)
     a, b = abs(x).argmax() / RATE, abs(y).argmax() / RATE
-    return (1. if run else .9), lambda x: bell(x, 2400, 3), -6, mix((x, max(0, b - a)), (y, max(0, a - b)))
+    return (1. if run else .9), lambda x: bell(x, 2400, 3), -6, mix((x, max(0, b - a)), (y, max(0, a - b)), (z, .01))
 
 
 def snow(run, i, rng):
-    press = cuts("foley-snow-footsteps-187381", 14, .34, .2, .45)
-    crunch = cuts("steps-on-snow-passing-by-422630", 12, .32, .2, .45)
-    i += 6 * run
-    x, y = (level(decay(z, .3, .13), db) for z, db in ((press[i % 14], -21), (crunch[(i * 5) % 12], -20)))
+    press = loads("kenney-impact-footstep-snow-00{}", range(5))
+    i += 8 * run
+    x = level(decay(press[i % 5], .3, .13), -20)
+    y = level(decay(pitch(press[(i * 2 + 1 + i // 5) % 5], .74), .35, .13), -22)
     a, b = abs(x).argmax() / RATE, abs(y).argmax() / RATE
     return (.95 if run else .88), lambda x: bell(x, 1600, 3), -8, mix((x, max(0, b - a)), (y, max(0, a - b)))
 
@@ -121,8 +133,7 @@ def step(surface, action, i, rng):
         return finish(mix((first, 0), (level(highpass(pitch(slide[i], .9), 400), -31), .05),
                           (second * ratio(-5), .14), (gear(rng, .3, -33), .08)), -24, release=.08)
     if action == "Jump":
-        push = [load("equipment-boots-leather-jump-01"), load("arsenal-boots-leather-jump-03"),
-                load("equipment-boots-leather-jump-01", .02)][i]
+        push = pitch(load("equipment-boots-leather-jump-01"), (1., .88, 1.12)[i])
         return finish(mix((tread(surface, 1, i + 5, rng, .95, 2), 0), (level(highpass(push, 200), -29), .01),
                           (gear(rng, .34, -30), .03)), -23, release=.1)
     left, right = tread(surface, 1, i, rng, .84, 7), tread(surface, 1, i + 3, rng, .9, 5)
@@ -135,33 +146,27 @@ def shift(i, rng):
 
 
 def crouch(i, rng):
-    heavy = [load("rpg-inventory-cloth-heavy"), load("household-cloth-05"), load("rpg-inventory-cloth"), load("household-cloth-04")]
     foot = highpass(boots()[i], 90)
-    return finish(mix((level(pitch(heavy[i], .95), -20), 0), (level(foot, -26), .16), (gear(rng, .3, -23), .1)), -29, release=.1)
+    return finish(mix((level(rustle(i, .5), -20), 0), (level(foot, -26), .16), (gear(rng, .3, -23), .1)), -29, release=.1)
 
 
 def prone(i, rng):
-    heavy = [load("household-cloth-06", 0, .9), load("household-cloth-01", 0, .9), load("household-cloth-03", .8, 1.7),
-             load("household-cloth-07", 0, .9)]
     soft = loads("kenney-impact-impact-soft-heavy-00{}", range(4))
     dust = loads("terrain-sand-left-{}", (1, 2, 3))
-    return finish(mix((level(highpass(heavy[i], 110), -22), 0), (level(decay(lowpass(soft[i], 1500), .35), -20), .24),
+    return finish(mix((level(highpass(rustle(i, .9), 110), -22), 0), (level(decay(lowpass(soft[i], 1500), .35), -20), .24),
                       (level(decay(lowpass(soft[(i + 1) % 4], 900), .35), -24), .36), (level(dust[i % 3], -27), .3),
                       (gear(rng, .4, -23, i), .22)), -27, release=.15)
 
 
 def rise(i, rng):
-    heavy = [load("household-cloth-04"), load("rpg-inventory-cloth"), load("household-cloth-05"), load("rpg-inventory-cloth-heavy")]
-    return finish(mix((level(pitch(heavy[i], 1.08), -20), 0), (gear(rng, .34, -22, i + 1), .08),
+    return finish(mix((level(pitch(rustle(i + 2, .5), 1.12), -20), 0), (gear(rng, .34, -22, i + 1), .08),
                       (level(highpass(boots()[i + 4], 120), -29), .2)), -30, release=.1)
 
 
 def crawl(i, rng):
-    drag = [load("household-cloth-03", at, at + .42) for at in (.1, .5, .9, 1.25)] + \
-        [load("household-cloth-01", at, at + .42) for at in (.2, .8)]
     slide = loads("terrain-sand-left-{}", (1, 2, 3)) + loads("terrain-sand-right-{}", (1, 2, 3))
     knee = loads("kenney-impact-impact-soft-medium-00{}", range(5))
-    return finish(mix((level(fade(highpass(drag[i], 110), .05, .12), -20), 0), (level(lowpass(pitch(slide[i], .8), 5000), -22), .05),
+    return finish(mix((level(fade(highpass(rustle(i, .42), 110), .05, .12), -20), 0), (level(lowpass(pitch(slide[i], .8), 5000), -22), .05),
                       (level(lowpass(knee[i % 5], 1200), -23), .12), (gear(rng, .25, -26), .15)), -32, release=.12)
 
 
@@ -187,9 +192,7 @@ def grab(i, rng):
 
 
 def over(i, rng):
-    heavy = [load("household-cloth-07", 0, .6), load("household-cloth-06", .2, .8), load("rpg-inventory-cloth-heavy"),
-             load("household-cloth-03", .4, 1.)]
-    return finish(mix((level(highpass(heavy[i], 110), -21), 0), (level(highpass(boots()[i + 3], 100), -24), .24), (gear(rng, .4, -23, i), .05)),
+    return finish(mix((level(highpass(rustle(i, .6), 110), -21), 0), (level(highpass(boots()[i + 3], 100), -24), .24), (gear(rng, .4, -23, i), .05)),
                   -26, release=.12)
 
 
@@ -204,29 +207,23 @@ def hit(i, rng):
 
 def fall(i, rng):
     soft = loads("kenney-impact-impact-soft-heavy-00{}", range(5))
-    heavy = [load("household-cloth-06", 0, .7), load("household-cloth-01", 0, .7), load("household-cloth-03", 1., 1.7),
-             load("household-cloth-07", 0, .7), load("household-cloth-03", 0, .7)]
     metal = loads("break-metal-falling-0{}", (2, 3, 4, 5)) + [load("hardware-metal-falling-02", 0, .6)]
     second = rng.uniform(.15, .22)
     return finish(drive(mix((level(decay(pitch(soft[i], .85), .3), -17), 0), (level(boots()[i], -24), .02),
-                            (level(decay(pitch(soft[(i + 2) % 5], .95), .3), -20), second), (level(highpass(heavy[i], 110), -25), .02),
+                            (level(decay(pitch(soft[(i + 2) % 5], .95), .3), -20), second), (level(highpass(rustle(i, .7), 110), -25), .02),
                             (gear(rng, .4, -25, i), second), (level(highpass(metal[i], 800), -33), second + .03)), 1.4),
                   -20, release=.2)
 
 
 def swing(i, rng):
     """An arm and a short blade through the air. The sleeve and pouches follow."""
-    names = ["swing-367182", "whoosh-325261", "woosh-stick-swung-in-the-air-352719", "bamboo-bamboo-swoosh-10"]
-    arm = load(names[i])
-    top = abs(np.convolve(arm ** 2, np.ones(480), "same")).argmax()
-    arm = fade(pitch(arm[max(0, top - frames(.1)):top + frames(.22)], 1.2), .02, .1)
+    arm = glide(load(f"swishes-swish-{(7, 9, 3, 4)[i]}"), .75, .5, .1)
     return finish(mix((level(highpass(arm, 250), -18), 0), (gear(rng, .28, -27, i), .02)), -28, release=.1)
 
 
 def hard_land(i, rng):
     soft = loads("kenney-impact-impact-soft-heavy-00{}", (1, 3, 4))
-    push = [load("arsenal-boots-leather-jump-02", 0, .6), load("arsenal-boots-leather-jump-03"), load("equipment-boots-leather-jump-01")]
-    return finish(drive(mix((level(decay(pitch(soft[i], .8), .3), -18), 0), (level(push[i], -23), 0), (gear(rng, .4, -22, i), .05)), 1.4),
+    return finish(drive(mix((level(decay(pitch(soft[i], .8), .3), -18), 0), (level(pitch(load("equipment-boots-leather-jump-01"), (.8, .9, 1.)[i]), -23), 0), (gear(rng, .4, -22, i), .05)), 1.4),
                   -21, release=.15)
 
 

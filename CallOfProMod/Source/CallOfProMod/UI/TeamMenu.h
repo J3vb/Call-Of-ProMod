@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Match/MatchSnapshot.h"
+#include "UI/MenuLayout.h"
 
 namespace ProMod
 {
@@ -25,16 +26,10 @@ struct FTeamMenu
 		return (Row == Blue || Row == Orange) && Request(Row) != Current && !IsFull(Row);
 	}
 
-	// Same 1280 by 720 panel as the loadout and class pages.
 	static FBox2D Row(int32 I)
 	{
-		const auto Box = [](int X, int Y, int Width, int Height)
-		{
-			return FBox2D(FVector2D(X, Y), FVector2D(X + Width, Y + Height));
-		};
-		if (I == Blue) return Box(106, 164, 523, 376);
-		if (I == Orange) return Box(649, 164, 523, 376);
-		return I == Automatic ? Box(649, 562, 523, 42) : Box(106, 562, 182, 42);
+		if (I == Blue || I == Orange) return FMenuLayout::Box(I == Blue ? 80 : 660, 152, 500, 366);
+		return I == Automatic ? FMenuLayout::Box(80, 521, 500, 38) : FMenuLayout::BackRow();
 	}
 };
 }

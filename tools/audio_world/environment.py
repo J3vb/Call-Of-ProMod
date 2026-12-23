@@ -1,7 +1,7 @@
 """Bullets, grenades, the places of the maps and what is heard there now and then."""
 
 from .layers import *
-from .movement import gear
+from .movement import gear, rustle
 
 
 def snap(i, rng):
@@ -78,18 +78,17 @@ def pane(i, rng):
 
 
 def fabric(i, rng):
-    flap = loads("kenney-rpg-cloth-{}", (1, 2, 3, 4)) + [load("household-cloth-04"), load("household-cloth-05")]
+    flap = loads("kenney-rpg-cloth-{}", (1, 2, 3, 4)) + loads("equipment-cloth-pouch-shake-0{}", (1, 2))
     return drive(mix((level(snap(i, rng), -25), 0),
                      (level(decay(attack(pitch(punches()[i % 5], rng.uniform(1.05, 1.3))), .2), -17), 0),
                      (level(highpass(flap[i], 400), -24), .01)), 1.5)[:frames(.4)]
 
 
 def snow(i, rng):
-    press = cuts("foley-snow-footsteps-187381", 14, .34, .2, .45)
-    crunch = cuts("steps-on-snow-passing-by-422630", 12, .32, .2, .45)
+    press = loads("kenney-impact-footstep-snow-00{}", range(5))
     return drive(mix((level(snap(i, rng), -26), 0),
                      (level(decay(attack(pitch(punches()[i % 5], rng.uniform(.95, 1.15))), .22), -18), 0),
-                     (level(decay(attack(pitch(crunch[i], 1.1)), .3), -20), 0), (level(fade(press[i + 6], .06, .1), -28), .06), (thud(i, -25), 0)), 1.5)
+                     (level(decay(attack(pitch(press[i % 5], (1.1, .9)[i // 5])), .3), -20), 0), (level(fade(pitch(press[(i + 2) % 5], .8), .06, .1), -28), .06), (thud(i, -25), 0)), 1.5)
 
 
 IMPACTS = {"Metal": (steel, -14), "Stone": (stone, -14), "Sand": (earth, -15), "Wood": (plank, -14),
@@ -101,7 +100,7 @@ TOUCHES = {"Metal": ["kenney-impact-impact-metal-light-000", "kenney-impact-impa
            "Sand": ["terrain-sand-left-1", "terrain-sand-right-1", "terrain-sand-left-3", "terrain-sand-right-3"],
            "Wood": [f"kenney-impact-impact-wood-light-00{n}" for n in range(4)],
            "Glass": [f"kenney-impact-impact-glass-light-00{n}" for n in range(4)],
-           "Fabric": [f"armor-step-cloth-{n}" for n in range(1, 5)],
+           "Fabric": ["kenney-rpg-cloth-1", "kenney-rpg-cloth-2", "kenney-rpg-cloth-3", "kenney-rpg-cloth-4"],
            "Snow": [f"kenney-impact-footstep-snow-00{n}" for n in range(4)]}
 
 
@@ -129,9 +128,9 @@ def frag(i, rng):
 
 def frag_far(i, rng):
     """A few streets away only the weight and the roll are left."""
-    near = ["cannon-boom10-186930", "explosion-principal-392997", "explosion-pas-401628"][i]
+    near = ["explosion-002-268556", "fireworks-cannon-02", "booms-401630"][i]
     boom = lowpass(attack(load(near), .01), 1100, 1)
-    roll = lowpass(load("distant-explosion-132861", 0, 3.), 700)
+    roll = lowpass(pitch(load("explosion-with-debris-367622", 0, 2.), .65), 700)
     x = mix((level(decay(boom, 1.8), -15), 0), (level(decay(roll, 2.2), -24), .02),
             (level(decay(lowpass(pitch(attack(load("explosion-001-268557", 0, 3.)), .75 + .06 * i), 500), 1.9), -20), .003))
     return finish(fade(x[:frames(2.6)], .002, 1.), -18, release=.8)
@@ -139,7 +138,7 @@ def frag_far(i, rng):
 
 def flash(i, rng):
     crack = attack(load(["fireworks-bang-01", "fireworks-bang-03", "fireworks-bang-07", "fireworks-bang-08"][i]), .001)
-    pop = attack(load("big-firecracker-414515", 0, .9), .001)
+    pop = attack(load("fireworks-cannon-03"), .001)
     tin = load(["break-metal-falling-02", "break-metal-falling-03", "break-metal-falling-04", "break-metal-falling-05"][i])
     x = mix((level(decay(highpass(crack, 200), .8), -10), 0), (level(decay(snap(i, rng), .3), -13), 0),
             (level(decay(pop, .6), -15), .001), (level(highpass(tin, 900), -33), .45))
@@ -147,7 +146,7 @@ def flash(i, rng):
 
 
 def flash_far(i, rng):
-    name = ["distant-firework-372077", "fireworks-bang-04", "fireworks-bang-09"][i]
+    name = ["fireworks-bang-05", "fireworks-bang-04", "fireworks-bang-09"][i]
     x = decay(lowpass(attack(load(name), .006), 1500, 1), 1.1)
     return finish(x[:frames(1.2)], -22, release=.4)
 
@@ -160,7 +159,7 @@ def ringing(i, rng):
 
 
 def smoke(i, rng):
-    pop = load("smoke-bomb-332602", .02, .5)
+    pop = lowpass(attack(load(f"fireworks-shot-0{i + 1}")), 2500)[:frames(.5)]
     hiss = pitch(load("j7-fire-extinguisher-371839", 4., 7.4), [1., .9][i])
     t = np.arange(len(hiss)) / RATE
     hiss = fade(highpass(even(hiss), 300) * (.35 + .65 * np.exp(-t / .8)), .08, 1.4)
@@ -170,7 +169,7 @@ def smoke(i, rng):
 def throw(i, rng):
     pin = pitch(load(["kenney-impact-impact-metal-light-002", "kenney-impact-impact-metal-light-004",
                       "kenney-impact-impact-tin-medium-002", "break-metal-hit-01"][i]), 1.5)
-    arm = load(["swing-367182", "whoosh-325261", "woosh-stick-swung-in-the-air-352719", "bamboo-bamboo-swoosh-10"][i])
+    arm = glide(load(f"swishes-swish-{(7, 9, 3, 4)[i]}"), .6, .42, .1)
     lever = pitch(load(["break-metal-falling-03", "break-metal-falling-04", "break-metal-falling-05", "break-metal-hit-04"][i]), 1.4)
     return finish(mix((level(highpass(pin, 900), -22), 0), (gear(rng, .3, -24, i), .05), (level(lowpass(arm, 3500), -23), .14),
                       (level(highpass(lever, 1200), -27), .24))[:frames(.65)], -27, release=.12)
@@ -198,7 +197,7 @@ def bounce(ground, i, rng):
 def crack(i, rng):
     """A rifle bullet breaks the sound barrier beside the ear and drags the air along."""
     shots = cuts("22pistol-targetside-148828", 2, .35, .5, cleaned=False) + loads("fireworks-shot-0{}", (1, 2, 3))
-    whip = [load("bamboo-whip-191766", .28, .6), load("swish-whip-254871", .2, .6), load("throwing-whip-effect-346373")][i % 3]
+    whip = load(f"swishes-swish-{(2, 4, 8)[i % 3]}")
     air = loads("swishes-swish-{}", (1, 3, 5, 7, 9, 11))[i]
     first = fade(decay(highpass(attack(pitch(shots[i % 5], rng.uniform(1.3, 1.7)), .0008), 1400), .05), .0002, .02)
     return finish(mix((level(first, -14), 0), (level(decay(highpass(attack(pitch(whip, 1.4)), 900), .15), -20), 0),
@@ -207,44 +206,39 @@ def crack(i, rng):
 
 
 def whiz(i, rng):
-    names = ["woosh-high-short-01-425694", "swosh-35-60022", "quick-swhooshing-noise-372899", "swoosh-sound-1-347546",
-             "swoosh-sound-2-347550", "mxl993-yarstick-swoosh-6-192054"]
-    air = highpass(load(names[i]), 500)
-    top = abs(np.convolve(air ** 2, np.ones(480), "same")).argmax()
-    air = fade(air[max(0, top - frames(.12)):top + frames(.3)], .03, .12)
-    return finish(glide(air, rng.uniform(2., 2.4), rng.uniform(.95, 1.2), .06), -21, release=.08)
+    air = highpass(load(f"swishes-swish-{(6, 7, 2, 9, 4, 8)[i]}"), 500)
+    return finish(glide(air, rng.uniform(1., 1.2), rng.uniform(.45, .55), .06), -21, release=.08)
 
 
 def ricochet(i, rng):
     """Struck metal played with a falling speed: the bent bullet sings while it tumbles away."""
     ring = [load(f"clang-cast-iron-clangs-{n}", 0, 1.5) for n in (3, 5, 7, 9, 12, 19, 22, 27)][i]
-    whistle = load(["tiny-rocket-140726", "rocket-whistle2-186931"][i % 2], 0, .9)
+    whistle = load(f"swishes-swish-{(7, 9)[i % 2]}")
     song = highpass(attack(ring), 1200)
     t = np.arange(len(song)) / RATE
     song = song * (1 + .5 * np.sin(2 * np.pi * rng.uniform(34, 52) * t)) * (1 - np.exp(-t / .02))
     away = glide(song, rng.uniform(2.6, 3.4), rng.uniform(1.1, 1.5), .22)
     x = mix((level(snap(i, rng), -19), 0), (level(decay(fade(away, .01, .2), .9), -20), .004),
-            (level(decay(glide(highpass(whistle, 1500), 1.5, .7, .2), .6), -25), .01),
+            (level(decay(glide(highpass(whistle, 1500), .8, .35, .2), .6), -25), .01),
             (level(highpass(rocks()[i], 900), -29), .02))
     return finish(x[:frames(rng.uniform(.6, .9))], -21, release=.25)
 
 
 def bird(i, rng):
-    x = [load("single-bird-chirp-233255"), load("starling-bird-short-voice-01-342163"), load("starling-bird-short-voice-03-342161"),
-         load("bird-chirping-266832", 0, .8), load("crow-caw-361470"), load("pigeon-flying-153196")][i]
+    at = (0., .75, 1.5)[i % 3]
+    x = pitch(fade(load("bird-chirping-266832", at, at + .75), .02, .1), (1., .84)[i // 3])
     # Heard from a roof or a tree, never beside the ear.
     return finish(lowpass(highpass(x, 350), 5500, 1), -39, release=.08)
 
 
 def canvas(i, rng):
-    at = (1.2, 2.2, 4.1, 6., 8.3, 10.4)[i]
-    x = clean(load("f4-clothes-in-the-wind-371717", at, at + 1.1), 6)
-    return finish(fade(lowpass(pitch(x, .8), 4500, 1), .15, .5), -38, release=.4)
+    x = rustle(i, 1.)
+    return finish(fade(lowpass(pitch(x, .7), 4500, 1), .15, .5), -38, release=.4)
 
 
 def vent(i, rng):
-    creak = [load("metal-metal-interaction-1"), load("metal-metal-interaction-2"), load("bus-roof-ventilation-379384"),
-             load("material-metal-3"), load("break-metal-falling-01", 0, .9), load("material-metal-7")][i]
+    creak = [load("hardware-metal-falling-02", 0, .9), load("kenney-impact-impact-metal-heavy-002"), load("break-metal-falling-02"),
+             load("kenney-impact-impact-plate-heavy-001"), load("break-metal-falling-01", 0, .9), load("hardware-metal-hit-04")][i]
     x = lowpass(pitch(creak, .6), 2600, 1)
     # A long duct answers a few times.
     return finish(mix((x, 0), (lowpass(x, 1200) * .45, .07), (lowpass(x, 700) * .25, .16)), -39, release=.3)
@@ -274,15 +268,12 @@ def level_rms(x, db):
 
 
 BEDS = {
-    # Wawa: a yard between farm buildings, wind through the bushes and birds behind the wall.
-    "Courtyard.Air": (23, -36, 3600, [("wind-in-bushes-edited-380941", 0, 90), ("calm-wind-350578", -5, 90),
-                                       ("nature-south-of-france-429181", -9, 300)]),
-    # Crash: a dry town, wind over the roofs, a far road and thunder that could be artillery.
-    "Rooftops.Traffic": (29, -36.5, 3200, [("howth-wind-351503", 0, 80), ("windy-canyon-135447", -2, 70),
-                                            ("highway-traffic-235541", -7, 60), ("thunder-in-the-distance-360297", -9, 45)]),
+    # Wawa: a yard between farm buildings, wind through the bushes.
+    "Courtyard.Air": (23, -36, 3600, [("wind-in-bushes-edited-380941", 0, 90)]),
+    # Crash: a dry town, wind over the roofs.
+    "Rooftops.Traffic": (29, -36.5, 3200, [("windy-canyon-135447", 0, 70)]),
     # Training: an indoor range with its ventilation.
-    "Training.Room": (19, -38, 2600, [("air-conditioner-idling-119067", 0, 60), ("exhaust-fan-415925", -4, 60),
-                                       ("industrial-fan-132562", -12, 100)]),
+    "Training.Room": (19, -38, 2600, [("air-conditioner-idling-119067", 0, 60)]),
 }
 
 

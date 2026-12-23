@@ -7,12 +7,14 @@
 #include "InputCoreTypes.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 #include "SearchDestroyCombat.generated.h"
 
 class ACallOfProModCharacter;
 class AController;
 class ASearchDestroyGameMode;
+class UFieldPoseDriver;
 class UFieldView;
 class UPrimitiveComponent;
 struct FHitResult;
@@ -33,6 +35,7 @@ struct FSearchDestroyGunPose
 	UPROPERTY() bool bEmptyReload = false;
 	UPROPERTY() double WoundAt = -1.;
 	UPROPERTY() float WoundSide = 1.f;
+	UPROPERTY() float WoundYaw = 0.f;
 	UPROPERTY() bool bAiming = false;
 	UPROPERTY() bool bProMod = false;
 	UPROPERTY() double MeleeAt = -1.;
@@ -173,6 +176,8 @@ public:
 	bool IsStriking() const;
 	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
 	float GetSwing() const;
+	/** The body that other players see, or null while there is none. */
+	UFieldPoseDriver* GetBody() const;
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
@@ -218,7 +223,7 @@ private:
 	/** Alive in a live round with free hands. */
 	bool CanAct(const ACallOfProModCharacter& Character) const;
 	bool IsWeaponReady(const ACallOfProModCharacter& Shooter) const;
-	/** A sprint lowers the weapon. In ProMod a ladder needs both hands. */
+	/** A sprint or a climb over an obstacle lowers the weapon. In ProMod a ladder needs both hands. */
 	bool IsWeaponDown(const ACallOfProModCharacter& Shooter) const;
 	FieldHitbox::FPose BuildHitPose(const ACallOfProModCharacter& Character) const;
 	void UpdateHandlingAudio(ACallOfProModCharacter& Character);
@@ -260,6 +265,8 @@ private:
 	FieldHitbox::FHistory HitHistory;
 	float CrouchLean = 0.f;
 	float ProneLean = 0.f;
+	float UprightLean = 0.f;
+	double Crossed = 0.; // Distance over the edge of an obstacle.
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
@@ -270,6 +277,8 @@ private:
 	double LastActionEnd = 0.;
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
+	bool bOwnFall = false;
+	FFieldGait LastGait;
 	double FallDistance = 0.;
 	int32 ShownClass = INDEX_NONE;
 

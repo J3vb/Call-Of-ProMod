@@ -5,6 +5,7 @@ Launch the default map in standalone desktop play. The title menu appears on top
 | Action | Mouse and keyboard | Controller |
 | --- | --- | --- |
 | Select a row | Hover, wheel or Up / Down | D-pad Up / Down |
+| Choose a numbered row at once | 1 to 9 | — |
 | Activate | Click or Enter | Bottom face button |
 | Return | Backspace, right click or Back | Right face button |
 | Open menu during play / resume from Home | M | Menu / Start |
@@ -16,11 +17,18 @@ Launch the default map in standalone desktop play. The title menu appears on top
 
 Esc ends Play in Editor using the editor shortcut. In a standalone game it opens the menu or goes back. The game continues while the menu is open. Network clients skip the title screen. Shared split-screen play skips this modal menu to avoid changing viewport capture for another player.
 
+## Look
+
+All pages share the ProMod style of the [HUD](README.md): text straight on a dark picture or the world, without panels. Every row has a large number, the focused row a yellow number and a thin line. The two lines at the bottom explain the focused row and the keys. Before play starts the title picture stays behind a page, after that the world.
+
+Number keys act at once, with one exception: on a row with a value they only move the focus, and Left / Right change it. The key bindings and graphics lists are too long for numbers. While you type a name or an address, digits are text.
+
 ## Menu options
 
-- **Play** enters practice. During play the same button reads **Resume**. Only gameplay can show the scoreboard. It displays the practice roster until the game supplies a [competitive snapshot](README.md#supply-a-competitive-snapshot).
+- **Play Solo** enters practice. During play the same button reads **Resume**. Only gameplay can show the scoreboard. It displays the practice roster until the game supplies a [competitive snapshot](README.md#supply-a-competitive-snapshot).
+- **Multiplayer** hosts a [match](../match/README.md) or starts the solo drill. Left and Right switch the ProMod rules and T changes the teams. The choices are saved. This row and Select Map are hidden during a network match.
 - **Select Map** is available in solo practice. Highlight a map to preview it, then click or confirm to play immediately. **Training** opens the default practice area. **Crash** places three targets near your starting point. **Wawa** opens the Field firing range. Press **M** during play to switch. Choosing the current map resumes in place. Switching maps starts a fresh session and clears session-only choices. A fresh launch still starts on Training unless you specify a map.
-- **Server Browser** opens offline. Choose **Refresh LAN** to search for compatible hosts or **Host LAN Game** to pick a [map and mode](../multiplayer/README.md) and start a listen server. Left and Right switch the ProMod rules on that page, and the choice is saved. **Direct Connect** accepts a numerical IPv4 address with an optional port, such as `127.0.0.1:7777`. It starts from the last address you used. Use the browser again to leave a server or stop hosting.
+- **Server Browser** opens offline. Choose **Refresh LAN** to search for compatible hosts or **Host a Game** to open the Multiplayer page. Found servers and, during a match, the lobby rows stand on the right. **Direct Connect** accepts a numerical IPv4 address with an optional port, such as `127.0.0.1:7777`. It starts from the last address you used. Use the browser again to leave a server or stop hosting.
 - **Loadout** selects a weapon and outfit for [solo practice](../art/FieldPractice.md). Fire with left mouse, hold right mouse to aim and reload with R. Use B to change outfit on Training and Wawa. Crash solo uses a Modern squad and Heritage targets. In multiplayer, the server applies the [match loadout rules](loadouts.md).
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
 - **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The crosshair can be off, a dot or a cross. New profiles start with the cross. In a match it widens with the spread of the next shot. It disappears while aiming. Menu rain controls the animated streaks.
@@ -48,7 +56,7 @@ Use a trusted private network. Discovery uses UDP 14001 and shows up to five mat
 
 The first-person game mode selects `AProModHUD`. The owning controller offers input to the HUD before Enhanced Input. An open menu consumes gameplay events, flushes pressed keys and holds one move/look lock. Closing releases those locks. A held scoreboard is read-only and allows normal play. Losing focus clears held scoreboard keys.
 
-`UI/FrontEndCanvas.cpp` uses the same row bounds for drawing and hit testing. The runtime module stages the title artwork, wordmark and three map previews from `Resources/FrontEnd`. It also stages three radar plates. Keep all eight PNGs hydrated with Git LFS. The HUD loads the previews when the player first opens **Select Map**. The [scoreboard](README.md) shares its model and drawing instructions with the portable tests.
+`UI/FrontEndCanvas.cpp` uses the same row bounds for drawing and hit testing. `UI/MenuLayout.h` holds the shared 1280 by 720 grid and the number keys, and `FMenuPage` draws the parts that every page shares. The runtime module stages the title artwork, wordmark and three map previews from `Resources/FrontEnd`. It also stages three radar plates and the [weapon drawings](artwork.md#weapons). Keep these PNGs hydrated with Git LFS. The HUD loads the previews when the player first opens **Select Map**. The [scoreboard](README.md) shares its model and drawing instructions with the portable tests.
 
 ## Capture the interface
 
@@ -60,6 +68,6 @@ $report = Join-Path (Split-Path $project) ("Saved/FrontEnd/Report-" + (Get-Date 
 & "$env:UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -unattended -NoSound -NoSplash -RenderOffscreen -FrontEndScreens -NoP4 -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=t.MaxFPS 60,Automation RunTests CallOfProMod.UI.FrontEnd;Quit'
 ```
 
-Open `Saved/FrontEnd` inside the project to compare the title, browser, loadout, profile, settings, controls, all six weapons and the loadout switch, practice roster and injected match snapshot. All eleven captures must be fresh. Check the report for the test result. The test passes simulated key events through the player controller. Manually check the pointer at different window sizes and with a physical controller before release.
+Open `Saved/FrontEnd` inside the project to compare the title, browser, loadout, profile, settings, controls, multiplayer page, all six weapons and the loadout switch, practice roster and injected match snapshot. All captures must be fresh. Check the report for the test result. The test passes simulated key events through the player controller. Manually check the pointer at different window sizes and with a physical controller before release.
 
 To verify map selection and the return to Training, run the command again with `-LevelScreens` in place of `-FrontEndScreens` and `CallOfProMod.UI.LevelSelection` in place of `CallOfProMod.UI.FrontEnd`. Use a fresh report directory. The six captures go to `Saved/Levels`.

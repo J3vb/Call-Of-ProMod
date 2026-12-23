@@ -79,7 +79,7 @@ After changing footprints, run `python -B ArtSource/Environments/radar.py` with 
 
 ## Verification
 
-`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the kitchen terrace. It also checks that the café and arcaded building stay closed. It approximates a walking player and cannot verify jumping or actual Unreal physics.
+`verify.py` samples the collision boxes on a 20 cm grid. It checks paths between starts, gates, the wreck, interiors, balconies and the kitchen terrace. It also checks that the café and arcaded building stay closed. It reads sites A and B from `SearchDestroyGameMode.cpp` and fails when any part, even one without collision, enters the space of the open case or its close-up view. It approximates a walking player and cannot verify jumping or actual Unreal physics.
 
 After `CRASH READY`, close the editor and run `python tools/unreal.py`. The `CallOfProMod.Crash.Traversal` test checks the ten starts, the wreck, floors, shutters, lines of sight and passage clearance in both directions in PIE. It walks the player up the kitchen stairs and jumps onto the café pallets and the planter. For rendered evidence, run the following command separately. Player views and survey cameras write PNG files to `CallOfProMod/Saved/Crash`. The survey views hide the player and HUD.
 

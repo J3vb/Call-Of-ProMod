@@ -245,7 +245,7 @@ class PlayTest:
             if not (yield from self.until(lambda: player.state["page"] == "home", 20)):
                 self.problem("het hoofdmenu verschijnt niet na het starten.", player)
             yield from self.pause(1)
-            for key in ("Down", "Down", "Enter"):
+            for key in ("Down", "Down", "Down", "Enter"):
                 player.key(key)
                 yield from self.pause(.3)
             found = yield from self.until(lambda: player.state["page"] == "servers", 3)

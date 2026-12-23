@@ -6,7 +6,7 @@
 | --- | --- |
 | Concrete, Wood, Metal, Gravel, Sand, Dirt, Snow | Walk 8, Sprint 8, Soft 6, Stop 3, Jump 3, Land 4 |
 | Ladder | Mount 3, Rung 8 |
-| Climb | Grab 4, Over 4. Not played yet |
+| Climb | Grab 4, Over 4 |
 | Stance | Crouch 4, Prone 4, Rise 4, Crawl 6 |
 | Gear | Shift 6, cloth and pouches at the start of a sprint |
 | Body | Hit 6, Fall 5, HardLand 3 |
