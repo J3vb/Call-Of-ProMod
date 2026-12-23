@@ -10,8 +10,10 @@ class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
+struct FFieldHitReport;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class AFieldBlast;
 
 /** Everything a client needs to draw the same cloud as everybody else. */
 USTRUCT()
@@ -59,16 +61,18 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	friend class UFieldGrenadeComponent;
 
 	void Detonate();
-	void Affect(AActor& Target);
+	void Affect(AActor& Target, FFieldHitReport& Report);
 	void Dress();
 	bool IsSettled() const;
 	void UpdateCloud();
 	void Tumble();
+	void PrepareBlast();
 
 	UFUNCTION()
 	void OnRep_Burst();
@@ -100,12 +104,12 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> Cube;
 	UPROPERTY() TObjectPtr<UMaterialInterface> SmokeMaterial;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Haze;
+	UPROPERTY(Transient) TObjectPtr<AFieldBlast> Blast;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HazeLook;
 	uint32 ThrowRound = 0;
 	uint32 Thrower = 0;
 	bool bProMod = false;
 	bool bApplying = false;
-	float PulseAge = 0.f;
 	FVector LastLocation = FVector::ZeroVector;
 	FieldGrenadeTuning::FGlide Glide;
 };

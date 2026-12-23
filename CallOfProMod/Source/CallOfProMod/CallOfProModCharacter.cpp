@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "Equipment/PracticeEquipment.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldWeapons.h"
 #include "Match/SearchDestroyState.h"
@@ -303,7 +304,7 @@ void ACallOfProModCharacter::DoJumpEnd()
 float ACallOfProModCharacter::TargetEyeHeight() const
 {
 	const UClassicMovementComponent* Movement = GetClassicMovement();
-	return Movement->IsProne() ? ProneEyeHeight : Movement->IsCrouching() ? CrouchEyeHeight : StandingEyeHeight;
+	return Movement->IsProne() ? ProneEyeHeight : Movement->IsCrouching() || Movement->IsDucking() ? CrouchEyeHeight : StandingEyeHeight;
 }
 
 FVector ACallOfProModCharacter::ResolveView(float Height, float Lean, float& AllowedLean) const
@@ -386,6 +387,7 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
 	// The engine smooths remote pawns by moving their mesh inside the capsule.
 	if (bWatched) OutResult.Location += GetActorQuat().RotateVector(GetMesh()->GetRelativeLocation() - GetBaseTranslationOffset());
+	if (IsLocallyControlled() || bWatched) AFieldBlast::ShakeView(*GetWorld(), OutResult);
 	if (IsLocallyControlled())
 	{
 		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);

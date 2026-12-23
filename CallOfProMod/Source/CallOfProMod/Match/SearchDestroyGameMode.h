@@ -57,6 +57,8 @@ private:
 	ProMod::ETeam PauseCaller = ProMod::ETeam::Unassigned;
 	ProMod::FMatchRules Rules;
 	ProMod::FRespawnRules Respawn;
+	// Runs from joining a team match until everybody is ready. Replaces the match rules in that time.
+	ProMod::FRespawnRules WarmUp;
 	ProMod::FFieldWounds Wounds;
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
 	TWeakObjectPtr<APlayerController> Seats[Capacity];
@@ -71,6 +73,7 @@ private:
 	bool bLayoutReady = false;
 	bool bObjectiveMode = true;
 	bool bCompetitive = false; // Search and Destroy with the ProMod rules.
+	bool bKnifeRound = false; // The host wants one before each competitive match.
 	bool bExploded = false;
 	uint64 NowMs() const;
 	ProMod::FMatchSnapshot Current() const;
@@ -85,7 +88,10 @@ private:
 	void StartIfReady();
 	bool HoldForReadyUp(uint64 Now);
 	void OpenRules();
-	void ResetMatch(bool bRematch);
+	void PickSide(const ASearchDestroyPlayerState& PS, bool bAttack);
+	void ResetMatch();
+	void Connect(uint32 Slot, bool bConnected);
+	void AdvanceTo(uint64 Now);
 	void NextMatch();
 	void TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index);
 	void Vacate(ASearchDestroyPlayerState& PS, APawn* Pawn);

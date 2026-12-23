@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Camera/CameraComponent.h"
 #include "CallOfProMod.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -13,6 +14,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
+#include "UI/PictureOptions.h"
 
 namespace FieldPose
 {
@@ -90,6 +92,8 @@ namespace FieldPose
 			Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 			Part->SetVisibleInRayTracing(false);
 			Part->SetCastShadow(false);
+			// The test against the view knows nothing of the wider lens of the first person. Keep a margin.
+			Part->SetBoundsScale(4.f);
 		}
 		else if (bPlayer)
 		{
@@ -136,6 +140,29 @@ namespace FieldPose
 		}
 		return FTransform::Identity;
 	}
+}
+
+FBoxSphereBounds FieldPose::AroundEye(const USceneComponent& Part, const FBoxSphereBounds& Own)
+{
+	// The arms hang on the eye and the weapon hangs on the arms.
+	const USceneComponent* Eye = Part.GetAttachParent();
+	if (const auto* Arms = Cast<UFieldPoseDriver>(Eye)) Eye = Arms->GetAttachParent();
+	if (!Eye) return Own;
+	// Longer than any weapon reaches from the eye.
+	constexpr double Radius = 150.;
+	return Own + FBoxSphereBounds(Eye->GetComponentLocation(), FVector(Radius), Radius);
+}
+
+FBoxSphereBounds UFieldWeaponDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
+}
+
+FBoxSphereBounds UFieldPoseDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
 }
 
 void UFieldWeaponDriver::SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump)
@@ -279,6 +306,14 @@ const TCHAR* UFieldView::Headgear(uint8 Faction, int32 Class)
 {
 	const auto& Heads = FieldFaction::Spec(Faction).Heads;
 	return Class >= 0 && Class < int32(UE_ARRAY_COUNT(Heads)) ? Heads[Class] : TEXT("Helmet");
+}
+
+void UFieldView::Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim)
+{
+	const float Share = FMath::SmoothStep(0.f, 1.f, Aim);
+	Camera.SetFieldOfView(WorldFOV * FMath::Lerp(1.f, Zoom, Share));
+	Camera.FirstPersonFieldOfView = FMath::Lerp(FieldTuning::HipLens, FieldTuning::AimLens(Slot, Zoom), Share);
+	ProMod::FPictureOptions::Lens(Camera, Aim, FieldTuning::HasScope(Slot));
 }
 
 bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class, bool bWatched)
@@ -593,7 +628,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	if (!IsValid(Driver) || !IsValid(Weapon) || !Weapons.IsValidIndex(Slot)) return;
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
 	if (Motion == Mantle && !Clips.Contains(Mantle)) Motion = TEXT("Sprint");
-	if (KnifeAge >= 0.f && Motion == TEXT("Sprint")) Motion = TEXT("Walk");
+	if ((KnifeAge >= 0.f || bKnifeOnly) && Motion == TEXT("Sprint")) Motion = TEXT("Walk");
 	if (State.bActive) Motion = Idle; // PlaceBody adds the stance and the stride below.
 	// Field's handling sequences are standing full-body takes. Never stand the
 	// owner's shadow up through cover to play one. The FP hands still perform it.
@@ -684,7 +719,9 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const double Shared = 1. - FMath::Max(FreeHand, KnifeWeight);
 		// The hands work on a reload where they can be seen.
 		Carry = FMath::FInterpConstantTo(Carry, bWorks && !bCycling ? 0.f : 1.f, Dt, 1.f / .25f);
-		const double Low = FMath::SmoothStep(0.f, 1.f, Carry) * (1. - AimWeight) * Shared;
+		const double Rest = FMath::SmoothStep(0.f, 1.f, Carry);
+		const double Low = Rest * (1. - AimWeight) * Shared;
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FieldTuning::Closer(Mounted, AimWeight, Rest) * Shared));
 		const auto& Row = FieldTuning::Weapon(Rigs[Mounted].Weapon);
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., Row.CarryRight, -Row.CarryDown) * Low));
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * Shared));
@@ -735,6 +772,7 @@ void UFieldView::SetHidden(bool bHide)
 	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get(), Knife.Get() };
 	for (const auto& Part : Followers) Parts.Add(Part.Get());
 	for (auto* Part : Parts) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
+	if (bKnifeOnly) ShowWeapon();
 }
 
 void UFieldView::Clear()
@@ -747,6 +785,7 @@ void UFieldView::Clear()
 	KnifeClip = nullptr;
 	KnifeAge = -1.f;
 	KnifeWeight = 0.f;
+	bKnifeOnly = false;
 	bThroughScope = bHidden = false;
 	if (IsValid(Weapon)) Weapon->DestroyComponent();
 	Weapon = nullptr;

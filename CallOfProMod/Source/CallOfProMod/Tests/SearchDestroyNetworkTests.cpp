@@ -236,7 +236,7 @@ public:
 					return false;
 				}
 			}
-			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::Waiting && GS->bProMod && GS->bPaused);
+			Test.TestTrue(TEXT("Full lobby waits for classes"), View.Phase == EMatchPhase::WarmUp && GS->bProMod && GS->bPaused);
 #if DO_ENABLE_NET_TEST
 			if (FParse::Param(FCommandLine::Get(), TEXT("SearchLatency")))
 			{
@@ -288,7 +288,7 @@ public:
 			Test.TestTrue(TEXT("A full team refuses a change"), Player(2)->RefusedTeam == 2 && Player(2)->Slot == 2);
 			Test.TestTrue(TEXT("Server rejects a second sniper and a third Spec Ops"),
 				Player(2)->SelectedClass == 3 && Player(3)->SelectedClass == 255 && Player(10)->SelectedClass == 255 &&
-				!Player(3)->bReadyForSpawn && !Player(10)->bReadyForSpawn && View.Phase == EMatchPhase::Waiting);
+				!Player(3)->bReadyForSpawn && !Player(10)->bReadyForSpawn && View.Phase == EMatchPhase::WarmUp);
 			Player(3)->RequestClass(Classes[3]);
 			Player(10)->RequestClass(Classes[10]);
 			break;
@@ -318,7 +318,11 @@ public:
 		case 4:
 			for (int32 I = 1; I <= 9; ++I) if (!Player(I)->bReadyUp) { --Step; return false; }
 			Test.TestTrue(TEXT("Nine ready players wait for the tenth"), !Player(10)->bReadyUp &&
-				View.Phase == EMatchPhase::Waiting && GS->SecondsToStart() == INDEX_NONE);
+				View.Phase == EMatchPhase::WarmUp && GS->SecondsToStart() == INDEX_NONE);
+			for (int32 I = 1; I <= 10; ++I)
+			{
+				Test.TestTrue(TEXT("Everybody plays the warm-up while they wait"), Owners[I]->GetPawn() && Mode->CanFight(Owners[I]->GetPawn(), 0));
+			}
 			Key(10, EKeys::F, true);
 			Key(10, EKeys::F, false);
 			Start = Now;

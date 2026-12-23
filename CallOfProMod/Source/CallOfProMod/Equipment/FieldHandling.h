@@ -4,6 +4,7 @@
 #include "Equipment/FieldWeapons.h"
 
 class APlayerController;
+class UClassicMovementComponent;
 
 namespace FieldTuning
 {
@@ -18,6 +19,10 @@ namespace FieldTuning
 struct CALLOFPROMOD_API FFieldSpread
 {
 	void Tick(const FieldTuning::FSpread& Spread, double Motion, double DeltaSeconds);
+	/** Standing, crouched or prone. */
+	static int32 Stance(const UClassicMovementComponent& Move);
+	/** Share of the walking speed. In the air it is one. */
+	static double Motion(const UClassicMovementComponent& Move);
 	void Shot(const FieldTuning::FSpread& Spread);
 	float Cone(const FieldTuning::FSpread& Spread, int32 Stance, float Aim) const;
 	void Reset() { Heat = 0.; }
@@ -31,8 +36,10 @@ struct CALLOFPROMOD_API FFieldRecoil
 {
 	void Fire(APlayerController& PC, int32 Slot, float Aim, bool bProMod);
 	void Tick(APlayerController& PC, double DeltaSeconds);
+	/** Gives the rest of the kick back at once. */
+	void Clear(APlayerController& PC);
 
-	/** One axis of a ProMod kick. It rises against the brake and then drifts back to zero. */
+	/** One axis of a kick. It rises against the brake and then drifts back to zero. */
 	static void Swing(double& Angle, double& Rate, double Drag, double DeltaSeconds);
 
 private:
@@ -41,5 +48,4 @@ private:
 	FVector2D Offset = FVector2D::ZeroVector;
 	FVector2D Speed = FVector2D::ZeroVector;
 	double Brake = 0.;
-	double Recovery = 0.;
 };

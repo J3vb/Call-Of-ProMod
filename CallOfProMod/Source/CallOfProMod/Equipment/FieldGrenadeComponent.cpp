@@ -29,9 +29,10 @@ void UFieldGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashStrength, COND_OwnerOnly);
 }
 
-void UFieldGrenadeComponent::Issue(bool bTakeSmoke)
+void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
+	if (!bGrenades) bHasFrag = bHasFlash = false;
 	bSmoke = bTakeSmoke && IsProMod();
 	GetOwner()->ForceNetUpdate();
 }
@@ -135,10 +136,9 @@ void UFieldGrenadeComponent::Expose(float Strength)
 	auto* State = GetWorld()->GetGameState();
 	if (!State || !GetOwner()->HasAuthority() || Strength <= 0.f) return;
 	const double Now = State->GetServerWorldTimeSeconds();
-	// Keep the brighter wash. In ProMod both are equally bright, so keep the longer one.
-	if (IsProMod() ? FlashAt >= 0. && Now + FieldGrenadeTuning::FlashSeconds(Strength, true) <=
-			FlashAt + FieldGrenadeTuning::FlashSeconds(FlashStrength, true) :
-		FieldGrenadeTuning::Fade(Strength, 0.f) <= CurrentAlpha()) return;
+	// Every flash starts equally bright, so the one that ends last counts.
+	if (FlashAt >= 0. && Now + FieldGrenadeTuning::FlashSeconds(Strength) <=
+		FlashAt + FieldGrenadeTuning::FlashSeconds(FlashStrength)) return;
 	FlashAt = Now;
 	FlashStrength = Strength;
 	GetOwner()->ForceNetUpdate();
@@ -149,7 +149,7 @@ float UFieldGrenadeComponent::CurrentAlpha() const
 	const auto* State = GetWorld()->GetGameState();
 	if (!State || FlashAt < 0.) return 0.f;
 	const float Age = float(FMath::Max(0., State->GetServerWorldTimeSeconds() - FlashAt));
-	return FieldGrenadeTuning::Fade(FlashStrength, Age, IsProMod());
+	return FieldGrenadeTuning::Fade(FlashStrength, Age);
 }
 
 bool UFieldGrenadeComponent::IsProMod() const
@@ -168,8 +168,7 @@ float UFieldGrenadeComponent::GetFlashAlpha() const
 	if (!Health || !Health->IsAlive()) return 0.f;
 	if (const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>())
 	{
-		const auto Phase = Match->Snapshot().Phase;
-		if (Phase != ProMod::EMatchPhase::Live && Phase != ProMod::EMatchPhase::Planted) return 0.f;
+		if (!ProMod::IsFighting(Match->Snapshot().Phase)) return 0.f;
 	}
 	return Alpha;
 }

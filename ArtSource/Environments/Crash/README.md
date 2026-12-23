@@ -20,7 +20,7 @@ The level contains ten `PlayerStart` actors tagged `Quarter1` to `Quarter10` at 
 ## Assets and placement
 
 - `Crash.blend` contains the editable scene with packed textures, linked mesh data for repeated objects, nine street and interior cameras, an aerial camera and a plan camera. Select a camera in the Outliner and use **View → Cameras → Set Active Object as Camera** to change views.
-- `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
+- `airframe.py`, `street.py`, `market.py`, `blocks.py`, `plaza.py`, `town.py` and `skyline.py` construct the individual models. `road.py` generates the street surface. `furniture.py` and `dressing.py` add the contents of the rooms and the litter. The generators import shared geometry, architecture, surface and street helpers from the adjacent `Wawa` directory. `district.py` composes the kit and defines placements, starts and camera transforms.
 - `studio.py` builds the Blender assets, exports each model and its collision boxes, assembles the scene, and saves the packed file. Local interchange files go to `CallOfProMod/Saved/Crash/Export`. The placement and asset manifest is `layout.json`.
 - `unreal_map.py` creates the Unreal assets in `ProMod/Maps/Crash/{Meshes,Surfaces,Textures}` and places them in the level. It converts metres to centimetres, negates X and yaw and checks bounds, material slots and collision counts against the manifest. The FBX files include the unit conversion. Dynamic lights and fog are level actors. Rooms without a lamp, such as the one at bomb site A, depend on the sky light. The engine captures that light once while loading, and `Effects/SkyLightCheck.cpp` captures it again two or three times in the first 14 seconds of every map.
 
@@ -35,6 +35,14 @@ Copy-Item ArtSource/Environments/unreal_refresh.py -Destination $refresh
 ```
 
 This script needs the full editor, a `-run=pythonscript` commandlet has no static mesh tools. It takes about five minutes. Check for `CRASH REFRESHED` and `WAWA REFRESHED`. Every asset is checked before the first one is saved. Every mesh except the sky uses Nanite with an exact fallback, because shots and footsteps trace it. Surfaces found only on closed shapes are one-sided.
+
+## Furniture and litter
+
+`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. Everything is placed after the rest of the district, so older actors keep their names.
+
+`verify.py` fails when a piece stands in a wall or another piece, floats, cuts off or narrows a route, blocks a window or a start, stands where a player plants or defuses at site A, or gives a way up to a new roof.
+
+After `studio.py`, close the editor and run `unreal_dress.py` the same way as `unreal_refresh.py` above. It adds the new meshes and actors to the included level and leaves the rest alone. Check for `CRASH DRESSED`. Run it again after changing a piece or a placement. When a piece disappears from the kit, delete its package by hand.
 
 ## Rebuild in a disposable copy
 
@@ -71,11 +79,35 @@ Copy-Item ArtSource/Environments/Crash/unreal_detail.py -Destination $detail
 
 Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run with identical sources should report `saved=0`. Use a fresh base import when changing the sources. The pass rejects unexpected base graphs and mismatched texture hashes.
 
+## Shine
+
+`finish.py` holds the roughness of every material kind, with exceptions for burnt, rusted and dusty metal. `studio.py` uses it for new exports. `unreal_finish.py` writes the same values into the existing Crash materials. Start it with `-ExecutePythonScript` like `unreal_refresh.py`, but from its place in the repository. It logs each change and `CRASH FINISH READY saved=<count>`. A second run saves nothing.
+
+## Light and colour
+
+`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. Mood 2 is the default.
+
+The haze and colours are the same on every quality level, and no mood has denser haze than the level. The sun rays need **Fog and Light Rays** in Graphics, which is on from High. `CallOfProMod.Crash.Mood` checks this. Pictures and frame times are opt-in and go to `CallOfProMod/Saved/CrashMood`. Each view is saved with and without a soldier, to compare how well he stands out.
+
+```powershell
+& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
+```
+
+## Fire at the wreck
+
+[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds seven fires, two smoke columns with sparks and five flickering lights around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
+
+- The fire is a picture only. It has no collision, does no damage and is the same on every quality level.
+- It may not take away a view. Fires in reach of players stay under 1.4 m, the tall ones stand on top of the wreck or in the closed nose, and flames never cover more than 72%. Smoke starts above the wreck and covers at most 55% up to 9.4 m, where the upper floors look across the map. It gets thick above that.
+- The lights have no shadows, bounces or rays, because a flickering light would redraw those all the time.
+- [field_fire.py](../../../tools/art/field_fire.py) authors the three materials as the only packages under `/Game/ProMod/Weapons/Field/Fire`, which is always cooked. Run it like the [impact generator](../../../docs/impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed. Without them the old still flames stay.
+- `CallOfProMod.Crash.Fire` checks these rules. With `-FireScreens` it also saves pictures under `CallOfProMod/Saved/WreckFire` and logs the milliseconds per frame with and without the fire.
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
 
-`CallOfProMod.Crash.Ladder` follows a client from the street to the terrace and back with a listen server and another client observing. It checks stopping, resuming, mounting from either side of the centre line and letting go. The street end faces negative Y. Keep the contact point and landing in `Movement/ClassicLadder.cpp` aligned with the exterior ladder in the workshop mesh.
+`CallOfProMod.Crash.Ladder` follows a client from the street to the terrace and back with a listen server and another client observing. It checks stopping, resuming, mounting from either side of the centre line, letting go and grabbing the ladder with a jump from the pallets. The street end faces negative Y. Keep the contact point and landing in `Movement/ClassicLadder.cpp` aligned with the exterior ladder in the workshop mesh.
 
 ## Verification
 
