@@ -189,6 +189,26 @@ bool ASearchDestroyGameState::CanSeeCarrier(const APawn* Observer, const APawn* 
 	return !GetWorld()->LineTraceTestByChannel(Eye, Floor + FVector(0,0,15), ECC_Visibility, Query);
 }
 
+bool ASearchDestroyGameState::CanSeeWorker(const APawn* Observer, const APawn* Worker) const
+{
+	if (!IsValid(Observer) || !IsValid(Worker) || Worker->IsHidden()) return false;
+	if (Observer == Worker) return true;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyWorkSight), true, Observer);
+	Query.AddIgnoredActor(Worker);
+	const FVector Eye = Observer->GetPawnViewLocation();
+	const FVector Center = Worker->GetActorLocation();
+	const FVector Side = FVector::CrossProduct((Center - Eye).GetSafeNormal2D(), FVector::UpVector) * 30.;
+	const double Half = Worker->GetSimpleCollisionHalfHeight();
+	for (const double Up : { .75 * Half, 0., -.75 * Half })
+	{
+		for (const double Along : { 0., 1., -1. })
+		{
+			if (!GetWorld()->LineTraceTestByChannel(Eye, Center + Side * Along + FVector(0, 0, Up), ECC_Visibility, Query)) return true;
+		}
+	}
+	return false;
+}
+
 bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float Radius) const
 {
 	if (!IsValid(Pawn)) return false;
@@ -210,11 +230,14 @@ bool ASearchDestroyGameState::FindCaseWork(const APawn& Pawn, FVector& Floor) co
 	if (Phase == EMatchPhase::Planted)
 	{
 		Floor = CaseLocation;
-		return HasAuthority() || Viewer->VisibleDefuser == Worker->Slot;
 	}
-	if (Phase != EMatchPhase::Live || Viewer->VisibleCarrier != Worker->Slot || !Viewer->PlacementSite) return false;
-	Floor = Viewer->PlacementSite == uint8(ESite::A) ? SiteA : SiteB;
-	return true;
+	else if (Phase == EMatchPhase::Live)
+	{
+		const FVector At = Pawn.GetActorLocation();
+		Floor = FVector::DistSquared(At, SiteA) < FVector::DistSquared(At, SiteB) ? SiteA : SiteB;
+	}
+	else return false;
+	return HasAuthority() || Viewer->VisibleWorker == Worker->Slot;
 }
 
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -233,7 +256,7 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, Popup, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, PlacementSite, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleDefuser, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleWorker, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bHolding, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, HoldStart, COND_OwnerOnly);

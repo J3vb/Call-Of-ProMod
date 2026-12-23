@@ -179,6 +179,7 @@ public:
 	/** The first person arms on this machine: of the own soldier, or of the teammate that a dead player watches. */
 	UFieldPoseDriver* GetArms() const;
 	bool IsWatched() const { return bWatched; }
+	uint8 GetFaction() const { return Pose.Faction; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
