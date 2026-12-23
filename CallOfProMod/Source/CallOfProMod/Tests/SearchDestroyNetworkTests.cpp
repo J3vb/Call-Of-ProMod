@@ -412,6 +412,8 @@ public:
 				!Mode->CanFight(Owners[1]->GetPawn(), View.Round) && Mode->CanDamage(Owners[1]->GetPawn(), Owners[6]->GetPawn()));
 			Test.TestTrue(TEXT("Both sidearm shortcuts draw the chosen sidearm"),
 				Equipped(2, FieldWeapon::Harrier) && Equipped(7, FieldWeapon::Wren));
+			// The planter went down on one knee. A level burst passes over.
+			Clients[6]->SetControlRotation(FRotator(-13., -90., 0.));
 			Key(6, EKeys::LeftMouseButton, true);
 			// A rejected switch must leave a held automatic burst running.
 			Key(6, EKeys::Eight, true);
