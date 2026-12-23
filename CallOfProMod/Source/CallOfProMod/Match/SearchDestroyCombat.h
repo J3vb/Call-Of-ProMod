@@ -272,6 +272,7 @@ private:
 	double Crossed = 0.; // Distance over the edge of an obstacle.
 	float Work = 0.f; // Share of the pose at the case.
 	float WorkTurn = 0.f; // Degrees from the view to the case.
+	float WorkBack = 0.f; // Distance behind the capsule, so that the hands reach a case under the feet.
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;
