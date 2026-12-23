@@ -332,6 +332,12 @@ void UProModMatchLog::Compare(const ASearchDestroyGameState& State, const FMatch
 		case EMatchPhase::Waiting:
 			Record(TEXT("round"), TEXT("waiting for players"));
 			break;
+		case EMatchPhase::WarmUp:
+			Record(TEXT("round"), TEXT("warm-up, nothing counts"));
+			break;
+		case EMatchPhase::Knife:
+			Record(TEXT("round"), TEXT("knife round, nothing counts"));
+			break;
 		case EMatchPhase::Strategy:
 			Record(TEXT("round"), FString::Printf(TEXT("%u starts frozen, %s attacks%s"), View.Round, MatchText::TeamName(View.Attackers), *Score));
 			break;
@@ -344,6 +350,12 @@ void UProModMatchLog::Compare(const ASearchDestroyGameState& State, const FMatch
 				(Before.HolderId ? TEXT(" by ") + MatchText::SeatName(State, Before.HolderId) : FString()));
 			break;
 		case EMatchPhase::RoundOver:
+			if (IsSideChoice(View))
+			{
+				Record(TEXT("round"), FString::Printf(TEXT("knife round %s%s, they pick a side"), *Outcome, MatchText::ResultName(View.Result)));
+				break;
+			}
+			[[fallthrough]];
 		case EMatchPhase::MatchOver:
 			Record(TEXT("round"), FString::Printf(TEXT("%u %s, %s%s%s%s"), View.Round,
 				View.Phase == EMatchPhase::MatchOver ? TEXT("ends the match") : TEXT("over"), *Outcome, MatchText::ResultName(View.Result),

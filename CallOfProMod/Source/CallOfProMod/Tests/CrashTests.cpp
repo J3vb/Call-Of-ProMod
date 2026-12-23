@@ -4,8 +4,11 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Effects/SkyLightCheck.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
@@ -24,6 +27,39 @@
 namespace Crash
 {
 	constexpr const TCHAR* Map = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
+
+	/** Litter never stops a player or a bullet. Furniture stops both. */
+	void CheckDressing(FAutomationTestBase& Test, UWorld* World)
+	{
+		static const TSet<FName> Litter{
+			TEXT("SM_GravelA"), TEXT("SM_GravelB"), TEXT("SM_DirtWide"), TEXT("SM_DirtRound"), TEXT("SM_DriftLong"),
+			TEXT("SM_DriftShort"), TEXT("SM_LeafScatter"), TEXT("SM_StreetTrash"), TEXT("SM_PlasterFall"),
+			TEXT("SM_FloorPapers"), TEXT("SM_RugRed"), TEXT("SM_RugBlue"), TEXT("SM_Cushions")};
+		static const TSet<FName> Furniture{
+			TEXT("SM_SofaRed"), TEXT("SM_SofaGreen"), TEXT("SM_Wardrobe"), TEXT("SM_StoreShelf"), TEXT("SM_ShopCounter"),
+			TEXT("SM_Workbench"), TEXT("SM_Washer"), TEXT("SM_BedBlue"), TEXT("SM_DiningTable"), TEXT("SM_Bookcase")};
+		int32 Loose = 0;
+		TSet<FName> Solid;
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			const auto* Component = It->GetStaticMeshComponent();
+			const FName Mesh = GetFNameSafe(Component->GetStaticMesh());
+			if (Litter.Contains(Mesh))
+			{
+				++Loose;
+				Test.TestFalse(Mesh.ToString() + TEXT(" has no collision"), Component->IsCollisionEnabled());
+			}
+			else if (Furniture.Contains(Mesh))
+			{
+				Solid.Add(Mesh);
+				Test.TestTrue(Mesh.ToString() + TEXT(" blocks players and bullets"), Component->IsCollisionEnabled() &&
+					Component->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block &&
+					Component->GetCollisionResponseToChannel(ECC_Visibility) == ECR_Block);
+			}
+		}
+		Test.TestTrue(TEXT("Litter on the ground"), Loose > 100);
+		Test.TestEqual(TEXT("Kinds of furniture in the buildings"), Solid.Num(), Furniture.Num());
+	}
 
 	void CheckStreets(FAutomationTestBase& Test, UWorld* World)
 	{
@@ -114,13 +150,14 @@ namespace Crash
 			Closed(*FString::Printf(TEXT("Pharmacy side wall at X=%.0f"), X), {X,503,170}, {X,324,170});
 		}
 		Closed(TEXT("Garden wall retained south of the breach"), {-4140,-210,165}, {-4500,-210,165});
+		CheckDressing(Test, World);
 	}
 
 	// Trace against the active PIE physics scene. Screenshot capture is opt-in.
 	class FPlayStreets final : public IAutomationLatentCommand
 	{
 		FAutomationTestBase& Test;
-		double Deadline = FPlatformTime::Seconds() + 180;
+		double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(),TEXT("CrashScreens")) ? 300 : 180);
 		double Next = 0;
 		int32 Step = 0;
 		double WalkDeadline = 0;
@@ -181,7 +218,32 @@ namespace Crash
 				{{-3110,-911,514}, {-6,-20,0}, 94.f, TEXT("UE_20_Roof.png")},
 				{{-4001.83,1679.89,163}, {0,84.11,0}, 94.f, TEXT("UE_21_Kiosk.png")},
 				{{-1156,-911,127}, {-60,41,0}, 83.f, TEXT("UE_22_Asphalt.png")},
-				{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("UE_23_SiteA.png")}
+				{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("UE_23_SiteA.png")},
+				{{-168,2961,168}, {-9,303,0}, 88.f, TEXT("UE_24_BlueHouseGround.png")},
+				{{-160,2141,510}, {-9,54,0}, 88.f, TEXT("UE_25_BlueHouseUpstairs.png")},
+				{{-3144,1842,168}, {-9,114,0}, 88.f, TEXT("UE_26_BalconiesGround.png")},
+				{{-3703,1829,510}, {-9,60,0}, 88.f, TEXT("UE_27_BalconiesUpstairs.png")},
+				{{-6154,2675,168}, {-9,317,0}, 88.f, TEXT("UE_28_FlatsEastGround.png")},
+				{{-6140,2675,510}, {-9,329,0}, 88.f, TEXT("UE_29_FlatsEastUpstairs.png")},
+				{{4109,-2969,168}, {-9,227,0}, 88.f, TEXT("UE_30_FlatsWestGround.png")},
+				{{4096,-2969,510}, {-9,223,0}, 88.f, TEXT("UE_31_FlatsWestUpstairs.png")},
+				{{3183,-1874,168}, {-9,130,0}, 88.f, TEXT("UE_32_ResidenceGround.png")},
+				{{3171,-1005,510}, {-9,230,0}, 88.f, TEXT("UE_33_ResidenceUpstairs.png")},
+				{{-3418,496,168}, {-9,143,0}, 88.f, TEXT("UE_34_LaundryEast.png")},
+				{{991,-2950,168}, {-9,324,0}, 88.f, TEXT("UE_35_LaundrySouth.png")},
+				{{3763,-1271,168}, {-9,353,0}, 96.f, TEXT("UE_36_Workshop.png")},
+				{{-2659,-233,168}, {-9,149,0}, 96.f, TEXT("UE_37_BackShop.png")},
+				{{-5091,607,168}, {-9,146,0}, 88.f, TEXT("UE_38_DepotEast.png")},
+				{{-3546,-1027,168}, {-9,214,0}, 88.f, TEXT("UE_39_DepotSiteB.png")},
+				{{1638,-762,168}, {-9,51,0}, 88.f, TEXT("UE_40_PharmacyGround.png")},
+				{{2368,98,510}, {-9,224,0}, 88.f, TEXT("UE_41_PharmacyUpstairs.png")},
+				{{-3293,-1387,168}, {-9,37,0}, 88.f, TEXT("UE_42_KitchenGround.png")},
+				{{-3093,-1427,510}, {-9,21,0}, 88.f, TEXT("UE_43_KitchenUpstairs.png")},
+				{{-5150,-1450,170}, {-7,40,0}, 85.f, TEXT("UE_44_StreetSiteB.png")},
+				{{-667,-2844,170}, {-7,168,0}, 85.f, TEXT("UE_45_StreetSouth.png")},
+				{{-4444,178,170}, {-7,115,0}, 85.f, TEXT("UE_46_StreetEast.png")},
+				{{-1000,2511,170}, {-8,190,0}, 85.f, TEXT("UE_47_StreetNorth.png")},
+				{{5333,-2933,170}, {-7,145,0}, 85.f, TEXT("UE_48_StreetWest.png")}
 			};
 			Next = Now + .45;
 			switch (Step++)

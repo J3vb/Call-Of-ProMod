@@ -5,6 +5,8 @@
 namespace FieldGrenadeTuning
 {
 	bool HasBlastPath(UWorld& World, FVector Origin, FVector Point);
+	/** Light also passes over low things beside a flash on the ground. */
+	bool HasFlashPath(UWorld& World, FVector Origin, FVector Eye);
 	constexpr float Radius = 6.f;
 	constexpr float Speed = 1120.f;
 	constexpr float Loft = 180.f;
@@ -12,8 +14,14 @@ namespace FieldGrenadeTuning
 	constexpr float FlashFuse = 1.45f;
 	constexpr float ThrowInterval = .6f;
 	constexpr float RangeRefill = 5.f;
-	constexpr float PulseTime = .32f;
-	constexpr float FlashRange = 1450.f;
+	/** How long a grenade stays after its burst, so that every client hears about it. */
+	constexpr float BurstLinger = .44f;
+	constexpr float FlashRange = 2032.f;
+	/** Full strength up to here. */
+	constexpr float FlashCore = 508.f;
+	constexpr float FlashLongest = 6.f;
+	/** The part of a flash in which the view is completely white. */
+	constexpr float FlashHold = .5f;
 	constexpr float FragRange = 545.f;
 
 	/** What a throw needs from the rules of the match. */
@@ -22,11 +30,11 @@ namespace FieldGrenadeTuning
 		float Speed, Loft;
 		float FragFuse, FlashFuse;
 		float FragWait, FlashWait;
-		float FragRange, FlashRange;
+		float FragRange;
 	};
-	inline constexpr FRules StandardRules{ Speed, Loft, FragFuse, FlashFuse, ThrowInterval, ThrowInterval, FragRange, FlashRange };
+	inline constexpr FRules StandardRules{ Speed, Loft, FragFuse, FlashFuse, ThrowInterval, ThrowInterval, FragRange };
 	// ProMod 2.20 grenade values, converted from inches.
-	inline constexpr FRules MatchRules{ 2387.6f, 304.8f, 3.5f, 1.5f, .36f, .7f, 650.24f, 2032.f };
+	inline constexpr FRules MatchRules{ 2387.6f, 304.8f, 3.5f, 1.5f, .36f, .7f, 650.24f };
 	// Smoke exists in ProMod only and has no range of its own. See FieldSmoke for the cloud.
 	inline constexpr float SmokeSpeed = 2438.4f;
 	inline constexpr float SmokeLoft = 304.8f;
@@ -34,8 +42,6 @@ namespace FieldGrenadeTuning
 	inline constexpr float SmokeWait = .36f;
 	/** The cloud opens where the canister comes to rest, or here at the latest. */
 	inline constexpr float SmokeLimit = 4.f;
-	inline constexpr float MatchFlashCore = 508.f;
-	inline constexpr float MatchFlashSeconds = 6.f;
 	constexpr const FRules& Rules(bool bProMod) { return bProMod ? MatchRules : StandardRules; }
 
 	/** Draws an even flight on a client, which only gets a position 45 times a second. */
@@ -84,33 +90,26 @@ namespace FieldGrenadeTuning
 		return FMath::RoundToFloat(130.f * (1.f - FMath::SmoothStep(135.f, FragRange, Distance)));
 	}
 
-	/** Strength from 0 to 1. Facing is 1 when the eye looks straight at the burst and -1 when it looks away. */
-	inline float Exposure(float Distance, float Facing, bool bProMod = false)
+	/**
+	 * Strength from 0 to 1, equal in both modes: the ProMod range and duration. Facing is 1 when the eye
+	 * looks straight at the burst and -1 when it looks away, which still leaves half.
+	 */
+	inline float Exposure(float Distance, float Facing)
 	{
 		if (!FMath::IsFinite(Distance) || Distance < 0.f || !FMath::IsFinite(Facing)) return 0.f;
-		if (bProMod)
-		{
-			const float Near = 1.f - FMath::Clamp((Distance - MatchFlashCore) / (MatchRules.FlashRange - MatchFlashCore), 0.f, 1.f);
-			const float Angle = .5f + .5f * Facing;
-			const float Strength = Near * (Angle > .8f ? 1.f : FMath::Max(.5f, Angle));
-			return Strength * MatchFlashSeconds < .25f ? 0.f : Strength;
-		}
-		const float Proximity = 1.f - FMath::SmoothStep(210.f, FlashRange, Distance);
-		// Looking away leaves a brief peripheral wash at close range.
-		return Proximity * FMath::Lerp(.12f, 1.f, FMath::SmoothStep(-.65f, .8f, Facing));
+		const float Near = 1.f - FMath::Clamp((Distance - FlashCore) / (FlashRange - FlashCore), 0.f, 1.f);
+		const float Angle = .5f + .5f * Facing;
+		const float Strength = Near * (Angle > .8f ? 1.f : FMath::Max(.5f, Angle));
+		return Strength * FlashLongest < .25f ? 0.f : Strength;
 	}
 
-	inline float FlashSeconds(float Strength, bool bProMod)
-	{
-		return bProMod ? MatchFlashSeconds * Strength : .28f + 1.92f * Strength;
-	}
+	inline float FlashSeconds(float Strength) { return FlashLongest * Strength; }
 
-	inline float Fade(float Strength, float Age, bool bProMod = false)
+	/** How much of the view is white. A weak flash is shorter, never paler: at first nothing is left to see. */
+	inline float Fade(float Strength, float Age)
 	{
 		if (Strength <= 0.f || Age < 0.f) return 0.f;
-		const float Duration = FlashSeconds(Strength, bProMod);
-		// A weak ProMod flash is shorter, not paler.
-		if (bProMod) return .96f * (1.f - FMath::SmoothStep(.35f * Duration, Duration, Age));
-		return .96f * Strength * (1.f - FMath::SmoothStep(.2f * Duration, Duration, Age));
+		const float Duration = FlashSeconds(Strength);
+		return 1.f - FMath::SmoothStep(FlashHold * Duration, Duration, Age);
 	}
 }

@@ -130,8 +130,9 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 2. Add an ID at the end of `FieldWeapon` and a row at the end of the table. Never renumber: saved loadouts and network messages use these IDs.
 3. Choose `Action` for the way the hands work it, a stand-in from the first six and the underside of the magazine in centimetres from the grip. Set `Feed` when the magazine sits above or on the left, or to `Fixed` for a revolver.
 4. Enlarge both arrays in `FSearchDestroyRifle`. The build fails until they match the table.
-5. For a ProMod weapon fill in `.Match` and add the ID to `ClassWeapons` or `ClassSidearms`.
-6. Extend the capacities in `SearchDestroyCombatTests.cpp` and run the checks. `CallOfProMod.Equipment.FieldWeapons` tests every row, class and imported model.
+5. Give the standard rules a `Kick`, unless the one of ProMod fits. With a held trigger the view may not be back before the next shot, so compare five times the highest speed divided by the brake with the fire interval.
+6. For a ProMod weapon fill in `.Match` and add the ID to `ClassWeapons` or `ClassSidearms`.
+7. Extend the capacities in `SearchDestroyCombatTests.cpp` and run the checks. `CallOfProMod.Equipment.FieldWeapons` tests every row, class and imported model.
 
 ## Still open
 

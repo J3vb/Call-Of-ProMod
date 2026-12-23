@@ -12,7 +12,7 @@ struct FSettingsLayout : FMenuLayout
 	static bool IsSettings(EFrontPage Page)
 	{
 		return Page == EFrontPage::Settings || Page == EFrontPage::Controls || Page == EFrontPage::Mouse ||
-			Page == EFrontPage::Video || Page == EFrontPage::ConfirmVideo || Page == EFrontPage::ResetBindings;
+			Page == EFrontPage::Video || Page == EFrontPage::Crosshair || Page == EFrontPage::ConfirmVideo || Page == EFrontPage::ResetBindings;
 	}
 
 	static bool IsModal(EFrontPage Page)
@@ -22,13 +22,15 @@ struct FSettingsLayout : FMenuLayout
 
 	static bool HasSlider(EFrontPage Page, int32 I)
 	{
-		return (Page == EFrontPage::Mouse && I < 3) || (Page == EFrontPage::Settings && I == 6);
+		return (Page == EFrontPage::Mouse && I < 3) || (Page == EFrontPage::Settings && I == 6) ||
+			(Page == EFrontPage::Crosshair && I < FCrosshair::Count && FCrosshair::IsSize(I));
 	}
 
 	static bool Adjustable(EFrontPage Page, int32 I, int32 Count)
 	{
 		if (Page == EFrontPage::Video) return I < Count - 2;
-		return (Page == EFrontPage::Settings && I < 3) || (Page == EFrontPage::Mouse && I < 4) || HasSlider(Page, I);
+		if (Page == EFrontPage::Crosshair) return I < FCrosshair::Count;
+		return (Page == EFrontPage::Settings && (I == 0 || I == 2)) || (Page == EFrontPage::Mouse && I < 4) || HasSlider(Page, I);
 	}
 
 	static int32 ColumnSplit(int32 Count)
@@ -46,8 +48,12 @@ struct FSettingsLayout : FMenuLayout
 			if (I == Count - 2) return Box(660, 566, 260, 40);
 			const int32 Split = ColumnSplit(Count);
 			const bool bRight = I >= Split;
-			const int32 Step = Page == EFrontPage::Controls ? 30 : 42;
+			const int32 Step = Page == EFrontPage::Controls ? 30 : 36;
 			return Box(bRight ? 660 : 80, 162 + Step * (bRight ? I - Split : I), 500, Step - 4);
+		}
+		if (Page == EFrontPage::Crosshair)
+		{
+			return I == Count - 2 ? Box(660, 566, 260, 40) : Box(80, 157 + 44 * I, 500, 40);
 		}
 		return Box(80, 157 + 54 * I, 500, 46);
 	}

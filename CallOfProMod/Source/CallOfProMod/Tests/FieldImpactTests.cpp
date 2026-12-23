@@ -7,12 +7,17 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
+#include "Effects/Impacts/FieldDebris.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Equipment/FieldFlash.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
@@ -24,6 +29,7 @@
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -62,14 +68,24 @@ namespace FieldImpactTests
 	// As on the network, supply only the simple blocker. The visible triangle
 	// has to resolve the actual material even if many faces share one box.
 	void CheckFacade(FAutomationTestBase& Test, UWorld& World, FVector Start, const TCHAR* MeshName,
-		const TCHAR* ExpectedCue)
+		const TCHAR* ExpectedCue, const FVector& Path = FVector(0,100,0), const TCHAR* FacadeName = nullptr)
 	{
 		FHitResult Hit;
 		if (!Test.TestTrue(TEXT("Facade simple blocker"), World.LineTraceSingleByChannel(Hit, Start,
-			Start + FVector(0,100,0), ECC_Visibility, FCollisionQueryParams(NAME_None, false)))) return;
+			Start + Path, ECC_Visibility, FCollisionQueryParams(NAME_None, false)))) return;
 		auto* Mesh = Cast<UStaticMeshComponent>(Hit.GetComponent());
 		if (!Test.TestTrue(MeshName, Mesh && Mesh->GetStaticMesh() &&
 			Mesh->GetStaticMesh()->GetFName() == FName(MeshName))) return;
+		if (FacadeName)
+		{
+			Mesh = nullptr;
+			for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+			{
+				auto* Part = It->GetStaticMeshComponent();
+				if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetFName() == FName(FacadeName)) Mesh = Part;
+			}
+			if (!Test.TestNotNull(FacadeName, Mesh)) return;
+		}
 		const auto& Audio = *World.GetSubsystem<UGameAudio>();
 		const int32 Before = ImpactCount(Audio);
 		const int32 Previous = ExpectedCue ? Audio.Started.FindRef(ExpectedCue) : 0;
@@ -194,6 +210,7 @@ namespace FieldImpactTests
 					*GetNameSafe(Hit.GetActor()), *Hit.ImpactPoint.ToString()));
 				Test.TestEqual(TEXT("Clean receiver"), Count(Hit.GetActor()), 0);
 				Shots = Combat.ShotCount;
+				Bursts = World->GetSubsystem<UFieldDebris>()->GetHits();
 				Hits = Combat.HitCount;
 				Ammo = Combat.Ammo;
 				if (bAudio)
@@ -210,10 +227,16 @@ namespace FieldImpactTests
 			}
 			case 4:
 				Tap(EKeys::LeftMouseButton);
-				Delay = bScreens ? 1.4f : .36f;
+				// Long enough for the muzzle flash to end, short enough to see the dust.
+				Delay = .12f;
 				break;
 			case 5:
+				Capture(TEXT("Dust"));
+				Delay = bScreens ? 1.4f : .24f;
+				break;
+			case 6:
 			{
+				Test.TestEqual(TEXT("One burst of dust per shot"), World->GetSubsystem<UFieldDebris>()->GetHits(), Bursts + 1);
 				Test.TestEqual(TEXT("One real Field round"), Combat.ShotCount, Shots + 1);
 				Test.TestEqual(TEXT("One round spent"), Combat.Ammo, Ammo - 1);
 				Test.TestEqual(TEXT("No damage feedback on scenery"), Combat.HitCount, Hits);
@@ -227,9 +250,19 @@ namespace FieldImpactTests
 				for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(Pawn))
 				{
 					const auto* Face = Part->GetMaterial(0);
-					if (Face && Face->GetMaterial() == GEngine->EmissiveMeshMaterial.Get())
-						Test.TestTrue(TEXT("Only the muzzle glows, never the point of impact"),
-							Part->GetAttachParent() == Kit->GetFieldView()->GetWeapon());
+					Test.TestFalse(TEXT("No solid glow, which lights walls at any distance"),
+						Face && Face->GetMaterial() == GEngine->EmissiveMeshMaterial.Get());
+				}
+				for (const auto* Light : TInlineComponentArray<UPointLightComponent*>(Pawn))
+				{
+					Test.TestTrue(TEXT("The only light of a shot is short and at the muzzle"), Light->Intensity == 0.f &&
+						Light->AttenuationRadius <= UFieldFlash::LightReach &&
+						Light->GetAttachParent() == Kit->GetFieldView()->GetWeapon());
+				}
+				if (FApp::CanEverRender() && FPackageName::DoesPackageExist(UFieldFlash::MaterialPackage))
+				{
+					const auto* Flash = Pawn->FindComponentByClass<UFieldFlash>();
+					Test.TestTrue(TEXT("The muzzle flash is over"), Flash && !Flash->IsBurning());
 				}
 				const FLinearColor UV = Mark->DecalColor;
 				const int32 Tile = FMath::RoundToInt(4*UV.R + 16*UV.G);
@@ -258,6 +291,13 @@ namespace FieldImpactTests
 				{
 					// The court floor is audible. Its vertical collision box extends above the wall.
 					CheckFacade(Test, *World, {55,1275,465}, TEXT("SM_Court"), nullptr);
+					// The visible walls have no collision. They stand 1, 16 and 25 cm behind that box.
+					CheckFacade(Test, *World, {55,1275,150}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(0,100,0), TEXT("SM_NorthWall"));
+					CheckFacade(Test, *World, {100,-1250,150}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(170,-115,0), TEXT("SM_SouthReturn"));
+					CheckFacade(Test, *World, {1150,300,250}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(100,0,0), TEXT("SM_BazaarFlats"));
 				}
 				Test.TestTrue(TEXT("Visible face and inward projection"), Center.Equals(Lane.Point, 2.) &&
 					FVector::DotProduct(Mark->GetForwardVector(), Hit.ImpactNormal) < -.95 && Mark->DecalSize.X < .4);
@@ -265,7 +305,7 @@ namespace FieldImpactTests
 				Capture(TEXT("After"));
 				break;
 			}
-			case 6:
+			case 7:
 				if (bScreens)
 				{
 					const FVector View = (Lane.Point - Hit.TraceStart).GetSafeNormal();
@@ -279,10 +319,10 @@ namespace FieldImpactTests
 					Delay = 1.3f;
 				}
 				break;
-			case 7:
+			case 8:
 				Capture(TEXT("Detail"));
 				break;
-			case 8:
+			case 9:
 				if (Lanes.GetData() == Training)
 				{
 					CheckBudget(Test, Hit);
@@ -308,8 +348,9 @@ namespace FieldImpactTests
 		TConstArrayView<FLane> Lanes;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens"));
 		const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 150.;
-		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Ammo = 0;
+		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Ammo = 0, Bursts = 0;
 		int32 Impacts = 0, LocalShots = 0, WorldShots = 0;
 		double Next = 0.;
 		FHitResult Hit;
@@ -354,6 +395,63 @@ namespace FieldImpactTests
 		if (Map != DefaultMap) { ADD_LATENT_AUTOMATION_COMMAND(FRestore()); }
 		return true;
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FImpactDebrisTest, "CallOfProMod.Impacts.Debris",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FImpactDebrisTest::RunTest(const FString& Parameters)
+{
+	using FieldImpacts::EFinish;
+	for (const EFinish Finish : {EFinish::Stone, EFinish::Wood, EFinish::Metal, EFinish::Earth, EFinish::Other})
+	{
+		for (int32 Seed = 0; Seed < 40; ++Seed)
+		{
+			TArray<FFieldSpeck> Puffs, Chips;
+			FieldDebris::Burst(Finish, FVector::ZeroVector, FVector::ForwardVector, Seed, Puffs, Chips);
+			TestTrue(TEXT("Every hit gives a little dust and some bits"), !Puffs.IsEmpty() && Puffs.Num() <= 3 &&
+				!Chips.IsEmpty() && Chips.Num() <= 8);
+			for (auto& Puff : Puffs)
+			{
+				for (; Puff.IsLive(); Puff.Age += .02f)
+				{
+					if (FieldDebris::PuffSize(Puff) > FieldDebris::WidestPuff || FieldDebris::PuffAlpha(Puff) > FieldDebris::ThickestPuff)
+						AddError(TEXT("A puff is large or thick enough to hide a player"));
+				}
+				TestTrue(TEXT("Dust is gone within a second"), Puff.Life <= 1.f && FieldDebris::PuffAlpha(Puff) == 0.f);
+				TestTrue(TEXT("Dust leaves the wall"), FieldDebris::PuffAt(Puff).X > 0.);
+			}
+			for (auto& Chip : Chips)
+			{
+				TestTrue(TEXT("Bits leave the wall"), Chip.Velocity.X > 0.);
+				Chip.Age = Chip.Life;
+				TestTrue(TEXT("Bits fall and vanish"), FieldDebris::ChipSize(Chip) == 0.f &&
+					FieldDebris::ChipAt(Chip).Z < Chip.Start.Z + Chip.Velocity.Z * Chip.Life);
+			}
+		}
+	}
+	// Fire ten rounds a second at one spot of stone for three seconds. A player behind it stays visible.
+	TArray<FFieldSpeck> Air;
+	float Thickest = 0.f;
+	for (int32 Step = 0; Step < 90; ++Step)
+	{
+		float Through = 1.f;
+		int32 Nearby = 0;
+		for (auto& Puff : Air)
+		{
+			Puff.Age += 1.f / 30.f;
+			Through *= 1.f - FieldDebris::PuffAlpha(Puff);
+			Nearby += Puff.IsLive();
+		}
+		Thickest = FMath::Max(Thickest, 1.f - Through);
+		if (Step % 3) continue;
+		TArray<FFieldSpeck> Puffs, Chips;
+		FieldDebris::Burst(EFinish::Stone, FVector::ZeroVector, FVector::ForwardVector, Step, Puffs, Chips);
+		for (auto& Puff : Puffs) Puff.Alpha *= FieldDebris::Share(Nearby);
+		Air.Append(Puffs);
+	}
+	AddInfo(FString::Printf(TEXT("Thickest dust under automatic fire: %.2f"), Thickest));
+	TestTrue(TEXT("Automatic fire never makes solid dust"), Thickest < .85f);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrainingImpactTest, "CallOfProMod.Impacts.Training",

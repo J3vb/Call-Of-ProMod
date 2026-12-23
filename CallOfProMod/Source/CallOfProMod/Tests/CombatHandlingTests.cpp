@@ -137,16 +137,33 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 	{
 		for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 		{
-			// Only the weapons that a ProMod class can carry have a kick of their own.
-			if (FieldTuning::Weapon(Slot).Match.Spec.Capacity == 0) continue;
-			const auto& Kick = FieldTuning::Kick(Slot, false);
-			double Angle = 0., Speed = Kick.UpMax, Peak = 0.;
-			for (double Time = 0.; Time < 2.; Time += 1. / Rate)
+			for (const bool bProMod : {false, true})
 			{
-				FFieldRecoil::Swing(Angle, Speed, Kick.Brake, 1. / Rate);
-				Peak = FMath::Max(Peak, Angle);
+				for (const bool bAimed : {false, true})
+				{
+					const FString Name = FString::Printf(TEXT("%s, ProMod %d, aimed %d"), FieldTuning::Weapon(Slot).Model, bProMod, bAimed);
+					const auto& Kick = FieldTuning::Kick(Slot, bAimed, bProMod);
+					if (!TestTrue(Name + TEXT(" has a kick"), Kick.Brake > 0.f && Kick.UpMin < Kick.UpMax && Kick.RightMin < Kick.RightMax)) continue;
+					double Angle = 0., Speed = Kick.UpMax, Peak = 0.;
+					for (double Time = 0.; Time < 2.; Time += 1. / Rate)
+					{
+						FFieldRecoil::Swing(Angle, Speed, Kick.Brake, 1. / Rate);
+						Peak = FMath::Max(Peak, Angle);
+					}
+					TestTrue(Name + TEXT(" rises, stays bounded and returns to zero"), Peak > .5 && Peak <= 10. && Angle == 0. && Speed == 0.);
+
+					// A held trigger must not find the sights back in place before every shot.
+					const auto& Spec = FieldTuning::Spec(Slot, bProMod);
+					if (!Spec.bAutomatic) continue;
+					Angle = 0.;
+					Speed = Kick.UpMax;
+					for (double Left = Spec.Interval; Left > 1.e-9; Left -= 1. / Rate)
+					{
+						FFieldRecoil::Swing(Angle, Speed, Kick.Brake, FMath::Min(Left, 1. / Rate));
+					}
+					TestTrue(Name + TEXT(" carries into the next shot"), Angle > .2);
+				}
 			}
-			TestTrue(TEXT("Kick rises, stays bounded and returns to zero"), Peak > .5 && Peak <= 10. && Angle == 0. && Speed == 0.);
 		}
 	}
 	return !HasAnyErrors();
