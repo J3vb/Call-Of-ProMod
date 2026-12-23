@@ -886,7 +886,7 @@ void AProModHUD::DrawFront()
 				const ProMod::FMatchFormat Format = Preferences.bProModHost ? ProMod::CompetitiveFormat : ProMod::FMatchFormat();
 				Note += FString::Printf(TEXT(" First to %d."), int32(Format.RoundsPerHalf) + 1);
 			}
-			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" Test players fill the teams. They do not move.");
+			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" There are no opponents.");
 		}
 		if (bHost)
 		{
