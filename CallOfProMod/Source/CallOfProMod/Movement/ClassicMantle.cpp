@@ -7,15 +7,21 @@
 namespace ClassicMantle
 {
 	constexpr uint8 Mode = 2;
-	// 57 and 20 inches in the reference game.
-	constexpr double MaxHeight = 145.;
+	// Everything a standing player clearly looks over. The reference game has 57 inches.
+	constexpr double MaxHeight = 155.;
+	// Without floor behind the player, such as on top of a wall. Keeps the shop roofs of Crash out of reach.
+	constexpr double MaxHeightOnLedge = 145.;
+	// Too far apart for both to lie on one wall.
+	constexpr double Footing[] = { 30., 65. };
+	// 20 inches in the reference game.
 	constexpr double Reach = 51.;
 	constexpr double MinFacing = .5;
 	// A lower edge is an ordinary jump.
 	constexpr double JumpMargin = 10.;
-	// Lamp posts and trunks are too narrow to stand on or swing over.
-	constexpr double SideReach = 30.;
-	constexpr double Unevenness = 12.;
+	// Lamp posts and trunks are too narrow to stand on or swing over. A drum is wide enough.
+	constexpr double MinWidth = 40.;
+	constexpr double BodyWidth = 30.;
+	constexpr double Unevenness = 20.;
 	constexpr double MaxThickness = 50.;
 	constexpr double StandDepth = 40.;
 	constexpr double FloorGap = 2.15;
@@ -86,11 +92,18 @@ bool UClassicMovementComponent::TryMantle()
 	if (!Sweep(Hit, Start, Start - FVector(0., 0., Half - Foot + MaxHeight), FCollisionShape::MakeSphere(Foot)) ||
 		!IsLevel(Hit)) return false;
 	const double Ground = Hit.ImpactPoint.Z;
+	bool bFooting = true;
+	for (const double Depth : Footing)
+	{
+		const FVector Behind = Start - Facing * Depth;
+		bFooting &= GetWorld()->LineTraceSingleByChannel(Hit, FVector(Behind.X, Behind.Y, Ground + MaxStepHeight),
+			FVector(Behind.X, Behind.Y, Ground - MaxStepHeight), Channel, Params, Response);
+	}
 
 	// Find the obstacle between a step and the highest edge.
 	constexpr double Probe = 6.;
 	const double Low = FMath::Max(Ground + MaxStepHeight, Feet + 5.);
-	const double High = Ground + MaxHeight;
+	const double High = Ground + (bFooting ? MaxHeight : MaxHeightOnLedge);
 	if (High - Low < 2. * Probe) return false;
 	const FVector Body(Start.X, Start.Y, .5 * (Low + High));
 	if (!Sweep(Hit, Body, Body + Facing * (Radius - Probe + Reach), FCollisionShape::MakeCapsule(Probe, .5 * (High - Low))) ||
@@ -121,7 +134,20 @@ bool UClassicMovementComponent::TryMantle()
 		Highest = FMath::Max(Highest, Z);
 		return true;
 	};
-	if (!IsSolid(Probe, -SideReach) || !IsSolid(Probe, SideReach)) return false;
+	double Width = 0.;
+	for (const double Side : { -1., 1. })
+	{
+		for (double Aside = 10.; Aside <= MinWidth && IsSolid(Probe, Side * Aside); Aside += 10.) Width += 10.;
+	}
+	if (Width < MinWidth) return false;
+	// Pass over whatever else is in the way of the body, such as the next step of a broken wall.
+	auto Lift = [&](double Depth, double Aside)
+	{
+		double Z = 0.;
+		if (FindTop(Depth, Aside, Z)) Highest = FMath::Max(Highest, Z);
+	};
+	Lift(Probe, -BodyWidth);
+	Lift(Probe, BodyWidth);
 	double Thickness = 10.;
 	while (Thickness <= MaxThickness && IsSolid(Thickness, 0.)) Thickness += 10.;
 	const bool bThin = Thickness <= MaxThickness;
@@ -136,18 +162,24 @@ bool UClassicMovementComponent::TryMantle()
 		if (Hit.bStartPenetrating) return false;
 		Wall += Into * FMath::Max(0., Gap * Hit.Time - (Hit.bBlockingHit ? 1. : 0.));
 	}
-	const FVector Lip(Wall.X, Wall.Y, FMath::Max(Start.Z, Highest + Half + FloorGap));
-	if (Sweep(Hit, Wall, Lip, Shape)) return false;
-	const double ToFace = FVector::DotProduct(Face - Lip, Into);
-	bool bOver = bThin;
-	FVector End = Lip + Into * (ToFace + (bOver ? Thickness + Radius + 4. : StandDepth));
-	if (Sweep(Hit, Lip, End, Shape))
+	const double ToFace = FVector::DotProduct(Face - Wall, Into);
+	FVector Lip, End;
+	auto Fits = [&](double Depth)
 	{
-		// No room behind a thin wall. Stand on it instead.
-		if (!bOver) return false;
-		bOver = false;
-		End = Lip + Into * (ToFace + .5 * Thickness);
-		if (Sweep(Hit, Lip, End, Shape)) return false;
+		Lip = FVector(Wall.X, Wall.Y, FMath::Max(Start.Z, Highest + Half + FloorGap));
+		End = Lip + Into * (ToFace + Depth);
+		return !Sweep(Hit, Wall, Lip, Shape) && !Sweep(Hit, Lip, End, Shape);
+	};
+	const bool bOver = bThin && Fits(Thickness + Radius + 4.);
+	// No room behind a thin wall means standing on it instead.
+	if (!bOver && !Fits(bThin ? .5 * Thickness : StandDepth))
+	{
+		// A car roof behind its door, or a crate on a crate. Climb both at once if the top is within reach.
+		for (const double Depth : { 10., 30., 50., 70. })
+		{
+			for (const double Aside : { -BodyWidth, 0., BodyWidth }) Lift(Depth, Aside);
+		}
+		if (!Fits(StandDepth)) return false;
 	}
 
 	Mantle.Path[0] = Wall;
