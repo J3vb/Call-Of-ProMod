@@ -20,6 +20,7 @@
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "UI/FieldMatchHud.h"
 #include "UI/ProModHUD.h"
 
 namespace SearchDestroyNetwork
@@ -191,6 +192,7 @@ public:
 				const auto* Gun = Pawn ? Pawn->FindComponentByClass<USearchDestroyCombat>() : nullptr;
 				if (!Gun || !PS->Slot) continue;
 				const bool bThrough = PS->Slot == Through;
+				if ((ProMod::WatchedCombat(*Clients[Id]) == Gun) != bThrough) return false;
 				const auto* Body = Gun->GetBody();
 				if (!Body || Body->bHiddenInGame != bThrough || Gun->IsWatched() != bThrough ||
 					(Gun->GetArms() != nullptr) != (bThrough || PS->Slot == Id))
