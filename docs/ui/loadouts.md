@@ -2,11 +2,11 @@
 
 ## Standard
 
-Open **Loadout** from Home. Click one of the six presets or use Up / Down and Enter to make it active. Right on a preset selects it and moves to its editor. Only the preset marked **Active** changes when you edit a field. Names and equipment save locally as you confirm them.
+Open **Loadout** from Home. Press **1** to **6**, click a preset or use Up / Down and Enter to make it active. Right on a preset selects it and moves to its weapon, outfit and name. Only the preset marked **In use** changes when you edit a field. Names and equipment save locally as you confirm them.
 
 | Action | Mouse and keyboard | Controller |
 | --- | --- | --- |
-| Pick a preset | Click or Enter | Bottom face button |
+| Pick a preset | 1 to 6, click or Enter | Bottom face button |
 | Move between rows | Hover, wheel, Up / Down | D-pad Up / Down |
 | Edit the selected preset | Click a field or press Right on its row | D-pad Right |
 | Rename | Type 1–16 characters, Enter to save, right click to cancel | Up / Down changes a character, Right adds, Left erases, bottom saves, right cancels |
@@ -41,7 +41,7 @@ Every class carries one frag and one special grenade. Switch it between **flash*
 
 ## Choose team
 
-Search and Destroy and Team Deathmatch open **Choose Team** before the class or loadout. It lists the players on both [factions](../match/README.md#factions), by default **Marines** (Blue) and **OpFor** (Orange), and the open places. **Automatic** joins the smaller team. A full team cannot be chosen. If the last place goes to somebody else first, the page asks again.
+Search and Destroy and Team Deathmatch open **Choose Team** before the class or loadout. It lists the players on both [factions](../match/README.md#factions), by default **Marines** (Blue) and **OpFor** (Orange), and the open places. Press **1** or **2** for a team and **3** for **Automatic**, which joins the smaller team. A full team cannot be chosen. If the last place goes to somebody else first, the page asks again.
 
 **Back** leads to Home without a seat, so Settings and **Leave Server** stay reachable. **Resume** returns to the team page. The server decides every request, as described in the [match guide](../match/README.md).
 

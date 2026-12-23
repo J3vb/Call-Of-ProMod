@@ -29,6 +29,12 @@ bool FFieldStrideTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rungs repeat"), FMath::IsNearlyEqual(ClimbPhase(100.), ClimbPhase(100. + 2. * Rung), 1.e-6));
 	TestTrue(TEXT("Climbing moves the cycle on"), ClimbPhase(20.) > ClimbPhase(10.));
 
+	TestEqual(TEXT("A climb begins below the highest edge"), MantlePhase(145., 0., false), 0.);
+	TestTrue(TEXT("A climb follows the height and then the distance"),
+		MantlePhase(100., 0., true) < MantlePhase(20., 0., true) && MantlePhase(20., 0., true) < MantlePhase(-2., 0., true) &&
+		MantlePhase(-2., 0., true) < MantlePhase(-2., 60., true));
+	TestEqual(TEXT("The ledge is crossed"), MantlePhase(-2., 80., false), 1.);
+
 	TestEqual(TEXT("Shot from the front"), Fall(EMode::Stand, 10., 0.), FName(TEXT("FallBack")));
 	TestEqual(TEXT("Shot at a run"), Fall(EMode::Stand, 10., 480.), FName(TEXT("FallFront")));
 	TestEqual(TEXT("Shot from behind"), Fall(EMode::Stand, 175., 0.), FName(TEXT("FallFront")));

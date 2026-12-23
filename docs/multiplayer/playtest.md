@@ -25,15 +25,16 @@ something is wrong or was not reached and 2 when the test could not start.
 | `--minutes` | Hard stop, 12 minutes for standard and 22 for ProMod. |
 
 The report is in `CallOfProMod/Saved/PlayTest/<time>/verslag/verslag.html`.
-`verslag.zip` next to it holds the same files. Folders and the name of the PC are
-replaced in the logs. Look at a report before sharing it in public.
+`verslag.zip` next to it holds the same files. Folders, the name
+of the PC and the name of the Windows user are replaced in the logs. Look at a report before sharing it in public.
 
 ## What it plays
 
 1. One player types the address in Direct Connect. The others connect directly.
    All of them choose a team in the menu, and in ProMod a class. They ready up.
 2. The players divide the weapons. Each weapon is selected, aimed, fired and reloaded.
-3. Plant at A and defuse. Plant at B and wait for the explosion.
+3. Plant at A and defuse. Plant at B and wait for the explosion. After the sides
+   change the other team plants at B and that bomb is defused.
 4. Walk, sprint, crouch, prone, lean and jump, compared between player and host.
    Throw a flash and a frag at an opponent.
 5. A joined player shoots an opponent. Everybody has to see the kill.
@@ -44,6 +45,11 @@ After every round it compares the score, result and round number between all
 players. A failed menu step is reported, then done directly, so one fault does
 not hide the rest. The host moves players to the test spots and ends the
 remaining rounds itself, since walking across the map would take too long.
+
+Time in which a game stands still for more than a second does not count for the
+waiting times. The report mentions stops of more than two seconds. A stop in
+which a player changes server or map is loading, so that one is only in the timeline. A busy PC and
+a hitch in the game look the same here, so repeat the test on a quiet PC.
 
 It does not judge looks, sound or feel. It does not cover Team Deathmatch,
 Deathmatch, two real PCs, the internet, or lag. The first two processes draw
