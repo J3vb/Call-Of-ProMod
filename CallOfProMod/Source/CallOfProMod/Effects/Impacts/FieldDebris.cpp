@@ -72,6 +72,7 @@ namespace FieldDebris
 			Chip.From = Look.ChipSize * Random.FRandRange(.5f, 1.2f);
 			Chip.To = Chip.From * Look.ChipLength;
 			Chip.Life = Random.FRandRange(.35f, .65f);
+			Chip.Seed = Random.FRandRange(1.f, 40.f);
 		}
 	}
 
