@@ -46,7 +46,7 @@ struct FSettingsLayout : FMenuLayout
 			if (I == Count - 2) return Box(660, 566, 260, 40);
 			const int32 Split = ColumnSplit(Count);
 			const bool bRight = I >= Split;
-			const int32 Step = Page == EFrontPage::Controls ? 30 : 42;
+			const int32 Step = Page == EFrontPage::Controls ? 30 : 36;
 			return Box(bRight ? 660 : 80, 162 + Step * (bRight ? I - Split : I), 500, Step - 4);
 		}
 		return Box(80, 157 + 54 * I, 500, 46);

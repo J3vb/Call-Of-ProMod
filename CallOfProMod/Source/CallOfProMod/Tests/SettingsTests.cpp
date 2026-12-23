@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Input/DesktopControls.h"
 #include "Equipment/FieldWeapons.h"
 #include "Input/DigitRow.h"
@@ -123,6 +124,25 @@ namespace SettingsTests
 		Test.TestTrue(TEXT("V-sync and frame limit can be adjusted"), Draft.Value(4) != Sync && Draft.Value(5) != Limit);
 		Draft.Begin();
 		Test.TestTrue(TEXT("Reopening video discards the draft"), !Draft.IsDirty() && Draft.Value(4) == Sync && Draft.Value(5) == Limit);
+		constexpr int32 Occlusion = 17, Fog = 18, MotionBlur = 19, DepthOfField = 20;
+		Test.TestTrue(TEXT("Blur starts off"), Draft.Value(MotionBlur) == TEXT("OFF") && Draft.Value(DepthOfField) == TEXT("OFF"));
+		for (int32 Row = Occlusion; Row <= DepthOfField; ++Row)
+		{
+			const FString Before = Draft.Value(Row);
+			Draft.Change(Row, 1);
+			Test.TestTrue(Draft.Label(Row) + TEXT(" is a switch of its own"), Draft.IsDirty() && Draft.Value(Row) != Before);
+			Draft.Change(Row, -1);
+			Test.TestTrue(Draft.Label(Row) + TEXT(" switches back"), !Draft.IsDirty() && Draft.Value(Row) == Before);
+		}
+		Draft.Change(MotionBlur, 1);
+		for (int32 I = 0; I < 5 && Draft.Value(0) != TEXT("LOW"); ++I) Draft.Change(0, 1);
+		Test.TestTrue(TEXT("Low drops fog and occlusion and keeps the player's blur"), Draft.Value(0) == TEXT("LOW") &&
+			Draft.Value(Occlusion) == TEXT("OFF") && Draft.Value(Fog) == TEXT("OFF") && Draft.Value(MotionBlur) == TEXT("ON"));
+		for (const TCHAR* Name : ProMod::FPictureOptions::Variables())
+		{
+			Test.TestNotNull(FString(TEXT("The engine has ")) + Name, IConsoleManager::Get().FindConsoleVariable(Name));
+		}
+		Draft.Begin();
 		Draft.Change(1, 1);
 		Test.TestFalse(TEXT("PIE cannot apply display changes"), Draft.CanApply());
 		if (!Draft.CanApply())
