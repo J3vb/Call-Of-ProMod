@@ -50,7 +50,14 @@ public:
 	{
 		FSavedMove_Character::PrepMoveFor(Character);
 		Movement(Character).Stamina = Stamina;
-		Movement(Character).Mantle = Mantle;
+		Movement(Character).RestoreMantle(Mantle);
+	}
+
+	virtual bool CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* Character, float MaxDelta) const override
+	{
+		// The body changes size halfway through a window.
+		return Mantle.bLow == static_cast<const FClassicSavedMove*>(NewMove.Get())->Mantle.bLow &&
+			FSavedMove_Character::CanCombineWith(NewMove, Character, MaxDelta);
 	}
 
 	virtual void CombineWith(const FSavedMove_Character* OldMove, ACharacter* Character, APlayerController* PC,
@@ -171,13 +178,15 @@ int8 UClassicMovementComponent::GetLeanDirection() const
 void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
 {
 	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	// A climb that broke off in a window ends as an ordinary crouch.
+	if (IsMovingOnGround()) Mantle.bLow = false;
 	// UE handles standing <-> low. Changing between low poses also needs a capsule fit check.
 	if (bUseClassicMovement && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy
 		&& IsMovingOnGround() && IsCrouching() && bWantsToCrouch && WantsProne() != IsProne())
 	{
 		Crouch(false);
 	}
-	if (bUseClassicMovement && IsMovingOnGround() && !IsCrouching() && !bWantsToCrouch
+	if (bUseClassicMovement && (IsMovingOnGround() || (IsFalling() && !HasAnimRootMotion())) && !IsCrouching() && !bWantsToCrouch
 		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !HasCustomGravity() && !bHasRequestedVelocity)
 	{
 		TryMountLadder();
@@ -232,7 +241,7 @@ void UClassicMovementComponent::Crouch(bool bClientSimulation)
 
 void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
 {
-	if (bUseClassicMovement && !bClientSimulation && IsFalling())
+	if (bUseClassicMovement && !bClientSimulation && (IsFalling() || IsMantling()))
 	{
 		return;
 	}
@@ -242,6 +251,33 @@ void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
 		bProneActive = false;
 		SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
 	}
+}
+
+bool UClassicMovementComponent::CanCrouchInCurrentState() const
+{
+	return Super::CanCrouchInCurrentState() || IsMantling();
+}
+
+bool UClassicMovementComponent::SetDuck(bool bLow, bool bKeepFeet)
+{
+	// The mode of a climb would keep the middle of the body in place instead of its feet.
+	const bool bBase = bCrouchMaintainsBaseLocation;
+	bCrouchMaintainsBaseLocation = bKeepFeet;
+	SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
+	if (bLow) Super::Crouch(false);
+	else Super::UnCrouch(false);
+	bCrouchMaintainsBaseLocation = bBase;
+	Mantle.bLow = bLow || IsCrouching();
+	return IsCrouching() == bLow;
+}
+
+void UClassicMovementComponent::RestoreMantle(const FClassicMantle& Saved)
+{
+	// The corrected position is the middle of the body of that moment.
+	if (Mantle.bLow != Saved.bLow) SetDuck(Saved.bLow, false);
+	const bool bLow = Mantle.bLow;
+	Mantle = Saved;
+	Mantle.bLow = bLow;
 }
 
 void UClassicMovementComponent::OnRep_Prone()

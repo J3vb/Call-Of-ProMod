@@ -39,10 +39,12 @@ class IntegrityTests(unittest.TestCase):
                         "Content/ProMod/Weapons/Field/Impacts/M_FieldImpacts.uasset",
                         "Content/ProMod/Weapons/Field/Impacts/T_FieldImpacts.uasset",
                         "Content/ProMod/Weapons/Field/Blast/M_FieldBlast.uasset",
+                        "Content/ProMod/Weapons/Field/Flashbang/M_FieldFlashbang.uasset",
                         "Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset",
                         "Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset",
                         "Content/ProMod/Weapons/Field/Debris/M_FieldDust.uasset",
-                        "Content/ProMod/Weapons/Field/Debris/M_FieldChip.uasset"):
+                        "Content/ProMod/Weapons/Field/Debris/M_FieldChip.uasset",
+                        "Content/ProMod/Weapons/Field/Fire/M_WreckFlame.uasset"):
             with self.assertRaisesRegex(ValueError, missing):
                 check.check_playable_assets(paths - {"CallOfProMod/" + missing})
 

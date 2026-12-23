@@ -34,6 +34,7 @@ LEFT = {
 
 # Gun: right hold, left hold and optional changes. "at" is the place of the left palm along the barrel. Without it
 # the hand goes to the support bone of the model. "along" lays the left thumb beside the weapon, out of the line of sight.
+# "top" is the greatest height of the right thumb, which then lies along the right side of a stock instead of over it.
 REACH = 26.5  # Furthest "at" that leaves the left arm a bend. A longer fore-end is held further back.
 SIDEARMS = ("Harrier", "Wren", "Martin", "Dove", "Finch", "Stint", "Puffin")
 ROWS = {
@@ -51,12 +52,12 @@ ROWS = {
     "Alder": ("wrist", "foreend", dict(at=26.8)), "Merlin": ("wrist", "foreend", dict(at=REACH)),
     "Linnet": ("wrist", "foreend"),
     "Jay": ("wrist", "foreend"), "Siskin": ("wrist", "foreend"), "Magpie": ("wrist", "foreend", dict(at=27.2)),
-    "Tern": ("wrist", "foreend", dict(at=28.5, along=True)),
+    "Tern": ("wrist", "foreend", dict(at=28.5, along=True, top=3)),
     "Lark": ("wrist", "foreend", dict(at=26.5, along=True)), "Plover": ("wrist", "foreend", dict(at=25.5, along=True)),
     "Lapwing": ("wrist", "foreend", dict(at=26)),
-    "Goshawk": ("wrist", "foreend", dict(at=29.3, along=True)), "Curlew": ("wrist", "foreend", dict(at=28.5, along=True)),
-    "Bustard": ("wrist", "foreend", dict(at=28.5)),
-    "Gannet": ("wrist", "foreend", dict(at=26.5, along=True)), "Bittern": ("wrist", "foreend", dict(at=28.6, along=True)),
+    "Goshawk": ("wrist", "foreend", dict(at=29.3, along=True)), "Curlew": ("wrist", "foreend", dict(at=28.5, along=True, top=3)),
+    "Bustard": ("wrist", "foreend", dict(at=28.5, top=4)),
+    "Gannet": ("wrist", "foreend", dict(at=26.5, along=True, top=3)), "Bittern": ("wrist", "foreend", dict(at=28.6, along=True)),
     # Older weapons with a pistol grip
     "Raven": ("pistol", "foreend", dict(at=28)), "Rook": ("pistol", "foreend", dict(at=27.5, along=True)),
     "Sparrow": ("pistol", "foreend", dict(at=22)),
@@ -66,6 +67,7 @@ ROWS = {
     "Shared": ("pistol", "foreend", dict(at=28, close=True)),
     # Sidearms in two hands
     **{name: ("pistol", "wrap") for name in SIDEARMS},
+    "Puffin": ("pistol", "wrap", dict(top=2.5)),
 }
 
 
@@ -128,8 +130,8 @@ def _stuck(pose):
     return min(out, front) >= 55 or (out > 30 and middle + end < 2)
 
 
-def _thumb_along(m, body, way, seed=7):
-    """Lay the thumb of a sidearm along the left side of the weapon, pointing forward."""
+def _thumb_along(m, body, way, seed=7, side=1, top=None):
+    """Lay the thumb along the left (1) or right (-1) side of the weapon, pointing forward and not above top."""
     low, high = np.array(digits.LIMITS["thumb"], float).T
     low, high = low + (2, 2, 5, 14, 0), high - (6, 4, 5, 13, 23)
     easy, way = np.array((25, 38, 55, 12, 18.)), unit(way)
@@ -140,8 +142,9 @@ def _thumb_along(m, body, way, seed=7):
         # Stay outside the wall of the weapon. A thumb that passes through it comes out on the other side.
         wrong = 0
         for x, y, z in spots[2:]:
-            wall = body.hit((x, 30, z), (0, -1, 0))
+            wall, y = body.hit((x, 30 * side, z), (0, -side, 0)), y * side
             wrong += max(0, .9 - y, 30 - wall + .75 - y if wall is not None and wall < 30 else 0)
+            wrong += max(0, z - top) if top is not None else 0
         free = grasp.gaps(m, body, "thumb", pose)[1:]
         lies = 2.5 * (1 - unit(spots[3] - spots[2]) @ way) + 1.5 * (1 - unit(spots[2] - spots[1]) @ way)
         return (sum(min(2.5, g) if g > 0 else -12 * g for g in free) + 6 * wrong + 3 * lies
@@ -287,8 +290,8 @@ def fit(gun, fast=False):
             break
         at += short
     # The left hand of a sidearm hides less of the thumb. Elsewhere only a thumb that found no place needs another.
-    if gun.name in SIDEARMS or _stuck(r[1]["thumb"]):
-        r[1]["thumb"] = _thumb_along(r[0], gun.body, (1, 0, .05))
+    if gun.name in SIDEARMS or "top" in more or _stuck(r[1]["thumb"]):
+        r[1]["thumb"] = _thumb_along(r[0], gun.body, (1, 0, .05), side=-1 if "top" in more and kind == "wrist" else 1, top=more.get("top"))
     if gun.name in SIDEARMS or more.get("along") or _stuck(l[1]["thumb"]):
         points, faces = _flesh(r[0], r[1])
         body = grasp.Body(np.concatenate((gun.v, points)), np.concatenate((gun.t, np.array(faces) + len(gun.v))))

@@ -26,7 +26,7 @@ Open [CallOfProMod.uproject](CallOfProMod/CallOfProMod.uproject) in Unreal Edito
 
 The north-up minimap shows your position and view direction. Team matches add live allies, and Search and Destroy marks the objective sites. Crash solo has a static Modern squad and Heritage targets at the enemy spawn. For a live match, choose **Multiplayer**. In Search and Destroy and Team Deathmatch Blue wears the light Modern kit and Orange the dark Heritage kit.
 
-At the Crash workshop, take the stairs through the kitchen or face the outside ladder and hold forward to climb. Release to hold a rung. Face the ladder from the terrace and move backwards to descend. Strafe to let go.
+At the Crash workshop, take the stairs through the kitchen or face the outside ladder and hold forward to climb. Release to hold a rung. You can also grab it from the air, for example with a jump from the pallets beside it: face it and hold forward. Face the ladder from the terrace and move backwards to descend. Strafe to let go.
 
 | Working area | Entry point |
 | --- | --- |

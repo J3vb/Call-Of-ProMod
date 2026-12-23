@@ -10,8 +10,8 @@
 
 namespace FieldDebris
 {
-	// Colour, transparency and seed, read by tools/art/field_debris.py.
-	constexpr int32 DataCount = 5;
+	// Colour, transparency, seed and the normal of the wall, read by tools/art/field_debris.py.
+	constexpr int32 DataCount = 8;
 	constexpr double Drag = 6.;
 	constexpr double Rise = 14.;
 	constexpr double Gravity = 980.;
@@ -33,10 +33,10 @@ namespace FieldDebris
 		using FieldImpacts::EFinish;
 		switch (Finish)
 		{
-		case EFinish::Stone: return { {.8f, .76f, .68f}, {.2f, .18f, .16f}, 3, 8, .45f, 44.f, 1.7f, 1.f };
+		case EFinish::Stone: return { {.66f, .62f, .55f}, {.2f, .18f, .16f}, 3, 8, .45f, 44.f, 2.2f, 1.f };
 		case EFinish::Wood: return { {.66f, .52f, .36f}, {.5f, .34f, .19f}, 2, 8, .42f, 30.f, 1.f, 5.f };
 		case EFinish::Metal: return { {.6f, .6f, .6f}, {.08f, .08f, .08f}, 2, 5, .36f, 22.f, .8f, 1.f };
-		case EFinish::Earth: return { {.55f, .43f, .28f}, {.13f, .1f, .06f}, 3, 8, .45f, 46.f, 1.7f, 1.f };
+		case EFinish::Earth: return { {.55f, .43f, .28f}, {.13f, .1f, .06f}, 3, 8, .45f, 46.f, 2.2f, 1.f };
 		default: return { {.7f, .68f, .64f}, {.18f, .17f, .16f}, 2, 6, .42f, 34.f, 1.2f, 1.f };
 		}
 	}
@@ -52,6 +52,7 @@ namespace FieldDebris
 			// The first puff shoots out of the hole. The others stay near the wall.
 			Puff.Velocity = Random.VRandCone(Normal, I ? .9f : .25f) * Random.FRandRange(70.f, 110.f) * (I ? .6f : 1.4f);
 			Puff.Start = Point + Normal * 3.;
+			Puff.Normal = Normal;
 			// Fine dust is paler than the wall it comes from. The colour of the wall itself would not show.
 			Puff.Color = Look.Dust * Random.FRandRange(.88f, 1.08f);
 			Puff.To = FMath::Min(WidestPuff, Look.Width * Random.FRandRange(.8f, 1.1f));
@@ -68,10 +69,12 @@ namespace FieldDebris
 			Chip.Start = Point + Normal * 1.5;
 			Chip.SpinAxis = Random.VRand();
 			Chip.Spin = Random.FRandRange(8.f, 30.f);
-			Chip.Color = Look.Bits * Random.FRandRange(.75f, 1.2f);
+			// Dark and pale bits together, so some stand out on any wall.
+			Chip.Color = Look.Bits * Random.FRandRange(.6f, 2.2f);
 			Chip.From = Look.ChipSize * Random.FRandRange(.5f, 1.2f);
 			Chip.To = Chip.From * Look.ChipLength;
 			Chip.Life = Random.FRandRange(.35f, .65f);
+			Chip.Seed = Random.FRandRange(1.f, 40.f);
 		}
 	}
 
@@ -253,7 +256,8 @@ void UFieldDebris::Draw(const FVector& Eye)
 			const auto& Speck = Pool.Specks[I];
 			if (!Speck.IsLive()) continue;
 			Frames[I] = Place(Speck);
-			const float Data[DataCount] = { Speck.Color.R, Speck.Color.G, Speck.Color.B, Fade(Speck), Speck.Seed };
+			const float Data[DataCount] = { Speck.Color.R, Speck.Color.G, Speck.Color.B, Fade(Speck), Speck.Seed,
+				float(Speck.Normal.X), float(Speck.Normal.Y), float(Speck.Normal.Z) };
 			Field->SetCustomData(I, MakeArrayView(Data, DataCount), false);
 		}
 		Field->BatchUpdateInstancesTransforms(0, Frames, true, true, true);

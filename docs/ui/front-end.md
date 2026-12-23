@@ -32,10 +32,19 @@ Number keys act at once, with one exception: on a row with a value they only mov
 - **Loadout** selects a weapon and outfit for [solo practice](../art/FieldPractice.md). Fire with left mouse, hold right mouse to aim and reload with R. Use B to change outfit on Training and Wawa. Crash solo uses a Modern squad and Heritage targets. In multiplayer, the server applies the [match loadout rules](loadouts.md).
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
 - **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The [crosshair](#crosshair) has its own page. Menu rain controls the animated streaks.
+- **Quit to Menu** appears while you play solo. It returns to the title menu at once.
 - **Disconnect** only appears during a network match. It defaults to **Cancel**. Confirming returns to the title menu. When the host confirms, the match ends for everyone.
 - **Quit Game** defaults to **Cancel**. Confirming ends the current play session in the editor and exits a standalone game.
 
 While editing an address, callsign or loadout name, press Enter to confirm, Backspace to erase or right-click to cancel. Ctrl+V pastes. An address replaces the field, and text around it is ignored. On AZERTY the number row types digits without Shift, and the semicolon key types a period. On a controller use D-pad Up / Down to cycle characters, Right to append and Left to delete. Confirm and cancel use the usual face buttons. Interactive sessions save the profile, settings, [loadouts](loadouts.md), last address and ProMod choice in the local GameUserSettings file. Automation runs use defaults and skip writes.
+
+## Settings and new versions
+
+A packaged game keeps settings, key bindings, profile and loadouts in `%LOCALAPPDATA%\CallOfProMod\Saved\Config\Windows\GameUserSettings.ini`. All versions use that file, also those from the launcher. A setting that is new in a version starts on its default and leaves the rest alone. `-userdir=` still chooses another folder, and the editor keeps using the project's `Saved` folder.
+
+Builds up to 0.1.0.11 kept the file inside their own folder. When the shared file doesn't exist yet, the game copies it once from the last played build it finds. It looks in its own folder and in folders whose name starts with `CallOfProMod`, next to it or one level higher. The old build keeps its file. If the old build is somewhere else, close the game and copy `CallOfProMod\Saved\Config\Windows\GameUserSettings.ini` from there to the address above.
+
+When you add, rename or remove a setting, keep reading what players already have: never give an existing key another meaning, and check every value when loading. `CallOfProMod.UI.SettingsHome` covers the copy.
 
 ## Personal settings
 
