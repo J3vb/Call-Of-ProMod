@@ -40,6 +40,7 @@ namespace CrashShadow
 		int32 Mood = 0;
 		float SunSize = 0.f;
 		int32 ShadowQuality = 2;
+		int32 Preset = 2;
 	};
 	/** Each changes one thing on High. Mood 0 is the light of builds up to 0.1.0.11. */
 	const FVariant Variants[] = {
@@ -48,6 +49,7 @@ namespace CrashShadow
 		{ .Name = TEXT("SmallSun"), .SunSize = .53f },
 		// Before the variables below: a quality level cannot change a variable that was set by hand.
 		{ .Name = TEXT("EpicShadows"), .ShadowQuality = 3 },
+		{ .Name = TEXT("Epic"), .ShadowQuality = 3, .Preset = 3 },
 		{ .Name = TEXT("HardEdge"), .Variable = TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), .Value = TEXT("0") },
 		{ .Name = TEXT("LongRays"), .Variable = TEXT("r.Shadow.Virtual.SMRT.RayLengthScaleDirectional"), .Value = TEXT("10") },
 		{ .Name = TEXT("FineMap"), .Variable = TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), .Value = TEXT("-1.5") },
@@ -160,10 +162,10 @@ namespace CrashShadow
 			return It ? Cast<UDirectionalLightComponent>(It->GetLightComponent()) : nullptr;
 		}
 
-		static void SetQuality(int32 Shadows)
+		static void SetQuality(int32 Shadows, int32 Preset = 2)
 		{
 			Scalability::FQualityLevels Levels;
-			Levels.SetFromSingleQualityLevel(2);
+			Levels.SetFromSingleQualityLevel(Preset);
 			Levels.ShadowQuality = Shadows;
 			Scalability::SetQualityLevels(Levels, true);
 		}
@@ -182,7 +184,7 @@ namespace CrashShadow
 		void Begin(UWorld* World, UMapMood* Moods)
 		{
 			const FVariant& Now = Variants[Variant];
-			SetQuality(Now.ShadowQuality);
+			SetQuality(Now.ShadowQuality, Now.Preset);
 			Moods->Apply(Now.Mood);
 			if (Now.SunSize > 0.f) Sun(World)->SetLightSourceAngle(Now.SunSize);
 			if (!Now.Variable) return;
