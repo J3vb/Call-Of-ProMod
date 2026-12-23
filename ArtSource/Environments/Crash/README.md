@@ -93,6 +93,8 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
+The room at bomb site A has three dim ceiling lamps, also set in `Effects/MapMood.cpp`. `promod.RoomLight` holds their strength in candelas, 0 turns them off. They are the same on every quality level and cast shadows, so no light leaks into the next room. Use `-RoomScreens` instead of `-MoodScreens` for pictures at 0, 1.5 and 3 candelas in `CallOfProMod/Saved/CrashRoom`, from within the room and through its window.
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.

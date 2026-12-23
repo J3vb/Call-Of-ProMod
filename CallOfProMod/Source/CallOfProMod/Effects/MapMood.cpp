@@ -4,6 +4,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
@@ -18,6 +19,12 @@ namespace
 	// 0 is the level file. 1 keeps its cool, dusty look and adds depth. 2 is a warm, low sun.
 	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), 2,
 		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm. Read when the map starts."), ECVF_Cheat);
+
+	TAutoConsoleVariable<float> CVarRoomLight(TEXT("promod.RoomLight"), 1.5f,
+		TEXT("Candelas of the ceiling lamps in the room at bomb site A of Crash. Read when the map starts."), ECVF_Cheat);
+
+	// Two under the light fittings of the room, one between the stair wall and the divider, which their light does not reach.
+	const FVector RoomLamps[] = { {133, 2822, 308}, {133, 2289, 308}, {427, 2491, 308} };
 
 	const FMapMood Moods[] = {
 		{
@@ -112,6 +119,38 @@ void UMapMood::OnWorldBeginPlay(UWorld& World)
 	FParse::Value(FCommandLine::Get(), TEXT("Mood="), Index);
 	Apply(FMath::Clamp(Index, 0, Count() - 1));
 	UE_LOG(LogCallOfProMod, Log, TEXT("Map mood: %s"), GetName());
+	AddLamps(World);
+}
+
+void UMapMood::AddLamps(UWorld& World)
+{
+	AActor* Room = World.SpawnActor<AActor>();
+	if (!Room) return;
+	for (const FVector& Place : RoomLamps)
+	{
+		auto* Lamp = NewObject<USpotLightComponent>(Room, NAME_None, RF_Transient);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetWorldLocationAndRotation(Place, FRotator(-90, 0, 0));
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetAttenuationRadius(650.f);
+		// Wide, so that it lights walls and players without a bright spot on the ceiling.
+		Lamp->SetOuterConeAngle(80.f);
+		Lamp->SetInnerConeAngle(65.f);
+		Lamp->SetLightColor(FLinearColor(1.f, .93f, .82f));
+		Lamp->SetSourceRadius(20.f);
+		Lamp->RegisterComponent();
+		Lamps.Add(Lamp);
+	}
+	SetRoomLight(CVarRoomLight.GetValueOnGameThread());
+}
+
+void UMapMood::SetRoomLight(float Candelas)
+{
+	for (USpotLightComponent* Lamp : Lamps)
+	{
+		Lamp->SetIntensity(FMath::Max(0.f, Candelas));
+		Lamp->SetVisibility(Candelas > 0.f);
+	}
 }
 
 bool UMapMood::Apply(int32 Index)

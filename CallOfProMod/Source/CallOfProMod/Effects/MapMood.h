@@ -8,6 +8,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class APostProcessVolume;
 class ASkyLight;
+class USpotLightComponent;
 
 /** Light, haze and colour of a map. The first one always holds what the level file says. */
 struct FMapMood
@@ -51,6 +52,10 @@ public:
 	int32 GetIndex() const { return Current; }
 	const TCHAR* GetName() const;
 
+	/** Candelas of each ceiling lamp in the room at bomb site A. Zero turns them off. The same on every quality level. */
+	void SetRoomLight(float Candelas);
+	const TArray<TObjectPtr<USpotLightComponent>>& GetLamps() const { return Lamps; }
+
 	/** Share of the light of something that far away that still reaches the eye, at standing height. */
 	float ClearView(int32 Index, float Centimetres) const;
 
@@ -59,6 +64,7 @@ protected:
 
 private:
 	const FMapMood& Get(int32 Index) const;
+	void AddLamps(UWorld& World);
 
 	UPROPERTY(Transient)
 	TObjectPtr<ADirectionalLight> Sun;
@@ -68,6 +74,8 @@ private:
 	TObjectPtr<AExponentialHeightFog> Fog;
 	UPROPERTY(Transient)
 	TObjectPtr<APostProcessVolume> Colour;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USpotLightComponent>> Lamps;
 
 	FMapMood Level;
 	int32 Current = INDEX_NONE;

@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Editor.h"
 #include "Effects/MapMood.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -28,7 +29,7 @@ namespace CrashMood
 {
 	constexpr const TCHAR* Map = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
 
-	struct FView { FVector From; FRotator Rotation; float Fov; const TCHAR* Name; };
+	struct FView { FVector From; FRotator Rotation; float Fov; const TCHAR* Name; bool bWindow = false; };
 	// Standing eye height, except the wreck and the palms, which match the survey pictures of the map.
 	const FView Views[] = {
 		{{-1156,-911,186}, {4.2,41,0}, 82.f, TEXT("Wreck")},
@@ -38,6 +39,15 @@ namespace CrashMood
 		{{-422,1000,213}, {1,61,0}, 79.f, TEXT("Service")},
 		{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("SiteA")}
 	};
+
+	// The room at bomb site A, twice from within and once from the garden through its window.
+	const FView RoomViews[] = {
+		{{-120,2800,164}, {0,-40,0}, 90.f, TEXT("SiteA")},
+		{{427,2915,164}, {-4,-90,0}, 90.f, TEXT("SiteAEntry")},
+		{{-650,2319,164}, {-2,0,0}, 50.f, TEXT("SiteAWindow"), true}
+	};
+	// Candelas of the lamps in that room.
+	const float RoomLights[] = { 0.f, 1.5f, 3.f };
 
 	/** A soldier in the plain pose of his mesh. Only the pictures use him. */
 	AActor* AddSoldier(UWorld* World)
@@ -82,7 +92,7 @@ namespace CrashMood
 				if (!World->LineTraceSingleByChannel(Floor, Above, Above - FVector(0, 0, 420), ECC_Visibility, Params)) continue;
 				const FVector Feet = Floor.ImpactPoint;
 				if (World->LineTraceTestByChannel(View.From, Feet + FVector(0, 0, 165), ECC_Visibility, Params) ||
-					World->LineTraceTestByChannel(View.From, Feet + FVector(0, 0, 40), ECC_Visibility, Params)) continue;
+					World->LineTraceTestByChannel(View.From, Feet + FVector(0, 0, View.bWindow ? 120 : 40), ECC_Visibility, Params)) continue;
 				Soldier->SetActorLocationAndRotation(Feet, FRotator(0, Turn.Yaw + 90, 0));
 				return Distance;
 			}
@@ -93,9 +103,13 @@ namespace CrashMood
 	class FTour final : public IAutomationLatentCommand
 	{
 		FAutomationTestBase& Test;
-		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("MoodScreens"));
+		const bool bRoom = FParse::Param(FCommandLine::Get(), TEXT("RoomScreens"));
+		const bool bScreens = bRoom || FParse::Param(FCommandLine::Get(), TEXT("MoodScreens"));
+		const TConstArrayView<FView> Tour = bRoom ? MakeArrayView(RoomViews) : MakeArrayView(Views);
+		const int32 Looks = bRoom ? int32(UE_ARRAY_COUNT(RoomLights)) : UMapMood::Count();
+		const TCHAR* Folder = bRoom ? TEXT("CrashRoom") : TEXT("CrashMood");
 		const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
-		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("MoodScreens")) ? 420. : 120.);
+		const double Deadline = FPlatformTime::Seconds() + (bScreens ? 420. : 120.);
 		double Next = 0.;
 		int32 View = -1;
 		int32 Mood = 0;
@@ -106,8 +120,34 @@ namespace CrashMood
 		TWeakObjectPtr<AActor> Soldier;
 		FPlayViewportCapture Picture;
 
+		void Show(UMapMood* Moods, int32 Look) const
+		{
+			if (bRoom) Moods->SetRoomLight(RoomLights[Look]);
+			else Moods->Apply(Look);
+		}
+
+		/** Every place where players stand in the room gets light from a lamp, so no corner hides anyone. */
+		void CheckRoom(UWorld* World, UMapMood* Moods)
+		{
+			Test.TestEqual(TEXT("Lamps at bomb site A"), Moods->GetLamps().Num(), 3);
+			const FCollisionQueryParams Params(NAME_None, true, World->GetFirstPlayerController()->GetPawn());
+			for (const FVector& Chest : { FVector(185,2500,118), FVector(427,2490,118), FVector(-90,2200,118),
+				FVector(-90,2915,118), FVector(447,2915,118) })
+			{
+				bool bLit = false;
+				for (const USpotLightComponent* Lamp : Moods->GetLamps())
+				{
+					const FVector From = Lamp->GetComponentLocation();
+					bLit |= Lamp->IsVisible() && Lamp->Intensity > 0.f && FVector::Dist(From, Chest) < .8 * Lamp->AttenuationRadius &&
+						!World->LineTraceTestByChannel(From, Chest, ECC_Visibility, Params);
+				}
+				Test.TestTrue(FString::Printf(TEXT("Lamp light at %s"), *Chest.ToCompactString()), bLit);
+			}
+		}
+
 		void Check(UWorld* World, UMapMood* Moods)
 		{
+			CheckRoom(World, Moods);
 			TActorIterator<AExponentialHeightFog> Fog(World);
 			if (!Test.TestTrue(TEXT("Crash has haze"), bool(Fog))) return;
 			const int32 Start = Moods->GetIndex();
@@ -133,13 +173,13 @@ namespace CrashMood
 		{
 			FViewport* Viewport = World->GetGameViewport()->Viewport;
 			TArray<TArray<double>> Times;
-			Times.SetNum(UMapMood::Count());
+			Times.SetNum(Looks);
 			TArray<FColor> Pixels;
 			for (int32 Round = 0; Round < 3; ++Round)
 			{
-				for (int32 I = 0; I < UMapMood::Count(); ++I)
+				for (int32 I = 0; I < Looks; ++I)
 				{
-					Moods->Apply(I);
+					Show(Moods, I);
 					World->SendAllEndOfFrameUpdates();
 					for (int32 Frame = -20; Frame < 20; ++Frame)
 					{
@@ -153,7 +193,7 @@ namespace CrashMood
 			for (int32 I = 0; I < Times.Num(); ++I)
 			{
 				Times[I].Sort();
-				Test.AddInfo(FString::Printf(TEXT("Quality %d, mood %d: %.2f ms per frame at %d x %d"), Level, I,
+				Test.AddInfo(FString::Printf(TEXT("Quality %d, look %d: %.2f ms per frame at %d x %d"), Level, I,
 					Times[I][Times[I].Num() / 2], Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y));
 			}
 		}
@@ -210,11 +250,11 @@ namespace CrashMood
 				View = 0;
 				return false;
 			}
-			if (View >= UE_ARRAY_COUNT(Views))
+			if (View >= Tour.Num())
 			{
-				// Frame times at the wreck: Epic, High, Medium and Low.
-				Camera->SetActorLocationAndRotation(Views[0].From, Views[0].Rotation);
-				Camera->GetCameraComponent()->SetFieldOfView(Views[0].Fov);
+				// Frame times at the first view: Epic, High, Medium and Low.
+				Camera->SetActorLocationAndRotation(Tour[0].From, Tour[0].Rotation);
+				Camera->GetCameraComponent()->SetFieldOfView(Tour[0].Fov);
 				if (Step == 0)
 				{
 					Step = 1;
@@ -227,7 +267,7 @@ namespace CrashMood
 				Next = Now + 2.;
 				return false;
 			}
-			const FView& At = Views[View];
+			const FView& At = Tour[View];
 			switch (Step++)
 			{
 			case 0:
@@ -235,12 +275,12 @@ namespace CrashMood
 				Camera->SetActorLocationAndRotation(At.From, At.Rotation);
 				Camera->GetCameraComponent()->SetFieldOfView(At.Fov);
 				Soldier->SetActorHiddenInGame(true);
-				Moods->Apply(Mood);
+				Show(Moods, Mood);
 				Next = Now + 2.5;
 				break;
 			}
 			case 1:
-				Picture.Request(FString::Printf(TEXT("CrashMood/%s_%d.png"), At.Name, Mood));
+				Picture.Request(FString::Printf(TEXT("%s/%s_%d.png"), Folder, At.Name, Mood));
 				break;
 			case 2:
 			{
@@ -252,11 +292,11 @@ namespace CrashMood
 				break;
 			}
 			case 3:
-				Picture.Request(FString::Printf(TEXT("CrashMood/%s_%d_soldier.png"), At.Name, Mood));
+				Picture.Request(FString::Printf(TEXT("%s/%s_%d_soldier.png"), Folder, At.Name, Mood));
 				break;
 			default:
 				Step = 0;
-				if (++Mood == UMapMood::Count())
+				if (++Mood == Looks)
 				{
 					Mood = 0;
 					++View;
@@ -287,7 +327,7 @@ bool FCrashMoodTest::RunTest(const FString& Parameters)
 	FEditorFileUtils::GetDirtyWorldPackages(Dirty);
 	UWorld* World = GEditor->GetEditorWorldContext().World();
 	if (!TestTrue(TEXT("Save edits and stop play first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World)) return false;
-	if (FParse::Param(FCommandLine::Get(), TEXT("MoodScreens")) &&
+	if ((FParse::Param(FCommandLine::Get(), TEXT("MoodScreens")) || FParse::Param(FCommandLine::Get(), TEXT("RoomScreens"))) &&
 		!TestTrue(TEXT("Capture needs a renderer"), FApp::CanEverRender())) return false;
 	const bool bLoad = World->GetPackage()->GetName() != CrashMood::Map;
 	if (bLoad) World = UEditorLoadingAndSavingUtils::LoadMap(CrashMood::Map);
