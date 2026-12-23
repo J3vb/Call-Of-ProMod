@@ -204,6 +204,21 @@ class Gun:
         obj.data.transform(Matrix.Translation(a) @ (b - a).to_track_quat('X', 'Z').to_matrix().to_4x4())
         return obj
 
+    def tube(self, path, r, n=20):
+        """A round bar along a smooth (x, y, z) path, in one piece."""
+        path = [Vector(p) for p in path]
+        verts, side = [], None
+        for i, p in enumerate(path):
+            way = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            # Carry the frame along, so that the skin does not twist.
+            side = (way.orthogonal() if side is None else side - way * side.dot(way)).normalized()
+            up = way.cross(side)
+            verts += [tuple(p + side * a + up * b) for a, b in ring(n, r)]
+        last = len(verts) - n
+        faces = [tuple(range(n)), tuple(range(last, last + n))]
+        faces += [(k + i, k + (i + 1) % n, k + n + (i + 1) % n, k + n + i) for k in range(0, last, n) for i in range(n)]
+        return self._solid(verts, faces)
+
     def loft(self, sections, axis="x"):
         """Skin equal-length closed sections: (along, [(a, b), ...])."""
         k = AXES[axis]
