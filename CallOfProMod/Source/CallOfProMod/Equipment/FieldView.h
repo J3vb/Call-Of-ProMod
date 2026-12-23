@@ -55,7 +55,7 @@ public:
 	void SetStrike(float Amount) { Strike = Amount; }
 	float GetStrike() const { return Strike; }
 	/** The attack is a slash of the left hand instead of a thrust with the weapon. */
-	void SetSlash(bool bNow) { bSlash = bNow; }
+	void SetSlash(bool bNow, float Turn) { bSlash = bNow; SlashTurn = Turn; }
 	/** World body only. Hangs an item on the back, so it follows every stance. Place is where it sits on an
 	 *  operator who stands straight, seen from the feet. */
 	void Wear(USceneComponent& Item, const FTransform& Place);
@@ -82,6 +82,7 @@ private:
 	FVector SupportOffset = FVector::ZeroVector;
 	float Strike = 0.f;
 	bool bSlash = false;
+	float SlashTurn = 0.f; // The chest from wound up at -1 to followed through at 1.
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
@@ -133,8 +134,9 @@ public:
 	/** For the motion Mantle in first person. Seconds until the climb ends, so that the clip fits every height.
 		Below zero they are unknown and the clip keeps its own pace. */
 	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
-	/** Seconds since the start of a knife attack, or below zero for none. Call it before Update. */
-	void SetKnife(double Age);
+	/** Seconds since the start of a knife attack, or below zero for none. Room is the share of the chest turn that the
+		stance leaves. Call it before Update. */
+	void SetKnife(double Age, float Room = 1.f);
 	/** False while a weapon without clips of its own can only show a plain thrust. */
 	bool ShowsKnife();
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */

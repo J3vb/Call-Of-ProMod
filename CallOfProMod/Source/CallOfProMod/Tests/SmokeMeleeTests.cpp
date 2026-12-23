@@ -147,6 +147,8 @@ class FSession final : public IAutomationLatentCommand
 	bool bLevelSet = false;
 	bool bPlaced = false;
 	bool bMeleeShown = false;
+	bool bSlashSeen = false;
+	float LastSwing = 0.f;
 	TArray<FPicture> Views;
 	FPicture Seen;
 	bool bSeen = false;
@@ -441,15 +443,33 @@ public:
 			FVector Hand = RestHand;
 			float Swing = 0.f;
 			bool bKnife = false;
-			if (!FindHand(Client[1], Hand, Swing, bKnife) || Swing < .85f) return false;
-			const double Travel = FVector::Dist(Hand, RestHand);
-			Farthest = FMath::Max(Farthest, Travel);
-			if (FApp::CanEverRender() && Travel < 20.) return false;
-			Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand leave the weapon by %.0f cm"), Travel));
-			if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
-			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
-			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
-			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
+			if (!FindHand(Client[1], Hand, Swing, bKnife)) return false;
+			if (bSlashSeen)
+			{
+				// A second picture at the end of the slash. Attack again when the first picture took too long.
+				const bool bEnds = Swing < LastSwing && Swing < .75f && Swing > .4f;
+				LastSwing = Swing;
+				if (Swing == 0.f) Tap(Client[0], EKeys::V);
+				if (!bEnds) return false;
+				Capture(Client[1], TEXT("MeleeEnd.png"));
+			}
+			else
+			{
+				if (Swing < .85f) return false;
+				const double Travel = FVector::Dist(Hand, RestHand);
+				Farthest = FMath::Max(Farthest, Travel);
+				if (FApp::CanEverRender() && Travel < 20.) return false;
+				Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand leave the weapon by %.0f cm"), Travel));
+				if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
+				Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
+				Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
+				if (bScreens)
+				{
+					bSlashSeen = true;
+					Capture(Client[1], TEXT("MeleeSeen.png"));
+					return Test.HasAnyErrors();
+				}
+			}
 			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
@@ -518,6 +538,9 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A knife attack is a narrow bundle"), bNarrow);
 	TestTrue(TEXT("The swing starts and ends at rest"), FieldMelee::Swing(0.) == 0.f && FieldMelee::Swing(.13) > .95f &&
 		FieldMelee::Swing(.6) == 0.f && FieldMelee::Swing(FieldMelee::Seconds) == 0.f);
+
+	TestTrue(TEXT("The chest winds up, follows the slash and returns"), FieldMelee::Turn(0.) == 0.f && FieldMelee::Turn(.05) < -.95f &&
+		FieldMelee::Turn(.27) > .95f && FMath::IsNearlyZero(FieldMelee::Turn(.5), .001f));
 
 	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
 	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SmokeScreens"));
