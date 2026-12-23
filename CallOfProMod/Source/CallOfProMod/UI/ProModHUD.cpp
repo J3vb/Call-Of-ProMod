@@ -405,6 +405,7 @@ int32 AProModHUD::ItemCount() const
 	// Two context-specific actions are hidden. The reset and back rows replace them.
 	case EFrontPage::Controls: return ProMod::FDesktopControls::Count();
 	case EFrontPage::Mouse: return 6;
+	case EFrontPage::Crosshair: return ProMod::FCrosshair::Count + 2;
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
 	case EFrontPage::ResetBindings: return 2;
@@ -473,9 +474,10 @@ void AProModHUD::Back()
 		Page = EFrontPage::Servers;
 		Selection = 1;
 	}
-	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video)
+	else if (Page == EFrontPage::Controls || Page == EFrontPage::Mouse || Page == EFrontPage::Video ||
+		Page == EFrontPage::Crosshair)
 	{
-		Selection = Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
+		Selection = Page == EFrontPage::Crosshair ? 1 : Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
 		Page = EFrontPage::Settings;
 	}
 	else if (Page != EFrontPage::Home)
@@ -886,9 +888,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const auto Settings = [this]
 	{
 		const auto& Keys = Preferences.Desktop;
-		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
-			Preferences.Crosshair, int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity,
+		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
+			int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity,
 			Keys.ScopeSensitivity, int32(Keys.bInvertY));
+		for (const int32 Part : Preferences.Crosshair.Values) Values += FString::Printf(TEXT(" %d"), Part);
 		if (Page == EFrontPage::Video)
 		{
 			for (int32 Option = 0; Option < Video.Count(); ++Option) Values += TEXT("|") + Video.Value(Option);

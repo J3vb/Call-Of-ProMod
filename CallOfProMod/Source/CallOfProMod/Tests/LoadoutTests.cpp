@@ -633,6 +633,8 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Preferences.bProModHost = true;
 		Preferences.HostTeams = 2;
 		Preferences.bKnifeHost = false;
+		for (int32 I = 0; I < FCrosshair::Count; ++I) Preferences.Crosshair.Set(I, FCrosshair::Rows[I].Min);
+		Preferences.Crosshair.Set(FCrosshair::Opacity, 999);
 		Preferences.ServerAddress = TEXT("192.168.1.5:7777");
 		Preferences.Save();
 		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
@@ -672,6 +674,11 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
 		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.HostTeams == 2 && !Restored.bKnifeHost &&
 		Restored.ServerAddress == TEXT("192.168.1.5:7777"));
+	for (int32 I = 0; I < FCrosshair::Count; ++I)
+	{
+		TestEqual(FString(TEXT("Crosshair preserved: ")) + ANSI_TO_TCHAR(FCrosshair::Rows[I].Label), Restored.Crosshair.Values[I],
+			I == FCrosshair::Opacity ? FCrosshair::Rows[I].Default : FCrosshair::Rows[I].Min);
+	}
 	LoadoutTests::StartSession(false);
 	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
