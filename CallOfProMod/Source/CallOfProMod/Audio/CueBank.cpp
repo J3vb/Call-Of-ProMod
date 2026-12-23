@@ -12,6 +12,26 @@ int32 UProModBankWave::GeneratePCMData(uint8* PCMData, int32 SamplesNeeded)
 	if (!Samples || Samples->IsEmpty() || SamplesNeeded <= 0 || SamplesNeeded > MAX_int32 / 2) return 0;
 	const int32 Bytes = SamplesNeeded * 2;
 	int32 Written = 0;
+	if (Room)
+	{
+		const auto* In = reinterpret_cast<const int16*>(Samples->GetData());
+		auto* Out = reinterpret_cast<int16*>(PCMData);
+		const int32 Count = Samples->Num() / 2;
+		int32 Read = Cursor / 2;
+		for (int32 I = 0; I < SamplesNeeded; ++I)
+		{
+			const float Dry = Read < Count ? In[Read++] / 32768.f : 0.f;
+			Out[I] = int16(Room->Next(Dry) * 32767.f);
+		}
+		Cursor = Read * 2;
+		// The wave itself waits for garbage collection. Hand the memory of the room back at once.
+		if (Room->IsOver())
+		{
+			Cursor = Samples->Num();
+			Room.Reset();
+		}
+		return Bytes;
+	}
 	while (Written < Bytes && Cursor < Samples->Num())
 	{
 		const int32 Block = FMath::Min(Bytes - Written, Samples->Num() - Cursor);
@@ -23,6 +43,16 @@ int32 UProModBankWave::GeneratePCMData(uint8* PCMData, int32 SamplesNeeded)
 	// One-shots are stopped by the mixer. Pad the final callback rather than replay the attack.
 	if (Written < Bytes) FMemory::Memzero(PCMData + Written, Bytes - Written);
 	return Bytes;
+}
+
+float UProModBankWave::RingIn(float Metres, float BusPeak)
+{
+	if (Room || bLooping || NumChannels != 1 || !Samples) return 0.f;
+	const int32 Dry = (Samples->Num() - Cursor) / 2;
+	Room = MakeUnique<ProMod::FieldAudio::FRoomVoice>(Metres, Dry, BusPeak);
+	SetNumFrames(Room->Frames());
+	Duration = float(Room->Frames()) / 48000.f;
+	return float(Room->Frames() - Dry) / 48000.f;
 }
 
 namespace ProMod::FieldAudio
