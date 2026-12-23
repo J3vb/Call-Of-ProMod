@@ -869,8 +869,9 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const auto Settings = [this]
 	{
 		const auto& Keys = Preferences.Desktop;
-		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
-			Preferences.Crosshair, int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity, int32(Keys.bInvertY));
+		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
+			Preferences.Crosshair, int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity,
+			Keys.ScopeSensitivity, int32(Keys.bInvertY));
 		if (Page == EFrontPage::Video)
 		{
 			for (int32 Option = 0; Option < Video.Count(); ++Option) Values += TEXT("|") + Video.Value(Option);
