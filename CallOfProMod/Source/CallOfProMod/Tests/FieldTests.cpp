@@ -5,6 +5,8 @@
 #include "Animation/AnimationAsset.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Audio/GameAudio.h"
+#include "CallOfProModCharacter.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -325,9 +327,19 @@ namespace FieldPracticeTests
 				Delay = .5f;
 				break;
 			case 17:
-				CheckAim(*Kit, *PC->PlayerCameraManager);
-				CheckLane(false);
-				Capture(TEXT("FieldAlderADS.png"));
+				if (Look == 0)
+				{
+					CheckAim(*Kit, *PC->PlayerCameraManager);
+					CheckLane(false);
+					Capture(TEXT("FieldAlderADS.png"));
+				}
+				if (LookAround(*Kit, *PC))
+				{
+					Next = World->GetTimeSeconds() + .2f;
+					return false;
+				}
+				FaceTarget(false);
+				Delay = .35f;
 				break;
 			case 18:
 				Key(EKeys::LeftMouseButton, true);
@@ -610,7 +622,35 @@ namespace FieldPracticeTests
 			const FVector Offset = Gun->GetSocketLocation(TEXT("sight")) - Camera.GetCameraLocation();
 			const double Error = FVector::CrossProduct(Offset, Axis).Size();
 			Test.AddInfo(FString::Printf(TEXT("ADS %.1f degrees, sight offset %.2f cm"), Camera.GetFOVAngle(), Error));
+			const auto* Pawn = Cast<ACallOfProModCharacter>(Camera.GetOwningPlayerController()->GetPawn());
+			const auto* Lens = Pawn ? Pawn->GetFirstPersonCameraComponent() : nullptr;
+			Test.TestTrue(TEXT("The weapon grows along with the world"),
+				Lens && Lens->FirstPersonFieldOfView < FieldTuning::HipLens - 2.f && Lens->FirstPersonFieldOfView > 40.f);
 			Test.TestTrue(TEXT("Sight centered in front of camera"), FVector::DotProduct(Offset, Axis) > 10 && Error < 2);
+		}
+
+		/** Raised sights over the whole range of looking down and up. False once every angle is done. */
+		bool LookAround(UPracticeEquipment& Kit, APlayerController& PC)
+		{
+			constexpr double Pitches[] = { -69., -45., -20., -5., 0., 5., 10., 15., 20., 30., 45., 60., 79. };
+			if (Look > 0)
+			{
+				const double Pitch = Pitches[Look - 1];
+				auto* View = Kit.GetFieldView();
+				if (!Test.TestTrue(TEXT("Arms while looking around"), View && View->GetDriver() && View->GetWeapon())) return false;
+				const FVector Eye = PC.PlayerCameraManager->GetCameraLocation();
+				for (const USkeletalMeshComponent* Part : { static_cast<USkeletalMeshComponent*>(View->GetDriver()), View->GetWeapon() })
+				{
+					const FString What = FString::Printf(TEXT("%s at %.0f degrees"), *GetNameSafe(Part->GetSkeletalMeshAsset()), Pitch);
+					Test.TestTrue(What + TEXT(" surrounds the eye"), Part->Bounds.GetBox().IsInside(Eye) &&
+						FVector::Dist(Part->Bounds.Origin, Eye) < Part->Bounds.SphereRadius);
+					if (FApp::CanEverRender()) Test.TestTrue(What + TEXT(" is drawn"), Part->WasRecentlyRendered(.1f));
+				}
+				Capture(*FString::Printf(TEXT("FieldAlderLook%d.png"), Look));
+			}
+			if (Look == UE_ARRAY_COUNT(Pitches)) return false;
+			PC.SetControlRotation(FRotator(Pitches[Look++], PC.GetControlRotation().Yaw, 0));
+			return true;
 		}
 
 		void CheckReload(UPracticeEquipment& Kit, FName GunClip)
@@ -645,9 +685,10 @@ namespace FieldPracticeTests
 		const bool bWawa;
 		const bool bCrash;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FieldScreens"));
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 120;
 		float Next = 0, BaseFOV = 0;
-		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
+		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0, Look = 0;
 		bool bFirstKit = false;
 		TWeakObjectPtr<AActor> Target;
 		TWeakObjectPtr<AActor> FirstOpponent, SecondOpponent;
@@ -861,6 +902,7 @@ namespace FieldPracticeTests
 
 	private:
 		FAutomationTestBase& Test;
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
 		FVector SpawnForward = FVector::ZeroVector;
 		int32 Start = 0, Step = 0, Sounds = 0;

@@ -5,6 +5,8 @@
 #include "Animation/Skeleton.h"
 #include "CallOfProMod.h"
 #include "Engine/SkeletalMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Equipment/FieldMelee.h"
 #include "Equipment/FieldView.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
@@ -347,6 +349,36 @@ const FFieldClips& UFieldView::LoadHands(int32 Slot)
 	return Own;
 }
 
+void UFieldView::SetKnife(double Age, float Room)
+{
+	KnifeAge = Age < FieldMelee::Seconds ? float(Age) : -1.f;
+	// An attack that is over still eases out of its own movement.
+	if (KnifeAge >= 0.f && IsValid(Driver)) Driver->SetSlash(ShowsKnife(), Room * FieldMelee::Turn(KnifeAge));
+}
+
+bool UFieldView::ShowsKnife()
+{
+	return KnifeClip && HasHands(0.f, false);
+}
+
+void UFieldView::Slash(FieldHands::FMoment& Moment)
+{
+	if (!KnifeClip || KnifeAge < 0.f) return;
+	const float Phase = KnifeAge / float(FieldMelee::Seconds);
+	// The hand takes the knife as it darts up and puts it away below the view of the owner.
+	Knife->SetVisibility(Phase > .06f && Phase < .6f);
+	KnifeWeight = FMath::SmoothStep(0.f, .07f, Phase) - FMath::SmoothStep(.78f, 1.f, Phase);
+	const auto& Rig = Driver->GetHandRig();
+	FieldHands::FMoment Now;
+	Rig.Sample(*KnifeClip, Phase * KnifeClip->GetPlayLength(), Rig.GripOf(*KnifeClip, 0.f), Now);
+	// The firing hand keeps its own hold and only follows the weapon.
+	Now.Hands[1] = Moment.Hands[1];
+	for (int32 I = 0; I < FieldHands::FingerBones; ++I) Now.Fingers[1][I] = Moment.Fingers[1][I];
+	Now.Gun = Moment.Gun * Now.Gun;
+	const FieldHands::FMoment Before = Moment;
+	Moment.Blend(Before, Now, KnifeWeight);
+}
+
 void UFieldView::ShowGunClip(UAnimSequence* Clip, float Time)
 {
 	auto* Instance = Weapon->GetSingleNodeInstance();
@@ -364,6 +396,8 @@ void UFieldView::UpdateHands(float Dt, float Aim, float Phase, float Kick, bool 
 	using EMode = FFieldGait::EMode;
 	const bool bSkip = !bViewArms && State.bActive && ((State.Gait.Mode == EMode::Kneel && Clips.Contains(TEXT("Kneel"))) ||
 		(State.Gait.Mode == EMode::Climb && State.Armed <= 0.f && Phase <= 0.f));
+	KnifeWeight = 0.f;
+	if (Knife && (!bActive || bSkip || KnifeAge < 0.f)) Knife->SetVisibility(false);
 	S.Weight = FMath::FInterpConstantTo(S.Weight, bActive && !bSkip ? 1.f : 0.f, Dt, 1.f / .12f);
 	if (!bActive)
 	{
@@ -415,7 +449,9 @@ void UFieldView::UpdateHands(float Dt, float Aim, float Phase, float Kick, bool 
 	}
 	if (S.Fade < 1.f) S.Shown.Blend(S.From, Now, FMath::SmoothStep(0.f, 1.f, S.Fade));
 	else S.Shown = Now;
-	Driver->SetHands(S.Shown, Alignment, FMath::SmoothStep(0.f, 1.f, S.Weight), bViewArms);
+	FMoment Drawn = S.Shown;
+	if (!bSkip) Slash(Drawn);
+	Driver->SetHands(Drawn, Alignment, FMath::SmoothStep(0.f, 1.f, S.Weight), bViewArms);
 
 	// The slide of an empty weapon stays open until the reload.
 	const TObjectPtr<UAnimSequence>* Parts = Own.Gun.Find(Next);

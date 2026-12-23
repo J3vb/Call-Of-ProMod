@@ -269,6 +269,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
 		Model.Announcement = State.bPaused ? PauseText(State) : std::string(Model.Title()) + "    /    " + WaitingText(State);
+		if (View.Phase == EMatchPhase::WarmUp) Model.Objective = "WARM-UP";
 	}
 	else if (State.IsFrozen())
 	{
@@ -386,7 +387,7 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 2);
+	case EFrontPage::Home: return ProMod::HomeCount(CanChooseLevel());
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
@@ -403,6 +404,7 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
 	case EFrontPage::ResetBindings: return 2;
+	case EFrontPage::Leave:
 	case EFrontPage::Quit: return 2;
 	default: return 1; // Back
 	}
@@ -421,7 +423,7 @@ int32 AProModHUD::DigitItem(const FKey& Key) const
 	if (Page == EFrontPage::Loadout) return Digit < ProMod::FLoadouts::Count ? Digit : INDEX_NONE;
 	// Back has no number either. Found servers and lobby rows follow it.
 	const int32 Item = Page == EFrontPage::Servers && Digit >= BackItem() ? Digit + 1 : Digit;
-	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit;
+	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit && Page != EFrontPage::Leave;
 	return Item < ItemCount() && !bBack ? Item : INDEX_NONE;
 }
 
@@ -431,7 +433,7 @@ int32 AProModHUD::BackItem() const
 	// Discovery may complete between hover and click. Always append results
 	// below the fixed action rows so Back can never turn into Join.
 	if (Page == EFrontPage::Servers) return GetNetMode() == NM_Standalone ? 3 : 1;
-	if (Page == EFrontPage::Quit) return 0;
+	if (Page == EFrontPage::Quit || Page == EFrontPage::Leave) return 0;
 	if (Page == EFrontPage::Home) return INDEX_NONE;
 	return ItemCount() - 1;
 }
@@ -777,6 +779,17 @@ void AProModHUD::Activate(int32 Direction)
 	{
 		ActivateSetting(Direction);
 	}
+	else if (Page == EFrontPage::Leave && Selection == 1)
+	{
+		auto* Browser = Servers();
+		if (Browser && !Browser->IsBusy())
+		{
+			Browser->Leave();
+			return;
+		}
+		Back();
+		SetNotice(TEXT("Wait for the LAN operation to finish."));
+	}
 	else if (Page == EFrontPage::Quit && Selection == 1)
 	{
 #if WITH_EDITOR
@@ -866,11 +879,25 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 Preset = Preferences.Loadouts.Active;
 	const auto Choice = GetActiveLoadout();
 	const auto Arms = Preferences.Loadouts.Arms;
-	const int32 Volume = Preferences.Volume;
+	const auto Settings = [this]
+	{
+		const auto& Keys = Preferences.Desktop;
+		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
+			Preferences.Crosshair, int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity,
+			Keys.ScopeSensitivity, int32(Keys.bInvertY));
+		if (Page == EFrontPage::Video)
+		{
+			for (int32 Option = 0; Option < Video.Count(); ++Option) Values += TEXT("|") + Video.Value(Option);
+		}
+		return Values;
+	};
+	const FString Set = bCheck ? Settings() : FString();
 	const bool bSmoke = Preferences.Loadouts.bSmoke;
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = Preferences.bProModHost;
+	const int32 TeamAsked = PendingTeam, ClassAsked = PendingClass;
+	const FString Told = Notice;
 	const int32 Teams = Preferences.HostTeams;
 	ON_SCOPE_EXIT
 	{
@@ -881,10 +908,14 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		const bool bBack = bClickBack || bMenuKey || Key == EKeys::RightMouseButton || Key == EKeys::BackSpace ||
 			Key == EKeys::Gamepad_FaceButton_Right;
 		if (Browser && Before == Page && !bBusy && Browser->IsBusy() && (bEdit || Selection > BackItem())) Audio->Menu(EMenu::Connect);
+		else if (TeamAsked == INDEX_NONE && PendingTeam != INDEX_NONE) Audio->Menu(EMenu::Team);
+		else if (ClassAsked == INDEX_NONE && PendingClass != INDEX_NONE) Audio->Menu(EMenu::Class);
 		else if (bEdit && !EditError.IsEmpty()) Audio->Menu(EMenu::Error);
+		else if (Before == Page && (Page == EFrontPage::Team || Page == EFrontPage::Classes) &&
+			!Notice.IsEmpty() && Notice != Told) Audio->Menu(EMenu::Error);
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
-		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
+		else if (bReleaseSlider || Set != Settings()) Audio->Menu(EMenu::Confirm);
 		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
 			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||

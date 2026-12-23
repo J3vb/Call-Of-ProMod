@@ -18,6 +18,9 @@ public:
 
 	// The server starts a full lobby and supplies monotonic milliseconds.
 	bool Start(bool bDuel, std::uint64_t NowMs, bool bFreeForAll = false);
+	// Team play before any match, without a clock, a score or an end. Every arrival lives at once.
+	bool StartWarmUp(std::uint64_t NowMs);
+	bool IsWarmUp() const { return State.Phase == EMatchPhase::WarmUp; }
 	bool AdvanceTo(std::uint64_t NowMs);
 	bool SetConnected(std::uint32_t Slot, bool bConnected, std::uint64_t NowMs);
 	// Zero or self means a death without a score. The caller validates pawn ownership.
@@ -25,6 +28,7 @@ public:
 	bool Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs, bool bBlast = false);
 
 private:
+	bool IsRunning() const { return State.Phase == EMatchPhase::Live || IsWarmUp(); }
 	bool TryFinish(ERoundResult Result, std::uint32_t Scorer = 0);
 
 	FMatchSnapshot State{};

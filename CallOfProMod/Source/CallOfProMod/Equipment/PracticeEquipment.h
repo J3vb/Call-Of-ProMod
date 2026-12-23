@@ -30,6 +30,7 @@ public:
 	void ToggleOutfit();
 	UFieldView* GetFieldView() const { return View; }
 	const FFieldCombat& GetCombat() const { return Combat; }
+	void ConfirmHit(APawn& Shooter, const FFieldHitReport& Report) { Combat.ConfirmHit(Shooter, Report); }
 	void CancelInput() { Combat.CancelInput(); }
 	bool HandleFieldInput(FKey Key, EInputEvent Event);
 	virtual void TickComponent(float DeltaSeconds, ELevelTick TickType, FActorComponentTickFunction* Tick) override;

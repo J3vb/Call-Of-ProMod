@@ -46,17 +46,35 @@ The owner never sees the shoulders. Each one slides so that its arm keeps an eas
 stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
 and says so in the log. Meshes and clips from different versions of the hand do not mix.
 
-## Place on the screen
+## Place and size on the screen
+
+The clips hold every weapon at the same place. `FieldTuning::Closer` brings it from there to the eye of the owner, so that
+it looks as large as in the classics. `HipLens` and `AimLens` set the lens for the hands and the weapon. With raised sights
+it narrows together with the lens for the world, so the sights grow. Both lenses and the sight share the middle of the
+screen: the tip points at the same spot at every size. The size only changes the picture of the owner, never a shot.
+
+`Close` in the weapon table takes a share of that distance. Use less than one for a weapon with large parts near the eye,
+or with an arm that crosses the view in its reload. Such a weapon moves back while it is reloaded. Parts within 8.3 cm of
+the eye are cut off.
 
 The sight height of a model decides how high the owner holds it. `CarryRight` and `CarryDown` in the weapon table move a
 weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
-reload. The aimed view never changes.
+reload.
 
 ## Climbing
 
 `AS_FieldFP_Mantle` belongs to all weapons. The left hand takes the edge, pushes down and returns, while the right hand
 keeps the hold of the weapon. [mantle_motion.py](../../tools/art/mantle_motion.py) writes it, `build_body.py` exports it.
 The game stretches it over the climb with `UFieldView::SetMantle`. Without the clip the weapon is only lowered.
+
+## Knife attack
+
+`AS_FieldFP_Melee` also belongs to all weapons and lasts as long as the attack, 0.8 s. The left hand slashes from the
+upper left to the lower right and returns. [knife_motion.py](../../tools/art/knife_motion.py) writes it and
+`build_body.py` exports it. `UFieldView::SetKnife` lays the left hand and the movement of the weapon over its own hold,
+for the owner and for others. The game draws `SM_Nuthatch` in the hand from 6% to 60% of the clip, so it goes away below
+the view. After a change of the grip in `knife_motion.py`, copy the numbers that `build_body.py` prints to `KnifePlace`
+in [FieldView.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldView.cpp). Without the clip the weapon only thrusts.
 
 ## Import
 

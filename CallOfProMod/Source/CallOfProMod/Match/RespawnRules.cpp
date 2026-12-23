@@ -22,9 +22,22 @@ bool FRespawnRules::Start(bool bDuel, std::uint64_t NowMs, bool bFreeForAll)
 	return true;
 }
 
+bool FRespawnRules::StartWarmUp(std::uint64_t NowMs)
+{
+	if (State.Phase != EMatchPhase::Waiting) return false;
+
+	LastTimeMs = NowMs;
+	State.Phase = EMatchPhase::WarmUp;
+	for (std::uint32_t I = 0; I < State.Players.size(); ++I)
+	{
+		State.Players[I].Team = I < PlayersPerTeam ? ETeam::Blue : ETeam::Orange;
+	}
+	return true;
+}
+
 bool FRespawnRules::AdvanceTo(std::uint64_t NowMs)
 {
-	if (NowMs < LastTimeMs || State.Phase != EMatchPhase::Live) return false;
+	if (NowMs < LastTimeMs || !IsRunning()) return false;
 
 	const auto Elapsed = NowMs - LastTimeMs;
 	LastTimeMs = NowMs;
@@ -46,13 +59,13 @@ bool FRespawnRules::AdvanceTo(std::uint64_t NowMs)
 
 bool FRespawnRules::SetConnected(std::uint32_t Slot, bool bConnected, std::uint64_t NowMs)
 {
-	if (!AdvanceTo(NowMs) || State.Phase != EMatchPhase::Live || !Slot || Slot > State.Players.size()) return false;
+	if (!AdvanceTo(NowMs) || !IsRunning() || !Slot || Slot > State.Players.size()) return false;
 	auto& Player = State.Players[Slot - 1];
 	if ((!bIndividual && Player.Team == ETeam::Unassigned) || (Player.Id != 0) == bConnected) return false;
 
-	// Keep the team assignment. Reconnecting cannot shorten an existing respawn delay.
+	// Keep the team assignment. Reconnecting cannot shorten an existing respawn delay in a match.
 	Player.Id = bConnected ? Slot : 0;
-	Player.bAlive = false;
+	Player.bAlive = bConnected && IsWarmUp();
 	State.Kills[Slot - 1] = 0;
 	DownSinceMs[Slot - 1] = NowMs;
 	return true;
@@ -60,7 +73,7 @@ bool FRespawnRules::SetConnected(std::uint32_t Slot, bool bConnected, std::uint6
 
 bool FRespawnRules::Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::uint64_t NowMs, bool bBlast)
 {
-	if (!AdvanceTo(NowMs) || State.Phase != EMatchPhase::Live || !Victim || Victim > State.Players.size()
+	if (!AdvanceTo(NowMs) || !IsRunning() || !Victim || Victim > State.Players.size()
 		|| Killer > State.Players.size()) return false;
 	auto& Player = State.Players[Victim - 1];
 	if (!Player.bAlive) return false;
@@ -70,12 +83,15 @@ bool FRespawnRules::Eliminate(std::uint32_t Victim, std::uint32_t Killer, std::u
 	{
 		const auto& Shooter = State.Players[Killer - 1];
 		if ((!Shooter.bAlive && !(bBlast && Shooter.Id)) || (!bIndividual && Shooter.Team == Player.Team)) return false;
-		auto Score = ++State.Kills[Killer - 1];
-		if (!bIndividual)
+		if (!IsWarmUp())
 		{
-			Score = Shooter.Team == ETeam::Blue ? ++State.BlueScore : ++State.OrangeScore;
+			auto Score = ++State.Kills[Killer - 1];
+			if (!bIndividual)
+			{
+				Score = Shooter.Team == ETeam::Blue ? ++State.BlueScore : ++State.OrangeScore;
+			}
+			if (Score == ScoreLimit || !State.RemainingMs) TryFinish(ERoundResult::Elimination, Killer);
 		}
-		if (Score == ScoreLimit || !State.RemainingMs) TryFinish(ERoundResult::Elimination, Killer);
 	}
 	Player.bAlive = false;
 	DownSinceMs[Victim - 1] = NowMs;

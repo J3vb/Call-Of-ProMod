@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Quit, Classes, Team };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -32,6 +32,8 @@ public:
 	const ProMod::FVideoOptions& GetVideoOptions() const { return Video; }
 
 	ProMod::EFrontPage GetPage() const { return Page; }
+	/** The menu before anything is played in this world. The pause menu of a match or level is not. */
+	bool IsMainMenu() const { return Page != ProMod::EFrontPage::Play && !bEnteredPlay; }
 	int32 GetSelection() const { return Selection; }
 	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
 	const FString& GetCallsign() const { return Preferences.Callsign; }

@@ -111,8 +111,8 @@ struct FPicture
 	FPatch Weapon;
 };
 
-/** The hand with the weapon of the other player, as this client sees it. */
-bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
+/** The left hand of the other player from the weapon and whether it shows the knife, as this client sees it. */
+bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing, bool& bKnife)
 {
 	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
 	{
@@ -123,7 +123,13 @@ bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
 		// The hidden pose source behind the body does not count.
 		Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 		const auto* Body = Drivers.IsEmpty() ? nullptr : Drivers[0];
-		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
+		// The body turns into the slash, so the place in the world says little about the hand.
+		if (Body) Out = Body->GetSocketTransform(TEXT("weapon_r")).InverseTransformPosition(Body->GetSocketLocation(TEXT("hand_l")));
+		bKnife = false;
+		for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
+		{
+			bKnife |= Part->GetAttachParent() == Body && Part->GetAttachSocketName() == TEXT("hand_l") && Part->IsVisible();
+		}
 		return Body || !FApp::CanEverRender();
 	}
 	return false;
@@ -141,11 +147,16 @@ class FSession final : public IAutomationLatentCommand
 	bool bLevelSet = false;
 	bool bPlaced = false;
 	bool bMeleeShown = false;
+	bool bSlashSeen = false;
+	bool bHitMarked = false;
+	bool bKillMarked = false;
+	float LastSwing = 0.f;
 	TArray<FPicture> Views;
 	FPicture Seen;
 	bool bSeen = false;
 	FVector Spot = FVector::ZeroVector;
 	FVector RestHand = FVector::ZeroVector;
+	double Farthest = 0.;
 	FString Pending;
 	FDateTime Previous;
 
@@ -237,7 +248,7 @@ public:
 	{
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d"), Step));
+			Test.AddError(FString::Printf(TEXT("Smoke and melee duel timed out at step %d, left hand at most %.0f cm off the weapon"), Step, Farthest));
 			return true;
 		}
 		if (!Pending.IsEmpty())
@@ -284,6 +295,11 @@ public:
 		if (Step > 2 && Step < 10)
 		{
 			for (int32 I = 0; I < 2; ++I) if (!Owner[I]->GetPawn() || !Client[I]->GetPawn()) return false;
+		}
+		if (const auto* Combat = Part<USearchDestroyCombat>(Client[0]))
+		{
+			bHitMarked |= Combat->GetHitFeedback() > 0.f;
+			bKillMarked |= Combat->IsHitKill();
 		}
 		switch (Step)
 		{
@@ -421,7 +437,9 @@ public:
 		case 7:
 		{
 			float Swing = 0.f;
-			if (!FindHand(Client[1], RestHand, Swing)) return false;
+			bool bKnife = false;
+			if (!FindHand(Client[1], RestHand, Swing, bKnife)) return false;
+			Test.TestFalse(TEXT("No knife before the attack"), bKnife);
 			Test.TestEqual(TEXT("At rest before the attack"), Swing, 0.f);
 			Tap(Client[0], EKeys::V);
 			break;
@@ -431,13 +449,34 @@ public:
 			// Wait for the full stretch on the screen of the opponent.
 			FVector Hand = RestHand;
 			float Swing = 0.f;
-			if (!FindHand(Client[1], Hand, Swing) || Swing < .85f) return false;
-			const double Travel = FVector::Dist(Hand, RestHand);
-			if (FApp::CanEverRender() && Travel < 20.) return false;
-			Test.AddInfo(FString::Printf(TEXT("The opponent sees the weapon hand move %.0f cm"), Travel));
-			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
-			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
-			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
+			bool bKnife = false;
+			if (!FindHand(Client[1], Hand, Swing, bKnife)) return false;
+			if (bSlashSeen)
+			{
+				// A second picture at the end of the slash. Attack again when the first picture took too long.
+				const bool bEnds = Swing < LastSwing && Swing < .75f && Swing > .4f;
+				LastSwing = Swing;
+				if (Swing == 0.f) Tap(Client[0], EKeys::V);
+				if (!bEnds) return false;
+				Capture(Client[1], TEXT("MeleeEnd.png"));
+			}
+			else
+			{
+				if (Swing < .85f) return false;
+				const double Travel = FVector::Dist(Hand, RestHand);
+				Farthest = FMath::Max(Farthest, Travel);
+				if (FApp::CanEverRender() && Travel < 20.) return false;
+				Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand leave the weapon by %.0f cm"), Travel));
+				if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
+				Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
+				Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
+				if (bScreens)
+				{
+					bSlashSeen = true;
+					Capture(Client[1], TEXT("MeleeSeen.png"));
+					return Test.HasAnyErrors();
+				}
+			}
 			Place(0, FVector(-300, -345, 105), FRotator(-8, 0, 0));
 			Place(1, FVector(-190, -345, 105), FRotator(0, 180, 0));
 			Tap(Client[0], EKeys::V);
@@ -452,7 +491,7 @@ public:
 			break;
 		case 10:
 			Tap(Client[0], EKeys::V);
-			Next = Now + .1;
+			Next = Now + .18;
 			break;
 		default:
 			if (bScreens && !bMeleeShown)
@@ -464,6 +503,8 @@ public:
 			if (Attacker->Kills != 1 || Victim->Deaths != 1) return false;
 			Test.TestTrue(TEXT("One attack within reach kills and scores"), State->Snapshot().BlueScore == 1 &&
 				State->Snapshot().OrangeScore == 0);
+			if (!bHitMarked) return false;
+			Test.TestFalse(TEXT("ProMod does not mark a kill differently from a hit"), bKillMarked);
 			Test.TestTrue(TEXT("The kill list names the knife"), State->Kills.Num() == 1 &&
 				State->Kills[0].Cause == FFieldKill::Knife && State->Kills[0].KillerSlot == Attacker->Slot);
 			Test.AddInfo(TEXT("Dedicated Wawa ProMod duel: smoke choice, shared cloud, reach, pace and kill of the knife"));
@@ -506,6 +547,9 @@ bool FSmokeMeleeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A knife attack is a narrow bundle"), bNarrow);
 	TestTrue(TEXT("The swing starts and ends at rest"), FieldMelee::Swing(0.) == 0.f && FieldMelee::Swing(.13) > .95f &&
 		FieldMelee::Swing(.6) == 0.f && FieldMelee::Swing(FieldMelee::Seconds) == 0.f);
+
+	TestTrue(TEXT("The chest winds up, follows the slash and returns"), FieldMelee::Turn(0.) == 0.f && FieldMelee::Turn(.05) < -.95f &&
+		FieldMelee::Turn(.27) > .95f && FMath::IsNearlyZero(FieldMelee::Turn(.5), .001f));
 
 	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
 	const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("SmokeScreens"));

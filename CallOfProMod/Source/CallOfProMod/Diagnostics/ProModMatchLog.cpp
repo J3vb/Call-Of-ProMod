@@ -332,6 +332,9 @@ void UProModMatchLog::Compare(const ASearchDestroyGameState& State, const FMatch
 		case EMatchPhase::Waiting:
 			Record(TEXT("round"), TEXT("waiting for players"));
 			break;
+		case EMatchPhase::WarmUp:
+			Record(TEXT("round"), TEXT("warm-up, nothing counts"));
+			break;
 		case EMatchPhase::Strategy:
 			Record(TEXT("round"), FString::Printf(TEXT("%u starts frozen, %s attacks%s"), View.Round, MatchText::TeamName(View.Attackers), *Score));
 			break;
