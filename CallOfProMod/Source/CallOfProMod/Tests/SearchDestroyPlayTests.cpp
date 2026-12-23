@@ -69,6 +69,8 @@ class FDrill final : public IAutomationLatentCommand
 	TWeakObjectPtr<AActor> Obstruction;
 	double Deadline = FPlatformTime::Seconds() + 150;
 	double Next = 0;
+	// The server ignores presses that follow each other too fast in world time, which stands still during a hitch.
+	double WorldNext = 0;
 	int32 Step = 0;
 
 	void Shot(const TCHAR* Name)
@@ -142,6 +144,8 @@ public:
 		const auto View = GS->Snapshot();
 		const FVector Site = bCrash ? GS->SiteB : GS->SiteA;
 		const FVector Offset = bCrash ? FVector(0, -135, 105) : FVector(-135, 0, 105);
+		if (World->GetTimeSeconds() < WorldNext) return false;
+		WorldNext = World->GetTimeSeconds() + .1;
 		APawn* Pawn = PC->GetPawn();
 		auto Move = [&](FVector Floor, FVector Delta)
 		{
