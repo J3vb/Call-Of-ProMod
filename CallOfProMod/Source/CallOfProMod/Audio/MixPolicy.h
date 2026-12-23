@@ -23,7 +23,7 @@ struct FBusSettings
 // Weapons hold several overlapping shots, because each own shot plays two layers.
 inline constexpr std::array<FBusSettings, int(EBus::Count)> Buses{{
 	{.115f, 8, 14, 3.f, .57f}, {.060f, 4, 10, 4.f, .50f}, {.070f, 2, 4, 5.f, .57f}, {.026f, 2, 2, 1.f, .40f},
-	{.036f, 2, 2, 2.f, .57f}, {.055f, 4, 10, 3.5f, .50f}, {.050f, 4, 6, 2.5f, .50f}
+	{.036f, 2, 3, 2.f, .57f}, {.055f, 4, 10, 3.5f, .50f}, {.050f, 4, 6, 2.5f, .50f}
 }};
 
 struct FProfile

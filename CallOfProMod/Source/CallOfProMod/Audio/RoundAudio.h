@@ -20,10 +20,14 @@ struct FRoundView
 	TOptional<bool> LocalWin;
 	float LocalHold = -1.f;
 	bool bDropped = false; // Public: the case lies on the ground.
+	bool bProMod = false; // Short tones only, no music and no call for the last player.
+	int32 StartSeconds = INDEX_NONE; // Public countdown to a match or round.
 	// The listener's own state. Unset without a seat.
 	bool bCarrier = false;
 	TOptional<bool> Alive;
 	TOptional<int32> Kills;
+	bool bReady = false;
+	int32 LivingMates = 0; // The HUD already shows how many teammates are alive.
 };
 
 struct FRoundAudio
@@ -38,7 +42,8 @@ private:
 	bool bCaseFell = false;
 	bool bLostCase = false;
 	bool bOut = false;
-	uint32 LowestSecond = MAX_uint32;
+	uint32 LowestBeat = MAX_uint32;
+	int32 LowestCount = MAX_int32;
 	int32 LastKey = -1;
 	double EndAt = -1;
 };
