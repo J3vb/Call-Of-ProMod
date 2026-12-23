@@ -85,7 +85,7 @@ def part(name, spec, materials):
     ensure(boxes == spec["boxes"], name+" collider count "+str(boxes))
 
 
-ensure(not editor.does_directory_have_assets(ROOT), ROOT+" already holds assets")
+ensure(not editor.list_assets(ROOT, True, False), ROOT+" already holds assets")
 materials = {key: surface(key, props) for key, props in kit["materials"].items()}
 for name, spec in kit["assets"].items():
     part(name, spec, materials)

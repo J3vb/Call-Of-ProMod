@@ -32,4 +32,4 @@ Terraces rise 2.4 m per row. `TerraceWall` is 6 m long, `TerraceCorner` 3 by 3 m
 blender -b --factory-startup --python-exit-code 1 -P ArtSource/Environments/Kalkberg/studio.py
 ```
 
-Then run `unreal_import.py` in the full editor with `-ExecutePythonScript`, as described for Crash in [its README](../Crash/README.md). Look for `KALKBERG READY`. The import has not been run in Unreal yet.
+Then run `unreal_import.py` in the full editor with `-ExecutePythonScript`, as described for Crash in [its README](../Crash/README.md). Look for `KALKBERG READY`. The 170 packages in `/Game/ProMod/Sets/Kalkberg` come from that import: 45 meshes, 46 materials and 79 textures. The importer refuses to run while they exist, so rebuild in a disposable copy without that folder.
