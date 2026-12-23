@@ -201,9 +201,8 @@ namespace ServerBrowserTests
 				Test.TestTrue(TEXT("Unknown teams cannot be hosted"),
 					!Browser->IsBusy() && Browser->GetStatus().Contains(TEXT("Soldiers missing")));
 				Check(EPage::Home, 0);
-				Tap(EKeys::Down);
-				Tap(EKeys::Down);
-				Check(EPage::Home, 2);
+				for (int32 I = 0; I < 3; ++I) Tap(EKeys::Down);
+				Check(EPage::Home, 3);
 				Tap(EKeys::Enter);
 				Check(EPage::Servers, 0);
 				FServerBrowserFixture::Send(*Browser, 2, 1, 7777, 0xC0A8000A, PROMOD_GAME_VERSION "0");
@@ -232,10 +231,8 @@ namespace ServerBrowserTests
 				if (bScreens) Shot.Request(TEXT("Servers/LanResults.png"));
 				break;
 			case 4:
-				Tap(EKeys::Up);
-				Tap(EKeys::Up);
+				Tap(EKeys::Three);
 				Check(EPage::Servers, 2);
-				Tap(EKeys::Enter);
 				for (const FKey& Key : { EKeys::One, EKeys::Two, EKeys::Seven, EKeys::Period, EKeys::Zero,
 					EKeys::Period, EKeys::Zero, EKeys::Period, EKeys::One, EKeys::Colon, EKeys::Seven,
 					EKeys::Seven, EKeys::Seven, EKeys::Seven }) Tap(Key);
@@ -248,7 +245,7 @@ namespace ServerBrowserTests
 				Tap(EKeys::Down);
 				Check(EPage::Servers, 3);
 				Tap(EKeys::Enter);
-				Check(EPage::Home, 2);
+				Check(EPage::Home, 3);
 				return true;
 			}
 			return Test.HasAnyErrors();

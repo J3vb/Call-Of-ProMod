@@ -233,13 +233,17 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 	const double Yaw = Driver->GetAttachParent()->GetComponentRotation().Yaw;
 	const FVector Local = FRotator(0., Yaw, 0.).UnrotateVector(Gait.Velocity);
 	FieldStride::FLoop Loop = FieldStride::Pick(Gait.Mode, Gait.bSprint, Local.X, Local.Y);
-	const bool bUpright = Gait.Mode == EMode::Stand || Gait.Mode == EMode::Air || Gait.Mode == EMode::Climb;
+	const bool bMantle = Gait.Mode == EMode::Mantle;
+	const bool bUpright = Gait.Mode != EMode::Crouch && Gait.Mode != EMode::Prone;
 
+	const double Left = Gait.Edge - Gait.Height;
+	State.Across = bMantle && Left <= 0. ? State.Across + Gait.Velocity.Size2D() * Dt : 0.;
 	State.LandTime = Gait.Mode == EMode::Air ? .3 : FMath::Max(0., State.LandTime - Dt);
 	bool bLeanClip = false;
 	FName Next = Loop.Clip;
 	double Start = 0.;
 	if (Gait.Mode == EMode::Climb) Next = TEXT("Climb");
+	else if (bMantle) Next = Gait.bOver ? TEXT("Vault") : TEXT("Mantle");
 	else if (Gait.Mode == EMode::Air) Next = TEXT("Jump");
 	else if (Next.IsNone())
 	{
@@ -256,7 +260,7 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 	{
 		// Content without the new clips.
 		Next = Gait.Mode == EMode::Prone ? TEXT("Prone") : Gait.Mode == EMode::Crouch ? TEXT("Crouch") :
-			Gait.Mode == EMode::Climb ? TEXT("Idle") : Gait.bSprint ? TEXT("Sprint") : TEXT("Walk");
+			Gait.Mode == EMode::Climb ? TEXT("Idle") : bMantle ? TEXT("Jump") : Gait.bSprint ? TEXT("Sprint") : TEXT("Walk");
 		Loop.Turn = 0.;
 	}
 
@@ -279,6 +283,7 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 	const double Length = Clip->GetPlayLength();
 	double Time;
 	if (Gait.Mode == EMode::Climb && State.Clip != Idle) Time = FieldStride::ClimbPhase(Gait.Height) * Length;
+	else if (bMantle && State.Clip != TEXT("Jump")) Time = FieldStride::MantlePhase(Left, State.Across, Gait.bOver) * Length;
 	else if (Loop.Length > 0.)
 	{
 		// The boots cover the same ground as the capsule at any speed.
@@ -299,22 +304,22 @@ void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool
 	double Offsets[2];
 	for (int32 I = 0; I < 2; ++I)
 	{
-		Offsets[I] = Gait.Mode == EMode::Prone || Gait.Mode == EMode::Climb
+		Offsets[I] = Gait.Mode == EMode::Prone || Gait.Mode == EMode::Climb || bMantle
 			? 0. : FRotator::NormalizeAxis(State.Boots[I] - Yaw);
 	}
 	Driver->SetBoots(Offsets, State.Lift);
 
 	// On a ladder the weapon hangs on the back until it is used.
 	State.Armed = Kick > 0.f ? .7f : FMath::Max(0.f, State.Armed - Dt);
-	const bool bHold = bBusy || (bUpright && Aim > 0.f && !bLeanClip) || (Gait.Mode == EMode::Climb && State.Armed > 0.f);
+	const bool bHold = !bMantle && (bBusy || (bUpright && Aim > 0.f && !bLeanClip) || (Gait.Mode == EMode::Climb && State.Armed > 0.f));
 	State.Handling = FMath::FInterpConstantTo(State.Handling, bHold ? 1.f : 0.f, Dt, 1.f / .13f);
 	const float Weight = FMath::SmoothStep(0.f, 1.f, State.Handling);
 	Take->SetComponentTickEnabled(Weight > 0.f || bHold);
 	if (Weight > 0.f || bHold) Take->Sample(Hands, HandsTime, Dt, FTransform::Identity);
 	State.Torso = FMath::FInterpConstantTo(State.Torso, bUpright ? 1.f : 0.f, Dt, 1.f / .13f);
 	Driver->SetOverlay(Take, Weight * State.Torso, Weight * (1.f - State.Torso), Gait.Mode == EMode::Prone ? 7.f : 0.f);
-	// Free hands on the rungs do not follow the fore-end of the weapon on the back.
-	if (State.Clip == TEXT("Climb")) Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
+	// A free hand on a rung or an edge does not follow the fore-end of the weapon.
+	if (State.Clip == TEXT("Climb") || (bMantle && State.Clip != TEXT("Jump"))) Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
 
 	const float Lean = Gait.Mode == EMode::Stand && !bLeanClip ? .8f * Gait.Lean : 0.f;
 	State.Lean = FMath::FInterpConstantTo(State.Lean, Lean, Dt, 5.f);

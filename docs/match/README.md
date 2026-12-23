@@ -2,7 +2,7 @@
 
 ## Play
 
-From Home, choose **Multiplayer** with the pointer, Right or D-pad Right. Select a host row with Up and Down. Switch the **ProMod** rules profile with Left or Right or click its toggle. Press Enter to host. Other players use **Server Browser** and the host's address and port (normally UDP 7777). All players must run the same game build. Use a trusted LAN. **Play Solo** still starts the regular practice range.
+From Home, choose **Multiplayer** or press **2**. Select a host row with Up and Down. Switch the **ProMod** rules profile with Left or Right or click its row. Press Enter to host. A number key hosts that row at once. Other players use **Server Browser** and the host's address and port (normally UDP 7777). All players must run the same game build. Use a trusted LAN. **Play Solo** still starts the regular practice range.
 
 | Map | Mode | Players | Win condition |
 | --- | --- | --- | --- |
@@ -75,6 +75,8 @@ The level packages are unchanged.
 Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn ends swap while team scores stay put. Each player gets one life per round. The first active attacking slot carries the case. Reach A or B and hold Use for five continuous seconds. The live clock is 105 seconds. A completed plant starts a fresh 45 seconds. Defenders must hold Use for seven seconds at the armed site. Deadline ties favor expiry. Letting go, opening the menu, moving out of reach, losing sight or dying cancels progress. A new press starts from zero.
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once both teams have a player. A replacement cannot revive an eliminated seat mid-round. The server assigns seats within the chosen team and provides no persistent player identity across reconnects.
+
+A player who is out watches a living teammate in first person: the same aim, weapon, reload, shots and scope. Only on that screen the teammate's body makes way for the first-person arms. The server picks the teammate and moves on when that one dies. The magazine, and the keypad while the teammate plants or defuses, stay private to the teammate and are not shown. The name of the teammate and the weapon stand at the bottom of the screen, and your own crosshair setting applies to this view.
 
 ### ProMod rules
 

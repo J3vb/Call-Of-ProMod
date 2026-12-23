@@ -60,6 +60,11 @@ void UClassicMovementComponent::TryMountLadder()
 void UClassicMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 {
 	using namespace TerraceLadder;
+	if (IsMantling())
+	{
+		PhysMantle(DeltaTime, Iterations);
+		return;
+	}
 	if (!bUseClassicMovement || CustomMovementMode != Mode)
 	{
 		Super::PhysCustom(DeltaTime, Iterations);

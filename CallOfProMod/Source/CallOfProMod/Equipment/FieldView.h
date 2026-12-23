@@ -118,14 +118,17 @@ class CALLOFPROMOD_API UFieldView : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE);
+	/** Parent is at the final view for FP, or the operator's feet for a world actor.
+		bWatched is for the first person of a teammate, whose viewer does not own the operator. */
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE,
+		bool bWatched = false);
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
 	void SetAction(const FFieldAction& Now) { HandAction = Now; }
-	/** Owner's view, for the motion Mantle. Seconds until the climb ends, so that the clip fits every height. */
+	/** For the motion Mantle in first person. Seconds until the climb ends, so that the clip fits every height.
+		Below zero they are unknown and the clip keeps its own pace. */
 	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
@@ -133,6 +136,8 @@ public:
 	void SetFall(FName Clip);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
+	/** Takes this presentation out of the picture on this machine. Its shadow and whatever it wears stay. */
+	void SetHidden(bool bHide);
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
 	UStaticMeshComponent* GetScope() const { return Scope; }
@@ -199,4 +204,6 @@ private:
 	bool bViewArms = false;
 	bool bPlayerOwner = false;
 	bool bThroughScope = false;
+	bool bSpectated = false;
+	bool bHidden = false;
 };

@@ -20,6 +20,14 @@ inline float ScopeRadius(int32 Slot, float Aim, float Width, float Height)
 	return FieldTuning::HasScope(Slot) && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
 }
 
+/** The weapon of the teammate whose eyes a dead player looks through, or null. */
+inline const USearchDestroyCombat* WatchedCombat(const APlayerController& PC)
+{
+	const AActor* Seen = PC.GetPawn() ? nullptr : PC.GetViewTarget();
+	const auto* Combat = Seen ? Seen->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+	return Combat && Combat->IsWatched() ? Combat : nullptr;
+}
+
 inline void AddGrenades(FHudGear& Gear, const UFieldGrenadeComponent* Grenades, const FDesktopControls& Keys)
 {
 	if (!Grenades) return;
@@ -53,6 +61,7 @@ void RenderCaseView(TPainter& P, APlayerController& PC, const FHudModel& Model,
 
 // Supplement the shared score strip and roster. All timing, identities and
 // eligibility come from the server. Local traces affect presentation only.
+// Returns whether the crosshair shows.
 template<class TPainter>
 bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGameState& State,
 	const FHudModel& Model, const FDesktopControls& Keys, bool bGamepad, float Scale, float Width, float Height)
@@ -68,7 +77,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	const THudInk<TPainter> Ink{P, Scale};
 	const auto Text = [&](float X, float Y, float Span, float Size, unsigned Color, std::string_view Label)
 	{
-		return Ink.Center(X, Y, Span, Size, Color, Label);
+		return Ink.Outline(X, Y, Span, Size, Color, Label);
 	};
 	const auto Banner = [&](std::string_view Label, unsigned Color = C::Ink)
 	{
@@ -78,6 +87,15 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	if (State.bPractice)
 	{
 		Text(Mid, H-24, 186, 15, C::Signal, "DRILL   /   TEST SLOTS");
+	}
+	const auto* Watched = WatchedCombat(PC);
+	if (Watched)
+	{
+		// The magazine is private to the teammate, so there is no ammo here.
+		const auto* Mate = CastChecked<APawn>(Watched->GetOwner())->GetPlayerState<ASearchDestroyPlayerState>();
+		RenderWatched(P, Width, Height, Scale,
+			IsValid(Mate) ? HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot) : std::string(),
+			FieldTuning::Label(Watched->GetWeaponIndex()));
 	}
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Model.Announcement.empty())
@@ -98,7 +116,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
 		Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
-		return false;
+		return Watched && Watched->GetAim() < .1f;
 	}
 
 	const bool bAttacking = Local->IsBlue() == (View.Attackers == ETeam::Blue);

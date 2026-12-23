@@ -386,7 +386,7 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 1);
+	case EFrontPage::Home: return UE_ARRAY_COUNT(ProMod::HomeItems) - (CanChooseLevel() ? 0 : 2);
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
@@ -411,6 +411,18 @@ int32 AProModHUD::ItemCount() const
 bool AProModHUD::IsBoardVisible() const
 {
 	return Page == EFrontPage::Play && (bTab || bView);
+}
+
+int32 AProModHUD::DigitItem(const FKey& Key) const
+{
+	const int32 Digit = ProMod::FMenuLayout::Digit(Key);
+	// The class page has its own keys. The two long lists have no numbers.
+	if (Digit == INDEX_NONE || Page == EFrontPage::Classes || Page == EFrontPage::Controls || Page == EFrontPage::Video) return INDEX_NONE;
+	if (Page == EFrontPage::Loadout) return Digit < ProMod::FLoadouts::Count ? Digit : INDEX_NONE;
+	// Back has no number either. Found servers and lobby rows follow it.
+	const int32 Item = Page == EFrontPage::Servers && Digit >= BackItem() ? Digit + 1 : Digit;
+	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit;
+	return Item < ItemCount() && !bBack ? Item : INDEX_NONE;
 }
 
 int32 AProModHUD::BackItem() const
@@ -713,7 +725,7 @@ void AProModHUD::Activate(int32 Direction)
 			return;
 		}
 		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
-		if (Destination == EFrontPage::Levels)
+		if (Destination == EFrontPage::Levels || Destination == EFrontPage::SearchDestroy)
 		{
 			OpenLevelMenu(Destination);
 			return;
@@ -902,10 +914,6 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		Preferences.bProModHost = !Preferences.bProModHost;
 		SavePreferences();
 	}
-	else if (Page == EFrontPage::Home && CanChooseLevel() && (bRight || Click == ProMod::MatchShortcut))
-	{
-		OpenLevelMenu(EFrontPage::SearchDestroy);
-	}
 	else if (Page == EFrontPage::Classes && Click == INDEX_NONE && (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{
 		ChangeArms(bRight ? 1 : -1);
@@ -918,6 +926,14 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			Selection = Digit;
 			ChooseClass();
 		}
+	}
+	else if (const int32 Item = bMenuKey ? INDEX_NONE : DigitItem(Key); Item != INDEX_NONE)
+	{
+		Selection = Item;
+		// A value waits for Left or Right. Every other row acts at once.
+		const bool bValue = ProMod::FSettingsLayout::Adjustable(Page, Item, ItemCount()) || Page == EFrontPage::Mouse ||
+			(Page == EFrontPage::Profile && Item == 1);
+		if (!bValue) Activate();
 	}
 	else if (Page == EFrontPage::Classes && Click != INDEX_NONE && Direction)
 	{
@@ -958,10 +974,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		const bool bLeft = Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left;
 		using L = ProMod::FLoadoutLayout;
-		if (bRight && Selection < L::Name)
+		if (bRight && Selection < L::Weapon)
 		{
 			ActivateLoadout();
-			Selection = L::Name;
+			Selection = L::Weapon;
 		}
 		else if (bLeft && Selection == L::Name) Selection = Preferences.Loadouts.Active;
 		else if ((bLeft || bRight) && (Selection == L::Weapon || Selection == L::Outfit)) ActivateLoadout(bLeft ? -1 : 1);

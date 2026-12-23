@@ -100,6 +100,6 @@ private:
 	void Fall(APawn& Victim);
 	void DropAt(const APawn* Pawn);
 	void RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody = false, bool bGrenade = false);
-	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer) const;
+	void NoteKill(uint32 Slot, const APawn* Victim, uint32 Killer, bool bGrenade) const;
 	void ShowKill(uint32 Slot, uint32 Killer, bool bBody, bool bGrenade);
 };

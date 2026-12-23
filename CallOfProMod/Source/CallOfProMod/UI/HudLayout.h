@@ -190,6 +190,17 @@ struct THudInk
 	{
 		return Draw(X, Y, MaxWidth, Size, Color, Text, true);
 	}
+	// Centered text over the open world, with a dark edge all around for a bright sky.
+	float Outline(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		constexpr float Edge[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-.7f, -.7f}, {.7f, -.7f}, {-.7f, .7f}, {.7f, .7f}};
+		for (const auto& Way : Edge)
+		{
+			Painter.Label((X + Way[0] * 1.75f) * Scale, (Y + Way[1] * 1.75f) * Scale, MaxWidth * Scale, Size * Scale,
+				Shadow(Color), Text, true, true);
+		}
+		return Painter.Label(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text, true, true) / Scale;
+	}
 	float Right(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
 	{
 		const float Drop = 1.5f * Scale;
@@ -286,6 +297,17 @@ void RenderGear(TPainter& Painter, float Width, float Height, float Scale, const
 	Ink.Left(W - 86, Y + 674, 62, 28, C::Muted, std::to_string(Gear.Reserve));
 	Ink.Right(W - 172, Y + 657, 190, 22, C::Ink, Gear.Weapon);
 	if (!Gear.Note.empty()) Ink.Right(W - 28, Y + 601, 260, 17, Gear.bWarning ? C::Warning : C::Muted, Gear.Note);
+}
+
+// Whose eyes a dead player looks through, and the weapon in those hands. Below the banner.
+template<class TPainter>
+void RenderWatched(TPainter& Painter, float Width, float Height, float Scale, std::string_view Name, std::string_view Weapon)
+{
+	namespace C = HudColor;
+	const THudInk<TPainter> Ink{Painter, Scale};
+	const float X = Width / Scale * .5f, Y = Height / Scale;
+	Ink.Outline(X, Y - 116, 340, 25, C::Friend, Name);
+	Ink.Outline(X, Y - 91, 300, 17, C::Ink, Weapon);
 }
 
 template<class TPainter>

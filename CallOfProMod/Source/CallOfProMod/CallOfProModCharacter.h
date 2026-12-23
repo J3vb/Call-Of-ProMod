@@ -98,6 +98,9 @@ private:
 
 	float CurrentEyeHeight = 0.f;
 	float CurrentLean = 0.f;
+	// The aim of a teammate as a dead player watches it, smoothed between network updates.
+	FRotator WatchedView = FRotator::ZeroRotator;
+	double WatchedAt = -1.;
 	float TargetEyeHeight() const;
 	FVector ResolveView(float Height, float Lean, float& AllowedLean) const;
 
