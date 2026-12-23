@@ -34,6 +34,9 @@ namespace FieldPose
 	const FVector ClipMagazine(10.6, 0, -15.7);
 	const FVector PistolSupport(2, 0, -1);
 
+	// The knife while the left hand is at rest, forward, right and up from the feet. build_body.py prints these numbers.
+	const FTransform KnifePlace(FQuat(.85055, -.06141, -.10197, .51224).GetNormalized(), FVector(51.147, 10.341, 136.879));
+
 	bool HasOwnClip(int32 Slot)
 	{
 		return Slot == FieldWeapon::Kestrel || Slot == FieldWeapon::Alder || Slot == FieldWeapon::AlderScoped;
@@ -336,6 +339,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 		return Mismatch(Mesh, TEXT("has no complete hands"));
 	}
 	HandClips.SetNum(FieldTuning::WeaponCount);
+	AddKnife(Owner);
 
 	if (!bViewArms)
 	{
@@ -383,6 +387,34 @@ void UFieldView::Borrow(int32 Slot, int32 From)
 	Mechanics[Slot] = Mechanics[From];
 	ScopeParts[Slot] = ScopeParts[From];
 	Rigs[Slot] = Rigs[From];
+}
+
+void UFieldView::AddKnife(AActor* Owner)
+{
+	using namespace FieldPose;
+	// Until this clip is imported an attack only thrusts the weapon.
+	if (!FPackageName::DoesPackageExist(TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_Melee"))) return;
+	const auto& Operator = *Driver->GetSkeletalMeshAsset();
+	auto* Clip = Asset<UAnimSequence>(TEXT("Animations"), TEXT("AS_FieldFP_Melee"));
+	auto* Model = Asset<UStaticMesh>(TEXT("Weapons"), TEXT("SM_Nuthatch"));
+	if (!Clip || !Model) return;
+	if (Clip->GetSkeleton() != Operator.GetSkeleton() || Clip->GetPlayLength() <= 0.f || !Driver->GetHandRig().Fits(*Clip))
+	{
+		Mismatch(Clip, TEXT("does not fit the hands of the operator"));
+		return;
+	}
+	KnifeClip = Clip;
+	// The model has its origin in the handle and its blade forward.
+	const FName Palm(TEXT("hand_l"));
+	const FTransform Place(Alignment.Inverse() * KnifePlace.GetRotation() * Alignment, Alignment.UnrotateVector(KnifePlace.GetLocation()));
+	Knife = NewObject<UStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+	Knife->SetMobility(EComponentMobility::Movable);
+	Knife->SetupAttachment(Driver, Palm);
+	Knife->SetRelativeTransform(Place * FTransform(Operator.GetComposedRefPoseMatrix(Palm)).Inverse());
+	Knife->SetStaticMesh(Model);
+	PreparePart(Knife, bViewArms, bPlayerOwner, bSpectated);
+	Knife->SetVisibility(false);
+	Knife->RegisterComponent();
 }
 
 bool UFieldView::AddWeapon(int32 Slot)
@@ -561,6 +593,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	if (!IsValid(Driver) || !IsValid(Weapon) || !Weapons.IsValidIndex(Slot)) return;
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
 	if (Motion == Mantle && !Clips.Contains(Mantle)) Motion = TEXT("Sprint");
+	if (KnifeAge >= 0.f && Motion == TEXT("Sprint")) Motion = TEXT("Walk");
 	if (State.bActive) Motion = Idle; // PlaceBody adds the stance and the stride below.
 	// Field's handling sequences are standing full-body takes. Never stand the
 	// owner's shadow up through cover to play one. The FP hands still perform it.
@@ -647,13 +680,14 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const double Reach = Action == EAction::Pistol ? 7. - 9. * AimWeight : 0.;
 		// A sight beside the barrel comes to the middle while aiming.
 		const FVector& Sight = Rigs[Mounted].Sight;
+		// The edge of a climb and the path of the knife have the same place for every weapon.
+		const double Shared = 1. - FMath::Max(FreeHand, KnifeWeight);
 		// The hands work on a reload where they can be seen.
 		Carry = FMath::FInterpConstantTo(Carry, bWorks && !bCycling ? 0.f : 1.f, Dt, 1.f / .25f);
-		const double Low = FMath::SmoothStep(0.f, 1.f, Carry) * (1. - AimWeight) * (1. - FreeHand);
+		const double Low = FMath::SmoothStep(0.f, 1.f, Carry) * (1. - AimWeight) * Shared;
 		const auto& Row = FieldTuning::Weapon(Rigs[Mounted].Weapon);
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., Row.CarryRight, -Row.CarryDown) * Low));
-		// The edge of a climb has the same place for every weapon.
-		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * (1. - FreeHand)));
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * Shared));
 		// Only the owner sees through the optic. Leave world shadows and the external
 		// visibility flag (objective interactions) independent of the HUD's scope mask.
 		const bool bMask = FieldTuning::HasScope(Slot) && Aim >= .95f;
@@ -688,7 +722,9 @@ void UFieldView::UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, flo
 		Update(Down > 0.f ? 0.f : DeltaSeconds, Slot, 0.f, 0.f, 0.f, FieldPose::Idle);
 	}
 	// The hands let go of the weapon in a fall.
-	if (Down > 0.f) Driver->SetGrasp(HandState.Weight * (1.f - FMath::SmoothStep(0.f, .15f, Down)));
+	if (Down <= 0.f) return;
+	Driver->SetGrasp(HandState.Weight * (1.f - FMath::SmoothStep(0.f, .15f, Down)));
+	if (Knife) Knife->SetVisibility(false);
 }
 
 void UFieldView::SetHidden(bool bHide)
@@ -696,7 +732,7 @@ void UFieldView::SetHidden(bool bHide)
 	if (bHidden == bHide) return;
 	bHidden = bHide;
 	// Never pass it on to children: a case on the back would stay hidden after it drops.
-	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get() };
+	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get(), Knife.Get() };
 	for (const auto& Part : Followers) Parts.Add(Part.Get());
 	for (auto* Part : Parts) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
 }
@@ -706,6 +742,11 @@ void UFieldView::Clear()
 	if (IsValid(Scope)) Scope->DestroyComponent();
 	Scope = nullptr;
 	ScopeParts.Reset();
+	if (IsValid(Knife)) Knife->DestroyComponent();
+	Knife = nullptr;
+	KnifeClip = nullptr;
+	KnifeAge = -1.f;
+	KnifeWeight = 0.f;
 	bThroughScope = bHidden = false;
 	if (IsValid(Weapon)) Weapon->DestroyComponent();
 	Weapon = nullptr;

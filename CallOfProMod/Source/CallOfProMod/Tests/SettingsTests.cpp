@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameMapsSettings.h"
 #include "Input/DesktopControls.h"
+#include "Equipment/FieldWeapons.h"
 #include "Input/DigitRow.h"
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
@@ -43,6 +44,7 @@ namespace SettingsTests
 			Restored.Load(Ini);
 			Test.TestEqual(TEXT("Saved sensitivity"), Restored.Sensitivity, Controls.Sensitivity);
 			Test.TestEqual(TEXT("Saved ADS sensitivity"), Restored.AdsSensitivity, Controls.AdsSensitivity);
+			Test.TestEqual(TEXT("Saved scope sensitivity"), Restored.ScopeSensitivity, Controls.ScopeSensitivity);
 			Test.TestEqual(TEXT("Saved inversion"), Restored.bInvertY, Controls.bInvertY);
 			for (int32 I = 0; I < Controls.Count(); ++I)
 			{
@@ -76,8 +78,9 @@ namespace SettingsTests
 			// A hand-edited profile must not leave movement and shooting on the same button.
 			GConfig->SetString(TEXT("CallOfProMod.DesktopControls"), TEXT("Forward"), TEXT("K"), Ini);
 			GConfig->SetInt(TEXT("CallOfProMod.DesktopControls"), TEXT("Sensitivity"), -10, Ini);
+			GConfig->SetInt(TEXT("CallOfProMod.DesktopControls"), TEXT("ScopeSensitivity"), 401, Ini);
 			Restored.Load(Ini);
-			Test.TestTrue(TEXT("Invalid profile recovers usable defaults"), Restored.Sensitivity == 100 &&
+			Test.TestTrue(TEXT("Invalid profile recovers usable defaults"), Restored.Sensitivity == 100 && Restored.ScopeSensitivity == 100 &&
 				Restored.Key(0) == EKeys::W && Restored.Key(10) == EKeys::LeftMouseButton);
 			GConfig->UnloadFile(Ini);
 		}
@@ -260,9 +263,12 @@ namespace SettingsTests
 				Tap(EKeys::Down);
 				Tap(EKeys::Left, 10);
 				Tap(EKeys::Down);
+				Tap(EKeys::Right, 20);
+				Tap(EKeys::Down);
 				Tap(EKeys::Enter);
 				Test.TestEqual(TEXT("Mouse speed"), Controls.Sensitivity, 150);
 				Test.TestEqual(TEXT("ADS speed"), Controls.AdsSensitivity, 50);
+				Test.TestEqual(TEXT("Scope speed"), Controls.ScopeSensitivity, 200);
 				Test.TestTrue(TEXT("Invert vertical look"), Controls.bInvertY);
 				CheckProfile(Test, Controls);
 				CheckDigitRow(Test);
@@ -304,13 +310,37 @@ namespace SettingsTests
 				Test.AddInfo(FString::Printf(TEXT("Yaw default %.3f, 150%% with half-speed ADS %.3f"), Baseline.Yaw, Turn.Yaw));
 				Test.TestTrue(TEXT("ADS multiplies mouse speed"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * .75, .01) &&
 					FMath::IsNearlyEqual(Turn.Pitch, Baseline.Pitch * -.75, .01));
+				Tap(EKeys::Nine);
+				Delay = 1.f;
+				break;
+			case 14:
+				Test.TestEqual(TEXT("Scoped rifle in hand"), Gear->GetEquippedIndex(), FieldWeapon::AlderScoped);
+				Key(EKeys::RightMouseButton, true);
+				Delay = .8f;
+				break;
+			case 15:
+				Test.TestTrue(TEXT("Looking through the scope"), Combat.Aim > .99f);
+				Mouse();
+				break;
+			case 16:
+			{
+				Key(EKeys::RightMouseButton, false);
+				// 150% mouse speed and 200% in the scope. The multiplier for other sights has no part in it.
+				const double Scoped = 1.5 * 2. * FieldTuning::Spec(FieldWeapon::AlderScoped).Zoom;
+				Test.TestTrue(TEXT("The scope has its own mouse speed"), FMath::IsNearlyEqual(Turn.Yaw, Baseline.Yaw * Scoped, .01) &&
+					FMath::IsNearlyEqual(Turn.Pitch, Baseline.Pitch * -Scoped, .01));
+				Tap(EKeys::One);
+				Delay = 1.f;
+				break;
+			}
+			case 17:
 				PC->SetControlRotation(SpawnRotation);
 				Start = Pawn->GetActorLocation();
 				Key(EKeys::W, true);
 				Tap(EKeys::LeftMouseButton);
 				Delay = .35f;
 				break;
-			case 14:
+			case 18:
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Old forward key is inactive"), (Pawn->GetActorLocation() - Start).Size2D() < 1.);
 				Test.TestFalse(TEXT("Old trigger is inactive"), PC->IsInputKeyDown(EKeys::LeftMouseButton));

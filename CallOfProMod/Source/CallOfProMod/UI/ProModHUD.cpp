@@ -399,7 +399,7 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Settings: return 8;
 	// Two context-specific actions are hidden. The reset and back rows replace them.
 	case EFrontPage::Controls: return ProMod::FDesktopControls::Count();
-	case EFrontPage::Mouse: return 5;
+	case EFrontPage::Mouse: return 6;
 	case EFrontPage::Video: return Video.Count() + 2;
 	case EFrontPage::ConfirmVideo:
 	case EFrontPage::ResetBindings: return 2;
