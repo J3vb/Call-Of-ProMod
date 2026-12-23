@@ -18,7 +18,7 @@ something is wrong or was not reached and 2 when the test could not start.
 | Option | Use |
 | --- | --- |
 | `--match standard` | Default. Every weapon with an own model. Expected to take five to ten minutes. |
-| `--match promod` | Classes and their weapons, ready-up, all 20 rounds and a timeout. Expected to take about ten minutes. |
+| `--match promod` | Classes and their weapons, all 20 rounds, half time and a timeout. Expected to take about ten minutes. |
 | `--exe <CallOfProMod.exe>` | Test a packaged Development build, such as the one for friends. Shipping builds have no test agent. |
 | `--players 2-10` | Number of processes. The default is 4. |
 | `--pairing 1-5` | Team pairing, once `ProMod.Host` accepts one. |
@@ -31,7 +31,8 @@ of the PC and the name of the Windows user are replaced in the logs. Look at a r
 ## What it plays
 
 1. One player types the address in Direct Connect. The others connect directly.
-   All of them choose a team in the menu, and in ProMod a class. They ready up.
+   All of them choose a team in the menu, and in ProMod a class. Each one has to
+   stand in the warm-up at once and then readies up.
 2. The players divide the weapons. Each weapon is selected, aimed, fired and reloaded.
 3. Plant at A and defuse. Plant at B and wait for the explosion. After the sides
    change the other team plants at B and that bomb is defused.

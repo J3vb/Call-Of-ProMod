@@ -269,6 +269,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	if (Roster.Phase == EHudPhase::Waiting)
 	{
 		Model.Announcement = State.bPaused ? PauseText(State) : std::string(Model.Title()) + "    /    " + WaitingText(State);
+		if (View.Phase == EMatchPhase::WarmUp) Model.Objective = "WARM-UP";
 	}
 	else if (State.IsFrozen())
 	{

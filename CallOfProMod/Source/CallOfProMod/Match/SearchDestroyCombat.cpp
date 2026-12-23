@@ -666,8 +666,7 @@ bool USearchDestroyCombat::CanAct(const ACallOfProModCharacter& Character) const
 	const auto* Game = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto* Player = Character.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Game || !Player || Player->bHolding || EliminatedAt >= 0. || GetHealth() <= 0) return false;
-	const auto Phase = Game->Snapshot().Phase;
-	return (Phase == ProMod::EMatchPhase::Live || Phase == ProMod::EMatchPhase::Planted) &&
+	return ProMod::IsFighting(Game->Snapshot().Phase) &&
 		!Character.GetClassicMovement()->IsMantling() &&
 		!(Pose.bProMod && Character.GetClassicMovement()->IsClimbing());
 }

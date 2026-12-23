@@ -98,13 +98,14 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			FieldTuning::Label(Watched->GetWeaponIndex()));
 	}
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
+	const auto View = State.Snapshot();
+	const bool bWarmUp = View.Phase == EMatchPhase::WarmUp;
 	if (!Model.Announcement.empty())
 	{
 		Banner(Model.Announcement);
-		return false;
+		if (!bWarmUp) return false;
 	}
 	const APawn* Pawn = PC.GetPawn();
-	const auto View = State.Snapshot();
 	const auto Alive = [&](const ASearchDestroyPlayerState* Player)
 	{
 		return IsValid(Player) && Player->Slot && Player->Slot <= View.Players.size() &&
@@ -112,10 +113,10 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	};
 	const bool bSearch = State.Mode == EFieldMode::SearchDestroy;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
-	if (View.Phase != EMatchPhase::Live && View.Phase != EMatchPhase::Planted) return false;
+	if (!IsFighting(View.Phase)) return false;
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
-		Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
+		if (!bWarmUp) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
 		return Watched && Watched->GetAim() < .1f;
 	}
 
@@ -167,7 +168,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
-	if (bSearch)
+	if (bSearch && !bWarmUp)
 	{
 		const bool bPlanted = View.Phase == EMatchPhase::Planted;
 		// Static site bearings remain available for navigation. The movable
