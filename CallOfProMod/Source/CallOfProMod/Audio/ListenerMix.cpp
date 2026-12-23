@@ -110,7 +110,9 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		// For this short contact, only cover between source and listener counts.
 		FCollisionResponseParams Responses;
 		Responses.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
-		const FCollisionQueryParams Query(SCENE_QUERY_STAT(AudioCover), false, PC->GetPawn());
+		const AActor* Head = PC->GetPawn();
+		if (!Head) Head = PC->GetViewTarget();
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(AudioCover), false, Head);
 		if (PC->GetWorld()->LineTraceTestByChannel(Origin, Ear, ECC_Visibility, Query, Responses))
 		{
 			Transmission *= OccludedGain;

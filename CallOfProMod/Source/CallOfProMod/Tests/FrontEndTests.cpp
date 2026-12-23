@@ -273,6 +273,7 @@ namespace
 			}
 			case 16:
 				Tap(EKeys::Two);
+				if (bScreens) Next = Now + .8; // The rifle needs a moment to come up.
 				break;
 			case 17:
 				CheckEquipment(1);

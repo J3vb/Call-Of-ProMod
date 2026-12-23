@@ -5,6 +5,7 @@
 #include "Audio/Footsteps.h"
 #include "Audio/HandlingPlan.h"
 #include "Audio/RoundAudio.h"
+#include "Audio/WorldSounds.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "GameAudio.generated.h"
 
@@ -12,7 +13,7 @@ namespace FieldImpacts { enum class EFinish : uint8; }
 
 namespace ProMod::FieldAudio
 {
-enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect };
+enum class EMenu { Navigate, Select, Confirm, Cancel, Error, Connect, Team, Class };
 enum class EWeapon { Shot, Dry, Equip, Switch };
 }
 
@@ -37,8 +38,13 @@ public:
 	void LastShot(APawn& Source, int32 Slot);
 	/** Stop the handling of this pawn, or else of everybody. */
 	void CancelHandling(const APawn* Source = nullptr);
-	void SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin);
-	/** A public sound in the world. The source, if it is the listener's own pawn, hears it in 2D. */
+	/** Glance is zero along the surface and one straight into it. A flat hit on stone or metal can ricochet. */
+	void SceneryImpact(const FString& Material, FieldImpacts::EFinish Finish, FVector Origin, float Glance);
+	/** A bullet of somebody else flew from the eye to this end. Heard only close to its path. */
+	void BulletPath(const APawn& Shooter, int32 Slot, FVector End);
+	/** The burst of a grenade, with another recording far away. */
+	void Blast(bool bFrag, FVector Origin);
+	/** A public sound in the world. The source, if it is the pawn that the listener is or watches, hears it in 2D. */
 	void WorldSound(const FString& Family, ProMod::FieldAudio::EProfile Profile, FVector Origin,
 		const APawn* Source = nullptr);
 	void ConfirmedHit(APawn& Shooter);
@@ -49,6 +55,7 @@ public:
 	TMap<FString, int32> RemoteContacts;
 	TMap<FString, int32> Started;
 	bool bMuteAmbienceForTest = false;
+	const APawn* GetHearing() const { return Hearing.Get(); }
 	bool ProbeStep(FVector Point, ProMod::FieldAudio::EProfile Profile = ProMod::FieldAudio::EProfile::Heavy);
 #endif
 
@@ -56,7 +63,7 @@ protected:
 	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 
 private:
-	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling };
+	enum class EStream : uint8 { Movement = 1, WorldShot, LocalShot, Handling, Feedback, Round, Bed, Impact, Menu, World, Tail, OtherHandling, Music };
 	struct FHands
 	{
 		// Contacts of the running action that still have to sound.
@@ -87,9 +94,11 @@ private:
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;
 	TUniquePtr<ProMod::FieldAudio::FCueBank> Bank;
 	ProMod::FieldAudio::FFootsteps Footsteps;
+	ProMod::FieldAudio::FWorldSounds Surrounding;
 	ProMod::FieldAudio::FRoundAudio Rounds;
 	TWeakObjectPtr<APlayerController> Listener;
-	TWeakObjectPtr<APawn> Controlled;
+	/** The own pawn. After a death the watched teammate. */
+	TWeakObjectPtr<APawn> Hearing;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
 	TMap<TWeakObjectPtr<const APawn>, FHands> Hands;
@@ -98,4 +107,5 @@ private:
 	double LastDamage = -1.;
 	double LastMenuMove = -1.;
 	FLoop Bed{EStream::Bed};
+	FLoop Music{EStream::Music, TEXT("Interface.Music.Staging")};
 };

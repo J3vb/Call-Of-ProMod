@@ -99,10 +99,27 @@ void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
 	if (IsLocalPlayerController()) FieldFeedback::UpdateBreath(*this, InjuryVoice, NextBreath);
+	// The server names the teammate to watch only once. Ask again while the view is still on nobody.
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (IsLocalPlayerController() && GetNetMode() == NM_Client && !GetPawn() && Now >= NextViewCheck &&
+		GetWorld()->GetGameState<ASearchDestroyGameState>() && !Cast<APawn>(GetViewTarget()))
+	{
+		NextViewCheck = Now + .25;
+		ServerVerifyViewTarget();
+	}
 	if (IsLocalPlayerController() && FApp::CanEverRender())
 	{
 		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);
 	}
+}
+
+void ACallOfProModPlayerController::AutoManageActiveCameraTarget(AActor* SuggestedTarget)
+{
+	// After a death the lost pawn can arrive later than the teammate to watch. It must not take that view away.
+	const auto* Watched = Cast<APawn>(GetViewTarget());
+	if (GetNetMode() == NM_Client && SuggestedTarget == this && Watched && Watched->GetPlayerState() &&
+		Watched->GetPlayerState() != PlayerState && GetWorld()->GetGameState<ASearchDestroyGameState>()) return;
+	Super::AutoManageActiveCameraTarget(SuggestedTarget);
 }
 
 void ACallOfProModPlayerController::ClientWasKicked_Implementation(const FText& KickReason)

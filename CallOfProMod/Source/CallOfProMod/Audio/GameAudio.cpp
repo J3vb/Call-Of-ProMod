@@ -13,9 +13,18 @@
 #include "Kismet/GameplayStatics.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "UI/ProModHUD.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 
 using namespace ProMod::FieldAudio;
+
+// The own pawn, or else the teammate whose eyes a dead player looks through.
+static APawn* HearingPawn(const APlayerController& PC)
+{
+	if (APawn* Own = PC.GetPawn()) return Own;
+	auto* Seen = Cast<ACallOfProModCharacter>(PC.GetViewTarget());
+	return Seen && Seen->FindComponentByClass<USearchDestroyCombat>() ? Seen : nullptr;
+}
 
 bool UGameAudio::DoesSupportWorldType(EWorldType::Type Type) const
 {
@@ -40,7 +49,10 @@ void UGameAudio::ResetVoices()
 	Bed.bPlaying = false;
 	Bed.NextAttempt = 0.;
 	Hands.Reset();
+	Music.bPlaying = false;
+	Music.NextAttempt = 0.;
 	Footsteps.Reset();
+	Surrounding.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
 }
@@ -58,6 +70,7 @@ void UGameAudio::ChangePawn()
 	}
 	Hands.Reset();
 	Footsteps.Reset();
+	Surrounding.Reset();
 	Health = 0.f;
 	LastDamage = -1.;
 }
@@ -77,23 +90,35 @@ APlayerController* UGameAudio::ResolveListener()
 	if (Listener.Get() != PC)
 	{
 		Listener = PC;
-		Controlled = PC->GetPawn();
+		Hearing = HearingPawn(*PC);
 		Mix = MakeUnique<FListenerMix>(*PC);
 		ResetVoices();
 		Rounds = {};
 		const FString Map = UGameplayStatics::GetCurrentLevelName(World, true);
-		if (Map == TEXT("Lvl_FirstPerson")) Bed.Family = TEXT("Environment.Training.Room");
-		else if (Map == TEXT("Lvl_Crash")) Bed.Family = TEXT("Environment.Rooftops.Traffic");
-		else if (Map == TEXT("Lvl_Wawa")) Bed.Family = TEXT("Environment.Courtyard.Air");
+		if (Map == TEXT("Lvl_FirstPerson"))
+		{
+			Bed.Family = TEXT("Environment.Training.Room");
+			Surrounding.Detail = TEXT("Environment.Training.Vent");
+		}
+		else if (Map == TEXT("Lvl_Crash"))
+		{
+			Bed.Family = TEXT("Environment.Rooftops.Traffic");
+			Surrounding.Detail = TEXT("Environment.Rooftops.Canvas");
+		}
+		else if (Map == TEXT("Lvl_Wawa"))
+		{
+			Bed.Family = TEXT("Environment.Courtyard.Air");
+			Surrounding.Detail = TEXT("Environment.Courtyard.Bird");
+		}
 		if (!Bank && GEngine && GEngine->UseSound())
 		{
 			Bank = MakeUnique<FCueBank>();
 			if (!Bank->Load()) UE_LOG(LogTemp, Warning, TEXT("ProMod audio library incomplete"));
 		}
 	}
-	else if (Controlled.IsStale() || Controlled.Get() != PC->GetPawn())
+	else if (Hearing.IsStale() || Hearing.Get() != HearingPawn(*PC))
 	{
-		Controlled = PC->GetPawn();
+		Hearing = HearingPawn(*PC);
 		ChangePawn();
 	}
 	return PC;
@@ -136,19 +161,22 @@ void UGameAudio::Tick(float DeltaSeconds)
 	auto* PC = ResolveListener();
 	if (!PC) return;
 	UpdateRound(*PC);
-	auto* Pawn = Cast<ACallOfProModCharacter>(PC->GetPawn());
+	const auto* Pawn = Cast<ACallOfProModCharacter>(Hearing.Get());
 	const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
-	const auto* Receiver = Pawn ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
+	const auto* Receiver = Pawn && PC->GetPawn() ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
 	const bool bPlaying = Pawn && Pawn->GetClassicMovement()->bUseClassicMovement &&
 		(!HUD || HUD->GetPage() == ProMod::EFrontPage::Play) && (!Receiver || Receiver->IsAlive());
 	bool bAmbience = bPlaying;
+	bool bMusic = HUD && HUD->IsMainMenu();
 #if WITH_DEV_AUTOMATION_TESTS
-	if (bMuteAmbienceForTest) bAmbience = false;
+	if (bMuteAmbienceForTest) bAmbience = bMusic = false;
 #endif
 	UpdateLoop(Bed, bAmbience, EProfile::Ambience);
+	UpdateLoop(Music, bMusic, EProfile::Menu);
 	if (!bPlaying)
 	{
 		Footsteps.Reset();
+		Surrounding.Reset();
 		Health = 0.f;
 		CancelHandling();
 		return;
@@ -175,6 +203,11 @@ void UGameAudio::Tick(float DeltaSeconds)
 #endif
 		Play(EStream::Movement, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Others3D, Point, bOwn);
 	});
+	Surrounding.Update(*GetWorld(), *PC, bAmbience,
+		[this](const FString& Family, EProfile Profile, FVector Point, const APawn* Source)
+	{
+		WorldSound(Family, Profile, Point, Source);
+	});
 }
 
 void UGameAudio::Menu(EMenu Action)
@@ -187,15 +220,15 @@ void UGameAudio::Menu(EMenu Action)
 		LastMenuMove = Now;
 	}
 	static const TCHAR* Names[] = { TEXT("Navigate"), TEXT("Select"), TEXT("Confirm"),
-		TEXT("Cancel"), TEXT("Error"), TEXT("Connect") };
+		TEXT("Cancel"), TEXT("Error"), TEXT("Connect"), TEXT("Team"), TEXT("Class") };
 	Play(EStream::Menu, FString(TEXT("Interface.Menu.")) + Names[int32(Action)], EProfile::Menu, ERoute::Owner2D);
 }
 
 void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 {
 	auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
-	const bool bOwn = PC->GetPawn() == &Source;
+	if (!PC || !Hearing.IsValid() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
+	const bool bOwn = Hearing.Get() == &Source;
 	if (Action == EWeapon::Shot)
 	{
 		Shot(*PC, Source, Slot, bOwn);
@@ -241,7 +274,7 @@ void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Sl
 void UGameAudio::Handle(APawn& Source, const FHandling& Action, bool bNewLength)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld()) return;
+	if (!PC || !Hearing.IsValid() || Source.GetWorld() != GetWorld()) return;
 	const bool bGoesOn = bNewLength && Hands.Contains(&Source);
 	if (!bGoesOn) CancelHandling(&Source);
 	FHands& Held = Hands.FindOrAdd(&Source);
@@ -265,7 +298,7 @@ void UGameAudio::UpdateHandling()
 		}
 		FHands& Held = It.Value();
 		if (Held.Contacts.IsEmpty() || !Bank) continue;
-		const bool bOwn = Source == Controlled.Get();
+		const bool bOwn = Source == Hearing.Get();
 		const auto* Body = Source->FindComponentByClass<UFieldHealthComponent>();
 		if (!bOwn && Body && !Body->IsAlive())
 		{
@@ -291,6 +324,7 @@ void UGameAudio::UpdateHandling()
 void UGameAudio::LastShot(APawn& Source, int32 Slot)
 {
 	const auto* PC = ResolveListener();
+	// Only the owner knows how many rounds are left, so a watcher does not hear this.
 	if (!PC || PC->GetPawn() != &Source || !Bank || !ThrowsClip(Slot)) return;
 	// On the stream of the shot, so that a quick reload does not cut the ringing.
 	Play(EStream::LocalShot, ContactFamily(*Bank, Slot, EContact::ClipOut), EProfile::Handling, ERoute::Owner2D,
@@ -302,25 +336,50 @@ void UGameAudio::CancelHandling(const APawn* Source)
 	// A short contact of somebody else rings out. Only the ones to come are dropped.
 	if (Source) Hands.Remove(Source);
 	else Hands.Reset();
-	if (Mix && (!Source || Source == Controlled.Get())) Mix->StopStream(uint64(EStream::Handling));
+	if (Mix && (!Source || Source == Hearing.Get())) Mix->StopStream(uint64(EStream::Handling));
 }
 
-void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)
+void UGameAudio::SceneryImpact(const FString& Material, FieldImpacts::EFinish Finish, FVector Origin, float Glance)
 {
-	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn()) return;
-	using FieldImpacts::EFinish;
-	const TCHAR* Family = Finish == EFinish::Wood ? TEXT("Environment.Wood.Impact") :
-		Finish == EFinish::Metal ? TEXT("Environment.Metal.Impact") :
-		Finish == EFinish::Earth ? TEXT("Environment.Sand.Impact") : TEXT("Environment.Stone.Impact");
+	auto* PC = ResolveListener();
+	if (!PC || !Hearing.IsValid()) return;
+	const FString Family = ImpactFamily(Material, Finish);
 	Play(EStream::Impact, Family, EProfile::Impact, ERoute::Public3D, Origin);
+	const bool bHard = Family == TEXT("Environment.Stone.Impact") || Family == TEXT("Environment.Metal.Impact");
+	if (bHard && Glance < .5f && FMath::FRand() < .4f)
+	{
+		Play(EStream::Impact, TEXT("Environment.Bullet.Ricochet"), EProfile::Impact, ERoute::Public3D, Origin);
+	}
+}
+
+void UGameAudio::BulletPath(const APawn& Shooter, int32 Slot, FVector End)
+{
+	auto* PC = ResolveListener();
+	if (!PC || !Hearing.IsValid() || Hearing.Get() == &Shooter || !FieldTuning::IsWeapon(Slot)) return;
+	FVector Ear, Front, Right, Point;
+	PC->GetAudioListenerPosition(Ear, Front, Right);
+	if (!PassesBy(Shooter.GetPawnViewLocation(), End, Ear, Point)) return;
+	// Pistol bullets and pellets are slow, and further away the crack is gone too.
+	const auto& Row = FieldTuning::Weapon(Slot);
+	const bool bCrack = Row.Action != FieldTuning::EAction::Pistol && Row.Pellets == 1 && FVector::Dist(Ear, Point) < 200.;
+	WorldSound(bCrack ? TEXT("Environment.Bullet.Crack") : TEXT("Environment.Bullet.Whiz"), EProfile::PassBy, Point);
+}
+
+void UGameAudio::Blast(bool bFrag, FVector Origin)
+{
+	auto* PC = ResolveListener();
+	if (!PC) return;
+	FVector Ear, Front, Right;
+	PC->GetAudioListenerPosition(Ear, Front, Right);
+	WorldSound(FString::Printf(TEXT("Environment.%s.%s"), bFrag ? TEXT("Frag") : TEXT("Flash"),
+		FVector::Dist(Ear, Origin) > 3500. ? TEXT("Far") : TEXT("Burst")), EProfile::Fire, Origin);
 }
 
 void UGameAudio::WorldSound(const FString& Family, EProfile Profile, FVector Origin, const APawn* Source)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn()) return;
-	const bool bOwn = Source && Source == PC->GetPawn();
+	if (!PC) return;
+	const bool bOwn = Source && Source == Hearing.Get();
 	Play(EStream::World, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Public3D, Origin, bOwn);
 }
 
@@ -357,12 +416,20 @@ void UGameAudio::UpdateRound(APlayerController& PC)
 		View.PublicCase = State->CaseLocation + FVector(0,0,10);
 	}
 	View.bDropped = State->bDropped;
+	View.bProMod = State->bProMod;
+	View.StartSeconds = State->SecondsToStart();
 	const auto* Self = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	if (Self && Self->Slot && Self->Slot <= Snapshot.Players.size())
 	{
 		View.bCarrier = Self->bCarrier;
 		View.Alive = Snapshot.Players[Self->Slot - 1].bAlive;
 		View.Kills = Self->Kills;
+		View.bReady = State->bPaused && Self->bReadyUp;
+		for (uint32 I = 0; I < Snapshot.Players.size(); ++I)
+		{
+			if (I + 1 != Self->Slot && Snapshot.Players[I].bAlive &&
+				Snapshot.Players[I].Team == Snapshot.Players[Self->Slot - 1].Team) ++View.LivingMates;
+		}
 		if (PC.GetPawn() && Self->bHolding && Snapshot.Players[Self->Slot - 1].bAlive &&
 			Self->bCarrier == (View.Phase == ProMod::EMatchPhase::Live)) View.LocalHold = Self->HoldProgress();
 		if (State->Mode == EFieldMode::FreeForAll)
@@ -376,7 +443,9 @@ void UGameAudio::UpdateRound(APlayerController& PC)
 	}
 	Rounds.Update(View, GetWorld()->GetTimeSeconds(), [this](const FString& Family, TOptional<FVector> At)
 	{
-		Play(EStream::Round, Family, EProfile::Objective, At ? ERoute::Public3D : ERoute::Public2D,
+		// The blast is as loud as a gun beside the listener. Everything else stays under the shots.
+		const EProfile Profile = Family == TEXT("Match.Case.Expired") ? EProfile::Fire : EProfile::Objective;
+		Play(EStream::Round, Family, Profile, At ? ERoute::Public3D : ERoute::Public2D,
 			At.Get(FVector::ZeroVector));
 	});
 }

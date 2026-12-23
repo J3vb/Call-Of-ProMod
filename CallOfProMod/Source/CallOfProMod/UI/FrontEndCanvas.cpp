@@ -635,6 +635,12 @@ void AProModHUD::DrawHUD()
 					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
 				}
 			}
+			else if (const auto* Watched = Match ? ProMod::WatchedCombat(*PC) : nullptr)
+			{
+				// A teammate's scope hides the weapon in the same way as the own one.
+				const float Radius = ProMod::ScopeRadius(Watched->GetWeaponIndex(), Watched->GetAim(), W, H);
+				if (Radius > 0) P.Scope(Radius);
+			}
 			if (!IsBoardVisible() && !(Match && Match->IsCaseViewActive()))
 			{
 				if (const auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>())
@@ -703,7 +709,9 @@ void AProModHUD::DrawHUD()
 			else
 			{
 				float Gap = 3 * S;
-				if (const auto* Weapon = Match ? PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+				const auto* Weapon = !Match ? nullptr : PC->GetPawn() ?
+					PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : ProMod::WatchedCombat(*PC);
+				if (Weapon)
 				{
 					// Project the edge of the shot cone, so the cross also fits an ultrawide view.
 					FVector Eye;
@@ -878,7 +886,7 @@ void AProModHUD::DrawFront()
 				const ProMod::FMatchFormat Format = Preferences.bProModHost ? ProMod::CompetitiveFormat : ProMod::FMatchFormat();
 				Note += FString::Printf(TEXT(" First to %d."), int32(Format.RoundsPerHalf) + 1);
 			}
-			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" Test players fill the teams. They do not move.");
+			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" There are no opponents.");
 		}
 		if (bHost)
 		{
@@ -999,8 +1007,9 @@ void AProModHUD::DrawSettings()
 
 	const TCHAR* General[] = { TEXT("HUD scale"), TEXT("Crosshair"), TEXT("Menu rain"), TEXT("Key bindings"),
 		TEXT("Mouse"), TEXT("Graphics"), TEXT("Master volume") };
-	const TCHAR* MouseRows[] = { TEXT("Sensitivity"), TEXT("Aim multiplier"), TEXT("Invert Y-axis"), TEXT("Reset mouse") };
+	const TCHAR* MouseRows[] = { TEXT("Sensitivity"), TEXT("Aim multiplier"), TEXT("Scope multiplier"), TEXT("Invert Y-axis"), TEXT("Reset mouse") };
 	const TCHAR* Reticles[] = { TEXT("OFF"), TEXT("DOT"), TEXT("CROSS") };
+	const int32 Speeds[] = { Keys.Sensitivity, Keys.AdsSensitivity, Keys.ScopeSensitivity };
 	for (int32 I = 0; I < Count - 1; ++I)
 	{
 		const auto Row = L.Row(Page, I, Count);
@@ -1023,8 +1032,8 @@ void AProModHUD::DrawSettings()
 		FString Value;
 		if (bMouse)
 		{
-			if (I < 2) Value = Percent(I ? Keys.AdsSensitivity : Keys.Sensitivity);
-			if (I == 2) Value = Keys.bInvertY ? TEXT("ON") : TEXT("OFF");
+			if (I < 3) Value = Percent(Speeds[I]);
+			if (I == 3) Value = Keys.bInvertY ? TEXT("ON") : TEXT("OFF");
 		}
 		else
 		{
@@ -1037,7 +1046,7 @@ void AProModHUD::DrawSettings()
 		if (L.HasSlider(Page, I))
 		{
 			const float Fraction = !bMouse ? Preferences.Volume / 100.f :
-				I ? (Keys.AdsSensitivity - 5) / 195.f : (Keys.Sensitivity - 5) / 395.f;
+				(Speeds[I] - 5) / (I == 1 ? 195.f : 395.f);
 			const float Track = L.SliderEnd - L.SliderStart;
 			Ink.Rect(L.SliderStart, Y - 2, Track, 4, 0x59C6D0D6);
 			Ink.Rect(L.SliderStart, Y - 2, Track * Fraction, 4, bFocus ? C::Signal : C::Ink);
@@ -1052,14 +1061,17 @@ void AProModHUD::DrawSettings()
 	if (bMouse)
 	{
 		const float Base = Keys.Sensitivity / 100.f;
-		const float Aim = Base * Keys.AdsSensitivity / 100.f;
-		const float Scale = 400 / FMath::Max3(1.f, Base, Aim);
+		// Every scope zooms about as far as this one.
+		const float Factors[] = { Base, Base * Keys.AimGain(false, 1.f),
+			Base * Keys.AimGain(true, FieldTuning::Spec(FieldWeapon::AlderScoped).Zoom) };
+		const TCHAR* Names[] = { TEXT("Normal"), TEXT("While aiming"), TEXT("In a scope") };
+		const float Scale = 400 / FMath::Max(1.f, FMath::Max3(Factors[0], Factors[1], Factors[2]));
 		Ink.Text(700, 180, 400, 26, C::Ink, TEXT("Turn speed"));
-		for (int32 I = 0; I < 2; ++I)
+		for (int32 I = 0; I < 3; ++I)
 		{
 			const float Y = 226.f + I * 66;
-			const float Factor = I ? Aim : Base;
-			Ink.Text(700, Y, 250, 20, C::Muted, I ? TEXT("While aiming") : TEXT("Normal"));
+			const float Factor = Factors[I];
+			Ink.Text(700, Y, 250, 20, C::Muted, Names[I]);
 			Ink.Right(1100, Y, 130, 20, C::Ink, FString::Printf(TEXT("%.2f x"), Factor));
 			Ink.Rect(700, Y + 20, 400, 4, 0x59C6D0D6);
 			Ink.Rect(700, Y + 20, Factor * Scale, 4, C::Ink);
@@ -1099,9 +1111,10 @@ void AProModHUD::DrawSettings()
 			TEXT("Rain on the title screen."), TEXT("Choose your own keys."), TEXT("Mouse speed and direction."),
 			TEXT("Picture quality and display."), TEXT("The volume of all game sound.") };
 		const TCHAR* MouseNotes[] = { TEXT("How fast you turn."), TEXT("At 100% you turn at the same speed while aiming."),
-			TEXT("Moving the mouse up looks down."), TEXT("Puts these three back to their defaults.") };
+			TEXT("Only for weapons with a scope. At 100% the zoomed picture moves as fast as the normal view."),
+			TEXT("Moving the mouse up looks down."), TEXT("Puts these four back to their defaults.") };
 		if (Selection < Count - 1) Note = bMouse ? MouseNotes[Selection] : Notes[Selection];
-		Help = bGamepad ? TEXT("D-pad and A change a row.") : bMouse ? TEXT("Press 1 to 4 to go to a row. Left and right change it.") :
+		Help = bGamepad ? TEXT("D-pad and A change a row.") : bMouse ? TEXT("Press 1 to 5 to go to a row. Left and right change it.") :
 			TEXT("Press 1 to 7 to go to a row. Left and right change it.");
 	}
 	Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Signal : C::Muted);

@@ -37,6 +37,7 @@ public:
 	virtual void PreInitializeComponents() override;
 	virtual void PawnLeavingGame() override;
 	virtual void PlayerTick(float DeltaSeconds) override;
+	virtual void AutoManageActiveCameraTarget(AActor* SuggestedTarget) override;
 	virtual void ClientWasKicked_Implementation(const FText& KickReason) override;
 
 private:
@@ -49,6 +50,7 @@ private:
 	bool bUsingCase = false;
 	TWeakObjectPtr<UAudioComponent> InjuryVoice;
 	double NextBreath = 0.;
+	double NextViewCheck = 0.;
 
 protected:
 
