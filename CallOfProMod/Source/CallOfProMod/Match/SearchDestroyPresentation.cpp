@@ -4,6 +4,7 @@
 #include "Camera/CameraTypes.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/SearchDestroyCombat.h"
@@ -40,6 +41,7 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 	const bool bCarried = Carrier && !bStationary && Carrier != Viewer.GetPawn();
 	FTransform Pose;
 	UFieldPoseDriver* Body = nullptr;
+	uint8 Faction = 0;
 	if (bStationary)
 	{
 		// Before arming, only a private sight sample can disclose the site.
@@ -56,6 +58,7 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 		Pose = Backpack * Carrier->GetActorTransform();
 		const auto* Combat = Carrier->FindComponentByClass<USearchDestroyCombat>();
 		Body = Combat ? Combat->GetBody() : nullptr;
+		Faction = Combat ? Combat->GetFaction() : 0;
 	}
 	if (!bStationary && !bCarried)
 	{
@@ -75,7 +78,7 @@ void ASearchDestroyGameState::UpdateCasePresentation(APlayerController& Viewer)
 	if (Body)
 	{
 		// Flat against the back of someone who stands straight. The chest takes it along from there.
-		Body->Wear(Case, FTransform(FRotator(90, 0, 0), FVector(-23, 0, 122)));
+		Body->Wear(Case, FieldFaction::Spec(Faction).Back.Place());
 	}
 	else
 	{

@@ -175,6 +175,7 @@ public:
 	float GetSwing() const;
 	/** The body that other players see, or null while there is none. */
 	UFieldPoseDriver* GetBody() const;
+	uint8 GetFaction() const { return Pose.Faction; }
 	/** The first person arms on this machine: of the own soldier, or of the teammate that a dead player watches. */
 	UFieldPoseDriver* GetArms() const;
 	bool IsWatched() const { return bWatched; }
