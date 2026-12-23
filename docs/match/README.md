@@ -95,6 +95,15 @@ Death or departure drops a carried case to the ground. Players with a clear view
 
 A player who is out watches a living teammate in first person: the same aim, weapon, reload, shots and scope. Only on that screen the teammate's body makes way for the first-person arms. The server picks the teammate and moves on when that one dies. The magazine, and the keypad while the teammate plants or defuses, stay private to the teammate and are not shown. The name of the teammate and the weapon stand at the bottom of the screen, and your own crosshair setting applies to this view.
 
+### Killcam
+
+After a kill with a gun or the knife, the standard rules first show the last seconds through the eyes of the killer: five seconds in Search and Destroy, just under two in the warm-up and in the modes with a respawn. **Space** or the bottom face button skips it. ProMod, and so the knife round, has no killcam, and neither have grenades and falls.
+
+- `Replays/Killcam` keeps the last seven seconds of every player in memory, 30 times per second. It holds only what this PC already received and showed. It sends nothing and asks the server for nothing.
+- The picture stops at the death. It holds two figures, the arms of the killer and the victim. Live players, grenades, explosions, muzzle flashes with their light, the case, and new bullet holes and dust stay hidden. An effect that shows live events needs the same treatment.
+- The sound stays that of the live spectator view, so steps near the killer stay unheard. The server also keeps following that view.
+- The view shows what the victim's PC knew. With delay it differs a little from what the killer saw. The shots have no flash and no sound.
+
 ### ProMod rules
 
 With ProMod on, Search & Destroy follows the match flow of [ProMod LIVE 2.20](https://github.com/promod/promod4/tree/d22de10be2625674f252be29448530220db48228). The rules are written from its settings. The project contains none of its code or files.

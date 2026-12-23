@@ -20,4 +20,10 @@ public:
 
 	/** Constructor */
 	ACallOfProModCameraManager();
+
+protected:
+	virtual void UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime) override;
+	// The server keeps following the live view during a killcam.
+	virtual void GetCameraCacheLocationAndRotationForServer(FVector& OutLocation, FRotator& OutRotation) const override;
+	virtual void GetLastFrameCameraCacheLocationAndRotationForServer(FVector& OutLocation, FRotator& OutRotation) const override;
 };
