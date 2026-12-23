@@ -349,11 +349,11 @@ const FFieldClips& UFieldView::LoadHands(int32 Slot)
 	return Own;
 }
 
-void UFieldView::SetKnife(double Age)
+void UFieldView::SetKnife(double Age, float Room)
 {
 	KnifeAge = Age < FieldMelee::Seconds ? float(Age) : -1.f;
 	// An attack that is over still eases out of its own movement.
-	if (KnifeAge >= 0.f && IsValid(Driver)) Driver->SetSlash(ShowsKnife());
+	if (KnifeAge >= 0.f && IsValid(Driver)) Driver->SetSlash(ShowsKnife(), Room * FieldMelee::Turn(KnifeAge));
 }
 
 bool UFieldView::ShowsKnife()

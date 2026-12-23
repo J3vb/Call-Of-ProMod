@@ -24,6 +24,12 @@ float FieldMelee::Swing(double Age)
 	return FMath::SmoothStep(0.f, .1f, float(Age)) - FMath::SmoothStep(.16f, .5f, float(Age));
 }
 
+float FieldMelee::Turn(double Age)
+{
+	const float T = float(Age);
+	return 2.f * FMath::SmoothStep(.05f, .26f, T) - FMath::SmoothStep(0.f, .05f, T) - FMath::SmoothStep(.3f, .5f, T);
+}
+
 bool FieldMelee::Find(const APawn& Attacker, const FVector& Look, ASearchDestroyGameMode& Mode, FHitResult& Out)
 {
 	if (!Attacker.HasAuthority() || Look.ContainsNaN() || !Look.IsNormalized()) return false;
