@@ -32,30 +32,35 @@ LIVING = {
 FLAT = {
     LOW: (("F", -.9, "SofaGreen"), ("O", -.9, -2.85, "LowTable", 4), ("R", -.55, "Sideboard"), ("B", 4.6, "Fridge"),
           ("B", 3.75, "Sideboard"), ("O", 3.0, -.4, "DiningTable", 12), ("O", 3.0, -1.2, "Chair", 190), ("O", 2.75, .5, "ChairFallen", 35),
-          ("B", -.9, "Bookcase"), ("O", 3.3, 2.7, "PlasterFall", 180), ("B", -4.6, "LaundryBasket"), ("O", .7, 2.4, "FloorPapers", 0)),
+          ("B", -.9, "Bookcase"), ("O", 3.3, 2.7, "PlasterFall", 180), ("B", -4.6, "LaundryBasket"), ("O", .7, 2.4, "FloorPapers", 0),
+          ("D", -1.1, "ArmChair"), ("D", .1, "Nightstand"), ("O", 4.6, -3.4, "TyrePile", 0), ("O", 1.5, -2.6, "RugBlue", 90)),
     UP: (("B", 1.1, "BedRed"), ("B", .2, "Nightstand"), ("R", .1, "Wardrobe"), ("C", -.9, "Television"),
          ("O", -1.6, -.9, "Cushions", 95), ("O", 3.9, -1.2, "RugRed", 90), ("F", -.95, "Desk"), ("O", -.95, -3.55, "Chair", 170),
-         ("O", 3.25, 2.4, "MattressFloor", 80), ("O", -.3, 1.6, "PlasterFall", 90)),
+         ("O", 3.25, 2.4, "MattressFloor", 80), ("O", -.6, 2.2, "PlasterFall", 90),
+         ("O", 1.15, .8, "SofaGreen", 0), ("O", 1.15, -.35, "LowTable", 6), ("B", 5.15, "Cartons")),
 }
 SQUAT = {
     LOW: (("F", -.9, "SofaRed"), ("R", -.55, "ArmChair"), ("O", 3.0, -.8, "MattressFloor", 25),
           ("O", 2.3, 1.8, "StreetTrash", 40), ("B", -.9, "StoreShelf"), ("B", -4.6, "Sacks"), ("O", -1.9, -.4, "PlasterFall", 90),
-          ("F", 4.7, "Stool", 0, .2), ("O", 1.6, -2.9, "FloorPapers", 70)),
+          ("F", 4.7, "Stool", 0, .2), ("O", 1.6, -2.9, "FloorPapers", 70),
+          ("D", -.7, "Sideboard")),
     UP: (("B", .9, "MattressFloor", 90), ("R", .1, "Bookcase"), ("C", -.6, "Sideboard"), ("O", 3.4, -.9, "DiningTable", 80),
          ("O", 2.7, -.7, "Chair", 95), ("O", 4.1, -1.5, "Stool", 0), ("F", -.95, "Cartons"), ("O", -1.4, 1.2, "FloorPapers", 10),
-         ("O", 1.5, -2.6, "PlasterFall", 0)),
+         ("O", 1.5, -2.6, "PlasterFall", 0), ("O", .7, .72, "ArmChair", 5), ("O", .6, -.2, "LowTable", -12)),
 }
 FAMILY = {
     LOW: (("F", -1.4, "SofaGreen"), ("F", .3, "Bookcase"), ("O", -1.1, -2.75, "LowTable", -5), ("R", -.55, "Television"),
           ("B", 5.2, "Fridge"), ("B", 4.1, "Sideboard"), ("O", 3.3, .3, "DiningTable", -8), ("O", 3.35, 1.05, "Chair", 4),
           ("O", 3.1, -.45, "Chair", 172), ("B", -1.0, "Wardrobe"), ("B", -4.6, "Cartons"), ("O", .9, 2.9, "PlasterFall", 90),
-          ("O", 1.9, -2.6, "RugBlue", 0)),
+          ("O", 1.35, -.7, "RugBlue", 90), ("D", -.7, "SofaRed"), ("O", 1.35, -.7, "LowTable", 93)),
     UP: (("B", .1, "BedBlue"), ("B", 1.65, "BedRed"), ("B", .875, "Nightstand"), ("R", .1, "Wardrobe"), ("C", -1.1, "Sideboard"),
          ("C", 1.0, "LaundryBasket"), ("O", -.9, 1.1, "RugRed", 90), ("F", -.95, "Desk"), ("O", -.95, -3.6, "Chair", 160),
-         ("O", 3.6, -.9, "ArmChair", -70), ("O", 3.7, 2.0, "FloorPapers", 0)),
+         ("O", 3.7, -.7, "ArmChair", -75), ("O", 3.7, 2.0, "FloorPapers", 0),
+         ("O", 1.15, .92, "SofaRed", 0), ("O", 1.15, 0, "LowTable", -4), ("O", 1.15, -.05, "RugBlue", 0)),
 }
 # The large flats have room for more.
-CROWDED = {LOW: (*SQUAT[LOW], ("B", 4.4, "Cartons"), ("O", 3.9, 1.0, "ChairFallen", 60)),
+CROWDED = {LOW: (*SQUAT[LOW], ("B", 4.4, "Cartons"), ("O", 3.9, 1.0, "ChairFallen", 60), ("O", 1.4, .6, "DiningTable", 70),
+                 ("O", 1.4, -.65, "Chair", 170), ("R", -3.8, "FileCabinet")),
            UP: (*SQUAT[UP], ("B", 2.1, "FileCabinet"), ("O", 2.4, 2.2, "Cushions", 30))}
 # In the order of district.HOUSES, so the two Flats differ.
 LANTERN = {"BlueHouse": (LIVING,), "Balconies": (FAMILY,), "Flats": (FLAT, CROWDED), "Residence": (SQUAT,)}
@@ -100,7 +105,7 @@ SPECIAL = {
              (-2.4, .6, "FloorPapers", 0), (.05, 4.0, "Nightstand", 0), (1.0, -1.9, "PlasterFall", 0)),
     },
 }
-TURN = {"F": 180, "B": 0, "L": 90, "R": -90, "C": 90}
+TURN = {"F": 180, "B": 0, "L": 90, "R": -90, "C": 90, "D": 90}
 
 
 def turned(x, y, yaw, u, v):
@@ -127,7 +132,7 @@ def rooms(g, houses):
             reach = back[name]+gap
             across = wall in "FB"
             line = sides[wall]
-            inward = line-reach if line > 0 and wall != "C" else line+reach
+            inward = line-reach if line > 0 else line+reach
             u, v = (along*scale[0], inward) if across else (inward, along*scale[1])
             put(name, origin, u, v, floor_z, TURN[wall]+twist)
 
@@ -137,7 +142,7 @@ def rooms(g, houses):
         count[name] += 1
         if name in LANTERN:
             a, b = SCALE[name]
-            sides = dict(F=-4.69*b, B=4.69*b, L=-5.69*a, R=5.69*a, C=-3.19*a)
+            sides = dict(F=-4.69*b, B=4.69*b, L=-5.69*a, R=5.69*a, C=-3.19*a, D=-.36*a)
             for level, items in LANTERN[name][nth].items():
                 furnish(origin, items, sides, level, (a, b))
         elif name in SHOPS:
