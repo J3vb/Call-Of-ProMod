@@ -53,6 +53,10 @@ separately before distribution. The project [license](../LICENSE) and
   Nederlands to switch immediately. The launcher stores the choice in its own
   `language.json`. Missing settings and translations fall back to English.
   Press Escape to return or cancel an operation.
+- The first installation shows its folder. **Choose another folder** opens the Windows folder
+  dialog. The game goes into a `CallOfProMod` folder in there, which must be new or empty.
+  **Move game** in Settings copies the installed builds to another folder, verifies them,
+  switches and then removes the old copies. Updates stay in the chosen folder.
 - **Install** starts the first download. **Automatic updates** on startup defaults
   to enabled. The choice is saved with the installation. Uncheck it to review future
   downloads first. **Check for updates** in Settings always checks manually.
@@ -99,7 +103,10 @@ entries and creates no archive if none qualify.
 
 ## Local data and recovery
 
-The game library lives in `%LOCALAPPDATA%\CallOfProModLauncher`. Each transaction uses
+The game library lives in `%LOCALAPPDATA%\CallOfProModLauncher`. Its records, language and
+backups always stay there. The game builds do too, unless the player chose another folder;
+`current.json` then names it for each build. Other accounts on the PC may be able to write to such
+a folder, so the launcher verifies every file before each start there as well. Each transaction uses
 a fresh GUID directory. The launcher checks free space for the archive, unpacked files
 and a margin, downloads and verifies all parts, then extracts into staging. It verifies
 the entire tree before a same-volume directory rename and atomic replacement of
