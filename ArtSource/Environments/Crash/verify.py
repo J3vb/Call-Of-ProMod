@@ -11,8 +11,8 @@ import town
 
 MODE = Path(__file__).resolve().parents[3] / "CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp"
 RADIUS, HEIGHT, STEP = .42, 1.92, .21
-# The highest edge a player can pull up to, see Movement/ClassicMantle.cpp.
-CLIMB = 1.45
+# The highest edge a player can pull up to, from a floor and from the top of a wall. See Movement/ClassicMantle.cpp.
+CLIMB, LEDGE_CLIMB = 1.55, 1.45
 SCALE = 5  # Cells per metre, finer than each stair tread.
 
 
@@ -28,20 +28,20 @@ def boxes(kit):
             yield index, cx, cy, z+h, w/2, d/2, height/2, yaw+angle
 
 
-def columns(kit):
+def columns(kit, radius=RADIUS):
     """Conservative flat caps. Include every box within the standing footprint."""
     cells = defaultdict(list)
     for index, cx, cy, z, w, d, h, angle in boxes(kit):
         a, b = cos(radians(angle)), sin(radians(angle))
-        rx = abs(a)*w + abs(b)*d + RADIUS
-        ry = abs(b)*w + abs(a)*d + RADIUS
+        rx = abs(a)*w + abs(b)*d + radius
+        ry = abs(b)*w + abs(a)*d + radius
         interval = (z-h, z+h, kit.layout[index][0])
         for i in range(ceil((cx-rx)*SCALE), floor((cx+rx)*SCALE)+1):
             for j in range(ceil((cy-ry)*SCALE), floor((cy+ry)*SCALE)+1):
                 dx, dy = i/SCALE-cx, j/SCALE-cy
                 du = max(0, abs(a*dx+b*dy)-w)
                 dv = max(0, abs(a*dy-b*dx)-d)
-                if du*du + dv*dv < RADIUS**2:
+                if du*du + dv*dv <= radius**2:
                     cells[i, j].append(interval)
     return cells
 
@@ -63,17 +63,26 @@ def reachable(cells, start):
     return {(x, y, round(z, 2)) for x, y, z in seen}
 
 
-def climbable(cells, seen):
+def climbable(kit, cells, seen):
     """Everything within reach once players climb and drop as well as walk. A generous estimate."""
-    near = [(i*n, j*n) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j for n in (1, 3)]
+    floors = columns(kit, 0)
+
+    def footing(x, y, z, dx, dy):
+        """Floor behind the player at two points too far apart for one wall."""
+        return all(any(abs(hi-z) <= .45 or lo < z < hi for lo, hi, _ in floors.get((x-n*dx, y-n*dy), ()))
+                   for n in (1, 3))
+
+    near = [(i, j, n) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j for n in (1, 3)]
     queue = deque(seen)
     found = set(seen)
     while queue:
         x, y, z = queue.popleft()
-        for dx, dy in near:
-            cell = x+dx, y+dy
+        for dx, dy, n in near:
+            cell = x+n*dx, y+n*dy
             column = cells.get(cell, ())
             for top in {hi for _, hi, _ in column if hi-z <= CLIMB}:
+                if top-z > LEDGE_CLIMB and not footing(x, y, z, dx, dy):
+                    continue
                 spot = (*cell, round(top, 2))
                 if spot in found or any(lo < top+HEIGHT and hi > top+.01 for lo, hi, _ in column):
                     continue
@@ -199,14 +208,22 @@ def verify(kit):
     # the outer road unless another collider seals the opening.
     xs, ys = zip(*(town.xy(*point) for point in town.EDGE))
     west, east, south, north = min(xs), max(xs), min(ys), max(ys)
-    for i, j, _ in climbable(cells, seen):
+    climbed = climbable(kit, cells, seen)
+    for i, j, _ in climbed:
         if not (west <= i/SCALE <= east and south <= j/SCALE <= north):
             errors.append(f"Escaped perimeter at {(i/SCALE, j/SCALE)} m")
             break
+    # Nobody belongs on top of these. They overlook the bomb sites.
+    for name, height in (("Laundry", 3.5), ("BackShop", 3.5), ("Tail", 2.4)):
+        for i, j, z in climbed - seen:
+            if z >= height and any(key == name and abs(hi-z) < .02 for _, hi, key in cells[i, j]):
+                errors.append(f"Players can climb onto {name} at {(i/SCALE, j/SCALE, z)} m")
+                break
     if errors:
         raise ValueError("\n".join(errors))
     print(f"{len(seen)} reachable samples, 10 starts, 2 clear sites, plaza, tail, gates, shops, "
-          "stairs, kitchen terrace and balconies connected, two interiors sealed, perimeter contained")
+          "stairs, kitchen terrace and balconies connected, two interiors sealed, perimeter contained, "
+          "shop roofs out of reach")
 
 
 if __name__ == "__main__":

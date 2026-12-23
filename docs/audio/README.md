@@ -27,7 +27,7 @@ The stereo renderer uses the tested C++ profile constants, equal-power panning, 
 
 ## Provenance
 
-The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots and reloads are built from free recordings of real guns, listed with their licence in their source records. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
+The Call Of ProMod audio teams made these WAV sets. The shots and reloads are built from free recordings of real guns. The movement, environment, match and interface sounds are layered from recordings that their source library lists as CC0. Their source records list each one with its licence and link. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
 
 | Bank | Source record when installed |
 | --- | --- |
@@ -96,7 +96,7 @@ Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) v
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 4 sharing 2 gains | 0.070 through two | 5 |
 | Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
-| Interface | Local 2D | 2 | 0.036 | 2 |
+| Interface | Local 2D | 3 sharing 2 gains | 0.036 through two | 2 |
 | Impacts | Bullet on scenery 2–40 | 6 sharing 3 gains | 0.026 through three | 1.5 |
 | Tails | Street or room after a shot 6–120 | 6 sharing 4 gains | 0.050 through four | 2.5 |
 

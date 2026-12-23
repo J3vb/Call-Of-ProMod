@@ -2,8 +2,6 @@
 
 #include "CoreMinimal.h"
 
-class AFieldGrenade;
-
 /**
  * One smoke cloud. Its shape follows only from the replicated origin and start time, so every
  * player sees the same area at the same moment. There is no randomness and no quality setting here.
@@ -41,6 +39,4 @@ namespace FieldSmoke
 	CALLOFPROMOD_API float Depth(const FVector& Origin, double Age, const FVector& From, const FVector& To, float Wide = 1.f);
 	/** All clouds in this world together, up to the outside of the lumps. */
 	CALLOFPROMOD_API bool Hides(const UWorld& World, const FVector& From, const FVector& To);
-
-	void PlayRelease(const AFieldGrenade& Source);
 }
