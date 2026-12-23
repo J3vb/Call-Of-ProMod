@@ -45,7 +45,7 @@ struct FPracticeLevel
 // Travel destinations are fixed. Include the same packages in DefaultGame.ini.
 inline constexpr FPracticeLevel PracticeLevels[] = {
 	{ TEXT("/Game/FirstPerson/Lvl_FirstPerson"), TEXT("Training.png"), "Training", "Practice movement and fire at three targets.", .87f },
-	{ TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"), TEXT("Crash.png"), "Crash", "Engage three targets and explore the rooftops." },
+	{ TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"), TEXT("Crash.png"), "Crash", "Three targets wait at the enemy spawn." },
 	{ TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), TEXT("Wawa.png"), "Wawa", "Try all six weapons at fixed targets." }
 };
 inline constexpr int32 PracticeLevelCount = UE_ARRAY_COUNT(PracticeLevels);

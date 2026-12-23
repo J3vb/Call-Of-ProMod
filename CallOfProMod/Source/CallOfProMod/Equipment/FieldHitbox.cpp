@@ -10,111 +10,67 @@ namespace FieldHitbox
 		constexpr double TeleportDistance = 150.;
 		constexpr double LowLeanDegrees = 30.;
 
-		// Evaluated from the clips in tools/art/motion.py and body_motion.py. Walking, sprinting and
-		// climbing are averages over the cycle. Crouch, prone and both leans are the held end of the
-		// clip. Strafing stays close to Walk and crawling to Prone. Haul is the start of both climbs
-		// over an obstacle, Ledge and Vault are the moment around the edge.
-		constexpr double Table[StanceCount][JointCount][3] = {
-			// Stand
-			{ {17,4,159}, {12,3,144}, {8,1,126}, {2,-2,89},
-				{20,-14,133}, {28,-15,103}, {52,5,114}, {6,20,133}, {11,30,105}, {34,18,119},
-				{24,-15,51}, {18,-14,9}, {3,16,47}, {-15,16,9}, {2,-2,94}, {7,0,124} },
-			// Walk
-			{ {15,3,154}, {10,3,139}, {6,1,121}, {0,0,84},
-				{18,-14,128}, {26,-14,98}, {50,6,110}, {4,21,129}, {9,30,101}, {32,19,115},
-				{19,-12,50}, {-1,-11,21}, {19,12,50}, {-1,11,21}, {0,0,89}, {5,1,119} },
-			// WalkBack
-			{ {7,1,155}, {1,1,140}, {0,0,122}, {-2,0,84},
-				{12,-15,130}, {21,-15,100}, {44,4,115}, {-2,19,131}, {4,29,103}, {26,17,119},
-				{22,-12,52}, {5,-11,18}, {22,12,52}, {5,11,18}, {-1,0,89}, {0,0,120} },
-			// Sprint
-			{ {26,2,150}, {20,2,135}, {13,1,119}, {0,0,83},
-				{22,-17,125}, {18,-30,97}, {31,-1,107}, {17,20,125}, {3,34,102}, {25,16,93},
-				{24,-13,53}, {1,-11,26}, {24,13,53}, {1,11,26}, {1,0,88}, {12,1,117} },
-			// Crouch
-			{ {22,8,98}, {15,3,84}, {5,1,69}, {-11,-2,36},
-				{17,-16,75}, {41,-8,57}, {61,9,78}, {14,20,77}, {28,28,52}, {40,17,76},
-				{29,-15,50}, {18,-18,9}, {23,27,27}, {-15,20,9}, {-11,-2,41}, {4,0,68} },
-			// CrouchWalk
-			{ {28,10,100}, {20,6,86}, {8,4,74}, {-15,1,44},
-				{21,-13,77}, {46,-8,59}, {67,11,78}, {16,24,79}, {32,32,55}, {46,19,77},
-				{18,-21,39}, {0,-13,15}, {18,23,38}, {0,13,15}, {-13,1,48}, {6,3,72} },
-			// Prone
-			{ {17,5,55}, {12,1,41}, {-2,0,32}, {-37,0,17},
-				{9,-19,32}, {37,-16,18}, {57,6,35}, {14,17,31}, {29,34,12}, {36,14,33},
-				{-75,-29,11}, {-116,-23,16}, {-75,29,11}, {-116,23,16}, {-32,0,18}, {-4,0,31} },
-			// LeanLeft
-			{ {24,-23,154}, {16,-23,140}, {10,-17,124}, {2,-6,89},
-				{18,-37,124}, {45,-32,110}, {63,-19,135}, {17,-5,142}, {25,3,114}, {42,-10,134},
-				{23,-17,51}, {18,-14,9}, {2,14,47}, {-15,16,9}, {2,-6,94}, {9,-16,122} },
-			// LeanRight
-			{ {16,33,151}, {9,23,139}, {6,15,124}, {2,2,89},
-				{16,4,139}, {33,11,114}, {54,31,130}, {7,37,127}, {21,49,103}, {33,38,128},
-				{23,-12,51}, {18,-14,9}, {4,19,47}, {-15,16,9}, {2,2,94}, {5,14,122} },
-			// Climb
-			{ {12,0,159}, {12,0,143}, {9,0,126}, {3,0,88},
-				{15,-19,136}, {30,-41,125}, {42,-19,147}, {15,18,136}, {33,39,127}, {42,19,147},
-				{29,-38,75}, {36,-15,41}, {29,38,75}, {36,15,41}, {3,0,93}, {8,0,124} },
-			// Haul
-			{ {1,1,158}, {-1,1,142}, {-3,1,124}, {-8,1,87},
-				{5,-17,131}, {16,-42,132}, {39,-21,121}, {-3,20,133}, {-10,37,110}, {11,18,103},
-				{8,-12,47}, {-8,-11,9}, {18,17,55}, {5,14,15}, {-8,1,92}, {-3,1,122} },
-			// Ledge
-			{ {58,5,114}, {50,5,100}, {35,5,90}, {7,4,65},
-				{45,-14,92}, {35,-26,66}, {44,-8,49}, {45,24,93}, {33,45,74}, {30,18,63},
-				{21,-18,27}, {-19,-13,17}, {44,21,62}, {29,15,23}, {10,4,69}, {34,5,89} },
-			// Vault
-			{ {40,-27,87}, {30,-23,75}, {18,-12,68}, {1,14,48},
-				{13,-33,65}, {17,-37,34}, {34,-21,11}, {37,-4,72}, {34,26,65}, {20,8,46},
-				{25,20,67}, {6,32,32}, {37,37,73}, {27,53,36}, {1,10,51}, {16,-11,67} },
-			// Kneel
-			{ {36,5,96}, {25,5,85}, {10,4,74}, {-14,2,48},
-				{20,-14,78}, {19,-25,48}, {34,-12,21}, {21,24,77}, {26,21,47}, {34,12,20},
-				{26,-17,50}, {17,-15,9}, {-4,23,7}, {-43,15,21}, {-12,2,52}, {10,4,74} }
-		};
-
 		struct FShape
 		{
 			EJoint From;
 			EJoint To;
 			double Radius;
 			EZone Zone;
-			bool bStride = false;
-			double Start = 0.; // Skips this share of the line between the joints.
 		};
 
-		constexpr FShape Shapes[] = {
-			{ Head, Head, 12.5, EZone::Head },
-			{ Neck, Head, 7., EZone::Neck },
-			{ Pelvis, Chest, 18., EZone::Stomach },
-			{ Pelvis, Chest, 18., EZone::Torso, false, .9 },
-			{ LeftShoulder, LeftElbow, 6.5, EZone::Limb },
-			{ LeftElbow, LeftHand, 5.5, EZone::Limb },
-			{ RightShoulder, RightElbow, 6.5, EZone::Limb },
-			{ RightElbow, RightHand, 5.5, EZone::Limb },
-			{ Pelvis, LeftKnee, 9.5, EZone::Limb, true },
-			{ LeftKnee, LeftAnkle, 7.5, EZone::Limb, true },
-			{ Pelvis, RightKnee, 9.5, EZone::Limb, true },
-			{ RightKnee, RightAnkle, 7.5, EZone::Limb, true }
-		};
-
-		// Follows the clips and the fades of UFieldView::PlaceBody.
-		double Seconds(EStance From, EStance To)
+		struct FClip
 		{
-			const bool bWasLow = From == EStance::Crouch || From == EStance::CrouchWalk;
-			if (To == EStance::Kneel || From == EStance::Kneel) return .3;
-			if (To == EStance::Prone) return bWasLow ? .34 : .5;
-			if (From == EStance::Prone) return .34;
-			if (To != EStance::Haul && (From == EStance::Ledge || From == EStance::Vault)) return .22;
-			switch (To)
+			const TCHAR* Name;
+			double Seconds;
+			int32 First;
+			int32 Count;
+			bool bLoop;
+		};
+
+#define FIELD_HITBOX_TABLES
+#include "Equipment/FieldHitboxPoses.inl"
+#undef FIELD_HITBOX_TABLES
+
+		const FClip* Find(FName Name)
+		{
+			static const TArray<FName> Names = []
 			{
-			case EStance::Ledge:
-			case EStance::Vault: return From == EStance::Haul ? .3 : .15;
-			case EStance::Crouch: return bWasLow ? .13 : .27;
-			case EStance::CrouchWalk: return bWasLow ? .13 : .2;
-			case EStance::LeanLeft:
-			case EStance::LeanRight: return .2;
-			default: return bWasLow ? .2 : .13;
+				TArray<FName> Result;
+				for (const FClip& Clip : Clips) Result.Add(Clip.Name);
+				return Result;
+			}();
+			const int32 Index = Names.IndexOfByKey(Name);
+			return Index == INDEX_NONE ? nullptr : &Clips[Index];
+		}
+
+		bool IsAboveWaist(int32 Joint)
+		{
+			switch (Joint)
+			{
+			case LeftPelvis: case LeftHip: case LeftKnee: case LeftAnkle: case LeftHeel: case LeftToe:
+			case RightPelvis: case RightHip: case RightKnee: case RightAnkle: case RightHeel: case RightToe: return false;
+			default: return true;
+			}
+		}
+
+		/** Turns the hips and the legs to the boots, as UFieldPoseDriver::ApplyPlacement does. */
+		void TurnLegs(FPose& Pose, const double (&Boots)[2], const double (&Lift)[2])
+		{
+			constexpr EJoint Legs[2][4] = { { LeftKnee, LeftAnkle, LeftHeel, LeftToe }, { RightKnee, RightAnkle, RightHeel, RightToe } };
+			auto& Joints = Pose.Joints;
+			const FRotator Hips(0., .5 * (Boots[0] + Boots[1]), 0.);
+			const FVector Shift = Hips.RotateVector(Joints[Waist]) - Joints[Waist];
+			for (int32 I = 0; I < JointCount; ++I)
+			{
+				Joints[I] = IsAboveWaist(I) ? Joints[I] + Shift : Hips.RotateVector(Joints[I]);
+			}
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const FRotator Own(0., Boots[I] - Hips.Yaw, 0.);
+				const FVector Ankle = Joints[Legs[I][1]];
+				const FVector Moved = Own.RotateVector(Ankle) + FVector(0., 0., Lift[I]);
+				Joints[Legs[I][0]] += .5 * (Moved - Ankle);
+				for (int32 K = 1; K < 4; ++K) Joints[Legs[I][K]] = Moved + Own.RotateVector(Joints[Legs[I][K]] - Ankle);
 			}
 		}
 
@@ -158,25 +114,38 @@ namespace FieldHitbox
 		return Feet + FRotator(0., Yaw, 0.).RotateVector(Joints[Joint]);
 	}
 
-	EStance Obstacle(double Left, double Across, bool bOver)
+	FieldFaction::FCrown Crown(uint8 Faction, int32 Class)
 	{
-		// The fades start early, so the middle of each one meets the visible body.
-		constexpr double Low = 85.;
-		constexpr double Rising = 12.;
-		if (Left > Low) return EStance::Haul;
-		return Across > Rising ? EStance::Walk : bOver ? EStance::Vault : EStance::Ledge;
+		const auto& Spec = FieldFaction::Spec(Faction);
+		if (Class >= 0 && Class < int32(UE_ARRAY_COUNT(Spec.Crowns))) return Spec.Crowns[Class];
+		for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Spec.Crowns)); ++I)
+		{
+			if (FCString::Strcmp(Spec.Heads[I], TEXT("Helmet")) == 0) return Spec.Crowns[I];
+		}
+		return Spec.Crowns[0];
 	}
 
-	FPose Rest(EStance Stance)
+	double ClipSeconds(FName Clip)
+	{
+		const FClip* Row = Find(Clip);
+		return Row ? Row->Seconds : 0.;
+	}
+
+	FPose Sample(FName Clip, double Seconds)
 	{
 		FPose Pose;
+		const FClip* Row = Find(Clip);
+		if (!Row) return Pose;
+		const double Share = Seconds / Row->Seconds;
+		const double At = Row->bLoop ? FMath::Frac(Share) * Row->Count : FMath::Clamp(Share, 0., 1.) * (Row->Count - 1);
+		const int32 First = FMath::Min(int32(At), Row->Count - 1);
+		const int32 After = Row->bLoop ? (First + 1) % Row->Count : FMath::Min(First + 1, Row->Count - 1);
 		for (int32 I = 0; I < JointCount; ++I)
 		{
-			const auto& Point = Table[int32(Stance)][I];
-			Pose.Joints[I] = FVector(Point[0], Point[1], Point[2]);
+			const auto& A = Poses[Row->First + First][I];
+			const auto& B = Poses[Row->First + After][I];
+			Pose.Joints[I] = .1 * FMath::Lerp(FVector(A[0], A[1], A[2]), FVector(B[0], B[1], B[2]), At - First);
 		}
-		Pose.Stride = Stance == EStance::Walk || Stance == EStance::WalkBack || Stance == EStance::Sprint ||
-			Stance == EStance::CrouchWalk || (Stance >= EStance::Climb && Stance != EStance::Kneel) ? 3. : 0.;
 		return Pose;
 	}
 
@@ -184,8 +153,8 @@ namespace FieldHitbox
 	{
 		FPose Pose;
 		Pose.Feet = FMath::Lerp(From.Feet, To.Feet, Alpha);
+		Pose.Crown = To.Crown;
 		Pose.Yaw = From.Yaw + FRotator::NormalizeAxis(To.Yaw - From.Yaw) * Alpha;
-		Pose.Stride = FMath::Lerp(From.Stride, To.Stride, Alpha);
 		for (int32 I = 0; I < JointCount; ++I) Pose.Joints[I] = FMath::Lerp(From.Joints[I], To.Joints[I], Alpha);
 		return Pose;
 	}
@@ -205,27 +174,32 @@ namespace FieldHitbox
 		};
 		auto TurnArms = [&](const FRotator& Rotation)
 		{
-			Turn(Rotation, (Joints[LeftShoulder] + Joints[RightShoulder]) * .5,
-				{ LeftShoulder, LeftElbow, LeftHand, RightShoulder, RightElbow, RightHand });
+			Turn(Rotation, (Joints[LeftShoulder] + Joints[RightShoulder]) * .5, { LeftShoulder, LeftElbow, LeftWrist, LeftHand,
+				RightShoulder, RightElbow, RightWrist, RightHand });
+		};
+		auto TurnHead = [&](const FRotator& Rotation)
+		{
+			Turn(Rotation, Joints[Neck], { Throat, Jaw, JawBack, Head, HeadBack });
 		};
 		auto TurnUpper = [&](const FRotator& Rotation, EJoint Pivot)
 		{
-			Turn(Rotation, Joints[Pivot], { Ribs, Chest, Neck, Head,
-				LeftShoulder, LeftElbow, LeftHand, RightShoulder, RightElbow, RightHand });
+			Turn(Rotation, Joints[Pivot], { Ribs, LeftChest, RightChest, Neck, Throat, Jaw, JawBack, Head, HeadBack,
+				LeftShoulder, LeftElbow, LeftWrist, LeftHand, RightShoulder, RightElbow, RightWrist, RightHand });
+			if (Pivot == Waist) Turn(Rotation, Joints[Pivot], { LeftBelly, RightBelly });
 		};
 		if (CrouchLean != 0. || ProneLean != 0.)
 		{
 			TurnUpper(FRotator(0., LowLeanDegrees * ProneLean, LowLeanDegrees * CrouchLean), Waist);
 			const FRotator Level(0., -LowLeanDegrees * ProneLean, -.75 * LowLeanDegrees * CrouchLean);
 			TurnArms(Level);
-			Turn(Level, Joints[Neck], { Head });
+			TurnHead(Level);
 		}
 		if (Pitch != 0.)
 		{
 			const FRotator Half(.5 * Pitch, 0., 0.);
 			TurnUpper(Half, Ribs);
 			TurnArms(Half);
-			Turn(Half, Joints[Neck], { Head });
+			TurnHead(Half);
 		}
 	}
 
@@ -234,12 +208,17 @@ namespace FieldHitbox
 		const FRotator Facing(0., Pose.Yaw, 0.);
 		const FVector Eye = Facing.UnrotateVector(Start - Pose.Feet);
 		const FVector Ray = Facing.UnrotateVector(Direction);
+		// The headgear lies in the plane of the skull, from the throat up and from the back to the front.
+		const FVector Front = (Pose.Joints[Head] - Pose.Joints[HeadBack]).GetSafeNormal();
+		const FVector Up = (Pose.Joints[Head] - Pose.Joints[Throat] - 1.5 * Front).GetSafeNormal();
+		const FVector Middle = Pose.Joints[Head] - 1.5 * Front + (Pose.Crown.Height - 169.) * Up;
 		bool bHit = false;
 		for (const FShape& Shape : Shapes)
 		{
-			const FVector& End = Pose.Joints[Shape.To];
-			const double Distance = Enter(Eye, Ray, FMath::Lerp(Pose.Joints[Shape.From], End, Shape.Start), End,
-				Shape.Radius + (Shape.bStride ? Pose.Stride : 0.));
+			const bool bCrown = Shape.From == HeadBack;
+			const FVector Begin = bCrown ? Middle + Pose.Crown.Back * Front : Pose.Joints[Shape.From];
+			const FVector End = bCrown ? Middle + Pose.Crown.Front * Front : Pose.Joints[Shape.To];
+			const double Distance = Enter(Eye, Ray, Begin, End, bCrown ? Pose.Crown.Radius : Shape.Radius);
 			if (Distance <= 0. || Distance > Range) continue;
 			Out.Distance = bHit ? FMath::Min(Out.Distance, Distance) : Distance;
 			Out.Zone = bHit ? FMath::Min(Out.Zone, Shape.Zone) : Shape.Zone;
@@ -248,22 +227,39 @@ namespace FieldHitbox
 		return bHit;
 	}
 
-	void FMotion::Advance(EStance Next, double DeltaSeconds)
+	void FMotion::Advance(const FFieldGait& Gait, double BodyYaw, double Aim, double DeltaSeconds)
 	{
-		if (Next != Stance)
+		const double Dt = FMath::Max(0., DeltaSeconds);
+		const FName Last = State.Clip;
+		State.Gait = Gait;
+		if (Last.IsNone()) State.Boots[0] = State.Boots[1] = BodyYaw;
+		// The weapon's own clips move only the hands, so a reload does not change the stance.
+		const double Time = State.Advance(BodyYaw, false, Aim, false, Dt, [](FName Clip) { return ClipSeconds(Clip); });
+		if (State.Clip != Last)
 		{
-			From = Get();
-			Length = Seconds(Stance, Next);
-			Stance = Next;
-			Age = 0.;
+			From = Level;
+			Blend = Last.IsNone() ? 1. : 0.;
 		}
-		Age += FMath::Max(0., DeltaSeconds);
-	}
+		Blend = FMath::Min(1., Blend + Dt / State.Fade);
+		Level = Sample(State.Clip, Time);
+		if (Blend < 1.) Level = Mix(From, Level, FMath::SmoothStep(0., 1., Blend));
 
-	FPose FMotion::Get() const
-	{
-		const double Alpha = Age / Length;
-		return Alpha >= 1. ? Rest(Stance) : Mix(From, Rest(Stance), FMath::SmoothStep(0., 1., Alpha));
+		Pose = Level;
+		double Boots[2];
+		State.Offsets(BodyYaw, Boots);
+		TurnLegs(Pose, Boots, State.Lift);
+		const double Raised = FMath::SmoothStep(0., 1., double(State.Handling)) * State.Torso;
+		if (Raised > 0.)
+		{
+			// The upper body of the aiming take on the moving hips.
+			const FName Sights(TEXT("ADS"));
+			const FPose Take = Aim > 0. ? Sample(Sights, Aim * ClipSeconds(Sights)) : Sample(TEXT("Idle"), 0.);
+			const FVector Shift = Pose.Joints[Waist] - Take.Joints[Waist];
+			for (int32 I = 0; I < JointCount; ++I)
+			{
+				if (IsAboveWaist(I)) Pose.Joints[I] = FMath::Lerp(Pose.Joints[I], Take.Joints[I] + Shift, Raised);
+			}
+		}
 	}
 
 	void FHistory::Add(double Time, const FPose& Pose)
