@@ -49,6 +49,7 @@ public:
 	TMap<FString, int32> RemoteContacts;
 	TMap<FString, int32> Started;
 	bool bMuteAmbienceForTest = false;
+	const APawn* GetHearing() const { return Hearing.Get(); }
 	bool ProbeStep(FVector Point, ProMod::FieldAudio::EProfile Profile = ProMod::FieldAudio::EProfile::Heavy);
 #endif
 
@@ -89,7 +90,8 @@ private:
 	ProMod::FieldAudio::FFootsteps Footsteps;
 	ProMod::FieldAudio::FRoundAudio Rounds;
 	TWeakObjectPtr<APlayerController> Listener;
-	TWeakObjectPtr<APawn> Controlled;
+	/** The own pawn. After a death the watched teammate. */
+	TWeakObjectPtr<APawn> Hearing;
 	uint64 Epoch = 0;
 	uint64 Serial = 0;
 	TMap<TWeakObjectPtr<const APawn>, FHands> Hands;
