@@ -11,6 +11,7 @@
 
 class ASearchDestroyGameState;
 class ASearchDestroyPlayerState;
+class FBotMap;
 
 UCLASS()
 class ASearchDestroyGameMode : public ACallOfProModGameMode
@@ -28,7 +29,7 @@ public:
 	// Only the round controller can restart a pawn, including after a client restart request.
 	virtual void RestartPlayer(AController* Player) override {}
 
-	void Objective(APlayerController* Player, uint32 Round, bool bPressed, bool bDrop);
+	void Objective(AController* Player, uint32 Round, bool bPressed, bool bDrop);
 	bool SelectClass(ASearchDestroyPlayerState* PS, uint8 Id);
 	void SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke);
 	void SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm);
@@ -50,6 +51,10 @@ public:
 	// A fall or a ProMod blast. Zero or the victim's own slot means nobody scores.
 	void Perish(APawn* Victim, uint32 Killer);
 	const TArray<FTransform>& GetSpawnPoints() const { return SpawnPoints; }
+	// Where the attackers or the defenders of this map start. Both ends stay the same after halftime.
+	FVector GetBase(bool bAttack) const { return Starts[bAttack ? 0 : ProMod::PlayersPerTeam].GetLocation(); }
+	// Zero without bots, otherwise easy, normal or hard.
+	int32 GetBotLevel() const { return BotLevel; }
 
 private:
 	ProMod::FLobbyRules Lobby;
@@ -61,7 +66,7 @@ private:
 	ProMod::FRespawnRules WarmUp;
 	ProMod::FFieldWounds Wounds;
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
-	TWeakObjectPtr<APlayerController> Seats[Capacity];
+	TWeakObjectPtr<AController> Seats[Capacity];
 	bool Spawned[Capacity] = {};
 	FTransform Starts[Capacity];
 	// Respawn candidates. Opening lives use Starts, except in free-for-all.
@@ -93,7 +98,21 @@ private:
 	void Connect(uint32 Slot, bool bConnected);
 	void AdvanceTo(uint64 Now);
 	void NextMatch();
-	void TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index);
+	int32 BotLevel = 0;
+	int32 NextBotName = 0;
+	double NextBotCheck = 0.;
+	TSharedPtr<FBotMap> BotMap;
+	bool IsBot(int32 Index) const;
+	// Bots fill the empty seats once a player sits down, and give theirs to a player who joins.
+	void UpdateBots();
+	void PickBotSide();
+	void AddBot(int32 Index);
+	void RemoveBot(int32 Index);
+	// A free seat for a player, or INDEX_NONE. Zero picks the team with fewer players, 1 Blue and 2 Orange.
+	int32 FindSeat(uint8 Team) const;
+	// The same, with the bot out of the way.
+	int32 ClaimSeat(uint8 Team);
+	void TakeSeat(AController& PC, ASearchDestroyPlayerState& PS, int32 Index);
 	void Vacate(ASearchDestroyPlayerState& PS, APawn* Pawn);
 	void BuildLayout();
 	void SpawnSlot(int32 Index, bool bOpening = false);

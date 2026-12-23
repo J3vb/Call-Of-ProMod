@@ -59,7 +59,7 @@ bool UFieldGrenadeComponent::CanFight(uint32 Round) const
 {
 	auto* Pawn = Cast<ACallOfProModCharacter>(GetOwner());
 	if (!IsValid(Pawn) || !Pawn->HasAuthority() || GetNetMode() == NM_Client) return false;
-	const auto* PC = Cast<APlayerController>(Pawn->GetController());
+	const AController* PC = Pawn->GetController();
 	const auto* Health = Pawn->FindComponentByClass<UFieldHealthComponent>();
 	if (!PC || PC->GetPawn() != Pawn || !Health || !Health->IsAlive()) return false;
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())

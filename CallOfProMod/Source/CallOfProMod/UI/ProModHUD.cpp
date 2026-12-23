@@ -576,7 +576,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost, Preferences.HostBots);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -925,6 +925,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 TeamAsked = PendingTeam, ClassAsked = PendingClass;
 	const FString Told = Notice;
 	const int32 Teams = Preferences.HostTeams;
+	const int32 Bots = Preferences.HostBots;
 	const bool bKnife = Preferences.bKnifeHost;
 	ON_SCOPE_EXIT
 	{
@@ -944,7 +945,8 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Set != Settings()) Audio->Menu(EMenu::Confirm);
 		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
-			bKnife != Preferences.bKnifeHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+			Bots != Preferences.HostBots || bKnife != Preferences.bKnifeHost ||
+			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
 			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
@@ -966,6 +968,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, 1);
 		if (Teams == Preferences.HostTeams) SetNotice(TEXT("This build has no other teams yet."));
 		else SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && (Click == ProMod::BotsShortcut || Key == EKeys::B || Key == EKeys::Gamepad_FaceButton_Top))
+	{
+		Preferences.HostBots = (Preferences.HostBots + 1) % (ProMod::FPlayerPreferences::BotLevels + 1);
+		SavePreferences();
 	}
 	else if (bHostRow && !bMenuKey && OffersKnife() &&
 		(Click == ProMod::KnifeShortcut || Key == EKeys::K || Key == EKeys::Gamepad_RightShoulder))

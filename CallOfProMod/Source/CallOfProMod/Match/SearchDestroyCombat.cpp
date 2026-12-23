@@ -58,7 +58,7 @@ namespace SearchDestroyHandling
 	{
 		auto* Viewer = Character.GetWorld()->GetFirstPlayerController();
 		return Viewer && Viewer->IsLocalPlayerController() && Viewer->PlayerCameraManager && !Viewer->GetPawn() &&
-			!Character.IsLocallyControlled() && Viewer->GetViewTarget() == &Character ? Viewer : nullptr;
+			!Character.HasLocalPlayer() && Viewer->GetViewTarget() == &Character ? Viewer : nullptr;
 	}
 }
 
@@ -463,7 +463,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	const FRotator& View, double Dt)
 {
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
-	const auto* PC = Cast<APlayerController>(Shooter.GetController());
+	const AController* PC = Shooter.GetController();
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Mode || !State || !Player || !PC || PC->GetPawn() != &Shooter || GetHealth() <= 0 ||
@@ -763,9 +763,9 @@ void USearchDestroyCombat::OnRep_EliminatedAt()
 
 void USearchDestroyCombat::ConfirmHit(const FFieldHitReport& Report)
 {
-	// A thrower can die before or in the blast. Without a controller the message has no receiver.
+	// A thrower can die before or in the blast. Then the message has no receiver, and a bot never has one.
 	const auto* Shooter = Cast<APawn>(GetOwner());
-	if (Report.bHit && GetOwner()->HasAuthority() && Shooter->GetController() && GetHealth() > 0)
+	if (Report.bHit && GetOwner()->HasAuthority() && Shooter->IsPlayerControlled() && GetHealth() > 0)
 	{
 		ClientHit(Report.bKill && !Pose.bProMod);
 	}
