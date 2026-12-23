@@ -8,7 +8,7 @@ The sound follows the plain ProMod look of the HUD: short dry clicks, with weigh
 | --- | ---: | ---: | ---: | --- |
 | `Navigate` | 4 | 40 ms | -14 | Another menu row |
 | `Select` | 3 | 100 ms | -12 | Open a page or change a loadout choice |
-| `Confirm` | 2 | 270 ms | -11 | Accept a setting or commit an edit |
+| `Confirm` | 2 | 270 ms | -11 | Change a setting or commit an edit |
 | `Cancel` | 2 | 200 ms | -13 | Back out, discard or cancel capture |
 | `Error` | 2 | 220 ms | -11 | Invalid input, or a class or team that cannot be chosen |
 | `Connect` | 2 | 750 ms | -12 | Start a join or direct connection |

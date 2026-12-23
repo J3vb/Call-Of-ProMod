@@ -866,7 +866,18 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const int32 Preset = Preferences.Loadouts.Active;
 	const auto Choice = GetActiveLoadout();
 	const auto Arms = Preferences.Loadouts.Arms;
-	const int32 Volume = Preferences.Volume;
+	const auto Settings = [this]
+	{
+		const auto& Keys = Preferences.Desktop;
+		FString Values = FString::Printf(TEXT("%d %d %d %d %d %d %d %d"), Preferences.Highlight, Preferences.ScaleIndex,
+			Preferences.Crosshair, int32(Preferences.bRain), Preferences.Volume, Keys.Sensitivity, Keys.AdsSensitivity, int32(Keys.bInvertY));
+		if (Page == EFrontPage::Video)
+		{
+			for (int32 Option = 0; Option < Video.Count(); ++Option) Values += TEXT("|") + Video.Value(Option);
+		}
+		return Values;
+	};
+	const FString Set = bCheck ? Settings() : FString();
 	const bool bSmoke = Preferences.Loadouts.bSmoke;
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
@@ -890,7 +901,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 			!Notice.IsEmpty() && Notice != Told) Audio->Menu(EMenu::Error);
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
-		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
+		else if (bReleaseSlider || Set != Settings()) Audio->Menu(EMenu::Confirm);
 		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
 			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
