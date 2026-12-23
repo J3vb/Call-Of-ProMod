@@ -27,13 +27,13 @@ namespace FieldPractice
 	constexpr float SwitchSeconds = 14.f / 30.f;
 	constexpr float PulseSeconds = .052f;
 
-	UStaticMeshComponent* Pulse(AActor* Owner, const FLinearColor& Color, USkeletalMeshComponent* Gun)
+	UStaticMeshComponent* MuzzleFlash(USkeletalMeshComponent* Gun)
 	{
 		if (!GEngine || !GEngine->EmissiveMeshMaterial || !FApp::CanEverRender()) return nullptr;
 		auto* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 		if (!Sphere) return nullptr;
 
-		auto* Mesh = NewObject<UStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+		auto* Mesh = NewObject<UStaticMeshComponent>(Gun->GetOwner(), NAME_None, RF_Transient);
 		Mesh->SetMobility(EComponentMobility::Movable);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetGenerateOverlapEvents(false);
@@ -42,25 +42,17 @@ namespace FieldPractice
 		Mesh->SetVisibleInRayTracing(false);
 		Mesh->SetStaticMesh(Sphere);
 		auto* Glow = UMaterialInstanceDynamic::Create(GEngine->EmissiveMeshMaterial, Mesh);
-		Glow->SetVectorParameterValue(TEXT("Color"), Color);
+		Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(12.f, 5.f, .8f));
 		Mesh->SetMaterial(0, Glow);
-		if (Gun)
-		{
-			const FName Muzzle(TEXT("muzzle"));
-			Mesh->SetOnlyOwnerSee(true);
-			Mesh->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-			Mesh->SetupAttachment(Gun, Muzzle);
-			const FTransform Frame = Gun->GetSocketTransform(Muzzle, RTS_Component);
-			const FQuat Barrel = FQuat::FindBetweenNormals(FVector::ForwardVector, Frame.GetLocation().GetSafeNormal2D());
-			const FQuat Local = Frame.GetRotation().Inverse() * Barrel;
-			Mesh->SetRelativeLocationAndRotation(Local.RotateVector(FVector(4, 0, 0)), Local);
-			Mesh->SetRelativeScale3D(FVector(.15, .052, .052));
-		}
-		else
-		{
-			Mesh->SetAbsolute(true, true, true);
-			Mesh->SetRelativeScale3D(FVector(.018, .065, .065));
-		}
+		const FName Muzzle(TEXT("muzzle"));
+		Mesh->SetOnlyOwnerSee(true);
+		Mesh->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		Mesh->SetupAttachment(Gun, Muzzle);
+		const FTransform Frame = Gun->GetSocketTransform(Muzzle, RTS_Component);
+		const FQuat Barrel = FQuat::FindBetweenNormals(FVector::ForwardVector, Frame.GetLocation().GetSafeNormal2D());
+		const FQuat Local = Frame.GetRotation().Inverse() * Barrel;
+		Mesh->SetRelativeLocationAndRotation(Local.RotateVector(FVector(4, 0, 0)), Local);
+		Mesh->SetRelativeScale3D(FVector(.15, .052, .052));
 		Mesh->SetVisibility(false);
 		Mesh->RegisterComponent();
 		return Mesh;
@@ -76,7 +68,7 @@ void FFieldCombat::SetWeapon(USkeletalMeshComponent* Gun)
 	if (IsValid(Gun)) RaiseTime = FieldPractice::RaiseSeconds;
 	if (IsValid(Gun) && Gun->DoesSocketExist(TEXT("muzzle")))
 	{
-		Flash = FieldPractice::Pulse(Gun->GetOwner(), FLinearColor(12.f, 5.f, .8f), Gun);
+		Flash = FieldPractice::MuzzleFlash(Gun);
 	}
 }
 
@@ -121,7 +113,6 @@ void FFieldCombat::ClearView(APlayerController* PC)
 		Camera.Reset();
 	}
 	if (Flash.IsValid()) Flash->SetVisibility(false);
-	if (Impact.IsValid()) Impact->SetVisibility(false);
 	Aim = RecoilPitch = Kick = HitFeedback = PulseTime = 0.f;
 }
 
@@ -129,7 +120,6 @@ void FFieldCombat::Reset(APlayerController* PC)
 {
 	ClearView(PC);
 	SetWeapon(nullptr);
-	if (Impact.IsValid()) Impact->DestroyComponent();
 	*this = FFieldCombat{};
 }
 
@@ -145,18 +135,11 @@ void FFieldCombat::ChangeRecoil(APlayerController& PC, float Offset)
 	PC.SetControlRotation(View);
 }
 
-void FFieldCombat::ShowEffects(APlayerController& PC, const FHitResult& Hit)
+void FFieldCombat::ShowEffects(const FHitResult& Hit)
 {
 	PulseTime = FieldPractice::PulseSeconds;
 	if (Flash.IsValid()) Flash->SetVisibility(true);
-	if (!Hit.bBlockingHit) return;
 	UFieldImpactSubsystem::Show(Hit);
-	if (!Impact.IsValid()) Impact = FieldPractice::Pulse(PC.GetPawn(), FLinearColor(5.f, 2.1f, .45f), nullptr);
-	if (Impact.IsValid())
-	{
-		Impact->SetWorldLocationAndRotation(Hit.ImpactPoint + Hit.ImpactNormal * .6, Hit.ImpactNormal.Rotation());
-		Impact->SetVisibility(true);
-	}
 }
 
 void FFieldCombat::Fire(APlayerController& PC)
@@ -180,7 +163,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 
 	Kick = 1.f;
 	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
-	ShowEffects(PC, Shots[0].Contact);
+	ShowEffects(Shots[0].Contact);
 	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
 	if (Audio)
 	{
@@ -258,7 +241,6 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	if (PulseTime > 0.f && (PulseTime -= DT) <= 0.f)
 	{
 		if (Flash.IsValid()) Flash->SetVisibility(false);
-		if (Impact.IsValid()) Impact->SetVisibility(false);
 	}
 
 	const bool bSprint = Pawn->GetClassicMovement()->IsSprinting() || Pawn->GetClassicMovement()->IsMantling();
