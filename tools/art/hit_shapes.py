@@ -4,12 +4,13 @@
     python tools/art/hit_shapes.py --check  compare that file and the shapes with every outfit
     python tools/art/hit_shapes.py --check FieldModern  only that outfit
 
-All outfits share one set, so no team is easier to hit. It stays inside the narrowest helmet and leaves out
-packs, pouches and brims. Needs Blender as a Python module, version 4.3 or later.
+All outfits share one body. Every headgear has its own shape, Crowns in FieldFaction.cpp. It may lie at most
+FIT beside the model and leave at most BARE of its outline uncovered. Packs, pouches and wide brims do not count. Needs Blender as a Python module, version 4.3 or later.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -24,11 +25,12 @@ import motion
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ArtSource" / "Characters"
 TARGET = ROOT / "CallOfProMod/Source/CallOfProMod/Equipment/FieldHitboxPoses.inl"
+FACTIONS = TARGET.with_name("FieldFaction.cpp")
 FPS = 30
 
 # A point rides on one bone. The place is in the bind pose: X forward, Y left, Z up. None is the bone itself.
 POINTS = {
-    "Head": ("head", (1.5, 0, 169)), "HeadBack": ("head", (-3, 0, 168)),
+    "Head": ("head", (1.5, 0, 169)), "HeadBack": ("head", (-3, 0, 169)),
     "Jaw": ("head", (3.5, 0, 160)), "JawBack": ("head", (-1.5, 0, 160.5)),
     "Throat": ("head", (0, 0, 157)), "Neck": ("neck_01", None),
     "Ribs": ("spine_03", None), "Waist": ("spine_01", None),
@@ -45,7 +47,7 @@ for side, name in ((1, "Left"), (-1, "Right")):
     POINTS[name + "Heel"] = ("foot" + suffix, (-3, 12 * side, 4.5))
     POINTS[name + "Toe"] = ("foot" + suffix, (15, 12 * side, 4.5))
 
-# From, to, radius in centimetres and zone.
+# From, to, radius in centimetres and zone. The game replaces the first one by the shape of the headgear.
 SHAPES = [
     ("HeadBack", "Head", 10.3, "Head"), ("JawBack", "Jaw", 6.6, "Head"), ("Neck", "Throat", 6.5, "Neck"),
     ("LeftChest", "RightChest", 12.5, "Torso"), ("LeftBelly", "LeftChest", 12, "Torso"),
@@ -66,6 +68,7 @@ LOOPS = {*body.LOOPS, "Walk", "Idle"}
 
 # Largest distance in centimetres from a shape to the visible soldier. The clip rows are checked between their keys.
 LIMITS = {"Head": 4, "All": 7}
+FIT, BARE = 2.2, .27
 VIEWS = (0, 45, 90, 135)
 SCALE = 2
 WIDTH, HEIGHT = 300, 215
@@ -214,8 +217,59 @@ def beside(shape, soldier):
                for part in np.array_split(outside, len(outside) // 400 + 1)) / SCALE
 
 
+def crowns(outfit):
+    """Back, front, height and radius per headgear of one outfit, from the table of the game."""
+    row = re.search(rf'TEXT\("{outfit}"\), {{[^}}]*}},\s*{{([^}}]*)}},\s*{{(.*?)}} }}', FACTIONS.read_text())
+    sizes = [tuple(map(float, x.split(","))) for x in re.findall(r"{([^{}]+)", row[2])]
+    return dict(zip(re.findall(r'"(\w+)"', row[1]), sizes))
+
+
+def crowned(spots, crown):
+    """Points and shapes with this headgear, placed like FieldHitbox::Trace."""
+    index = {name: i for i, name in enumerate(POINTS)}
+    front = spots[index["Head"]] - spots[index["HeadBack"]]
+    front = front / np.linalg.norm(front)
+    up = spots[index["Head"]] - spots[index["Throat"]] - 1.5 * front
+    middle = spots[index["Head"]] - 1.5 * front + (crown[2] - 169) * up / np.linalg.norm(up)
+    spots = spots.copy()
+    spots[index["HeadBack"]], spots[index["Head"]] = middle + crown[0] * front, middle + crown[1] * front
+    return spots, [(*SHAPES[0][:2], crown[3], SHAPES[0][3]), *SHAPES[1:]]
+
+
+def fit(name, body, deltas, spots, crown, parents):
+    """How well the shape suits the head of a standing soldier with this headgear."""
+    parts, heads = [], []
+    for module in body:
+        skinned = skin(module, deltas, parents)
+        on = module[2][:, [i for i, bone in enumerate(module[0]) if bone == "head"]].sum(1) > .5
+        parts.append((skinned, module[3]))
+        heads.append((skinned, module[3][on[module[3]].all(1)]))
+    spots, shapes = crowned(spots, crown)
+    gap = bare = 0
+    for view in VIEWS:
+        cover, head = capsules(spots, shapes[:2], view), silhouette(heads, view)
+        gap = max(gap, beside(cover, silhouette(parts, view)))
+        bare += (head & ~cover).sum() / head.sum() / len(VIEWS)
+    print(f"{name} {gap:.1f} cm beside, {bare:.0%} of the head uncovered")
+    return gap <= FIT and bare <= BARE
+
+
+def check_heads(path):
+    """Every headgear on the body of its outfit. A second blend holds only the headgear."""
+    rest, parents, modules = read(path)
+    names = [o.name for o in bpy.data.objects if o.type == 'MESH']
+    body = [m for m, name in zip(modules, names) if "Helmet" not in name]
+    gear = {"Helmet": [m for m, name in zip(modules, names) if "Helmet" in name]}
+    for extra in SOURCE.glob(f"{path.stem}_*.blend"):
+        gear["Helmet" + extra.stem.split("_")[1]] = read(extra)[2]
+    deltas, spots = clip_pose("Idle", 0, rest), points("Idle", 0, rest)
+    return all([fit(f"{path.stem} {head}", body + gear[head], deltas, spots, crown, parents)
+                for head, crown in crowns(path.stem).items()])
+
+
 def check(path):
     rest, parents, modules = read(path)
+    crown = crowns(path.stem)["Helmet"]
     table = rows(rest)
     worst = {"Head": (0, "", 0), "All": (0, "", 0)}
     bare = missed = 0
@@ -225,11 +279,11 @@ def check(path):
         for t in moments:
             deltas = clip_pose(name, t, rest)
             parts = [(skin(module, deltas, parents), module[3]) for module in modules]
-            spots = sample(table, name, t)
+            spots, ours = crowned(sample(table, name, t), crown)
             for view in VIEWS:
                 soldier = silhouette(parts, view)
                 for key in worst:
-                    shapes = [s for s in SHAPES if key == "All" or s[3] == key]
+                    shapes = [s for s in ours if key == "All" or s[3] == key]
                     cover = capsules(spots, shapes, view)
                     worst[key] = max(worst[key], (beside(cover, soldier), name, view))
                 bare += soldier.sum()
@@ -244,11 +298,14 @@ def report(path):
     bad = [key for key in worst if worst[key][0] > LIMITS[key]]
     for key in bad:
         print(f"FAIL {name} {key} shape lies {worst[key][0]:.1f} cm beside the model in {worst[key][1]}")
-    return bool(bad)
+    heads = check_heads(path)
+    if not heads:
+        print(f"FAIL {name} Crowns in FieldFaction.cpp do not fit")
+    return bool(bad) or not heads
 
 
 def main():
-    # The other blends hold a head module without a body. Their helmets lie between the ones checked here.
+    # The other blends hold a head module without a body. check_heads puts them on the body of their outfit.
     outfits = sorted(p for p in SOURCE.glob("Field*.blend") if "_" not in p.stem)
     table = text(rows(read(outfits[0])[0]))
     if "--check" not in sys.argv:

@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
 #include "Equipment/FieldStride.h"
@@ -295,6 +296,18 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Beside the jaw"), Aim(Upright, Upright.At(Jaw) + 9.5 * Out, Hit));
 	}
 	TestFalse(TEXT("Over the helmet"), Aim(Upright, Upright.At(Head) + FVector(0., 0., 12.), Hit));
+
+	FPose Wide = Upright;
+	Wide.Crown = Crown(FieldFaction::Germans, 0);
+	const FVector Rim = Upright.At(Head) + FVector(0., 11.5, 0.);
+	TestTrue(TEXT("A wide helmet can be hit at its edge"), Aim(Wide, Rim, Hit) && Hit.Zone == EZone::Head);
+	TestFalse(TEXT("A narrow one is not there"), Aim(Upright, Rim, Hit));
+	TestTrue(TEXT("Each class has its own headgear"), Crown(FieldFaction::Marines, 1).Radius > Crown(FieldFaction::Marines, 2).Radius);
+	TestEqual(TEXT("An unknown class wears the common helmet"), Crown(FieldFaction::OpFor, INDEX_NONE).Height, 168.);
+	for (int32 Id = 0; Id < FieldFaction::Count; ++Id)
+	{
+		for (int32 Class = INDEX_NONE; Class < 5; ++Class) TestTrue(TEXT("Size of a head"), FMath::IsWithinInclusive(Crown(uint8(Id), Class).Radius, 9., 13.));
+	}
 
 	const FPose Leaning = Standing(TEXT("LeanR"));
 	TestTrue(TEXT("Lean moves the head"), Leaning.At(Head).Y < Upright.At(Head).Y - 20.);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldStride.h"
 #include "Equipment/FieldTuning.h"
 
@@ -17,6 +18,7 @@ namespace FieldHitbox
 	{
 		FVector Feet = FVector::ZeroVector;
 		double Yaw = 0.;
+		FieldFaction::FCrown Crown; // Size and place of the helmet.
 		FVector Joints[JointCount];
 
 		FVector At(EJoint Joint) const;
@@ -27,6 +29,9 @@ namespace FieldHitbox
 		double Distance = 0.;
 		FieldTuning::EZone Zone = FieldTuning::EZone::Limb;
 	};
+
+	/** Shape around the headgear of a faction and class. Unknown classes wear the common helmet. */
+	CALLOFPROMOD_API FieldFaction::FCrown Crown(uint8 Faction, int32 Class);
 
 	/** Seconds of a clip in tools/art/hit_shapes.py, or zero for an unknown one. */
 	CALLOFPROMOD_API double ClipSeconds(FName Clip);

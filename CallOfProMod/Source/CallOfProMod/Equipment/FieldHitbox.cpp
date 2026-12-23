@@ -114,6 +114,17 @@ namespace FieldHitbox
 		return Feet + FRotator(0., Yaw, 0.).RotateVector(Joints[Joint]);
 	}
 
+	FieldFaction::FCrown Crown(uint8 Faction, int32 Class)
+	{
+		const auto& Spec = FieldFaction::Spec(Faction);
+		if (Class >= 0 && Class < int32(UE_ARRAY_COUNT(Spec.Crowns))) return Spec.Crowns[Class];
+		for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Spec.Crowns)); ++I)
+		{
+			if (FCString::Strcmp(Spec.Heads[I], TEXT("Helmet")) == 0) return Spec.Crowns[I];
+		}
+		return Spec.Crowns[0];
+	}
+
 	double ClipSeconds(FName Clip)
 	{
 		const FClip* Row = Find(Clip);
@@ -142,6 +153,7 @@ namespace FieldHitbox
 	{
 		FPose Pose;
 		Pose.Feet = FMath::Lerp(From.Feet, To.Feet, Alpha);
+		Pose.Crown = To.Crown;
 		Pose.Yaw = From.Yaw + FRotator::NormalizeAxis(To.Yaw - From.Yaw) * Alpha;
 		for (int32 I = 0; I < JointCount; ++I) Pose.Joints[I] = FMath::Lerp(From.Joints[I], To.Joints[I], Alpha);
 		return Pose;
@@ -196,11 +208,17 @@ namespace FieldHitbox
 		const FRotator Facing(0., Pose.Yaw, 0.);
 		const FVector Eye = Facing.UnrotateVector(Start - Pose.Feet);
 		const FVector Ray = Facing.UnrotateVector(Direction);
+		// The headgear lies in the plane of the skull, from the throat up and from the back to the front.
+		const FVector Front = (Pose.Joints[Head] - Pose.Joints[HeadBack]).GetSafeNormal();
+		const FVector Up = (Pose.Joints[Head] - Pose.Joints[Throat] - 1.5 * Front).GetSafeNormal();
+		const FVector Middle = Pose.Joints[Head] - 1.5 * Front + (Pose.Crown.Height - 169.) * Up;
 		bool bHit = false;
 		for (const FShape& Shape : Shapes)
 		{
-			const FVector& End = Pose.Joints[Shape.To];
-			const double Distance = Enter(Eye, Ray, Pose.Joints[Shape.From], End, Shape.Radius);
+			const bool bCrown = Shape.From == HeadBack;
+			const FVector Begin = bCrown ? Middle + Pose.Crown.Back * Front : Pose.Joints[Shape.From];
+			const FVector End = bCrown ? Middle + Pose.Crown.Front * Front : Pose.Joints[Shape.To];
+			const double Distance = Enter(Eye, Ray, Begin, End, bCrown ? Pose.Crown.Radius : Shape.Radius);
 			if (Distance <= 0. || Distance > Range) continue;
 			Out.Distance = bHit ? FMath::Min(Out.Distance, Distance) : Distance;
 			Out.Zone = bHit ? FMath::Min(Out.Zone, Shape.Zone) : Shape.Zone;

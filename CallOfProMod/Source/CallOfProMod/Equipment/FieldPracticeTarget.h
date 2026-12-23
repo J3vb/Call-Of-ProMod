@@ -33,6 +33,7 @@ private:
 	TObjectPtr<UFieldView> Model;
 
 	int32 Slot = 0;
+	FieldFaction::FCrown Crown;
 	float Stagger = 0.f;
 	float WoundStart = -1.f;
 	float WoundSide = 1.f;

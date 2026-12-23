@@ -29,6 +29,7 @@ bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot, bool bAlly, i
 {
 	if (!HasAuthority() || GetNetMode() != NM_Standalone) return false;
 	Slot = WeaponSlot;
+	Crown = FieldHitbox::Crown(bHeritage, Class);
 	Model = NewObject<UFieldView>(this);
 	if (!Model->Setup(this, GetRootComponent(), false, bHeritage, Slot, Class)) return false;
 	if (bAlly)
@@ -49,6 +50,7 @@ bool AFieldPracticeTarget::GetHitPose(FieldHitbox::FPose& Out) const
 {
 	if (!GetActorEnableCollision() || !Health->IsAlive()) return false;
 	Out = FieldHitbox::Sample(TEXT("Idle"), 0.);
+	Out.Crown = Crown;
 	Out.Feet = GetActorLocation();
 	Out.Yaw = GetActorRotation().Yaw;
 	return true;

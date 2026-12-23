@@ -34,12 +34,12 @@ view would be inside the head. Without the clips in this table the body keeps th
 ## Hit shapes
 
 Hits use capsules on the bones of these clips. `FieldHitbox` runs the same `FFieldBodyState` as the visible body, so
-clip, stride, fade, boots and raised sights match. All outfits share one set of shapes, and no team is easier to hit.
-Packs, pouches and helmet brims do not count. The targets of the range use the same shapes.
+clip, stride, fade, boots and raised sights match. All outfits share one body. Every headgear has its own
+shape, `Crowns` in `FieldFaction`, so a visible helmet can be hit. Packs, pouches and wide brims do not count. The targets of the range use the same shapes.
 
 [hit_shapes.py](../../tools/art/hit_shapes.py) writes the poses and the shapes to `FieldHitboxPoses.inl`. Run it after a
 change to a clip. With `--check` it lays the shapes over the outline of every outfit in every clip and fails when the
-head shape lies more than 4 cm beside the model, or any other shape more than 7 cm. Each computer advances the stride
+head shape lies more than 4 cm beside the model, any other shape more than 7 cm, or when a headgear shape does not fit. Each computer advances the stride
 from the distance that it sees, so the legs of a player on another computer can differ a little from the shapes.
 
 A player who plants or defuses kneels toward the case. The server uses the hit shapes of `Kneel` in the same place. Other
