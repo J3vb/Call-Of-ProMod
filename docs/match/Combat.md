@@ -86,7 +86,7 @@ These parts are estimates because the settings do not describe them: the flash f
 
 - **V** or a press on the right stick asks the server for an attack. The server checks the round, the life, the case and the 0.8 s pause. It looks for a body within 1.63 m along five rays, with the same [delay correction](#shot-handling) as a shot, and stops at any cover. There is no lunge.
 - An attack ends a sprint and interrupts a reload or bolt. Friendly fire follows the ProMod rules. Standard matches and the solo range have no melee.
-- Other players see a step forward with the chest and weapon thrown into it. The arms and weapon make a plain thrust for now. [FieldMelee](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldMelee.cpp) holds that motion in one place for a later knife model and clip.
+- The left hand slashes with the Nuthatch knife while the right hand pulls the weapon aside. The owner and other players see the same [clip](../art/WeaponClips.md#knife-attack). The body of the attacker also steps forward and turns its chest into the slash. A weapon without clips of its own shows a plain thrust, see [FieldMelee](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldMelee.cpp).
 
 ## Automated checks
 
