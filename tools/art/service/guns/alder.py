@@ -156,7 +156,7 @@ def build(g):
     # Tangent sight set for long range, and a hooded post on a tall ramp. Both meet at Z 12.
     g.add(g.plate(L((664, 468), (668, 458, .2), (764, 458, .2), (770, 468)), 1.9), "steel", bevel=.1)
     leaf = g.plate([(X(676), 11.35), (X(676), 12.0, .1), (X(682), 12.0, .1), (X(686), 11.75), (X(764), 9.05, .1), (X(764), 8.55, .1), (X(684), 11.2)], 1.3)
-    g.cut(leaf, g.extrude([(-.02, 11.5), (.22, 12.3), (-.22, 12.3)], X(668), X(692), "x"))
+    g.cut(leaf, g.extrude([(-.06, 11.35), (.06, 11.35), (.3, 12.3), (-.3, 12.3)], X(668), X(692), "x"))
     g.add(leaf, "steel", bevel=.05)
     slider = g.box((X(716), 0, 10.62), (1.5, 1.9, .8), (0, 21.5, 0))
     g.add(slider, "worn", bevel=.1)
@@ -167,7 +167,7 @@ def build(g):
     hood = g.lathe([(X(1232), 1.02), (X(1260), 1.02)], (0, 0, 11.55), 32)
     g.cut(hood, g.lathe([(70, .86), (90, .86)], (0, 0, 11.55), 32))
     g.add(hood, "worn", bevel=.03)
-    g.add(g.extrude([(-.16, 10.5), (.16, 10.5), (.03, 12), (-.03, 12)], X(1243), X(1249), "x"), "black", bevel=0)
+    g.add(g.extrude([(-.2, 10.5), (.2, 10.5), (.09, 12), (-.09, 12)], X(1243), X(1249), "x"), "black", bevel=0)
     # Bottom metal: trigger guard, trigger, floor plate.
     hoop = curve([(362, 541), (366, 555), (378, 569), (398, 576), (418, 570), (430, 556), (433, 536)])
     g.add(g.bar(L(*hoop), 1.25, .22), "steel", bevel=.06)
