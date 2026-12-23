@@ -11,6 +11,7 @@ import street
 import market
 import plaza
 import airframe
+import dressing
 
 STARTS = [(*xy(i,j),yaw) for i,j,yaw in (
     (64,365,0),(81,373,-25),(64,394,-12),(82,410,-16),(67,436,8),
@@ -262,5 +263,6 @@ def build():
                     +[(i,109,0) for i in range(106,670,61)]):
         place(r.choice(skyline.ROWS)[0],(i,j,yaw))
         place("TallDate",(i+r.uniform(-9,9),j+(-9 if yaw==0 else 9),r.randrange(360)))
+    dressing.build(g,HOUSES)
     assert set(g.parts)=={p[0] for p in g.layout}
     return g
