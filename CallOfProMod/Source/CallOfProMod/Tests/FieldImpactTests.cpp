@@ -14,7 +14,9 @@
 #include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Equipment/FieldFlash.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldView.h"
@@ -66,14 +68,24 @@ namespace FieldImpactTests
 	// As on the network, supply only the simple blocker. The visible triangle
 	// has to resolve the actual material even if many faces share one box.
 	void CheckFacade(FAutomationTestBase& Test, UWorld& World, FVector Start, const TCHAR* MeshName,
-		const TCHAR* ExpectedCue)
+		const TCHAR* ExpectedCue, const FVector& Path = FVector(0,100,0), const TCHAR* FacadeName = nullptr)
 	{
 		FHitResult Hit;
 		if (!Test.TestTrue(TEXT("Facade simple blocker"), World.LineTraceSingleByChannel(Hit, Start,
-			Start + FVector(0,100,0), ECC_Visibility, FCollisionQueryParams(NAME_None, false)))) return;
+			Start + Path, ECC_Visibility, FCollisionQueryParams(NAME_None, false)))) return;
 		auto* Mesh = Cast<UStaticMeshComponent>(Hit.GetComponent());
 		if (!Test.TestTrue(MeshName, Mesh && Mesh->GetStaticMesh() &&
 			Mesh->GetStaticMesh()->GetFName() == FName(MeshName))) return;
+		if (FacadeName)
+		{
+			Mesh = nullptr;
+			for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+			{
+				auto* Part = It->GetStaticMeshComponent();
+				if (Part->GetStaticMesh() && Part->GetStaticMesh()->GetFName() == FName(FacadeName)) Mesh = Part;
+			}
+			if (!Test.TestNotNull(FacadeName, Mesh)) return;
+		}
 		const auto& Audio = *World.GetSubsystem<UGameAudio>();
 		const int32 Before = ImpactCount(Audio);
 		const int32 Previous = ExpectedCue ? Audio.Started.FindRef(ExpectedCue) : 0;
@@ -279,6 +291,13 @@ namespace FieldImpactTests
 				{
 					// The court floor is audible. Its vertical collision box extends above the wall.
 					CheckFacade(Test, *World, {55,1275,465}, TEXT("SM_Court"), nullptr);
+					// The visible walls have no collision. They stand 1, 16 and 25 cm behind that box.
+					CheckFacade(Test, *World, {55,1275,150}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(0,100,0), TEXT("SM_NorthWall"));
+					CheckFacade(Test, *World, {100,-1250,150}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(170,-115,0), TEXT("SM_SouthReturn"));
+					CheckFacade(Test, *World, {1150,300,250}, TEXT("SM_Court"), TEXT("Environment.Stone.Impact"),
+						FVector(100,0,0), TEXT("SM_BazaarFlats"));
 				}
 				Test.TestTrue(TEXT("Visible face and inward projection"), Center.Equals(Lane.Point, 2.) &&
 					FVector::DotProduct(Mark->GetForwardVector(), Hit.ImpactNormal) < -.95 && Mark->DecalSize.X < .4);

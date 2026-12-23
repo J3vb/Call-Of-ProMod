@@ -5,13 +5,21 @@
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Impacts/FieldDebris.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/Material.h"
 
 namespace FieldImpacts
 {
+	static bool CanMark(const UStaticMeshComponent& Mesh)
+	{
+		return Mesh.IsRegistered() && Mesh.GetStaticMesh() && Mesh.bReceivesDecals && Mesh.IsVisible() &&
+			!Mesh.bHiddenInGame && Mesh.bRenderInMainPass;
+	}
+
 	EFinish Finish(const FString& Name, const FString& Mesh, double NormalZ)
 	{
 		if (Name.Contains(TEXT("wood")) || Name.Contains(TEXT("pine")) || Name.Contains(TEXT("bark")) ||
@@ -21,7 +29,8 @@ namespace FieldImpacts
 			Name.Contains(TEXT("rust")) || Name.Contains(TEXT("tinplate")) || Mesh.Contains(TEXT("SteelSkip")) ||
 			Name == TEXT("M_olive") || Name == TEXT("M_teal") || Name == TEXT("M_drumblue") || Name == TEXT("M_h_skin") ||
 			Name == TEXT("M_brasspaint") || Name == TEXT("M_mintpaint") || Name == TEXT("M_maroonpaint") ||
-			Name == TEXT("M_firpaint") || Name == TEXT("M_carbonised") || Name == TEXT("M_brightwork"))
+			Name == TEXT("M_firpaint") || Name == TEXT("M_carbonised") || Name == TEXT("M_brightwork") ||
+			Mesh == TEXT("SM_Fence"))
 			return EFinish::Metal;
 		// The map kit calls its sand-coloured plaster M_sand. Loose soil is M_ground.
 		if (Name == TEXT("M_sand") && Mesh != TEXT("SM_Court")) return EFinish::Stone;
@@ -67,6 +76,7 @@ void UFieldImpactSubsystem::Deinitialize()
 		if (auto* Mark = Entry.Get()) Mark->DestroyComponent();
 	}
 	Marks.Reset();
+	Facades.Reset();
 	Material = nullptr;
 	Super::Deinitialize();
 }
@@ -75,8 +85,7 @@ void UFieldImpactSubsystem::Show(const FHitResult& Hit)
 {
 	if (!Hit.IsValidBlockingHit()) return;
 	auto* Mesh = Cast<UStaticMeshComponent>(Hit.GetComponent());
-	if (!IsValid(Mesh) || !Mesh->IsRegistered() || !Mesh->GetStaticMesh() ||
-		!Mesh->bReceivesDecals || !Mesh->IsVisible() || Mesh->bHiddenInGame || !Mesh->bRenderInMainPass) return;
+	if (!IsValid(Mesh) || !FieldImpacts::CanMark(*Mesh)) return;
 	auto* Owner = Mesh->GetOwner();
 	if (!IsValid(Owner) || Owner->IsHidden() || Owner->IsA<APawn>() || Owner->ActorHasTag(TEXT("FieldTarget")) ||
 		Owner->FindComponentByClass<UFieldHealthComponent>()) return;
@@ -86,7 +95,7 @@ void UFieldImpactSubsystem::Show(const FHitResult& Hit)
 	if (!Layer) return;
 
 	// Refine the public contact once for both the decal and the positional cue.
-	// Never query any other object or infer a target beyond the first surface.
+	// Apart from a wall without collision, never query another object or infer a target beyond the first surface.
 	constexpr double Tolerance = 24.;
 	const FVector Direction = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
 	if (Direction.IsNearlyZero() || Direction.ContainsNaN()) return;
@@ -100,8 +109,54 @@ void UFieldImpactSubsystem::Show(const FHitResult& Hit)
 		Surface.bStartPenetrating || Surface.GetComponent() != Mesh || Surface.FaceIndex == INDEX_NONE ||
 		(Hit.Item != INDEX_NONE && Surface.Item != Hit.Item) ||
 		FVector::DistSquared(Surface.ImpactPoint, Hit.ImpactPoint) > FMath::Square(Tolerance) ||
-		FVector::DotProduct(Surface.ImpactNormal, Direction) >= -.05) return;
+		FVector::DotProduct(Surface.ImpactNormal, Direction) >= -.05)
+	{
+		if (!Layer->FindFacade(Hit, Direction, Surface)) return;
+	}
 	Layer->Place(Surface);
+}
+
+bool UFieldImpactSubsystem::FindFacade(const FHitResult& Hit, const FVector& Direction, FHitResult& Surface)
+{
+	// Wawa stops shots with boxes of the floor mesh. Its walls stand up to 30 cm behind them, without collision.
+	constexpr double Gap = 35.;
+	if (!bFacadesListed)
+	{
+		bFacadesListed = true;
+		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+		{
+			auto* Mesh = It->GetStaticMeshComponent();
+			if (!Mesh || Mesh->Mobility != EComponentMobility::Static || It->IsHidden() ||
+				Mesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision || !FieldImpacts::CanMark(*Mesh)) continue;
+			Facades.Add(Mesh);
+		}
+	}
+	const double Facing = FMath::Max(.2, -FVector::DotProduct(Hit.ImpactNormal, Direction));
+	const FVector Start = Hit.ImpactPoint - Direction;
+	const FVector End = Hit.ImpactPoint + Direction * Gap / Facing;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldImpactFacade), true);
+	Query.bReturnFaceIndex = true;
+	double Nearest = TNumericLimits<double>::Max();
+	for (const auto& Entry : Facades)
+	{
+		auto* Mesh = Entry.Get();
+		if (!Mesh || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox(), Start, End, End - Start)) continue;
+		if (Mesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+		{
+			// A trace needs a physics body. This one has an unused type and ignores every channel, so nothing in the game touches it.
+			Mesh->SetCollisionObjectType(ECC_Vehicle);
+			Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		}
+		FHitResult Face;
+		if (!Mesh->LineTraceComponent(Face, Start, End, Query) || Face.bStartPenetrating ||
+			Face.FaceIndex == INDEX_NONE || FVector::DotProduct(Face.ImpactNormal, Direction) >= -.05) continue;
+		const double Reach = FVector::DistSquared(Face.ImpactPoint, Start);
+		if (Reach >= Nearest) continue;
+		Nearest = Reach;
+		Surface = Face;
+	}
+	return Nearest < TNumericLimits<double>::Max();
 }
 
 void UFieldImpactSubsystem::Place(const FHitResult& Surface)

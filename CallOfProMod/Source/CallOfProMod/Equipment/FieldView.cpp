@@ -628,7 +628,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	if (!IsValid(Driver) || !IsValid(Weapon) || !Weapons.IsValidIndex(Slot)) return;
 	const float Dt = FMath::Max(0.f, DeltaSeconds);
 	if (Motion == Mantle && !Clips.Contains(Mantle)) Motion = TEXT("Sprint");
-	if (KnifeAge >= 0.f && Motion == TEXT("Sprint")) Motion = TEXT("Walk");
+	if ((KnifeAge >= 0.f || bKnifeOnly) && Motion == TEXT("Sprint")) Motion = TEXT("Walk");
 	if (State.bActive) Motion = Idle; // PlaceBody adds the stance and the stride below.
 	// Field's handling sequences are standing full-body takes. Never stand the
 	// owner's shadow up through cover to play one. The FP hands still perform it.
@@ -772,6 +772,7 @@ void UFieldView::SetHidden(bool bHide)
 	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get(), Knife.Get() };
 	for (const auto& Part : Followers) Parts.Add(Part.Get());
 	for (auto* Part : Parts) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
+	if (bKnifeOnly) ShowWeapon();
 }
 
 void UFieldView::Clear()
@@ -784,6 +785,7 @@ void UFieldView::Clear()
 	KnifeClip = nullptr;
 	KnifeAge = -1.f;
 	KnifeWeight = 0.f;
+	bKnifeOnly = false;
 	bThroughScope = bHidden = false;
 	if (IsValid(Weapon)) Weapon->DestroyComponent();
 	Weapon = nullptr;

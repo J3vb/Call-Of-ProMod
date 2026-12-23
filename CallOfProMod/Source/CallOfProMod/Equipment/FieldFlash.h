@@ -32,12 +32,14 @@ public:
 
 private:
 	void Show(float Amount);
+	void PlaceLight();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPointLightComponent> Light;
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> Look;
 	float Strength = 0.f;
+	float Dim = 1.f;
 	float Age = 0.f;
 	bool bFresh = false;
 };
