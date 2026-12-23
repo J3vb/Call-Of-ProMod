@@ -97,7 +97,7 @@ The haze and colours are the same on every quality level, and no mood has denser
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
 
-`CallOfProMod.Crash.Ladder` follows a client from the street to the terrace and back with a listen server and another client observing. It checks stopping, resuming, mounting from either side of the centre line and letting go. The street end faces negative Y. Keep the contact point and landing in `Movement/ClassicLadder.cpp` aligned with the exterior ladder in the workshop mesh.
+`CallOfProMod.Crash.Ladder` follows a client from the street to the terrace and back with a listen server and another client observing. It checks stopping, resuming, mounting from either side of the centre line, letting go and grabbing the ladder with a jump from the pallets. The street end faces negative Y. Keep the contact point and landing in `Movement/ClassicLadder.cpp` aligned with the exterior ladder in the workshop mesh.
 
 ## Verification
 

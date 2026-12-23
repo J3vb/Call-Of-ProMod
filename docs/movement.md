@@ -52,6 +52,12 @@ Call of Duty 4 is the reference. The reach and angle match names and settings li
 
 The owner sees the left hand take the edge, see [WeaponClips](art/WeaponClips.md#climbing). Other players see the body climb with the left hand on the edge, see [Body](art/Body.md).
 
+## Ladder
+
+Crash has one ladder, in the alley by the pallets. On the ground, face it and hold forward. In the air, hold forward and look towards it, up to about 65° from straight on. The hands take it anywhere between the two rails, from 20 cm above the street to the terrace, and the body swings in front of the rungs. Strafe to let go. Pressing forward again during the fall takes hold again. It works the same in standard and ProMod matches. The reach is our own estimate.
+
+[ClassicLadder](../CallOfProMod/Source/CallOfProMod/Movement/ClassicLadder.cpp) decides this from the predicted position and input, so client and server take hold in the same move. The ladder goes before a climb over an obstacle.
+
 ## ProMod matches
 
 A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOfProMod/Source/CallOfProMod/Movement/MatchMotion.h). Standard matches and solo play do not change.
