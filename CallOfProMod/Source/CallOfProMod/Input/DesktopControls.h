@@ -12,7 +12,12 @@ struct FDesktopControls
 
 	int32 Sensitivity = 100;
 	int32 AdsSensitivity = 100;
+	/** For weapons with a scope, instead of AdsSensitivity. At 100 the picture moves as fast as without zoom. */
+	int32 ScopeSensitivity = 100;
 	bool bInvertY = false;
+
+	/** Mouse speed behind fully raised sights, relative to the hip. Zoom is the share of the view that stays visible. */
+	float AimGain(bool bScope, float Zoom) const { return .01f * (bScope ? ScopeSensitivity * Zoom : AdsSensitivity); }
 
 	static int32 Count();
 	FString Label(int32 Index) const;

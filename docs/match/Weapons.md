@@ -138,4 +138,4 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 - ProMod also allows silencers. They are not in the game yet.
 - The RPG-7, Panzerschreck, C4, Claymore and grenade launchers need rules of their own and are not in the table.
 - The magazine positions are measured on the models. Every weapon in the table has [clips of its own](../art/WeaponClips.md). Hands, aim and reload still need a look in Unreal, first of all the Petrel, the Crane and the Starling.
-- The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.
+- A weapon model loads when an operator first takes it in hand. `Field view: ... took` in the log names each body, pair of arms or weapon switch above 10 ms.

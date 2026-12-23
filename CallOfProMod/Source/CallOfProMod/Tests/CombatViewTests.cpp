@@ -371,7 +371,7 @@ public:
 				{
 					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
 					Test.TestEqual(TEXT("Direct hit heard only by shooter"), Started.FindRef(TEXT("Match.Combat.Hit")), int32(I == 0));
-					Test.TestEqual(TEXT("One flash sound per client"), Started.FindRef(TEXT("Field.Flash")), 1);
+					Test.TestEqual(TEXT("One flash sound per client"), Started.FindRef(TEXT("Environment.Flash.Burst")), 1);
 					const auto* Voice = CastChecked<ACallOfProModPlayerController>(Client[I])->InjuryVoice.Get();
 					Test.TestEqual(TEXT("Only victim has a playing critical breath"), Voice && Voice->IsPlaying(), I == 1);
 				}
