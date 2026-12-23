@@ -351,6 +351,11 @@ public:
 			for (TActorIterator<AFieldGrenade> It(Server); It; ++It) ++Count;
 			Test.TestEqual(TEXT("One smoke per life"), Count, 1);
 			Test.TestEqual(TEXT("The charge is gone"), Part<UFieldGrenadeComponent>(Client[0])->GetFlashCount(), 0);
+			FieldSmoke::Pierce(*Server, Origin[0] + FVector(0, -700, 100), Origin[0] + FVector(0, 700, 100));
+			FieldSmoke::Blow(*Server, Origin[0] + FVector(0, 0, 20));
+			FieldSmoke::FGaps Gaps;
+			Smoke(Server)->GetGaps(Gaps);
+			Test.TestTrue(TEXT("ProMod smoke never opens"), Gaps.IsEmpty());
 			for (int32 I = 0; I < 3; ++I)
 			{
 				Test.TestTrue(TEXT("Same cloud in every world"), Origin[I].Equals(Origin[0], .01) && FMath::Abs(Age[I] - Age[0]) < .25);

@@ -413,7 +413,7 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 
 void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke)
 {
-	if (!PS || !State()->bProMod) return;
+	if (!PS) return;
 	PS->bNextSmoke = bSmoke;
 	// Same rule as a class: at once during strategy time, otherwise with the next life.
 	const APawn* Pawn = PS->GetPawn();

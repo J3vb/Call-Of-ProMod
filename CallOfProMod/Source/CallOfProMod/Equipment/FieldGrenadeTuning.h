@@ -35,7 +35,7 @@ namespace FieldGrenadeTuning
 	inline constexpr FRules StandardRules{ Speed, Loft, FragFuse, FlashFuse, ThrowInterval, ThrowInterval, FragRange };
 	// ProMod 2.20 grenade values, converted from inches.
 	inline constexpr FRules MatchRules{ 2387.6f, 304.8f, 3.5f, 1.5f, .36f, .7f, 650.24f };
-	// Smoke exists in ProMod only and has no range of its own. See FieldSmoke for the cloud.
+	// The ProMod throw of a smoke. A standard smoke flies like a flash. See FieldSmoke for the cloud.
 	inline constexpr float SmokeSpeed = 2438.4f;
 	inline constexpr float SmokeLoft = 304.8f;
 	inline constexpr float SmokeFuse = 1.f;
