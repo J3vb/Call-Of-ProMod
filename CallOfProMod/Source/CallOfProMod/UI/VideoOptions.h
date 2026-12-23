@@ -4,6 +4,7 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "Scalability.h"
 #include "UI/Dlss.h"
+#include "UI/PictureOptions.h"
 
 namespace ProMod
 {
@@ -11,7 +12,7 @@ namespace ProMod
 struct FVideoOptions
 {
 	/** Rows with DLSS, which is the last one and only counts when it is offered. */
-	static constexpr int32 MaxRows = 18;
+	static constexpr int32 MaxRows = 22;
 
 	void Begin(bool bWithDlss = FDlss::IsAvailable());
 	int32 Count() const;
@@ -40,6 +41,7 @@ private:
 
 		/** Quality keeps the player's own render scale. DLSS replaces it while it is on. */
 		float RenderScale() const { return Dlss != FDlss::Off ? FDlss::RenderScale(Dlss) : Quality.ResolutionQuality; }
+		FPictureOptions Picture;
 	};
 
 	FState Initial, Draft;

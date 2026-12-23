@@ -79,6 +79,20 @@ Copy-Item ArtSource/Environments/Crash/unreal_detail.py -Destination $detail
 
 Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run with identical sources should report `saved=0`. Use a fresh base import when changing the sources. The pass rejects unexpected base graphs and mismatched texture hashes.
 
+## Shine
+
+`finish.py` holds the roughness of every material kind, with exceptions for burnt, rusted and dusty metal. `studio.py` uses it for new exports. `unreal_finish.py` writes the same values into the existing Crash materials. Start it with `-ExecutePythonScript` like `unreal_refresh.py`, but from its place in the repository. It logs each change and `CRASH FINISH READY saved=<count>`. A second run saves nothing.
+
+## Light and colour
+
+`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. Mood 2 is the default.
+
+The haze and colours are the same on every quality level, and no mood has denser haze than the level. The sun rays need **Fog and Light Rays** in Graphics, which is on from High. `CallOfProMod.Crash.Mood` checks this. Pictures and frame times are opt-in and go to `CallOfProMod/Saved/CrashMood`. Each view is saved with and without a soldier, to compare how well he stands out.
+
+```powershell
+& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
+```
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
