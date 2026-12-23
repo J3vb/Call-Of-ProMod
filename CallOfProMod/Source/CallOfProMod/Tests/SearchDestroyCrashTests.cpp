@@ -16,6 +16,7 @@
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
 
@@ -63,7 +64,7 @@ class FSession final : public IAutomationLatentCommand
 		for (const APlayerState* Player : GS->PlayerArray)
 		{
 			const auto* PS = Cast<ASearchDestroyPlayerState>(Player);
-			if (!PS || !PS->Slot || PS->SelectedClass != 255 || PS->CanSelectClass(0) ||
+			if (!PS || !PS->Slot || PS->SelectedClass != 255 || !PS->CanSelectClass(0) || !PS->CanSelectClass(3) ||
 				PS->Kills != (PS->Slot == 1 ? Score : 0) || PS->Deaths != (PS->Slot == Victim ? Score : 0)) return false;
 		}
 		return true;
@@ -148,7 +149,9 @@ public:
 			auto* PC = World->GetFirstPlayerController();
 			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PS->bPickTeam) PS->RequestTeam(0);
-			if (PS && PS->Slot && PC->IsLocalPlayerController()) Clients.Add(PS->Slot, World);
+			if (!PS || !PS->Slot || !PC->IsLocalPlayerController()) continue;
+			ChooseOwnLoadout(*PC);
+			Clients.Add(PS->Slot, World);
 		}
 		if (FPlatformTime::Seconds() > Deadline)
 		{

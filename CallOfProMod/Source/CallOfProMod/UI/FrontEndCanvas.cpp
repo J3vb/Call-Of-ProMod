@@ -566,11 +566,12 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		const FVector2D Local = L(W, H).Local(Point);
 		for (int32 I = 0; I < ItemCount(); ++I)
 		{
-			const auto Row = L::Row(Page == EFrontPage::Classes, I);
+			const auto Row = L::Row(Page == EFrontPage::Classes, I, ClassMenu.bOwn);
 			if (!Row.IsInside(Local)) continue;
 			if (LoadoutDirection && Page == EFrontPage::Classes)
 			{
-				*LoadoutDirection = ProMod::FClassMenu::Choices(I).Num() > 1 ? L::ArmsStep(I, Local) : 0;
+				const bool bOwn = ClassMenu.bOwn && I == ProMod::FClassMenu::Own;
+				*LoadoutDirection = bOwn || ProMod::FClassMenu::Choices(I).Num() > 1 ? L::ArmsStep(I, Local, ClassMenu.bOwn) : 0;
 			}
 			else if (LoadoutDirection && (I == L::Weapon || I == L::Outfit) &&
 				FMath::Abs(Local.X - Row.Min.X - L::FieldPreviousX) <= 23) *LoadoutDirection = -1;
@@ -1276,8 +1277,8 @@ void AProModHUD::DrawLoadouts()
 	}
 	else
 	{
-		Status = IsFieldMatch() && !LoadoutOwner.IsValid() ? TEXT("Waiting for your place on the server. Your loadout follows by itself.") :
-			TEXT("Counts from your next spawn. Team modes and Crash solo choose the uniform.");
+		Status = bClassRules && ClassMenu.Confirmed != ProMod::FClassMenu::Own ?
+			TEXT("Go back and choose Own loadout to play with the one in use.") : TEXT("Counts from your next spawn. Team modes and Crash solo choose the uniform.");
 		Help = bGamepad ? TEXT("A chooses. D-pad right opens the weapon, outfit and name. B goes back.") :
 			TEXT("Press 1 to 6 to choose. Right opens the weapon, outfit and name. Esc goes back.");
 	}
@@ -1322,9 +1323,11 @@ void AProModHUD::DrawClasses()
 	}
 	Text(80, 117, 460, 19, C::Muted, Side);
 
+	// Five rows are a little lower than four.
+	const float Tall = L::Row(true, 0, ClassMenu.bOwn).GetSize().Y / 86.f;
 	for (int32 I = 0; I < FClassMenu::Count; ++I)
 	{
-		const auto R = L::Row(true, I);
+		const auto R = L::Row(true, I, ClassMenu.bOwn);
 		const float X = R.Min.X, Y = R.Min.Y;
 		const bool bFocus = Selection == I;
 		const bool bReady = ClassMenu.CanRequest(I) || I == ClassMenu.Confirmed;
@@ -1338,29 +1341,43 @@ void AProModHUD::DrawClasses()
 		{
 			Status = ClassMenu.Holders[I].IsEmpty() ? FString(TEXT("Full")) : TEXT("Full: ") + ClassMenu.Holders[I];
 		}
-		Text(X, Y + 39, 46, bFocus ? 54.f : 40.f, bFocus ? C::Signal : Tint, FString::FromInt(I + 1));
-		Text(X + 56, Y + 28, 196, bFocus ? 36.f : 31.f, Tint, Classes[I]);
-		Text(X + 56, Y + 60, 196, 17, bReady ? C::Muted : Tint, Status);
+		Text(X, Y + 39 * Tall, 46, (bFocus ? 54.f : 40.f) * Tall, bFocus ? C::Signal : Tint, FString::FromInt(I + 1));
+		Text(X + 56, Y + 28 * Tall, 196, (bFocus ? 36.f : 31.f) * Tall, Tint, Classes[I]);
+		Text(X + 56, Y + 60 * Tall, 196, 17, bReady ? C::Muted : Tint, Status);
 		const bool bChoice = FClassMenu::Choices(I).Num() > 1;
 		if (bChoice)
 		{
-			Middle(X + L::ClassPreviousX, Y + 41, 20, 22, bFocus ? C::Signal : C::Muted, TEXT("<"));
-			Middle(X + L::ClassNextX, Y + 41, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
+			Middle(X + L::ClassPreviousX, Y + 41 * Tall, 20, 22, bFocus ? C::Signal : C::Muted, TEXT("<"));
+			Middle(X + L::ClassNextX, Y + 41 * Tall, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
 		}
-		Middle(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 41, 140, 19, bReady ? C::Ink : Tint,
+		Middle(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 41 * Tall, 140, 19, bReady ? C::Ink : Tint,
 			UTF8_TO_TCHAR(FieldTuning::Label(FClassMenu::Weapon(Arms, I))));
 		if (bFocus) P.Rect((X + DX)*S, (R.Max.Y - 2 + DY)*S, R.GetSize().X*S, 2*S, C::Signal);
 	}
+	if (ClassMenu.bOwn)
+	{
+		const auto R = L::Row(true, FClassMenu::Own, true);
+		const float X = R.Min.X, Y = R.Min.Y;
+		const bool bFocus = Selection == FClassMenu::Own;
+		Text(X, Y + 39 * Tall, 46, (bFocus ? 54.f : 40.f) * Tall, bFocus ? C::Signal : C::Ink, FString::FromInt(FClassMenu::Count + 1));
+		Text(X + 56, Y + 28 * Tall, 210, (bFocus ? 36.f : 31.f) * Tall, C::Ink, TEXT("Own loadout"));
+		Text(X + 56, Y + 60 * Tall, 196, 17, C::Muted, PendingClass == FClassMenu::Own ? TEXT("Waiting for the server") :
+			ClassMenu.Confirmed == FClassMenu::Own ? TEXT("Your choice") : TEXT("Any weapon"));
+		Middle(X + (L::ClassPreviousX + L::ClassNextX) / 2, Y + 41 * Tall, 140, 19, C::Ink, Layout.Plain(Preferences.Loadouts.Current().Name, true));
+		Middle(X + L::ClassNextX, Y + 41 * Tall, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
+		if (bFocus) P.Rect((X + DX)*S, (R.Max.Y - 2 + DY)*S, R.GetSize().X*S, 2*S, C::Signal);
+	}
 
-	const int32 Preview = Selection < FClassMenu::Count ? Selection : FMath::Max(0, ClassMenu.Confirmed);
-	const int32 Weapon = FClassMenu::Weapon(Arms, Preview);
+	const int32 Focus = Selection < FClassMenu::Count || (ClassMenu.bOwn && Selection == FClassMenu::Own) ? Selection : ClassMenu.Confirmed;
+	const bool bOwnFocus = ClassMenu.bOwn && Focus == FClassMenu::Own;
+	const int32 Weapon = bOwnFocus ? int32(GetActiveLoadout().Weapon) : FClassMenu::Weapon(Arms, FMath::Max(0, Focus));
 	if (FieldTuning::IsWeapon(Weapon))
 	{
 		const auto& Row = FieldTuning::Weapon(Weapon);
 		DrawWeapon(Weapon, FBox2D(FVector2D(620 + DX, 184 + DY)*S, FVector2D(1180 + DX, 396 + DY)*S));
 		Text(620, 428, 560, 44, C::Ink, UTF8_TO_TCHAR(Row.Label));
 		Text(620, 466, 560, 20, C::Muted, FString::Printf(TEXT("%d rounds, %d spare"),
-			FieldTuning::Spec(Weapon, true).Capacity, FieldTuning::Reserve(Weapon, true)));
+			FieldTuning::Spec(Weapon, !ClassMenu.bOwn).Capacity, FieldTuning::Reserve(Weapon, !ClassMenu.bOwn)));
 	}
 
 	const auto Slide = L::Row(true, FClassMenu::Sidearm);
@@ -1391,7 +1408,7 @@ void AProModHUD::DrawClasses()
 
 	if (BackItem() != INDEX_NONE)
 	{
-		const auto R = L::Row(true, BackItem());
+		const auto R = L::BackRow();
 		Text(R.Min.X, R.GetCenter().Y, 140, 20, Selection == BackItem() ? C::Signal : C::Muted, TEXT("<   Back"));
 	}
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
@@ -1399,6 +1416,7 @@ void AProModHUD::DrawClasses()
 		ClassMenu.Confirmed == INDEX_NONE ? TEXT("Choose a class to join the match.") :
 		TEXT("Another class or weapon counts from your next spawn."));
 	FString Help = bGamepad ? TEXT("A chooses and closes. D-pad left and right change the weapon.") :
+		ClassMenu.bOwn ? TEXT("Press 1 to 5 to choose and close. Left and right change the weapon. Right on Own loadout opens your list.") :
 		TEXT("Press 1 to 4 to choose and close. Left and right change the weapon.");
 	if (BackItem() != INDEX_NONE) Help += bGamepad ? TEXT(" B goes back.") : TEXT(" Esc goes back.");
 	Text(80, 664, 1100, 19, C::Ink, Help);

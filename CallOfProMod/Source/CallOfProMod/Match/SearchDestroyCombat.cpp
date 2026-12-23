@@ -289,6 +289,7 @@ void USearchDestroyCombat::EquipForLife(uint8 Weapon, uint8 Faction, uint8 Sidea
 	const auto* Character = CastChecked<ACallOfProModCharacter>(GetOwner());
 	const auto* Player = Character->GetPlayerState<ASearchDestroyPlayerState>();
 	Pose.Class = Player ? Player->LifeClass : 0;
+	bClassKit = Pose.bProMod || (Player && Player->LifeClass < FieldTuning::ClassCount);
 	Character->GetClassicMovement()->SetClassPace(Pose.bProMod && Player && Player->LifeClass == 0 ? .95f : 1.f);
 }
 
@@ -507,7 +508,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 int32 USearchDestroyCombat::PickWeapon(ESearchDestroyGunInput Input) const
 {
 	using EInput = ESearchDestroyGunInput;
-	if (Pose.bProMod)
+	if (bClassKit)
 	{
 		if (Input == EInput::Primary) return IssuedWeapon;
 		return Input == EInput::Secondary || Input == EInput::Pistol ? IssuedSidearm : INDEX_NONE;

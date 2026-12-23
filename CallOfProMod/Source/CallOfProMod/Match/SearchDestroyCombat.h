@@ -255,6 +255,7 @@ private:
 	// Server only.
 	uint8 IssuedWeapon = FieldWeapon::Kestrel;
 	uint8 IssuedSidearm = FieldWeapon::Harrier;
+	bool bClassKit = false; // Server only. The number keys hold the two weapons of a class.
 	uint32 TriggerRound = 0;
 	FSearchDestroyTrigger Trigger;
 	bool bAimHeld = false;

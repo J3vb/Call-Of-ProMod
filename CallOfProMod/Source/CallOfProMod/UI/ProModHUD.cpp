@@ -119,7 +119,8 @@ void AProModHUD::EndPlay(const EEndPlayReason::Type Reason)
 void AProModHUD::OpenClasses()
 {
 	Page = EFrontPage::Classes;
-	Selection = FMath::Max(0, ClassMenu.Confirmed);
+	Selection = ClassMenu.Confirmed != INDEX_NONE ? ClassMenu.Confirmed :
+		ClassMenu.bOwn ? ProMod::FClassMenu::FromKit(Preferences.Loadouts.Kit) : 0;
 	if (IsFieldMatch()) RefreshLoadoutRules();
 }
 
@@ -401,7 +402,7 @@ int32 AProModHUD::ItemCount() const
 		if (GetNetMode() != NM_Standalone) return 2 + LobbyItems();
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
-	case EFrontPage::Classes: return ProMod::FClassMenu::Items + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
+	case EFrontPage::Classes: return ProMod::FClassMenu::Items + (ClassMenu.bOwn ? 1 : 0) + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Team: return ProMod::FTeamMenu::Count;
 	case EFrontPage::Profile: return 3;
 	case EFrontPage::Settings: return 8;
@@ -482,6 +483,12 @@ void AProModHUD::Back()
 	{
 		Selection = Page == EFrontPage::Crosshair ? 1 : Page == EFrontPage::Controls ? 3 : Page == EFrontPage::Mouse ? 4 : 5;
 		Page = EFrontPage::Settings;
+	}
+	else if (Page == EFrontPage::Loadout && bClassRules)
+	{
+		// The class page opened this list from its own loadout row.
+		OpenClasses();
+		Selection = ProMod::FClassMenu::Own;
 	}
 	else if (Page != EFrontPage::Home)
 	{
@@ -989,7 +996,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		ChangeArms(bRight ? 1 : -1);
 	}
-	else if (const int32 Digit = Page == EFrontPage::Classes ? ProMod::FClassMenu::FromKey(Key) : INDEX_NONE; Digit != INDEX_NONE)
+	else if (const int32 Digit = Page == EFrontPage::Classes ? ProMod::FClassMenu::FromKey(Key, ClassMenu.bOwn) : INDEX_NONE; Digit != INDEX_NONE)
 	{
 		// One press chooses the class. The page closes when the server agrees.
 		if (PendingClass == INDEX_NONE)
@@ -1030,11 +1037,13 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	}
 	else if (Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up || Key == EKeys::MouseScrollUp)
 	{
-		Selection = (Selection + ItemCount() - 1) % ItemCount();
+		Selection = Page == EFrontPage::Classes ? ProMod::FClassMenu::Neighbor(Selection, -1, ItemCount(), ClassMenu.bOwn) :
+			(Selection + ItemCount() - 1) % ItemCount();
 	}
 	else if (Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down || Key == EKeys::MouseScrollDown)
 	{
-		Selection = (Selection + 1) % ItemCount();
+		Selection = Page == EFrontPage::Classes ? ProMod::FClassMenu::Neighbor(Selection, 1, ItemCount(), ClassMenu.bOwn) :
+			(Selection + 1) % ItemCount();
 	}
 	else if (Page == EFrontPage::Team)
 	{

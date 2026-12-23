@@ -19,6 +19,7 @@
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 
 namespace SearchDestroyDuel
@@ -93,6 +94,7 @@ public:
 			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PC->IsLocalPlayerController() && (PS->Slot == 1 || PS->Slot == 6))
 			{
+				ChooseOwnLoadout(*PC);
 				Clients[PS->Slot == 1 ? 0 : 1] = World;
 			}
 		}
@@ -273,6 +275,8 @@ public:
 				FVector::Dist2D(Victim->GetActorLocation(), Killer->GetActorLocation()) > 800.);
 			Test.TestEqual(TEXT("Next spawn honors the last valid preset"),
 				Victim->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex(), NextWeapon);
+			// The next life uses a class.
+			Clients[1]->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>()->RequestClass(1);
 			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
@@ -287,6 +291,9 @@ public:
 			}
 			Test.TestTrue(TEXT("Unexpected pawn loss still requires the full respawn delay"),
 				Now - DownAt >= 3000 && View.BlueScore == 1 && View.OrangeScore == 0);
+			const auto* Kit = Victim->FindComponentByClass<USearchDestroyCombat>();
+			Test.TestTrue(TEXT("A class chosen in a standard match gives its weapon on the next life"),
+				Kit->GetClassId() == 1 && FieldTuning::IsClassWeapon(1, Kit->GetWeaponIndex()));
 			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
 			++Step;
 			return Test.HasAnyErrors();

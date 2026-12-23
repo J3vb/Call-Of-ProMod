@@ -1,8 +1,18 @@
 # Loadouts and class selection
 
-## Standard
+## Standard matches
 
-Open **Loadout** from Home. Press **1** to **6**, click a preset or use Up / Down and Enter to make it active. Right on a preset selects it and moves to its weapon, outfit and name. Only the preset marked **In use** changes when you edit a field. Names and equipment save locally as you confirm them.
+A standard match asks for a class when you join, like ProMod does. Press **1** to **4** for Assault, Spec Ops, Demolitions or Sniper, or **5** for your **own loadout**. The page closes when the server agrees. The next match opens the page on your latest choice.
+
+A class works as [in ProMod](#promod): its own weapons, a sidearm for every class, and one frag with a flash or a smoke. During play press **1** for the primary and **2** or **6** for the sidearm. There are no team limits, and damage, recoil, reload times and movement stay those of standard play. A class wears its own headgear and the uniform of your side.
+
+The own loadout keeps the free choice of every weapon, during play too. It uses the preset that is **In use**. Press Right on that row, or click its arrow, to open and edit the presets below. **Back** returns to the class page. Editing changes nothing in the match while you play a class.
+
+Another choice applies from your next spawn. Open **Choose class** from Home to change it. The solo drill starts with your own loadout and does not ask. Without a choice, the server gives you the Kestrel after 30 seconds.
+
+## Presets
+
+In solo practice, open **Loadout** from Home. Press **1** to **6**, click a preset or use Up / Down and Enter to make it active. Right on a preset selects it and moves to its weapon, outfit and name. Only the preset marked **In use** changes when you edit a field. Names and equipment save locally as you confirm them.
 
 | Action | Mouse and keyboard | Controller |
 | --- | --- | --- |
@@ -23,7 +33,7 @@ The first **Play** equips the active choice. During play it applies on a new spa
 
 ## ProMod
 
-ProMod is a server rule for a match. With it enabled, **Choose Class** replaces the preset editor. Joining opens this screen automatically. Press **1** to **4** to choose a class at once, or use the arrows and Enter, the mouse or a controller. The page closes when the server agrees. A full class shows who holds it. A rejection or timeout allows another request. Choose another class later from the same page. It applies from your next spawn while your team has room for it. Class selection never writes personal presets.
+ProMod is a server rule for a match. With it enabled, **Choose Class** offers classes only, without the own loadout. Joining opens this screen automatically. Press **1** to **4** to choose a class at once, or use the arrows and Enter, the mouse or a controller. The page closes when the server agrees. A full class shows who holds it. A rejection or timeout allows another request. Choose another class later from the same page. It applies from your next spawn while your team has room for it. Class selection never writes personal presets.
 
 Each class has its own weapons. Change the weapon with Left / Right on the class row, D-pad Left / Right or the arrows beside its name. The **sidearm** on the right works the same way and counts for all classes. The game saves both choices. A change during strat time applies at once, any other change from the next spawn.
 
@@ -47,9 +57,9 @@ Search and Destroy and Team Deathmatch open **Choose Team** before the class or 
 
 ## Integration
 
-- `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5), per-slot `NameN`, `WeaponN` and `OutfitN`, and for ProMod `Class0`–`Class3`, `Sidearm` and `Smoke` (0 or 1). Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
+- `CallOfProMod.Loadouts` in GameUserSettings.ini contains `Active` (0–5), per-slot `NameN`, `WeaponN` and `OutfitN`, and for the classes `Class0`–`Class3`, `Sidearm`, `Smoke` (0 or 1) and `Kit`, the latest choice in a standard match (0–3 a class, 4 the own loadout). Invalid fields fall back individually. The existing profile, preview slots and desktop bindings keep their own keys.
 - `AProModHUD::GetActiveLoadout()` returns a local `ProMod::FLoadoutChoice`. Standard requests contain only weapon (a slot of the [weapon table](../match/Weapons.md)) and outfit (0 the Blue faction, 1 the Orange faction). The server must reject other IDs and apply a valid request only on a new life. Names, preset numbers and ammunition never cross this interface.
-- When `Match/SearchDestroyState.h` is present, the HUD reads `ASearchDestroyGameState::bProMod` independently of the mode. It calls `ASearchDestroyPlayerState::RequestLoadout` for Standard and `RequestClass`, `RequestArms` and `RequestSpecial` for ProMod. The server checks that a weapon belongs to its class. The server owns the final kit. Confirm with `SelectedClass` and report rejection through `bClassRejected`. Practice-only builds have no match RPCs.
+- When `Match/SearchDestroyState.h` is present, the HUD reads `ASearchDestroyGameState::bProMod` independently of the mode. It calls `RequestClass`, `RequestArms` and `RequestSpecial` on `ASearchDestroyPlayerState` in every match, and `RequestLoadout` for the own loadout of a standard match. There a `SelectedClass` of 255 with `bReadyForSpawn` means the own loadout. The server checks that a weapon belongs to its class. The server owns the final kit. Confirm with `SelectedClass` and report rejection through `bClassRejected`. Practice-only builds have no match RPCs.
 - On integration, verify that the controller passes menu input to the HUD even before possession. Drop any temporary class shortcuts. Check both profiles with two users, including a rejected request, a late join and a respawn. Enable each future class on both sides only when its matching weapon is ready.
 
 ## Verification
