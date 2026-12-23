@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldFaction.h"
+#include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldTuning.h"
@@ -71,6 +72,7 @@ void ASearchDestroyGameMode::InitGameState()
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	BotLevel = GS->bPractice ? 0 : FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModBots"), 0), 0, AProModBot::Levels);
+	bKnifeRound = bCompetitive && UGameplayStatics::ParseOption(OptionsString, TEXT("ProModKnife")) == TEXT("1");
 	OpenRules();
 	Lobby.Configure(GS->Mode != EFieldMode::FreeForAll, GameSession->MaxPlayers / 2);
 	Publish();
@@ -225,6 +227,7 @@ void ASearchDestroyGameMode::UpdateBots()
 	if (BotMap) BotMap->Tick();
 	if (Now < NextBotCheck || Current().Phase == EMatchPhase::MatchOver) return;
 	NextBotCheck = Now + .2;
+	if (IsSideChoice(Current())) PickBotSide();
 	if (!bLayoutReady) BuildLayout();
 	if (!BotMap)
 	{
@@ -238,6 +241,22 @@ void ASearchDestroyGameMode::UpdateBots()
 	for (int32 I = 0; I < Capacity; ++I) bPlayers |= Seats[I].IsValid() && !IsBot(I);
 	const int32 Index = bPlayers ? Lobby.FreeSeat(SeatMask(false)) : INDEX_NONE;
 	if (Index >= 0) AddBot(Index);
+}
+
+void ASearchDestroyGameMode::PickBotSide()
+{
+	// A moment to see who won. A team with a player leaves the choice to that player.
+	const double Left = NextRoundAt - GetWorld()->GetTimeSeconds();
+	if (Left <= 0. || Left > FMatchRules::SideMs * .001 - 3.) return;
+	const int32 First = Current().Winner == ETeam::Blue ? 0 : PlayersPerTeam;
+	const ASearchDestroyPlayerState* Bot = nullptr;
+	for (int32 I = First; I < First + PlayersPerTeam; ++I)
+	{
+		if (!Seats[I].IsValid()) continue;
+		if (!IsBot(I)) return;
+		Bot = Seats[I]->GetPlayerState<ASearchDestroyPlayerState>();
+	}
+	if (Bot) PickSide(*Bot, FMath::RandBool());
 }
 
 void ASearchDestroyGameMode::AddBot(int32 Index)
@@ -421,8 +440,9 @@ void ASearchDestroyGameMode::EquipEarly(ASearchDestroyPlayerState& PS)
 
 bool ASearchDestroyGameMode::CallTimeout(ASearchDestroyPlayerState* PS)
 {
-	const auto Phase = Current().Phase;
-	if (!bCompetitive || !PS || !PS->Slot || Phase == EMatchPhase::WarmUp || Phase == EMatchPhase::MatchOver ||
+	// Round zero is the warm-up or the knife round.
+	const auto View = Current();
+	if (!bCompetitive || !PS || !PS->Slot || !View.Round || View.Phase == EMatchPhase::MatchOver ||
 		!Pause.CallTimeout(PS->IsBlue() ? ETeam::Blue : ETeam::Orange)) return false;
 	Publish();
 	return true;
@@ -578,7 +598,13 @@ void ASearchDestroyGameMode::StartIfReady()
 	else if (!Lobby.HasOpponents(Active)) return;
 
 	if (!bLayoutReady) BuildLayout();
-	if (bObjectiveMode)
+	if (bKnifeRound && WarmUp.IsWarmUp())
+	{
+		if (!Rules.StartKnife(Now, Active)) return;
+		// Both are round zero, so what still flies or smokes would stay.
+		for (TActorIterator<AFieldGrenade> It(GetWorld()); It; ++It) It->Destroy();
+	}
+	else if (bObjectiveMode)
 	{
 		if (bSolo) Active = 1 | (1 << PlayersPerTeam);
 		if (!Rules.StartRound(Rules.Snapshot().Round + 1, Now, Active)) return;
@@ -632,6 +658,14 @@ void ASearchDestroyGameMode::OpenRules()
 	if (!State()->HasTeams() || State()->bPractice) return;
 	WarmUp.StartWarmUp(NowMs());
 	Pause.Open(NowMs(), false);
+}
+
+void ASearchDestroyGameMode::PickSide(const ASearchDestroyPlayerState& PS, bool bAttack)
+{
+	if (!Rules.PickSide(PS.IsBlue() ? ETeam::Blue : ETeam::Orange, bAttack)) return;
+	NextRoundAt = GetWorld()->GetTimeSeconds();
+	UProModMatchLog::Note(this, TEXT("round"), UProModMatchLog::Describe(&PS) +
+		(bAttack ? TEXT(" picks attack") : TEXT(" picks defense")));
 }
 
 void ASearchDestroyGameMode::ResetMatch()
@@ -724,9 +758,10 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 	PS.LifeClass = PS.SelectedClass;
 	// Each team is one faction with one look, the same for every viewer.
 	const uint8 Outfit = State()->HasTeams() ? uint8(!PS.IsBlue()) : PS.NextOutfit;
-	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(PS.NextWeapon,
+	const bool bKnife = Current().Phase == EMatchPhase::Knife;
+	Pawn.FindComponentByClass<USearchDestroyCombat>()->EquipForLife(bKnife ? PS.NextSidearm : PS.NextWeapon,
 		FieldFaction::Side(State()->Pairing, Outfit == 0), PS.NextSidearm);
-	if (auto* Kit = Pawn.FindComponentByClass<UFieldGrenadeComponent>()) Kit->Issue(PS.bNextSmoke);
+	if (auto* Kit = Pawn.FindComponentByClass<UFieldGrenadeComponent>()) Kit->Issue(PS.bNextSmoke, !bKnife);
 }
 
 void ASearchDestroyGameMode::Tick(float DeltaSeconds)
@@ -852,7 +887,8 @@ void ASearchDestroyGameMode::Publish()
 	UpdateCaseSight(View);
 	if (View.Phase == EMatchPhase::RoundOver && !NextRoundAt)
 	{
-		NextRoundAt = GetWorld()->GetTimeSeconds() + ASearchDestroyGameState::IntermissionSeconds;
+		NextRoundAt = GetWorld()->GetTimeSeconds() +
+			(IsSideChoice(View) ? FMatchRules::SideMs * .001 : ASearchDestroyGameState::IntermissionSeconds);
 	}
 	UProModMatchLog::Watch(*GS, View);
 }
@@ -937,6 +973,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 {
 	const auto Before = Current();
 	const bool bWarmUp = WarmUp.IsWarmUp();
+	const bool bCounts = !bWarmUp && Before.Phase != EMatchPhase::Knife;
 	// ProMod allows friendly fire. It costs a life and never earns a score.
 	const bool bTeamKill = Killer && State()->HasTeams() && (Killer <= PlayersPerTeam) == (Slot <= PlayersPerTeam);
 	const bool bAccepted = bObjectiveMode && !bWarmUp ? Rules.Eliminate(Before.Round, Slot, NowMs()) :
@@ -949,7 +986,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 		if (Before.CarrierId == Slot) DropAt(Victim);
 		// Eliminate is the only commit point for a kill, including lethal headshots.
 		const uint16 Helpers = Wounds.TakeAssists(Slot, Killer);
-		if (Killer && !bTeamKill && !bWarmUp)
+		if (Killer && !bTeamKill && bCounts)
 		{
 			Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>()->Award(EFieldAward::Kill);
 			for (int32 I = 0; I < Capacity; ++I)
@@ -961,7 +998,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 				}
 			}
 		}
-		if (auto* PC = Seats[Slot - 1].Get(); PC && !bWarmUp)
+		if (auto* PC = Seats[Slot - 1].Get(); PC && bCounts)
 		{
 			if (auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
 		}
@@ -1106,6 +1143,12 @@ void ASearchDestroyGameMode::Objective(AController* PC, uint32 Round, bool bPres
 			UProModMatchLog::Note(this, TEXT("ready"), UProModMatchLog::Describe(PS) +
 				(PS->bReadyUp ? TEXT(" is ready") : TEXT(" is no longer ready")));
 		}
+		return;
+	}
+	if (IsSideChoice(Current()))
+	{
+		// Use attacks and Drop defends. A player who is out can pick too.
+		if (bPressed && !Round) PickSide(*PS, !bDrop);
 		return;
 	}
 	if (!bObjectiveMode || !Pawn) return;

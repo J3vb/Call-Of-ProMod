@@ -84,15 +84,19 @@ private:
 	FPlan MakePlan(const FView& V);
 	FPlan PlanObjective(const FView& V);
 	FPlan PlanRoam(const FView& V);
+	FPlan PlanKnife(const FView& V);
 	bool IsNearest(const FView& V, const FVector& Place, bool bYieldToPlayers) const;
 	/** Tries again soon while another bot is searching or the map is still unknown there. */
 	void StartPlan(const FView& V, const FPlan& Next);
 	bool UseObjective(const FView& V, bool bThreat);
 	FVector Walk(const FView& V);
 	FVector Dodge(const FView& V, const FVector& Enemy);
+	/** Knife round only: straight at the enemy, or along the route when something is in between. */
+	FVector Charge(const FView& V, const ACallOfProModCharacter& Enemy);
 	void Move(const FView& V, FVector Way, bool bSprint);
 	void Turn(const FView& V, const FRotator& Wanted);
 	void Shoot(const FView& V, bool bTarget, const FVector& Point);
+	void Stab(const FView& V, bool bTarget, const FVector& Point);
 	void KeepWeapon(const FView& V, bool bTarget, double Distance);
 	void Press(const FView& V, bool bDown);
 	void AimDown(const FView& V, bool bDown);

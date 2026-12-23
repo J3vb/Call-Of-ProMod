@@ -22,6 +22,7 @@ public:
 	static constexpr std::uint32_t PlantedMs = 45'000;
 	static constexpr std::uint32_t PlantMs = 5'000;
 	static constexpr std::uint32_t DefuseMs = 7'000;
+	static constexpr std::uint32_t SideMs = 15'000; // To pick a side after the knife round.
 	static constexpr std::uint16_t AllSlots = (1 << (PlayersPerTeam * 2)) - 1;
 	static constexpr std::uint32_t RoundsPerHalf = FMatchFormat{}.RoundsPerHalf;
 	static constexpr std::uint32_t WinsRequired = RoundsPerHalf + 1;
@@ -34,6 +35,11 @@ public:
 	bool AddPlayer(std::uint32_t Id, ETeam Team);
 	// Bits follow insertion order. Only explicit practice games deactivate test slots.
 	bool StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::uint16_t ActiveSlots = AllSlots);
+	// Optional, before round one. Nobody scores and there is no case. At expiry the team with
+	// more players left wins, and an equal count goes to the defenders.
+	bool StartKnife(std::uint64_t NowMs, std::uint16_t ActiveSlots = AllSlots);
+	// Winners of the knife round only, until round one starts. Blue attacks first without a choice.
+	bool PickSide(ETeam Team, bool bAttack);
 	bool AdvanceTo(std::uint64_t NowMs);
 
 	// True if the requested action succeeded. The clock may expire even on rejection.
@@ -48,6 +54,8 @@ public:
 
 private:
 	ETeam Defenders() const;
+	bool Muster(std::uint64_t NowMs, std::uint16_t ActiveSlots);
+	int CountAlive(ETeam Team) const;
 	FPlayerSnapshot* FindPlayer(std::uint32_t Id);
 	FPlayerSnapshot* LivingPlayerAt(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs);
 	void FinishRound(ETeam Winner, ERoundResult Result);
@@ -55,6 +63,7 @@ private:
 
 	FMatchFormat Format{};
 	FMatchSnapshot State{};
+	ETeam FirstAttackers = ETeam::Blue;
 	std::uint64_t LastTimeMs = 0;
 };
 }

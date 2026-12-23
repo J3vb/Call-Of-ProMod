@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team, Crosshair };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -36,6 +36,7 @@ public:
 	bool IsMainMenu() const { return Page != ProMod::EFrontPage::Play && !bEnteredPlay; }
 	int32 GetSelection() const { return Selection; }
 	int32 GetScaleIndex() const { return Controls.ScaleIndex; }
+	const ProMod::FCrosshair& GetCrosshair() const { return Preferences.Crosshair; }
 	const FString& GetCallsign() const { return Preferences.Callsign; }
 	bool IsBoardVisible() const;
 	const ProMod::FSupportConsole& GetSupportConsole() const { return Support; }
@@ -44,6 +45,7 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
 	int32 GetHostBots() const { return Preferences.HostBots; }
 
@@ -63,6 +65,7 @@ private:
 	int32 BackItem() const;
 	/** The row behind a number key on the open page, or INDEX_NONE. */
 	int32 DigitItem(const FKey& Key) const;
+	bool OffersKnife() const;
 	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
@@ -109,6 +112,7 @@ private:
 	FString LobbyLabel(int32 Item) const;
 	void ActivateLobby(int32 Item);
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
+	std::string SideText(const ASearchDestroyGameState& State) const;
 	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
 	void PasteDraft(int32 Limit);

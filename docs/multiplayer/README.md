@@ -35,7 +35,10 @@ of the host and of the player with the problem.
 
 Use `ON` or `OFF` with any row. ProMod defaults to off. A number from 1 to 5
 after it selects the [factions](../match/README.md#factions), such as
-`ProMod.Host Crash SD ON 3`. This setting selects
+`ProMod.Host Crash SD ON 3`. Add `KNIFE` after that number for a
+[knife round](../match/README.md#promod-rules). A last number from 1 to 3 adds
+[bots](../match/README.md#bots), such as `ProMod.Host Crash SD ON 1 KNIFE 2`
+or, without a knife round, `ProMod.Host Crash SD ON 1 2`. `ON` and `OFF` select
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 
@@ -52,7 +55,7 @@ installations before retrying.
 ## Integration contract
 
 Use the game instance's `UProModLanServers` in `Servers/ProModLanServers.h`.
-`Host(const FString& Map, const FString& Mode, bool bProMod = false)` accepts these combinations.
+`Host(const FString& Map, const FString& Mode, bool bProMod = false, int32 Pairing = 0, bool bKnife = false)` accepts these combinations.
 
 | Map | Mode | Player limit including host | Package |
 | --- | --- | ---: | --- |

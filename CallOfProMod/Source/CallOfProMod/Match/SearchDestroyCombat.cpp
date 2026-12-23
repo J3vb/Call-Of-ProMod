@@ -9,11 +9,11 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldArsenal.h"
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldFeedback.h"
+#include "Equipment/FieldFlash.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldMelee.h"
@@ -25,8 +25,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
-#include "Materials/Material.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -339,9 +337,11 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!State) return false;
 	using EInput = ESearchDestroyGunInput;
-	const bool bFire = Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger;
+	const bool bTrigger = Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger;
+	const bool bKnife = State->IsKnifeRound();
+	const bool bFire = bTrigger && !bKnife;
 	const bool bAim = Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_LeftTrigger;
-	const bool bMelee = Key == EKeys::V || Key == EKeys::Gamepad_RightThumbstick;
+	const bool bMelee = Key == EKeys::V || Key == EKeys::Gamepad_RightThumbstick || (bTrigger && bKnife);
 	EInput Input = EInput::Reload;
 	if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) Input = EInput::Primary;
 	else if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) Input = EInput::Secondary;
@@ -354,7 +354,7 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	else if (!bFire && !bAim && Key != EKeys::R && Key != EKeys::Gamepad_RightShoulder) return false;
 	const bool bDown = Event == IE_Pressed || Event == IE_DoubleClick;
 	if (!bDown && Event != IE_Released) return true;
-	if (bMelee && !Pose.bProMod) return true;
+	if ((bMelee && !Pose.bProMod) || (bKnife && !bMelee)) return true;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bPredict = !Shooter.HasAuthority();
@@ -467,7 +467,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Mode || !State || !Player || !PC || PC->GetPawn() != &Shooter || GetHealth() <= 0 ||
-		!Mode->CanFight(&Shooter, TriggerRound))
+		!Mode->CanFight(&Shooter, TriggerRound) || State->IsKnifeRound())
 	{
 		Trigger.Drop();
 		Rifle.Interrupt(Pose);
@@ -828,29 +828,9 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 	if (!Flash)
 	{
 		auto* Model = Arms ? Arms.Get() : Body.Get();
-		auto* Gun = Model ? Model->GetWeapon() : nullptr;
-		if (!Gun || !GEngine || !GEngine->EmissiveMeshMaterial) return;
-		auto* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-		if (!Sphere) return;
-		Flash = NewObject<UStaticMeshComponent>(GetOwner(), NAME_None, RF_Transient);
-		Flash->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Flash->SetCanEverAffectNavigation(false);
-		Flash->SetStaticMesh(Sphere);
-		Flash->SetCastShadow(false);
-		Flash->SetVisibleInRayTracing(false);
-		Flash->SetupAttachment(Gun, TEXT("muzzle"));
-		Flash->SetRelativeScale3D(FVector(.085));
-		if (Arms)
-		{
-			Flash->SetOnlyOwnerSee(!bWatched);
-			Flash->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
-		}
-		auto* Glow = UMaterialInstanceDynamic::Create(GEngine->EmissiveMeshMaterial, Flash);
-		Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(12.f, 5.f, .8f));
-		Flash->SetMaterial(0, Glow);
-		Flash->RegisterComponent();
+		Flash = UFieldFlash::Build(Model ? Model->GetWeapon() : nullptr, Arms != nullptr, Arms && !bWatched);
 	}
-	Flash->SetVisibility(true);
+	if (Flash) Flash->Fire(Slot, Aim);
 }
 
 void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorComponentTickFunction* Tick)
@@ -1091,7 +1071,6 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const auto& Spec = Pose.Spec();
 	if (Arms) UFieldView::Focus(*Camera, BaseFov, Pose.Slot, Spec.Zoom, Aim);
 	Kick = FMath::Max(0.f, Kick - Dt / .12f);
-	if (Flash && Kick < .6f) Flash->SetVisibility(false);
 
 	FName Motion = TEXT("Idle");
 	if (Move->IsFalling() || Move->IsMantling()) Motion = TEXT("Jump");

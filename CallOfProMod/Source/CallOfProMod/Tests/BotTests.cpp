@@ -21,7 +21,7 @@ class FSession final : public IAutomationLatentCommand
 	FAutomationTestBase& Test;
 	const bool bDuel;
 	const int32 Seats;
-	const double Deadline = FPlatformTime::Seconds() + 240.;
+	const double Deadline = FPlatformTime::Seconds() + 420.;
 	int32 Step = 0;
 	double NextNote = 0.;
 	FVector Origins[10];
@@ -29,6 +29,8 @@ class FSession final : public IAutomationLatentCommand
 	bool bMoved[10] = {};
 	bool bCarried = false;
 	bool bPlanted = false;
+	bool bKnives = false;
+	bool bStabbed = false;
 
 	int32 Moved() const
 	{
@@ -138,9 +140,18 @@ public:
 			++Step;
 			return false;
 		case 2:
+			if (!bDuel && State->IsKnifeRound())
+			{
+				bKnives = true;
+				Watch(*State);
+				for (const auto& Kill : State->Kills) bStabbed |= Kill.Cause == FFieldKill::Knife;
+			}
 			if (View.Phase != ProMod::EMatchPhase::Live || !PC->GetPawn()) return false;
 			if (!bDuel)
 			{
+				Test.TestTrue(TEXT("The knife round comes first, without a case"), bKnives && !bCarried);
+				Test.TestTrue(TEXT("A bot kills with its knife"), bStabbed);
+				Test.AddInfo(View.Attackers == ProMod::ETeam::Blue ? TEXT("Blue attacks first") : TEXT("Orange attacks first"));
 				PC->GetPawn()->SetCanBeDamaged(false);
 				for (bool& bOne : bMoved) bOne = false;
 			}
@@ -191,7 +202,7 @@ bool Run(FAutomationTestBase& Test, bool bDuel)
 	P.EditorPlaySettings->bLaunchSeparateServer = false;
 	P.EditorPlaySettings->NewWindowWidth = 640;
 	P.EditorPlaySettings->NewWindowHeight = 360;
-	P.AdditionalUrlOptions = bDuel ? TEXT("?ProModMode=DM?MaxPlayers=2?ProModBots=3") : TEXT("?ProModMode=SD?MaxPlayers=10?ProModRules=1?ProModBots=3");
+	P.AdditionalUrlOptions = bDuel ? TEXT("?ProModMode=DM?MaxPlayers=2?ProModBots=3") : TEXT("?ProModMode=SD?MaxPlayers=10?ProModRules=1?ProModKnife=1?ProModBots=3");
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, bDuel));

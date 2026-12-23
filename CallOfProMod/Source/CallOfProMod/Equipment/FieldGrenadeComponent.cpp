@@ -29,9 +29,10 @@ void UFieldGrenadeComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME_CONDITION(UFieldGrenadeComponent, FlashStrength, COND_OwnerOnly);
 }
 
-void UFieldGrenadeComponent::Issue(bool bTakeSmoke)
+void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
+	if (!bGrenades) bHasFrag = bHasFlash = false;
 	bSmoke = bTakeSmoke && IsProMod();
 	GetOwner()->ForceNetUpdate();
 }

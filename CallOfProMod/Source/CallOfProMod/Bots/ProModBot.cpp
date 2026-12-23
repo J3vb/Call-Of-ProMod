@@ -8,6 +8,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldHealthComponent.h"
+#include "Equipment/FieldMelee.h"
 #include "Equipment/FieldSmoke.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
@@ -180,6 +181,7 @@ void AProModBot::Tick(float DeltaSeconds)
 		Look(V);
 		NextLook = V.Now + .1;
 	}
+	const bool bKnife = State->IsKnifeRound();
 	const int32 Target = ChooseTarget(V);
 	const auto* Enemy = Target == INDEX_NONE ? nullptr : Contacts[Target].Body.Get();
 	if (!Enemy && bOffRoute) bPlanned = bOffRoute = false;
@@ -188,7 +190,7 @@ void AProModBot::Tick(float DeltaSeconds)
 		NextThink = V.Now + Dice.FRandRange(.25f, .4f);
 		const FPlan Next = MakePlan(V);
 		if (bPlanned && Plan.IsSame(Next)) Plan.bUrgent = Next.bUrgent;
-		else if (!Enemy || Next.bUrgent) StartPlan(V, Next);
+		else if (!Enemy || bKnife || Next.bUrgent) StartPlan(V, Next);
 	}
 
 	const bool bUsing = UseObjective(V, Enemy != nullptr);
@@ -196,7 +198,7 @@ void AProModBot::Tick(float DeltaSeconds)
 	if (!bUsing)
 	{
 		const bool bFights = Enemy && !Plan.bUrgent;
-		Way = bFights ? Dodge(V, Enemy->GetActorLocation()) : Walk(V);
+		Way = !bFights ? Walk(V) : bKnife ? Charge(V, *Enemy) : Dodge(V, Enemy->GetActorLocation());
 	}
 
 	FRotator Wanted = GetControlRotation();
@@ -244,6 +246,12 @@ void AProModBot::Tick(float DeltaSeconds)
 	}
 	Turn(V, Wanted);
 
+	if (bKnife)
+	{
+		Move(V, Way, !Enemy || Distance > 450.);
+		Stab(V, Enemy != nullptr, Point);
+		return;
+	}
 	const bool bQuiet = !Enemy && !bSign && V.Now >= AlertUntil;
 	Move(V, Way, bQuiet && !Way.IsNearlyZero() && Route.Num() - Corner > 0 &&
 		FVector::DistSquared2D(Route.Last(), Body->GetActorLocation()) > FMath::Square(600.));
@@ -516,8 +524,29 @@ AProModBot::FPlan AProModBot::PlanRoam(const FView& V)
 	return Result;
 }
 
+AProModBot::FPlan AProModBot::PlanKnife(const FView& V)
+{
+	// Go to the enemy itself instead of somewhere near it.
+	FPlan Result;
+	const int32 Target = ChooseTarget(V);
+	if (Target != INDEX_NONE)
+	{
+		Result.Place = BotSkill::Feet(*Contacts[Target].Body);
+		return Result;
+	}
+	FVector Sign;
+	double At = 0.;
+	if (FindSign(V, BotSkill::ReportSeconds, Sign, At))
+	{
+		Result.Place = Sign - FVector(0, 0, BotSkill::PawnHeight);
+		if (!bPlanned || !bArrived || FVector::DistSquared2D(Result.Place, Plan.Place) > FMath::Square(300.)) return Result;
+	}
+	return PlanRoam(V);
+}
+
 AProModBot::FPlan AProModBot::MakePlan(const FView& V)
 {
+	if (V.State.IsKnifeRound()) return PlanKnife(V);
 	// The warm-up has no case and no attackers.
 	const bool bObjective = V.State.Mode == EFieldMode::SearchDestroy && V.State.Snapshot().Phase != EMatchPhase::WarmUp;
 	return bObjective ? PlanObjective(V) : PlanRoam(V);
@@ -525,6 +554,7 @@ AProModBot::FPlan AProModBot::MakePlan(const FView& V)
 
 void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 {
+	const bool bKeep = bPlanned && !bOffRoute;
 	bPlanned = false;
 	NextThink = V.Now + .5;
 	const int32 From = Map->Nearest(BotSkill::Feet(V.Body));
@@ -546,7 +576,12 @@ void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 	if (To == INDEX_NONE) return;
 	TArray<FVector> Found;
 	const auto Result = Map->Find(From, To, Taste, Found);
-	if (Result == FBotMap::ESearch::Busy) NextThink = V.Now + .02;
+	if (Result == FBotMap::ESearch::Busy)
+	{
+		// Keep walking the old route until it is this bot's turn to search.
+		bPlanned = bKeep;
+		NextThink = V.Now + .02;
+	}
 	if (Result != FBotMap::ESearch::Found) return;
 	NextThink = V.Now + Dice.FRandRange(.25f, .4f);
 	bPlanned = true;
@@ -594,6 +629,27 @@ FVector AProModBot::Walk(const FView& V)
 		return FVector::ZeroVector;
 	}
 	return (Route[Corner] - At).GetSafeNormal2D();
+}
+
+FVector AProModBot::Charge(const FView& V, const ACallOfProModCharacter& Enemy)
+{
+	if (V.Now < SlipUntil) return SlipWay;
+	const FVector Gap = Enemy.GetActorLocation() - V.Body.GetActorLocation();
+	const double Distance = Gap.Size2D();
+	const bool bLevel = FMath::Abs(Gap.Z) < 80.;
+	if (bLevel && Distance < 85.) return FVector::ZeroVector;
+	if ((bLevel && Distance < 200.) || Map->IsStraight(Map->Nearest(BotSkill::Feet(V.Body)), Map->Nearest(BotSkill::Feet(Enemy))))
+	{
+		bOffRoute = true;
+		return Gap.GetSafeNormal2D();
+	}
+	// The old route starts somewhere else after a straight run.
+	if (bOffRoute)
+	{
+		bPlanned = bOffRoute = false;
+		NextThink = V.Now;
+	}
+	return Walk(V);
 }
 
 FVector AProModBot::Dodge(const FView& V, const FVector& Enemy)
@@ -745,6 +801,21 @@ void AProModBot::Shoot(const FView& V, bool bTarget, const FVector& Point)
 	const int32 Rounds = Distance < 700. ? Dice.RandRange(6, 12) : Distance < 2000. ? Dice.RandRange(3, 6) : Dice.RandRange(2, 3);
 	Press(V, true);
 	ReleaseAt = V.Now + (Spec.bAutomatic ? Rounds * Spec.Interval : .06);
+}
+
+void AProModBot::Stab(const FView& V, bool bTarget, const FVector& Point)
+{
+	if (bTrigger)
+	{
+		Press(V, false);
+		NextPress = V.Now + BotSkill::Of(Level).Pause * Dice.FRandRange(.3f, 1.f);
+		return;
+	}
+	if (!bTarget || V.Now < NextPress) return;
+	const FVector Way = Point - V.Body.GetPawnViewLocation();
+	const double Distance = Way.Size();
+	if (Distance < FieldMelee::Reach && BotSkill::Angle(GetControlRotation().Vector(), Way.GetSafeNormal()) <
+		FMath::RadiansToDegrees(FMath::Atan2(25., Distance))) Press(V, true);
 }
 
 void AProModBot::KeepWeapon(const FView& V, bool bTarget, double Distance)

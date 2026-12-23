@@ -79,6 +79,12 @@ void AProModHUD::ActivateSetting(int32 Direction)
 	}
 	if (Page == EFrontPage::Settings)
 	{
+		if (Selection == 1)
+		{
+			Page = EFrontPage::Crosshair;
+			Selection = 0;
+			return;
+		}
 		if (Selection >= 3 && Selection <= 5)
 		{
 			if (Selection == 5) Video.Begin();
@@ -87,7 +93,6 @@ void AProModHUD::ActivateSetting(int32 Direction)
 			return;
 		}
 		if (Selection == 0) Preferences.ScaleIndex = (Preferences.ScaleIndex + Direction + 3) % 3;
-		if (Selection == 1) Preferences.Crosshair = (Preferences.Crosshair + Direction + 3) % 3;
 		if (Selection == 2) Preferences.bRain = !Preferences.bRain;
 		if (Selection == 6)
 		{
@@ -116,6 +121,15 @@ void AProModHUD::ActivateSetting(int32 Direction)
 			Keys.Sensitivity = Keys.AdsSensitivity = Keys.ScopeSensitivity = 100;
 			Keys.bInvertY = false;
 			SetNotice(TEXT("Mouse defaults restored"));
+		}
+	}
+	else if (Page == EFrontPage::Crosshair)
+	{
+		if (Selection < ProMod::FCrosshair::Count) Preferences.Crosshair.Change(Selection, Direction);
+		else
+		{
+			Preferences.Crosshair.Reset();
+			SetNotice(TEXT("Default crosshair restored"));
 		}
 	}
 	else if (Page == EFrontPage::Video)
@@ -147,6 +161,7 @@ bool AProModHUD::SetSlider(const FVector2D& Pointer, bool bDrag)
 		Preferences.Volume = FMath::RoundToInt(Fraction * 100);
 		ApplyVolume();
 	}
+	else if (Page == EFrontPage::Crosshair) Preferences.Crosshair.Slide(Selection, Fraction);
 	else
 	{
 		auto& Keys = Preferences.Desktop;

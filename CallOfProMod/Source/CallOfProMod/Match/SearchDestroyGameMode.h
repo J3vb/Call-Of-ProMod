@@ -78,6 +78,7 @@ private:
 	bool bLayoutReady = false;
 	bool bObjectiveMode = true;
 	bool bCompetitive = false; // Search and Destroy with the ProMod rules.
+	bool bKnifeRound = false; // The host wants one before each competitive match.
 	bool bExploded = false;
 	uint64 NowMs() const;
 	ProMod::FMatchSnapshot Current() const;
@@ -92,6 +93,7 @@ private:
 	void StartIfReady();
 	bool HoldForReadyUp(uint64 Now);
 	void OpenRules();
+	void PickSide(const ASearchDestroyPlayerState& PS, bool bAttack);
 	void ResetMatch();
 	void Connect(uint32 Slot, bool bConnected);
 	void AdvanceTo(uint64 Now);
@@ -103,6 +105,7 @@ private:
 	bool IsBot(int32 Index) const;
 	// Bots fill the empty seats once a player sits down, and give theirs to a player who joins.
 	void UpdateBots();
+	void PickBotSide();
 	void AddBot(int32 Index);
 	void RemoveBot(int32 Index);
 	// A free seat for a player, or INDEX_NONE. Zero picks the team with fewer players, 1 Blue and 2 Orange.

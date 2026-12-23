@@ -41,6 +41,7 @@ inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
 inline constexpr int32 RulesShortcut = -3;
 inline constexpr int32 TeamsShortcut = -4;
 inline constexpr int32 BotsShortcut = -5;
+inline constexpr int32 KnifeShortcut = -6;
 
 struct FPracticeLevel
 {

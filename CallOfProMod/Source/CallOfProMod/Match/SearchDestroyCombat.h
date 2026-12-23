@@ -309,5 +309,5 @@ private:
 	TObjectPtr<USceneComponent> Feet;
 
 	UPROPERTY(Transient)
-	TObjectPtr<class UStaticMeshComponent> Flash;
+	TObjectPtr<class UFieldFlash> Flash;
 };
