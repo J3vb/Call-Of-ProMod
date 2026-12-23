@@ -117,9 +117,18 @@ def author():
 
     dust, node, wire, data, output = create("M_FieldDust")
     dust.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
-    # Lit by the room it is in, so dust in a dark room stays dark.
+    # Lit like the wall behind it: as dark as the room, but always paler than the wall.
+    # The volumetric modes spread the light in every direction and make the dust as grey as the wall.
     dust.set_editor_property("translucency_lighting_mode",
-                             ue.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+                             ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    dust.set_editor_property("tangent_space_normal", False)
+    side = node("AppendVector", -640, 560)
+    wire(data(5, 540, 0.), side, "A")
+    wire(data(6, 640, 0.), side, "B")
+    normal = node("AppendVector", -440, 580)
+    wire(side, normal, "A")
+    wire(data(7, 740, 1.), normal, "B")
+    output(normal, prop.MP_NORMAL)
     puff = custom(node, wire, -640, 200, PUFF, "CMOT_FLOAT1", UV=node("TextureCoordinate", -880, 140),
                   Seed=data(4, 260, 0.))
     alpha = node("Multiply", -400, 200)

@@ -13,6 +13,7 @@ struct FFieldSpeck
 	FVector Start = FVector::ZeroVector;
 	FVector Velocity = FVector::ZeroVector;
 	FVector SpinAxis = FVector::UpVector;
+	FVector Normal = FVector::UpVector;
 	FLinearColor Color = FLinearColor::Black;
 	float Spin = 0.f;
 	float From = 0.f;

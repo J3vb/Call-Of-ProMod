@@ -13,7 +13,7 @@ The hit filter excludes direct operator hits. Field view parts also disable deca
 
 ## Dust and bits
 
-[FieldDebris](../CallOfProMod/Source/CallOfProMod/Effects/Impacts/FieldDebris.h) adds one to three puffs of dust and a few loose bits to every mark, in a paler colour than the material. Stone and soil give the most, metal the least. The bits are splinters with their own shape and fall for at most 0.65 seconds and the dust is gone within a second. A puff stays under 48 cm and 45 percent cover, and new puffs beside others are thinner, so automatic fire does not build a wall of dust.
+[FieldDebris](../CallOfProMod/Source/CallOfProMod/Effects/Impacts/FieldDebris.h) adds one to three puffs of dust and a few loose bits to every mark, in a paler colour than the material. Stone and soil give the most, metal the least. The bits are splinters with their own shape and fall for at most 0.65 seconds and the dust is gone within a second. A puff stays under 48 cm and 45 percent cover, and new puffs beside others are thinner, so automatic fire does not build a wall of dust. The dust takes its light at the angle of the wall, so it stays dark in a dark room.
 
 The world has two instanced meshes with room for 48 puffs and 96 bits. The oldest ones make room for new ones, and nothing updates while no dust is in the air. They give no light and have no shadow or collision. They only follow from the shown hit, so nothing extra goes over the network. Bits further than 35 m from the camera are skipped.
 
