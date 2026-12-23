@@ -7,12 +7,14 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFlash.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
@@ -24,6 +26,7 @@
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -227,9 +230,19 @@ namespace FieldImpactTests
 				for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(Pawn))
 				{
 					const auto* Face = Part->GetMaterial(0);
-					if (Face && Face->GetMaterial() == GEngine->EmissiveMeshMaterial.Get())
-						Test.TestTrue(TEXT("Only the muzzle glows, never the point of impact"),
-							Part->GetAttachParent() == Kit->GetFieldView()->GetWeapon());
+					Test.TestFalse(TEXT("No solid glow, which lights walls at any distance"),
+						Face && Face->GetMaterial() == GEngine->EmissiveMeshMaterial.Get());
+				}
+				for (const auto* Light : TInlineComponentArray<UPointLightComponent*>(Pawn))
+				{
+					Test.TestTrue(TEXT("The only light of a shot is short and at the muzzle"), Light->Intensity == 0.f &&
+						Light->AttenuationRadius <= UFieldFlash::LightReach &&
+						Light->GetAttachParent() == Kit->GetFieldView()->GetWeapon());
+				}
+				if (FApp::CanEverRender() && FPackageName::DoesPackageExist(UFieldFlash::MaterialPackage))
+				{
+					const auto* Flash = Pawn->FindComponentByClass<UFieldFlash>();
+					Test.TestTrue(TEXT("The muzzle flash is over"), Flash && !Flash->IsBurning());
 				}
 				const FLinearColor UV = Mark->DecalColor;
 				const int32 Tile = FMath::RoundToInt(4*UV.R + 16*UV.G);

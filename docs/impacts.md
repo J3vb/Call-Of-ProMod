@@ -11,6 +11,12 @@ In matches and on the solo range, all six Field weapons leave temporary marks on
 
 The hit filter excludes direct operator hits. Field view parts also disable decal reception before registration to exclude even a resting glove or gun intersecting the projection.
 
+## Muzzle flash
+
+[FieldFlash](../CallOfProMod/Source/CallOfProMod/Equipment/FieldFlash.h) draws the flash in matches and in solo play: a flame along the barrel with a few side jets, different for every shot, for 0.05 seconds. It is smaller for pistols and with raised sights. The material adds light to the picture and is not solid, because Lumen lets a solid glowing object light any wall behind it on the screen. A point light at the muzzle lights only what is within 2.2 m. It has no shadow and no bounced light.
+
+[field_flash.py](../tools/art/field_flash.py) makes the material in `/Game/ProMod/Weapons/Field/Flash`, into an empty folder like the others. Without it there is no flash.
+
 ## Multiplayer
 
 `USearchDestroyCombat::MulticastShot` carries only the first static mesh contact and the final 32 cm of the incoming path. It sends an empty hit for misses and characters. Clients show the cosmetic mark once, including on the listen host. This message never contains a secondary hit or victim. ProMod suppresses the shooter's hit marker through wood. The existing health and pose replication still updates relevant clients. Cosmetic events can be lost without affecting damage. The dedicated server creates no decals. `CallOfProMod.Match.CombatView` checks the owner and observing client in Wawa.

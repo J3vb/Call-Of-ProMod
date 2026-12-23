@@ -157,6 +157,8 @@ def check_playable_assets(paths):
                     for prefix in ("M", "T"))
     # Without this material the smoke hides names, but nobody sees a cloud.
     required.add("CallOfProMod/Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset")
+    # Without this material a shot has no muzzle flash.
+    required.add("CallOfProMod/Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset")
     require(required <= paths, f"Missing playable assets: {sorted(required - paths)}")
 
 

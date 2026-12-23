@@ -10,7 +10,7 @@ class APawn;
 class APlayerController;
 class UCameraComponent;
 class USkeletalMeshComponent;
-class UStaticMeshComponent;
+class UFieldFlash;
 struct FFieldHitReport;
 struct FHitResult;
 
@@ -72,7 +72,6 @@ private:
 	float Cooldown = 0.f;
 	FFieldRecoil Recoil;
 	FFieldSpread Spread;
-	float PulseTime = 0.f;
 	int32 Burst = 0;
 	float ReloadAge = 0.f;
 	// Transfers of the running reload: one magazine or a number of single rounds.
@@ -88,7 +87,7 @@ private:
 	float BaseFOV = 90.f;
 	TWeakObjectPtr<UCameraComponent> Camera;
 	TWeakObjectPtr<USkeletalMeshComponent> ViewWeapon;
-	TWeakObjectPtr<UStaticMeshComponent> Flash;
+	TWeakObjectPtr<UFieldFlash> Flash;
 
 	void Fire(APlayerController& PC);
 	void ClearView(APlayerController* PC);
