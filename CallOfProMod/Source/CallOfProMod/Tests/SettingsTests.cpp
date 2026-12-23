@@ -111,6 +111,19 @@ namespace SettingsTests
 	void CheckVideoDraft(FAutomationTestBase& Test)
 	{
 		ProMod::FVideoOptions Draft;
+		Draft.Begin(true);
+		constexpr int32 Dlss = ProMod::FVideoOptions::MaxRows - 1;
+		const FString Scale = Draft.Value(3);
+		Test.TestTrue(TEXT("DLSS is a row of its own and starts off"),
+			Draft.Count() == Dlss + 1 && Draft.Label(Dlss) == TEXT("NVIDIA DLSS") && Draft.Value(Dlss) == TEXT("OFF"));
+		Draft.Change(Dlss, 1);
+		Test.TestTrue(TEXT("DLSS sets the render scale"), Draft.IsDirty() && Draft.Value(Dlss) == TEXT("QUALITY") && Draft.Value(3) == TEXT("67%"));
+		Draft.Change(3, 1);
+		Test.TestEqual(TEXT("Render scale is locked under DLSS"), Draft.Value(3), FString(TEXT("67%")));
+		Draft.Change(Dlss, -1);
+		Test.TestTrue(TEXT("Own render scale returns without DLSS"), !Draft.IsDirty() && Draft.Value(3) == Scale);
+		Draft.Begin(false);
+		Test.TestTrue(TEXT("No DLSS row where it cannot run"), Draft.Count() == Dlss && Draft.Label(Dlss).IsEmpty());
 		Draft.Begin();
 		Test.TestFalse(TEXT("Video starts clean"), Draft.IsDirty());
 		Draft.Change(0, 1);

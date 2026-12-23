@@ -172,9 +172,9 @@ def check_playable_assets(paths):
 
 
 # Route newly discovered modules to tools unless they have a dedicated job.
-MODULES = {"test_match_rules": "match", "test_competitive_hud": "ui", "asset_pipeline.test_pipeline": "assets"}
+MODULES = {"test_match_rules": "match", "test_bot_paths": "match", "test_competitive_hud": "ui", "asset_pipeline.test_pipeline": "assets"}
 REQUIRED_CASES = {
-    "match": {"test_match_rules.MatchRuleTests.test_match_rules"},
+    "match": {"test_match_rules.MatchRuleTests.test_match_rules", "test_bot_paths.BotPathTests.test_paths"},
     "ui": {f"test_competitive_hud.CompetitiveHudTests.test_{name}"
            for name in ("presentation_and_controls", "preview_modes", "match_adapter")},
     "assets": {"asset_pipeline.test_pipeline.Pipeline.test_delivery_example_and_dependencies"},

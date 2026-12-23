@@ -1,6 +1,7 @@
 #include "Movement/ClassicMovementComponent.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
 
@@ -227,6 +228,11 @@ void UClassicMovementComponent::Crouch(bool bClientSimulation)
 	Super::Crouch(bClientSimulation);
 	if (!bClientSimulation)
 	{
+		if (IsCrouching() && CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() < TargetHeight - .1f &&
+			StepAside(TargetHeight))
+		{
+			Super::Crouch(false);
+		}
 		if (IsCrouching() && FMath::IsNearlyEqual(CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), TargetHeight))
 		{
 			bProneActive = bTargetProne;
@@ -246,11 +252,45 @@ void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
 		return;
 	}
 	Super::UnCrouch(bClientSimulation);
+	if (bUseClassicMovement && !bClientSimulation && IsCrouching() && IsMovingOnGround())
+	{
+		const auto* Standing = CharacterOwner->GetClass()->GetDefaultObject<ACharacter>()->GetCapsuleComponent();
+		if (StepAside(Standing->GetUnscaledCapsuleHalfHeight())) Super::UnCrouch(false);
+	}
 	if (bUseClassicMovement && !IsCrouching())
 	{
 		bProneActive = false;
 		SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
 	}
+}
+
+bool UClassicMovementComponent::StepAside(float HalfHeight)
+{
+	// UE refuses to rise at the slightest overlap, so a body that rests against a wall can stay down.
+	constexpr float Touch = 1.f;
+	constexpr double Step = .5;
+	const auto* Capsule = CharacterOwner->GetCapsuleComponent();
+	const float Scale = Capsule->GetShapeScale();
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float Half = HalfHeight * Scale;
+	const FVector Risen = UpdatedComponent->GetComponentLocation() +
+		FVector(0., 0., Half - Capsule->GetScaledCapsuleHalfHeight());
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ClassicRise), false, CharacterOwner);
+	FCollisionResponseParams Response;
+	InitCollisionParams(Params, Response);
+	auto IsFree = [&](const FVector& At, float Size)
+	{
+		return !GetWorld()->OverlapBlockingTestByChannel(At, FQuat::Identity, UpdatedComponent->GetCollisionObjectType(),
+			FCollisionShape::MakeCapsule(Size, Half), Params, Response);
+	};
+	// A ceiling, or anything deeper than a touch, still keeps the body down.
+	if (HasCustomGravity() || !IsFree(Risen, Radius - Touch)) return false;
+	for (int32 Way = 0; Way < 8; ++Way)
+	{
+		const FVector Offset = FRotator(0., 45. * Way, 0.).Vector() * Step;
+		if (IsFree(Risen + Offset, Radius)) return MoveUpdatedComponent(Offset, UpdatedComponent->GetComponentQuat(), false);
+	}
+	return false;
 }
 
 bool UClassicMovementComponent::CanCrouchInCurrentState() const

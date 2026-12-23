@@ -70,6 +70,8 @@ REQUIRED_TESTS = {
     "CallOfProMod.Crash.Mood",
     "CallOfProMod.Crash.Traversal",
     "CallOfProMod.Replays.Files",
+    "CallOfProMod.SearchDestroy.BotDuel",
+    "CallOfProMod.SearchDestroy.Bots",
     "CallOfProMod.SearchDestroy.CasePIE",
     "CallOfProMod.SearchDestroy.CrashFFAPIE",
     "CallOfProMod.SearchDestroy.CrashTDMPIE",

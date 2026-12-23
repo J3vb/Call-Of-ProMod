@@ -417,7 +417,8 @@ struct FFrontLayout : ProMod::FMenuLayout
 		case EFrontPage::SearchDestroy:
 			if (I == ProMod::RulesShortcut) return Box(620, 161, 460, 38);
 			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
-			if (I == ProMod::KnifeShortcut) return Box(620, 245, 460, 38);
+			if (I == ProMod::BotsShortcut) return Box(620, 245, 460, 38);
+			if (I == ProMod::KnifeShortcut) return Box(620, 287, 460, 38);
 			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
 		case EFrontPage::Servers:
 		{
@@ -604,7 +605,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 	const FVector2D Local = Layout.Local(Point);
 	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode)
 	{
-		for (const int32 Shortcut : { ProMod::RulesShortcut, ProMod::TeamsShortcut })
+		for (const int32 Shortcut : { ProMod::RulesShortcut, ProMod::TeamsShortcut, ProMod::BotsShortcut })
 		{
 			if (Layout.Row(Page, Shortcut).IsInside(Local)) return Shortcut;
 		}
@@ -885,7 +886,8 @@ void AProModHUD::DrawFront()
 				const ProMod::FMatchFormat Format = Preferences.bProModHost ? ProMod::CompetitiveFormat : ProMod::FMatchFormat();
 				Note += FString::Printf(TEXT(" First to %d."), int32(Format.RoundsPerHalf) + 1);
 			}
-			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" There are no opponents.");
+			Note += bHost ? Preferences.HostBots ? TEXT(" Bots take the empty places. Others can still join.") :
+				TEXT(" Others join with the server browser.") : TEXT(" There are no opponents.");
 		}
 		if (bHost)
 		{
@@ -895,6 +897,11 @@ void AProModHUD::DrawFront()
 			Ink.Choice(Rules, 150, 440, Preferences.bProModHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::RulesShortcut);
 			Ink.Text(Teams.Min.X, Teams.GetCenter().Y, 130, 20, C::Muted, TEXT("Teams"));
 			Ink.Choice(Teams, 150, 440, FieldFaction::Label(Preferences.HostTeams), Pointer == ProMod::TeamsShortcut, false);
+			const TCHAR* Levels[] = { TEXT("OFF"), TEXT("EASY"), TEXT("NORMAL"), TEXT("HARD") };
+			static_assert(UE_ARRAY_COUNT(Levels) == ProMod::FPlayerPreferences::BotLevels + 1);
+			const auto Bots = Layout.Row(Page, ProMod::BotsShortcut);
+			Ink.Text(Bots.Min.X, Bots.GetCenter().Y, 130, 20, C::Muted, TEXT("Bots"));
+			Ink.Choice(Bots, 150, 440, Levels[Preferences.HostBots], Pointer == ProMod::BotsShortcut, false);
 			if (OffersKnife())
 			{
 				const auto Knife = Layout.Row(Page, ProMod::KnifeShortcut);
@@ -903,9 +910,10 @@ void AProModHUD::DrawFront()
 			}
 		}
 		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
-		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams.") :
-			TEXT(" Left and right switch ProMod. T changes the teams.");
-		if (OffersKnife()) Help += bGamepad ? TEXT(" RB switches the knife round.") : TEXT(" K switches the knife round.");
+		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams, Y the bots") :
+			TEXT(" Left and right switch ProMod. T changes the teams, B the bots");
+		if (OffersKnife()) Help += bGamepad ? TEXT(", RB the knife round") : TEXT(", K the knife round");
+		if (bHost) Help += TEXT(".");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;
 	}
