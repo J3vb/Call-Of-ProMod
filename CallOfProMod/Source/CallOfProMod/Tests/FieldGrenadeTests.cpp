@@ -16,6 +16,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "InputKeyEventArgs.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
@@ -65,6 +66,7 @@ namespace FieldGrenadeTests
 		double Next = 0.;
 		bool bObservedFlight = false;
 		bool bObservedBounce = false;
+		bool bKillMarked = false;
 
 	public:
 		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -100,6 +102,9 @@ namespace FieldGrenadeTests
 			const auto* State = Server->GetGameState<ASearchDestroyGameState>();
 			if (!State || !Owners[0] || !Owners[1] || !Gear(Owners[1]) || !Gear(Clients[1])) return false;
 			if (Step < 6 && (!Gear(Owners[0]) || !Gear(Clients[0]))) return false;
+			// The marker fades within half a second, so look at every frame.
+			if (const auto* Combat = Clients[1]->GetPawn() ? Clients[1]->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+				bKillMarked |= Combat->GetHitFeedback() > 0.f && Combat->IsHitKill();
 			switch (Step)
 			{
 			case 0:
@@ -167,6 +172,7 @@ namespace FieldGrenadeTests
 				Next = Now + .8;
 				break;
 			case 6:
+				Test.TestFalse(TEXT("No marker for a flash or before the fuse"), bKillMarked);
 				if (!Test.TestTrue(TEXT("Opponent is still alive before fuse"), Gear(Owners[0]) && Gear(Clients[0]))) return true;
 				Tap(Clients[0], EKeys::Four);
 				break;
@@ -182,6 +188,7 @@ namespace FieldGrenadeTests
 			case 9:
 			{
 				const auto* Health = Owners[1]->GetPawn()->FindComponentByClass<UFieldHealthComponent>();
+				Test.TestTrue(TEXT("A frag kill marks the crosshair of the thrower"), bKillMarked);
 				Test.TestTrue(TEXT("Late throw cannot damage after owner dies"), Health && Health->GetHealth() == 100.f);
 				if (FApp::CanEverRender())
 				{

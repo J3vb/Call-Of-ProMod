@@ -10,8 +10,10 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
@@ -108,12 +110,14 @@ void FFieldCombat::ClearView(APlayerController* PC)
 {
 	if (Camera.IsValid())
 	{
-		Camera->SetFieldOfView(BaseFOV);
-		if (IsValid(PC) && PC->GetPawn() == Camera->GetOwner()) ChangeRecoil(*PC, -RecoilPitch);
+		UFieldView::Focus(*Camera, BaseFOV, Current, 1.f, 0.f);
+		if (IsValid(PC) && PC->GetPawn() == Camera->GetOwner()) Recoil.Clear(*PC);
 		Camera.Reset();
 	}
 	if (Flash.IsValid()) Flash->SetVisibility(false);
-	Aim = RecoilPitch = Kick = HitFeedback = PulseTime = 0.f;
+	Recoil = {};
+	Spread.Reset();
+	Aim = Kick = HitFeedback = PulseTime = Cone = 0.f;
 }
 
 void FFieldCombat::Reset(APlayerController* PC)
@@ -121,18 +125,6 @@ void FFieldCombat::Reset(APlayerController* PC)
 	ClearView(PC);
 	SetWeapon(nullptr);
 	*this = FFieldCombat{};
-}
-
-void FFieldCombat::ChangeRecoil(APlayerController& PC, float Offset)
-{
-	if (Offset == 0.f || !PC.PlayerCameraManager) return;
-	FRotator View = PC.GetControlRotation().GetNormalized();
-	const double Before = View.Pitch;
-	View.Pitch = FMath::Clamp(Before + Offset, double(PC.PlayerCameraManager->ViewPitchMin),
-		double(PC.PlayerCameraManager->ViewPitchMax));
-	// Remove only the pitch we actually applied. Mouse input remains independent.
-	RecoilPitch = FMath::Max(0.f, RecoilPitch + float(View.Pitch - Before));
-	PC.SetControlRotation(View);
 }
 
 void FFieldCombat::ShowEffects(const FHitResult& Hit)
@@ -158,11 +150,12 @@ void FFieldCombat::Fire(APlayerController& PC)
 
 	const FVector Direction = PC.GetControlRotation().Vector();
 	TArray<FieldShot::FResult, TInlineAllocator<8>> Shots;
-	FieldShot::Fire(*PC.GetPawn(), Direction, Current, Shots);
+	FieldShot::Fire(*PC.GetPawn(), Direction, Current, Shots, Cone);
 	if (Shots.IsEmpty()) return;
 
 	Kick = 1.f;
-	ChangeRecoil(PC, Spec.Rise * (1.f - Aim * .45f));
+	Recoil.Fire(PC, Current, Aim, false);
+	Spread.Shot(FieldTuning::Spread(Current, false));
 	ShowEffects(Shots[0].Contact);
 	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
 	if (Audio)
@@ -172,7 +165,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 		if (bCycling) Audio->Handle(*PC.GetPawn(), { .Slot = Current, .bCycle = true, .Seconds = FieldTuning::CycleSeconds(Current) });
 	}
 
-	bool bConfirmed = false;
+	FFieldHitReport Report;
 	for (const auto& Shot : Shots)
 	{
 		AActor* Target = Shot.Hit.GetActor();
@@ -182,14 +175,18 @@ void FFieldCombat::Fire(APlayerController& PC)
 		const float Before = Health->GetHealth();
 		const FVector Ray = (Shot.Hit.ImpactPoint - PC.GetPawn()->GetPawnViewLocation()).GetSafeNormal();
 		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Ray, Shot.Hit, &PC, PC.GetPawn(), nullptr);
-		bConfirmed |= Health->GetHealth() < Before;
+		Report.Add(*Health, Before);
 	}
-	if (bConfirmed)
-	{
-		++HitCount;
-		HitFeedback = 1.f;
-		if (Audio) Audio->ConfirmedHit(*PC.GetPawn());
-	}
+	if (Report.bHit) ++HitCount;
+	ConfirmHit(*PC.GetPawn(), Report);
+}
+
+void FFieldCombat::ConfirmHit(APawn& Shooter, const FFieldHitReport& Report)
+{
+	if (!Report.bHit) return;
+	HitFeedback = 1.f;
+	bHitKill = Report.bKill;
+	if (auto* Audio = Shooter.GetWorld()->GetSubsystem<UGameAudio>()) Audio->ConfirmedHit(Shooter);
 }
 
 void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, bool bEnabled)
@@ -236,8 +233,8 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	}
 	const float DT = FMath::Max(0.f, DeltaSeconds);
 	Kick = FMath::Max(0.f, Kick - DT / .12f);
-	HitFeedback = FMath::Max(0.f, HitFeedback - DT / .19f);
-	ChangeRecoil(*PC, -FMath::Min(RecoilPitch, DT * (Spec.bAutomatic ? 6.f : 9.f)));
+	HitFeedback = FMath::Max(0.f, HitFeedback - DT / FieldFeedback::HitDuration);
+	Recoil.Tick(*PC, DT);
 	if (PulseTime > 0.f && (PulseTime -= DT) <= 0.f)
 	{
 		if (Flash.IsValid()) Flash->SetVisibility(false);
@@ -302,7 +299,11 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	const bool bReady = RaiseTime == 0.f && Reload == 0.f;
 	const bool bAim = bReady && bAimDown;
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, DT, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
-	Lens->SetFieldOfView(BaseFOV * FMath::Lerp(1.f, Spec.Zoom, Aim * Aim * (3.f - 2.f * Aim)));
+	UFieldView::Focus(*Lens, BaseFOV, Current, Spec.Zoom, Aim);
+	const auto& Move = *Pawn->GetClassicMovement();
+	const auto& Hip = FieldTuning::Spread(Current, false);
+	Spread.Tick(Hip, FFieldSpread::Motion(Move), DT);
+	Cone = FSteady::Count ? 0.f : Spread.Cone(Hip, FFieldSpread::Stance(Move), Aim);
 	if (bReady && Cooldown <= UE_KINDA_SMALL_NUMBER && (bPressed || Burst > 0 || (bTriggerDown && Spec.bAutomatic)))
 	{
 		if (Mag.Loaded > 0) Fire(*PC);

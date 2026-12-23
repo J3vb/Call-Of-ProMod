@@ -6,8 +6,8 @@
 
 namespace ProMod
 {
-// Owned by the authority. Competitive play pauses until everybody present is ready:
-// before each half and during a timeout. One bit per seat, bit zero is slot 1.
+// Owned by the authority. Play waits until everybody present is ready: during the warm-up
+// of a team match, and in competitive play also at half time and during a timeout. One bit per seat, bit zero is slot 1.
 class FReadyUpRules
 {
 public:

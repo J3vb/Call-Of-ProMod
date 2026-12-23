@@ -10,6 +10,7 @@ class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
+struct FFieldHitReport;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class AFieldBlast;
@@ -66,7 +67,7 @@ private:
 	friend class UFieldGrenadeComponent;
 
 	void Detonate();
-	void Affect(AActor& Target);
+	void Affect(AActor& Target, FFieldHitReport& Report);
 	void Dress();
 	bool IsSettled() const;
 	void UpdateCloud();

@@ -19,7 +19,7 @@ import zipfile
 import unreal
 
 
-WAITING, LIVE, PLANTED, ROUND_OVER, MATCH_OVER = range(5)
+WAITING, LIVE, PLANTED, ROUND_OVER, MATCH_OVER, STRATEGY, WARM_UP = range(7)
 ELIMINATION, TIMEOUT, DETONATION, DEFUSED = range(1, 5)
 BLUE, ORANGE = 1, 2
 TEAMS = {BLUE: "Blue", ORANGE: "Orange"}
@@ -40,10 +40,11 @@ WRONG, CAREFUL = "fout", "let op"
 BASICS = ("Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag")
 DEFUSE = {site: f"Bom op {site.upper()} plaatsen en onschadelijk maken" for site in "ab"}
 SHOOTING = "Iemand neerschieten"
-STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Klaar melden", "Alle wapens",
+STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Direct spawnen in de warm-up",
+         "Klaar melden", "Alle wapens",
          *BASICS, DEFUSE["a"], "Bom laten ontploffen", DEFUSE["b"], SHOOTING, "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
          "Time-out", "Van kant wisselen", "Match uitspelen", "Volgende match laden", "Netjes afsluiten")
-PROMOD_ONLY = {"Class kiezen", "Klaar melden", "Time-out"}
+PROMOD_ONLY = {"Class kiezen", "Time-out"}
 
 
 class Stop(Exception):
@@ -239,7 +240,7 @@ class PlayTest:
             if not match:
                 continue
             if state.get("pick"):
-                # The match starts as soon as both teams have a player. Blue waits until everybody has arrived.
+                # The match starts once both teams have a player and all are ready. Blue waits until everybody has arrived.
                 if not self.gathering or player.team != BLUE:
                     yield from self.pick_team(player)
                 continue
@@ -251,6 +252,11 @@ class PlayTest:
             if match["promod"] and me["class"] == NO_CLASS:
                 yield from self.pick_class(player)
             elif match["paused"] and me["spawns"] and not me["ready"]:
+                if match["phase"] == WARM_UP:
+                    spawned = yield from self.until(lambda: player.me.get("alive") or player.match.get("phase") != WARM_UP, 5)
+                    self.step("Direct spawnen in de warm-up", spawned)
+                    if not spawned:
+                        self.problem("staat na 5 seconden nog niet in de warm-up.", player)
                 yield from self.pause(.5)
                 if player.me.get("ready"):
                     continue
@@ -718,9 +724,16 @@ class PlayTest:
             return
         self.say(f"{player.name} verlaat de server.")
         player.away = True
-        player.send("leave")
-        if not (yield from self.until(lambda: player.state["net"] == "alone" and player.state["page"] == "home", 20)):
-            self.problem("komt na Leave Server niet terug in het hoofdmenu.", player)
+        home = lambda: player.state["net"] == "alone" and player.state["page"] == "home"
+        player.key("Escape")
+        yield from self.until(lambda: player.state["page"] == "home", 3)
+        player.key("Six")
+        yield from self.until(lambda: player.state["page"] == "leave", 3)
+        player.key("Two")
+        if not (yield from self.until(home, 20)):
+            self.problem("Disconnect in het menu brengt de speler niet terug in het hoofdmenu.", player)
+            player.send("leave")
+            yield from self.until(home, 20)
         gone = lambda: all(entry["name"] != player.name for entry in self.host.match["players"])
         if not (yield from self.until(gone, 10)):
             self.problem(f"de host houdt de plek van {player.name} bezet nadat die wegging.")
