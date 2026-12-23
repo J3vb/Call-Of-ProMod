@@ -37,6 +37,7 @@ class FMatch final : public IAutomationLatentCommand
 	int32 LastStep = -1;
 	TWeakObjectPtr<APawn> FirstCarrier;
 	int32 FirstWatched = 0;
+	FString ViewFault;
 
 public:
 	explicit FMatch(FAutomationTestBase& InTest) : Test(InTest) {}
@@ -62,7 +63,7 @@ public:
 		}
 		if (FPlatformTime::Seconds() > Deadline)
 		{
-			Test.AddError(FString::Printf(TEXT("5v5 timeout at step %d, server=%d, clients=%d"), Step, !!Server, Connected));
+			Test.AddError(FString::Printf(TEXT("5v5 timeout at step %d, server=%d, clients=%d. %s"), Step, !!Server, Connected, *ViewFault));
 			return true;
 		}
 		if (!Server || Server->GetTimeSeconds() < Next) return false;
@@ -192,13 +193,23 @@ public:
 				const bool bThrough = PS->Slot == Through;
 				const auto* Body = Gun->GetBody();
 				if (!Body || Body->bHiddenInGame != bThrough || Gun->IsWatched() != bThrough ||
-					(Gun->GetArms() != nullptr) != (bThrough || PS->Slot == Id)) return false;
+					(Gun->GetArms() != nullptr) != (bThrough || PS->Slot == Id))
+				{
+					ViewFault = FString::Printf(TEXT("Client %d watches slot %d. Slot %d: body %d, hidden %d, watched %d, arms %d"), Id, Through,
+						PS->Slot, !!Body, Body && Body->bHiddenInGame, Gun->IsWatched(), !!Gun->GetArms());
+					return false;
+				}
 				for (const USceneComponent* Part : Body->GetAttachChildren())
 				{
-					if (Part && Part->IsA<USkeletalMeshComponent>() && Part->bHiddenInGame != bThrough) return false;
+					if (Part && Part->IsA<USkeletalMeshComponent>() && Part->bHiddenInGame != bThrough)
+					{
+						ViewFault = FString::Printf(TEXT("Client %d, slot %d: a part of the body is wrong"), Id, PS->Slot);
+						return false;
+					}
 				}
 				if (bThrough && Gun->GetArms()->bOnlyOwnerSee) return false;
 			}
+			ViewFault.Reset();
 			return true;
 		};
 		const double Now = Server->GetTimeSeconds();
@@ -431,7 +442,14 @@ public:
 		case 12:
 			if (!ClientState(2)->bDropped || !ClientState(6)->bDropped) { --Step; return false; }
 			Test.TestNotNull(TEXT("Eliminated player watches a teammate"), Cast<APawn>(Owners[1]->GetViewTarget()));
-			if (!Watched(1) || !DrawsRight(1)) { --Step; return false; }
+			if (!Watched(1))
+			{
+				ViewFault = FString::Printf(TEXT("Client 1 looks at %s, the server at %s, pawn %s"), *GetNameSafe(Clients[1]->GetViewTarget()),
+					*GetNameSafe(Owners[1]->GetViewTarget()), *GetNameSafe(Clients[1]->GetPawn()));
+				--Step;
+				return false;
+			}
+			if (!DrawsRight(1)) { --Step; return false; }
 			if (!FirstWatched)
 			{
 				Test.TestTrue(TEXT("Only the watcher loses the body of the watched teammate"), DrawsRight(2) && DrawsRight(6));
