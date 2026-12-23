@@ -84,9 +84,8 @@ private:
 	TWeakObjectPtr<UCameraComponent> Camera;
 	TWeakObjectPtr<USkeletalMeshComponent> ViewWeapon;
 	TWeakObjectPtr<UStaticMeshComponent> Flash;
-	TWeakObjectPtr<UStaticMeshComponent> Impact;
 
 	void Fire(APlayerController& PC);
 	void ClearView(APlayerController* PC);
-	void ShowEffects(APlayerController& PC, const FHitResult& Hit);
+	void ShowEffects(const FHitResult& Hit);
 };

@@ -40,14 +40,15 @@ Hold forward and press **Space** at an obstacle that is too high for a jump. The
 
 | Rule | Value |
 | --- | --- |
-| Height of the edge above the ground | From just under a full jump (74 cm standard, 89 cm ProMod) to 145 cm |
+| Height of the edge above the ground | From just under a full jump (74 cm standard, 89 cm ProMod) to 155 cm. From the top of a wall, without floor behind the player, to 145 cm |
+| Width of the edge | At least 40 cm, so a drum counts and a lamp post does not |
 | Distance to the obstacle | Up to 51 cm, at an angle of up to 60° |
 | Duration | About half a second to a second, depending on the height |
 | Weapon | Lowered. No shots, sights, reloads, grenades or knife until the climb ends. |
 
-Call of Duty 4 is the reference. The height limit, reach and angle match names and settings listed for that game. The speeds, the thin wall limit and the choice to leave lower edges to a jump are our own estimates. That game marks climbable places by hand in each map. Here every solid piece of level geometry with a flat top counts, unless it is narrower than 60 cm, such as a lamp post, or the standing body does not fit. Windows that need a crouch are therefore not climbable. Other players are never an obstacle to climb on.
+Call of Duty 4 is the reference. The reach and angle match names and settings listed for that game. It has 145 cm as the height limit. Ours is 155 cm, so every wall that a standing player clearly looks over behaves the same. The speeds, the thin wall limit and the choice to leave lower edges to a jump are our own estimates. That game marks climbable places by hand in each map. Here every solid piece of level geometry with a flat top counts, unless it is too narrow or the standing body does not fit. The body rises over an uneven edge, such as a broken wall, and climbs a second step within reach at once, such as the roof of a car. Windows that need a crouch are not climbable. Other players are never an obstacle to climb on.
 
-[ClassicMantle](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMantle.cpp) finds the way once and stores it in the saved moves, so the client predicts the climb and a server correction replays it. `verify.py` of the Crash map checks that climbing cannot leave the playable area. Run such a check for a new map as well.
+[ClassicMantle](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMantle.cpp) finds the way once and stores it in the saved moves, so the client predicts the climb and a server correction replays it. `verify.py` of the Crash map checks that climbing cannot leave the playable area or reach the shop roofs. Run such a check for a new map as well.
 
 The owner sees the left hand take the edge, see [WeaponClips](art/WeaponClips.md#climbing). Other players see the body climb with the left hand on the edge, see [Body](art/Body.md).
 

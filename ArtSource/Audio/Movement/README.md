@@ -1,19 +1,14 @@
-# Movement source and provenance
+# Movement sounds and their sources
 
-The Call Of ProMod movement audio team authored these sounds with Codex for this project.
-Every WAV in this folder comes from the original Python [foley generator](../../../tools/audio_movement/foley.py).
-The cue ID seeds each performance. Band-limited noise, short damped vibrations and
-staggered contacts simulate boots, loose stones, fabric and hardware. Processing
-includes level matching, a softer tread for careful movement, a 1 dB gravel trim,
-peak rounding, edge fades and PCM conversion.
+These WAVs are layered from field and foley recordings: shoes on tiles, boards, metal, stones, sand, grass and snow,
+a heavy boot, cloth, belts and pouches. Nothing comes from a game, a film or a video.
 
-The generator uses no recordings, game audio, sample packs, external synthesis
-services or third-party assets. The files contain PCM samples and the basic WAV
-header only. There are no third-party sample credits or sample license obligations.
+[Sources.csv](Sources.csv) lists every recording in use with its maker, licence, original page and the cues that use it.
+Freesound, OpenGameArt and Kenney are the original pages. The tools fetch the files from one fixed commit of
+https://github.com/RezAIT00/rezsfx, which records CC0 1.0 for each of them.
+That record is the source of the licence column. The original pages have not all been opened to confirm it.
 
-The [repository notice](../../../NOTICE.md) covers the original scripts. This note
-grants no new rights in the WAVs. Any public sharing or redistribution of these
-assets is subject to the project owner's authorization.
+CC0 asks for no credit. We name the makers anyway. Add another recording only when its own page shows a licence that
+allows a public repository.
 
-Git LFS tracks the lowercase `.wav` files. The [manifest](manifest.json) uses
-paths relative to this directory. See the [rebuild and listening guide](../../../docs/audio/Movement/README.md).
+The [listening and authoring guide](../../../docs/audio/Movement/README.md) explains the cues and the commands.
