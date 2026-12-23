@@ -43,7 +43,11 @@ constexpr FRow Rows[] = {
 	{TEXT("FOG AND LIGHT RAYS"), TEXT("Light in dust and haze, on maps that have it."), nullptr, &FPictureOptions::bFog},
 	{TEXT("MOTION BLUR"), TEXT("Smears fast movement. Off shows enemies more clearly."), nullptr, &FPictureOptions::bMotionBlur},
 	{TEXT("DEPTH OF FIELD"), TEXT("Blurs your weapon a little while you aim."), nullptr, &FPictureOptions::bDepthOfField},
+	{TEXT("NVIDIA DLSS"), TEXT("Quality to Performance raise frame rate. DLAA is sharpest.")},
 };
+
+static_assert(UE_ARRAY_COUNT(Rows) == FVideoOptions::MaxRows);
+constexpr int32 Dlss = FVideoOptions::MaxRows - 1;
 
 constexpr const TCHAR* Levels[] = { TEXT("LOW"), TEXT("MEDIUM"), TEXT("HIGH"), TEXT("EPIC") };
 constexpr int32 LevelCount = UE_ARRAY_COUNT(Levels);
@@ -83,7 +87,7 @@ void FVideoOptions::PreviewDisplay(const FState& State) const
 		Settings->SetFullscreenMode(ConfiguredMode);
 		Settings->SetScreenResolution(ConfiguredSize);
 		Settings->ConfirmVideoMode();
-		Settings->ScalabilityQuality.ResolutionQuality = Initial.Quality.ResolutionQuality;
+		Settings->ScalabilityQuality.ResolutionQuality = Initial.RenderScale();
 	}
 }
 
@@ -93,13 +97,16 @@ bool FVideoOptions::CanApply() const
 		GEngine && GEngine->GetGameUserSettings() && GSystemResolution.ResX > 0 && GSystemResolution.ResY > 0;
 }
 
-void FVideoOptions::Begin()
+void FVideoOptions::Begin(bool bWithDlss)
 {
 	if (bConfirming) Revert();
 	const auto* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings) return;
+	bOfferDlss = bWithDlss;
 	Initial.Quality = Settings->ScalabilityQuality;
 	Initial.Picture = FPictureOptions::Load(Initial.Quality);
+	Initial.Dlss = FDlss::Off;
+	if (bOfferDlss && CanApply()) FDlss::Load(Initial.Dlss, Initial.Quality.ResolutionQuality);
 	Initial.bVSync = Settings->IsVSyncEnabled();
 	Initial.Limit = Settings->GetFrameRateLimit();
 	Desktop = Settings->GetDesktopResolution();
@@ -127,7 +134,7 @@ void FVideoOptions::Begin()
 	Fullscreen.Sort(SortSizes);
 }
 
-int32 FVideoOptions::Count() const { return UE_ARRAY_COUNT(Video::Rows); }
+int32 FVideoOptions::Count() const { return bOfferDlss ? MaxRows : MaxRows - 1; }
 
 FString FVideoOptions::Label(int32 Row) const
 {
@@ -138,6 +145,7 @@ FString FVideoOptions::Hint(int32 Row) const
 {
 	if (Row == Video::Resolution && Draft.Mode == EWindowMode::WindowedFullscreen)
 		return TEXT("Borderless uses the desktop size. Adjust render scale instead.");
+	if (Row == Video::Scale && Draft.Dlss != FDlss::Off) return TEXT("DLSS sets the render scale. Turn DLSS off to choose your own.");
 	return Row >= 0 && Row < Count() ? Video::Rows[Row].Help : TEXT("");
 }
 
@@ -160,8 +168,8 @@ FString FVideoOptions::Value(int32 Row) const
 	{
 	case Mode: return Modes[Draft.Mode];
 	case Resolution: return FString::Printf(TEXT("%d x %d"), Draft.Size.X, Draft.Size.Y);
-	case Scale: return Draft.Quality.ResolutionQuality > 0 ?
-		FString::Printf(TEXT("%.0f%%"), Draft.Quality.ResolutionQuality) : TEXT("AUTO");
+	case Scale: return Draft.RenderScale() > 0 ? FString::Printf(TEXT("%.0f%%"), Draft.RenderScale()) : TEXT("AUTO");
+	case Dlss: return FDlss::Name(Draft.Dlss);
 	case VSync: return Draft.bVSync ? TEXT("ON") : TEXT("OFF");
 	case FrameLimit: return Draft.Limit > 0 ? FString::Printf(TEXT("%.0f FPS"), Draft.Limit) : TEXT("UNLIMITED");
 	default:
@@ -207,7 +215,10 @@ void FVideoOptions::Change(int32 Row, int32 Direction)
 		break;
 	}
 	case VSync: Draft.bVSync = !Draft.bVSync; break;
-	case Scale: Draft.Quality.ResolutionQuality = Step(Draft.Quality.ResolutionQuality, Direction, Scales); break;
+	case Scale:
+		if (Draft.Dlss == FDlss::Off) Draft.Quality.ResolutionQuality = Step(Draft.Quality.ResolutionQuality, Direction, Scales);
+		break;
+	case Dlss: Draft.Dlss = Cycle(Draft.Dlss, Direction, FDlss::Count); break;
 	case FrameLimit: Draft.Limit = Step(Draft.Limit, Direction, Rates); break;
 	default:
 		int32& Level = Draft.Quality.*Rows[Row].Group;
@@ -219,7 +230,7 @@ bool FVideoOptions::IsDirty() const
 {
 	return Draft.Quality != Initial.Quality || Draft.Mode != Initial.Mode || Draft.Size != Initial.Size ||
 		Draft.bVSync != Initial.bVSync || Draft.Limit != Initial.Limit ||
-		!(Draft.Picture == Initial.Picture);
+		Draft.Dlss != Initial.Dlss || !(Draft.Picture == Initial.Picture);
 }
 
 bool FVideoOptions::Apply()
@@ -261,6 +272,12 @@ void FVideoOptions::Commit()
 	Settings->ScalabilityQuality = Draft.Quality;
 	Draft.Picture.Save();
 	Draft.Picture.Apply();
+	Settings->ScalabilityQuality.ResolutionQuality = Draft.RenderScale();
+	if (bOfferDlss)
+	{
+		FDlss::Save(Draft.Dlss, Draft.Quality.ResolutionQuality);
+		FDlss::Enable(Draft.Dlss != FDlss::Off);
+	}
 	Settings->SetVSyncEnabled(Draft.bVSync);
 	Settings->SetFrameRateLimit(Draft.Limit);
 	if (bConfirming) Settings->ApplySettings(false);
