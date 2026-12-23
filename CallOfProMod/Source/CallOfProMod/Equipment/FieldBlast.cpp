@@ -32,9 +32,9 @@ namespace FieldBlast
 
 	/** Loads each material once. A checkout without them compiles and says so at the first burst. */
 	template<int32 Number>
-	static UMaterialInterface* FindLook(const TCHAR* Name)
+	static UMaterialInterface* FindLook(const TCHAR* Place, const TCHAR* Name)
 	{
-		static const FString Path = FString(Folder) + Name;
+		static const FString Path = FString(Place) + Name;
 		static const bool bExists = FPackageName::DoesPackageExist(Path);
 		if (!bExists) return nullptr;
 		static ConstructorHelpers::FObjectFinder<UMaterialInterface> Found(*Path);
@@ -42,18 +42,18 @@ namespace FieldBlast
 	}
 }
 
-FieldBlast::FFling FieldBlast::Shard(FRandomStream& Random)
+FieldBlast::FFling FieldBlast::Shard(FRandomStream& Random, const FKind& Kind)
 {
 	const FVector Way = Toss(Random, .45f, .98f);
 	const float Speed = Random.FRandRange(450.f, 1150.f);
-	return { Way * Speed, float(Random.FRandRange(2.4f, 7.f)), float(Seconds) };
+	return { Way * Speed, float(Random.FRandRange(2.4f, 7.f)), Kind.Seconds };
 }
 
-FieldBlast::FFling FieldBlast::Spark(FRandomStream& Random)
+FieldBlast::FFling FieldBlast::Spark(FRandomStream& Random, const FKind& Kind)
 {
-	const FVector Way = Toss(Random, .08f, .95f);
-	const float Speed = Random.FRandRange(1100.f, 2600.f);
-	return { Way * Speed, float(Random.FRandRange(1.2f, 2.2f)), float(Random.FRandRange(.22f, .6f)) };
+	const FVector Way = Toss(Random, Kind.SparkLow, .95f);
+	const float Speed = Random.FRandRange(Kind.SparkSlow, Kind.SparkFast);
+	return { Way * Speed, float(Random.FRandRange(1.2f, 2.2f)), float(Random.FRandRange(Kind.SparkShort, Kind.SparkLong)) };
 }
 
 double FieldBlast::Landing(double Rise, double Below)
@@ -61,16 +61,18 @@ double FieldBlast::Landing(double Rise, double Below)
 	return (Rise + FMath::Sqrt(FMath::Max(0., Rise * Rise + 2. * Pull * Below))) / Pull;
 }
 
-float FieldBlast::Shake(double Distance, double Age, FVector& Move)
+float FieldBlast::Shake(const FKind& Kind, double Distance, double Age, FVector& Move)
 {
 	Move = FVector::ZeroVector;
-	if (Age < 0. || Age >= 1. || !(Distance < ShakeReach)) return 0.f;
-	const double Strength = (1. - Distance / ShakeReach) * FMath::Exp(-6. * Age) * (1. - Age);
-	Move = FVector(FMath::Sin(53. * Age), FMath::Sin(47. * Age), FMath::Sin(71. * Age)) * (3. * Strength);
-	return float(3. * Strength * FMath::Sin(62. * Age));
+	if (Age < 0. || Age >= 1. || !(Distance < Kind.ShakeReach)) return 0.f;
+	const double Strength = (1. - Distance / Kind.ShakeReach) * FMath::Exp(-6. * Age) * (1. - Age);
+	Move = FVector(FMath::Sin(53. * Age), FMath::Sin(47. * Age), FMath::Sin(71. * Age)) * (Kind.ShakeMost * Strength);
+	return float(Kind.ShakeMost * Strength * FMath::Sin(62. * Age));
 }
 
-AFieldBlast::AFieldBlast()
+AFieldBlast::AFieldBlast() : AFieldBlast(FieldBlast::Frag) {}
+
+AFieldBlast::AFieldBlast(const FieldBlast::FKind& InKind) : Kind(&InKind)
 {
 	bReplicates = false;
 	PrimaryActorTick.bCanEverTick = true;
@@ -93,8 +95,8 @@ AFieldBlast::AFieldBlast()
 		Mesh->SetVisibleInRayTracing(false);
 		Mesh->SetVisibility(false);
 	}
-	Cloud->SetRelativeLocation(FieldBlast::Middle * 100.);
-	Cloud->SetRelativeScale3D(FVector(FieldBlast::CubeScale));
+	Cloud->SetRelativeLocation(FVector(0, 0, Kind->Middle * 100.));
+	Cloud->SetRelativeScale3D(FVector(Kind->CubeScale));
 	// Before the smoke grenade, which draws over it.
 	Cloud->SetTranslucentSortPriority(90);
 
@@ -103,19 +105,26 @@ AFieldBlast::AFieldBlast()
 	Light->SetRelativeLocation(FVector(0, 0, 70));
 	Light->SetIntensityUnits(ELightUnits::Candelas);
 	Light->SetIntensity(0.f);
-	Light->SetAttenuationRadius(FieldBlast::LightReach);
+	Light->SetAttenuationRadius(Kind->LightReach);
 	Light->SetSourceRadius(30.f);
-	Light->SetLightColor(FLinearColor(1.f, .62f, .28f));
+	Light->SetLightColor(Kind->LightColor);
 	Light->SetCastShadows(true);
 	Light->SetVisibility(false);
 
 	// Hard references on the CDO load the materials with the game and keep them in cooked builds.
 	// The engine prepares the shaders of a mesh for the material it has when it enters the world.
-	CloudMaterial = FieldBlast::FindLook<0>(TEXT("M_FieldBlast"));
+	CloudMaterial = FieldBlast::FindLook<0>(FieldBlast::Folder, TEXT("M_FieldBlast"));
 	if (CloudMaterial) Cloud->SetMaterial(0, CloudMaterial);
-	ScorchMaterial = FieldBlast::FindLook<1>(TEXT("M_FieldScorch"));
-	if (UMaterialInterface* Material = FieldBlast::FindLook<2>(TEXT("M_FieldShard"))) Shards->SetMaterial(0, Material);
-	if (UMaterialInterface* Material = FieldBlast::FindLook<3>(TEXT("M_FieldSpark"))) Sparks->SetMaterial(0, Material);
+	ScorchMaterial = FieldBlast::FindLook<1>(FieldBlast::Folder, TEXT("M_FieldScorch"));
+	if (UMaterialInterface* Material = FieldBlast::FindLook<2>(FieldBlast::Folder, TEXT("M_FieldShard"))) Shards->SetMaterial(0, Material);
+	if (UMaterialInterface* Material = FieldBlast::FindLook<3>(FieldBlast::Folder, TEXT("M_FieldSpark"))) Sparks->SetMaterial(0, Material);
+}
+
+AFieldFlashBlast::AFieldFlashBlast() : AFieldBlast(FieldBlast::Flash)
+{
+	CloudMaterial = FieldBlast::FindLook<4>(FieldBlast::FlashFolder, TEXT("M_FieldFlashbang"));
+	Cloud->SetMaterial(0, CloudMaterial);
+	Sparks->SetMaterial(0, FieldBlast::FindLook<5>(FieldBlast::FlashFolder, TEXT("M_FieldFlashSpark")));
 }
 
 void AFieldBlast::BeginPlay()
@@ -131,11 +140,13 @@ void AFieldBlast::BeginPlay()
 		}
 	}
 #endif
+	const FTransform Unseen(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
 	TArray<FTransform> Start;
-	Start.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), FieldBlast::ShardCount);
-	Shards->AddInstances(Start, false);
-	Start.SetNum(FieldBlast::SparkCount);
+	Start.Init(Unseen, Kind->SparkCount);
 	Sparks->AddInstances(Start, false);
+	if (!Kind->ShardCount) return;
+	Start.Init(Unseen, Kind->ShardCount);
+	Shards->AddInstances(Start, false);
 }
 
 void AFieldBlast::Ignite(const FVector& At)
@@ -145,16 +156,16 @@ void AFieldBlast::Ignite(const FVector& At)
 	SetLifeSpan(FieldBlast::ScorchSeconds + FieldBlast::ScorchFade + .5f);
 	if (!CloudMaterial)
 	{
-		UE_LOG(LogTemp, Error, TEXT("The frag burst cannot be drawn without %s"), FieldBlast::Folder);
+		UE_LOG(LogTemp, Error, TEXT("The %s burst cannot be drawn without its material"), Kind->Name);
 		return;
 	}
 	Look = Cloud->CreateDynamicMaterialInstance(0, CloudMaterial);
 
 	// As bright against the sun of the map as in the drawing of the effect.
-	Brightness = 550.f;
+	Brightness = Kind->LightLeast;
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
-		if (const auto* Sun = It->GetLightComponent()) Brightness = FMath::Max(Brightness, 55.f * Sun->Intensity);
+		if (const auto* Sun = It->GetLightComponent()) Brightness = FMath::Max(Brightness, Kind->LightPerSun * Sun->Intensity);
 	}
 	Survey();
 	SetActorTickEnabled(true);
@@ -171,9 +182,9 @@ void AFieldBlast::Survey()
 
 	// The same place gives the same burst.
 	FRandomStream Random{ int32(GetTypeHash(FIntVector(At))) };
-	const double Edge = FieldBlast::CubeScale * .5;
-	FVector Low(-Edge, -Edge, FieldBlast::Middle.Z - Edge);
-	FVector High(Edge, Edge, FieldBlast::Middle.Z + Edge);
+	const double Edge = Kind->CubeScale * .5;
+	FVector Low(-Edge, -Edge, Kind->Middle - Edge);
+	FVector High(Edge, Edge, Kind->Middle + Edge);
 
 	FHitResult Hit;
 	const bool bGround = World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 5), At - FVector(0, 0, 100), ECC_Visibility, Query);
@@ -208,19 +219,19 @@ void AFieldBlast::Survey()
 		}
 	}
 
-	Look->SetScalarParameterValue(TEXT("Seconds"), FieldBlast::Seconds);
-	Look->SetScalarParameterValue(TEXT("Metre"), float(FieldBlast::CubeScale / 100.));
+	Look->SetScalarParameterValue(TEXT("Seconds"), Kind->Seconds);
+	Look->SetScalarParameterValue(TEXT("Metre"), float(Kind->CubeScale / 100.));
 	Look->SetScalarParameterValue(TEXT("Seed"), Random.FRandRange(0.f, 40.f));
 	Look->SetScalarParameterValue(TEXT("Floor"), float(Floor));
 	Look->SetScalarParameterValue(TEXT("Ground"), bGround ? 1.f : 0.f);
-	Look->SetVectorParameterValue(TEXT("Middle"), FLinearColor(FieldBlast::Middle));
+	Look->SetVectorParameterValue(TEXT("Middle"), FLinearColor(0.f, 0.f, float(Kind->Middle)));
 	Look->SetVectorParameterValue(TEXT("Low"), FLinearColor(Low));
 	Look->SetVectorParameterValue(TEXT("High"), FLinearColor(High));
 
 	Earth.Reset();
 	Splinters.Reset();
-	for (int32 I = 0; I < FieldBlast::ShardCount; ++I) Earth.Add(Launch(FieldBlast::Shard(Random), Random, Query));
-	for (int32 I = 0; I < FieldBlast::SparkCount; ++I) Splinters.Add(Launch(FieldBlast::Spark(Random), Random, Query));
+	for (int32 I = 0; I < Kind->ShardCount; ++I) Earth.Add(Launch(FieldBlast::Shard(Random, *Kind), Random, Query));
+	for (int32 I = 0; I < Kind->SparkCount; ++I) Splinters.Add(Launch(FieldBlast::Spark(Random, *Kind), Random, Query));
 }
 
 AFieldBlast::FPiece AFieldBlast::Launch(const FieldBlast::FFling& Fling, FRandomStream& Random, const FCollisionQueryParams& Query) const
@@ -256,7 +267,7 @@ void AFieldBlast::Scorch(const FHitResult& Floor)
 {
 	const auto* Surface = Floor.GetComponent();
 	if (!ScorchMaterial || !Surface || !Surface->bReceivesDecals) return;
-	constexpr float Radius = 145.f;
+	const float Radius = Kind->ScorchRadius;
 	FRotator Rotation = (-Floor.ImpactNormal).Rotation();
 	Rotation.Roll = float(GetTypeHash(FIntVector(Floor.ImpactPoint)) % 360);
 	auto* Spot = NewObject<UDecalComponent>(this, NAME_None, RF_Transient);
@@ -276,12 +287,12 @@ void AFieldBlast::Present(float Time)
 {
 	Age = Time;
 	if (!Look) return;
-	const bool bOver = Age >= FieldBlast::Seconds;
+	const bool bOver = Age >= Kind->Seconds;
 	Cloud->SetVisibility(!bOver);
-	Shards->SetVisibility(!bOver);
+	Shards->SetVisibility(!bOver && Kind->ShardCount);
 	Sparks->SetVisibility(Age < 1.f);
 	Look->SetScalarParameterValue(TEXT("Age"), Age);
-	const float Glow = Age < FieldBlast::LightSeconds ? FMath::Exp(-13.f * Age) * (1.f - Age / FieldBlast::LightSeconds) : 0.f;
+	const float Glow = Age < Kind->LightSeconds ? FMath::Exp(-Kind->LightDecay * Age) * (1.f - Age / Kind->LightSeconds) : 0.f;
 	Light->SetIntensity(Brightness * Glow);
 	Light->SetVisibility(Glow > 0.f);
 	if (bOver)
@@ -293,13 +304,13 @@ void AFieldBlast::Present(float Time)
 
 	TArray<FTransform> Places;
 	Places.Reserve(Earth.Num());
-	const float Shrink = FMath::Clamp((FieldBlast::Seconds - Age) * 2.f, 0.f, 1.f);
+	const float Shrink = FMath::Clamp((Kind->Seconds - Age) * 2.f, 0.f, 1.f);
 	for (const FPiece& Piece : Earth)
 	{
 		Places.Emplace((Piece.Spin * FMath::Min(double(Age), Piece.Land)).Quaternion(), Place(Piece, Age),
 			FVector(1., .7, .55) * (Piece.Size * Shrink / 100.));
 	}
-	Shards->BatchUpdateInstancesTransforms(0, Places, false, true, true);
+	if (Places.Num()) Shards->BatchUpdateInstancesTransforms(0, Places, false, true, true);
 
 	if (Age >= 1.f) return;
 	Places.Reset();
@@ -321,7 +332,7 @@ void AFieldBlast::ShakeView(const UWorld& World, FMinimalViewInfo& View)
 	{
 		if (!It->IsLit()) continue;
 		FVector Move;
-		View.Rotation.Roll += FieldBlast::Shake(FVector::Dist(View.Location, It->GetActorLocation()), It->GetAge(), Move);
+		View.Rotation.Roll += FieldBlast::Shake(*It->Kind, FVector::Dist(View.Location, It->GetActorLocation()), It->GetAge(), Move);
 		View.Location += Move;
 	}
 }
@@ -345,5 +356,8 @@ void UFieldBlastPreparation::OnWorldBeginPlay(UWorld& InWorld)
 	Spawn.ObjectFlags |= RF_Transient;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	// The finished shaders stay behind when it goes.
-	if (auto* Blast = InWorld.SpawnActor<AFieldBlast>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn)) Blast->SetLifeSpan(30.f);
+	for (UClass* Kind : { AFieldBlast::StaticClass(), AFieldFlashBlast::StaticClass() })
+	{
+		if (auto* Blast = InWorld.SpawnActor<AFieldBlast>(Kind, FVector::ZeroVector, FRotator::ZeroRotator, Spawn)) Blast->SetLifeSpan(30.f);
+	}
 }

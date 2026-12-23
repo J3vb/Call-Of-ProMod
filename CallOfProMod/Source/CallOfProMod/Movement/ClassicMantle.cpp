@@ -24,6 +24,9 @@ namespace ClassicMantle
 	constexpr double Unevenness = 20.;
 	constexpr double MaxThickness = 50.;
 	constexpr double StandDepth = 40.;
+	// Steps aside to pass the frame of a window, the nearest first.
+	constexpr double Shifts[] = { 0., 10., -10., 20., -20., 30., -30., 40., -40. };
+	constexpr double DuckHalfHeight = 58.;
 	constexpr double FloorGap = 2.15;
 	constexpr double RunSpeed = 340.;
 	constexpr double RiseSpeed = 240.;
@@ -46,6 +49,11 @@ bool UClassicMovementComponent::IsMantlingOver() const
 	return CharacterOwner && CharacterOwner->GetLocalRole() == ROLE_SimulatedProxy ? bProxyMantleOver : Mantle.bOver;
 }
 
+bool UClassicMovementComponent::IsDucking() const
+{
+	return IsMantling() && Mantle.bDuck;
+}
+
 float UClassicMovementComponent::GetMantleSeconds() const
 {
 	if (!IsMantling() || !UpdatedComponent) return 0.f;
@@ -53,7 +61,8 @@ float UClassicMovementComponent::GetMantleSeconds() const
 	FVector At = UpdatedComponent->GetComponentLocation();
 	for (uint8 Leg = Mantle.Leg; Leg < FClassicMantle::Legs; ++Leg)
 	{
-		Seconds += FVector::Dist(At, Mantle.Path[Leg]) / (Leg == 1 ? ClassicMantle::RiseSpeed : ClassicMantle::RunSpeed);
+		Seconds += Leg == 1 ? FVector::Dist(At, Mantle.Path[Leg]) / ClassicMantle::RiseSpeed :
+			FVector::Dist2D(At, Mantle.Path[Leg]) / ClassicMantle::RunSpeed;
 		At = Mantle.Path[Leg];
 	}
 	return float(Seconds);
@@ -170,16 +179,45 @@ bool UClassicMovementComponent::TryMantle()
 		End = Lip + Into * (ToFace + Depth);
 		return !Sweep(Hit, Wall, Lip, Shape) && !Sweep(Hit, Lip, End, Shape);
 	};
-	const bool bOver = bThin && Fits(Thickness + Radius + 4.);
+	// Through a window the body crouches between both sides of the wall and stands up behind it.
+	const FVector Along(-Into.Y, Into.X, 0.);
+	const double Drop = Half - DuckHalfHeight * Capsule->GetShapeScale();
+	auto FitsLow = [&]()
+	{
+		const FCollisionShape Crouched = FCollisionShape::MakeCapsule(Radius, Half - Drop);
+		const double Sill = Highest;
+		for (const double Shift : Shifts)
+		{
+			Highest = Sill;
+			for (const double Aside : { -BodyWidth, 0., BodyWidth }) Lift(Probe, Shift + Aside);
+			const FVector Side = Wall + Along * Shift;
+			if (Sweep(Hit, Start, Side, Shape)) continue;
+			Lip = FVector(Side.X, Side.Y, FMath::Max(Start.Z, Highest + Half + FloorGap));
+			End = Lip + Into * (ToFace + Thickness + Radius + 4.) - FVector(0., 0., Drop);
+			if (Sweep(Hit, Side, Lip, Shape) || Sweep(Hit, Lip - FVector(0., 0., Drop), End, Crouched) ||
+				GetWorld()->OverlapBlockingTestByChannel(End + FVector(0., 0., Drop), FQuat::Identity, Channel, Shape, Params, Response)) continue;
+			Wall = Side;
+			return true;
+		}
+		return false;
+	};
+	bool bOver = bThin && Fits(Thickness + Radius + 4.);
+	bool bDuck = false;
 	// No room behind a thin wall means standing on it instead.
 	if (!bOver && !Fits(bThin ? .5 * Thickness : StandDepth))
 	{
+		const double First = Highest;
 		// A car roof behind its door, or a crate on a crate. Climb both at once if the top is within reach.
 		for (const double Depth : { 10., 30., 50., 70. })
 		{
 			for (const double Aside : { -BodyWidth, 0., BodyWidth }) Lift(Depth, Aside);
 		}
-		if (!Fits(StandDepth)) return false;
+		if (!Fits(StandDepth))
+		{
+			Highest = First;
+			if (!bThin || !FitsLow()) return false;
+			bOver = bDuck = true;
+		}
 	}
 
 	Mantle.Path[0] = Wall;
@@ -187,6 +225,8 @@ bool UClassicMovementComponent::TryMantle()
 	Mantle.Path[2] = End;
 	Mantle.Leg = 0;
 	Mantle.bOver = bOver;
+	Mantle.bDuck = bDuck;
+	Mantle.bLow = false;
 	Mantle.Edge = Highest;
 	if (CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
@@ -210,7 +250,7 @@ void UClassicMovementComponent::PhysMantle(float DeltaTime, int32 Iterations)
 		return;
 	}
 
-	const FVector Start = UpdatedComponent->GetComponentLocation();
+	FVector Start = UpdatedComponent->GetComponentLocation();
 	Velocity = FVector::ZeroVector;
 	// The server started a climb that this client did not predict. Wait for its position.
 	if (Mantle.Leg >= FClassicMantle::Legs)
@@ -243,8 +283,21 @@ void UClassicMovementComponent::PhysMantle(float DeltaTime, int32 Iterations)
 		}
 		Time -= Distance / Speed;
 		++Mantle.Leg;
+		if (Mantle.bDuck && Mantle.Leg == 2)
+		{
+			const double Middle = UpdatedComponent->GetComponentLocation().Z;
+			if (!SetDuck(true, true))
+			{
+				Mantle.Leg = FClassicMantle::Legs;
+				SetMovementMode(MOVE_Falling);
+				return;
+			}
+			// The middle of the body drops, the body itself does not.
+			Start.Z += UpdatedComponent->GetComponentLocation().Z - Middle;
+		}
 	}
 
+	if (Mantle.bLow) SetDuck(false, true);
 	Velocity = (Mantle.Path[2] - Mantle.Path[1]).GetSafeNormal2D() * ExitSpeed;
 	SetMovementMode(Mantle.bOver ? MOVE_Falling : MOVE_Walking);
 	if (!Mantle.bOver && !CurrentFloor.IsWalkableFloor()) SetMovementMode(MOVE_Falling);

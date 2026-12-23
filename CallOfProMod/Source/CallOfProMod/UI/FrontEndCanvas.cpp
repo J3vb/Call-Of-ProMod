@@ -657,7 +657,7 @@ void AProModHUD::DrawHUD()
 				if (Grenades)
 				{
 					const float Flash = Grenades->GetFlashAlpha();
-					if (Flash > 0) DrawRect(FLinearColor(.94f,.92f,.86f,Flash),0,0,W,H);
+					if (Flash > 0) DrawRect(FLinearColor(1.f,.995f,.97f,Flash),0,0,W,H);
 				}
 			}
 			else if (const auto* Watched = Match ? ProMod::WatchedCombat(*PC) : nullptr)
@@ -808,7 +808,7 @@ void AProModHUD::DrawFront()
 		for (int32 I = 0; I < Count; ++I)
 		{
 			const auto Row = Layout.Row(Page, I);
-			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
+			const auto& Item = ProMod::HomeItem(I, CanChooseLevel(), !bEnteredPlay);
 			const bool bFocus = Selection == I;
 			FString Label = UTF8_TO_TCHAR(Item.Label), Hint = UTF8_TO_TCHAR(Item.Hint);
 			if (I == 0 && bEnteredPlay)
@@ -825,6 +825,10 @@ void AProModHUD::DrawFront()
 			{
 				Label = TEXT("Choose class");
 				Hint = TEXT("Your class and weapons");
+			}
+			else if (Item.Page == EFrontPage::Leave && GetNetMode() == NM_Standalone)
+			{
+				Label = TEXT("Quit to menu");
 			}
 			else if (Item.Page == EFrontPage::Leave && GetNetMode() == NM_ListenServer)
 			{

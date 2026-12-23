@@ -139,7 +139,7 @@ public:
 		bool bWatched = false);
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
-	/** Sets the lens for the world and the one for the hands and weapon. WorldFOV is the angle without aim. */
+	/** Sets the lens for the world and the one for the hands and weapon, with the blur the player chose. WorldFOV is the angle without aim. */
 	static void Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
@@ -152,6 +152,9 @@ public:
 	void SetKnife(double Age, float Room = 1.f);
 	/** False while a weapon without clips of its own can only show a plain thrust. */
 	bool ShowsKnife();
+	/** The knife round: the knife stays in the left hand between attacks and the weapon is out of sight. Without the
+		clip of the attack the weapon stays. Call it before SetKnife. */
+	void SetKnifeOnly(bool bNow);
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
 	/** Clip for the next fall. Without one the body sits down backwards. */
@@ -178,6 +181,8 @@ private:
 	void UpdateHands(float Dt, float Aim, float Phase, float Kick, bool bCycling, bool bActive);
 	void AddKnife(AActor* Owner);
 	void Slash(FieldHands::FMoment& Moment);
+	void CarryKnife(FieldHands::FMoment& Moment);
+	void ShowWeapon();
 	void ShowGunClip(UAnimSequence* Clip, float Time);
 	void TakeInHand();
 	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling, bool bHands);
@@ -195,7 +200,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Scope;
 
-	/** In the left hand, only drawn during an attack. */
+	/** In the left hand, only drawn during an attack and in the knife round. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Knife;
 
@@ -235,6 +240,7 @@ private:
 	float FreeHand = 0.f;
 	float KnifeAge = -1.f;
 	float KnifeWeight = 0.f;
+	bool bKnifeOnly = false;
 	float Carry = 1.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;

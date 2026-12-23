@@ -24,6 +24,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "GameMapsSettings.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "ImageUtils.h"
 #include "InputKeyEventArgs.h"
@@ -55,6 +56,7 @@ void AProModHUD::BeginPlay()
 		return;
 	}
 	Preferences.Load();
+	ProMod::FPictureOptions::Restore();
 	// Another build can offer fewer teams.
 	if (!FieldFaction::IsInstalled(Preferences.HostTeams)) Preferences.HostTeams = 0;
 	ApplyVolume();
@@ -423,7 +425,7 @@ int32 AProModHUD::ItemCount() const
 {
 	switch (Page)
 	{
-	case EFrontPage::Home: return ProMod::HomeCount(CanChooseLevel());
+	case EFrontPage::Home: return ProMod::HomeCount(CanChooseLevel(), !bEnteredPlay);
 	case EFrontPage::Levels: return ProMod::PracticeLevelCount + 1;
 	case EFrontPage::SearchDestroy: return UE_ARRAY_COUNT(ProMod::MatchDestinations) + 1;
 	case EFrontPage::Servers:
@@ -534,6 +536,17 @@ void AProModHUD::Back()
 bool AProModHUD::CanChooseLevel() const
 {
 	return GetNetMode() == NM_Standalone && GetGameInstance()->GetNumLocalPlayers() == 1;
+}
+
+void AProModHUD::QuitToMenu()
+{
+	if (Servers() && Servers()->IsBusy())
+	{
+		SetNotice(TEXT("Wait for the LAN operation to finish."));
+		return;
+	}
+	// The default map without the practice option opens on the title menu.
+	UGameplayStatics::OpenLevel(this, FName(*FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap())), true);
 }
 
 void AProModHUD::OpenLevelMenu(EFrontPage Menu)
@@ -766,7 +779,12 @@ void AProModHUD::Activate(int32 Direction)
 			SetMenuOpen(false);
 			return;
 		}
-		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel()).Page;
+		const auto Destination = ProMod::HomeItem(Selection, CanChooseLevel(), !bEnteredPlay).Page;
+		if (Destination == EFrontPage::Leave && GetNetMode() == NM_Standalone)
+		{
+			QuitToMenu();
+			return;
+		}
 		if (Destination == EFrontPage::Levels || Destination == EFrontPage::SearchDestroy)
 		{
 			OpenLevelMenu(Destination);

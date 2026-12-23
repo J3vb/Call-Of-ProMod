@@ -14,23 +14,36 @@ class UStaticMesh;
 class UStaticMeshComponent;
 struct FMinimalViewInfo;
 
-/** Numbers of the frag burst. Everything here is picture, never damage. Distances in cm. */
+/** Numbers of the frag and flash bursts. Everything here is picture, never damage. Distances in cm. */
 namespace FieldBlast
 {
-	constexpr float Seconds = 2.8f;
-	constexpr float LightSeconds = .4f;
+	/** What makes one kind of burst different from the other. */
+	struct FKind
+	{
+		const TCHAR* Name;
+		float Seconds;
+		float LightSeconds, LightDecay, LightReach;
+		/** Candelas at least, and per lux of the sun. */
+		float LightLeast, LightPerSun;
+		FLinearColor LightColor;
+		/** A cube of one metre at this scale, around this height in metres, holds the whole burst. */
+		double CubeScale, Middle;
+		int32 ShardCount, SparkCount;
+		float SparkLow, SparkSlow, SparkFast, SparkShort, SparkLong;
+		float ScorchRadius;
+		/** Reach in cm, and the most in degrees and in cm. */
+		double ShakeReach, ShakeMost;
+	};
+	inline const FKind Frag{ TEXT("frag"), 2.8f, .4f, 13.f, 1400.f, 550.f, 55.f, FLinearColor(1.f, .62f, .28f), 9., 2.5,
+		44, 30, .08f, 1100.f, 2600.f, .22f, .6f, 145.f, 1500., 3. };
+	inline const FKind Flash{ TEXT("flash"), 2.2f, .45f, 9.f, 2600.f, 3300.f, 330.f, FLinearColor(1.f, .97f, .92f), 12., 3.,
+		0, 72, -.1f, 900.f, 3400.f, .25f, .9f, 60.f, 1200., 1.4 };
 	/** The burnt spot stays longer. */
 	constexpr float ScorchSeconds = 14.f;
 	constexpr float ScorchFade = 3.f;
-	constexpr float LightReach = 1400.f;
-	constexpr double ShakeReach = 1500.;
-	/** A cube of one metre at this scale, around this point in metres, holds the whole burst. */
-	constexpr double CubeScale = 9.;
-	inline const FVector Middle(0, 0, 2.5);
-	inline constexpr int32 ShardCount = 44;
-	inline constexpr int32 SparkCount = 30;
-	/** The materials come from tools/art/field_blast.py. */
+	/** The materials come from tools/art/field_blast.py and field_flashbang.py. */
 	inline constexpr const TCHAR* Folder = TEXT("/Game/ProMod/Weapons/Field/Blast/");
+	inline constexpr const TCHAR* FlashFolder = TEXT("/Game/ProMod/Weapons/Field/Flashbang/");
 
 	struct FFling
 	{
@@ -38,16 +51,17 @@ namespace FieldBlast
 		float Size;
 		float Life;
 	};
-	CALLOFPROMOD_API FFling Shard(FRandomStream& Random);
-	CALLOFPROMOD_API FFling Spark(FRandomStream& Random);
+	CALLOFPROMOD_API FFling Shard(FRandomStream& Random, const FKind& Kind);
+	CALLOFPROMOD_API FFling Spark(FRandomStream& Random, const FKind& Kind);
 	/** Seconds until something thrown at this vertical speed is this far below its start. */
 	CALLOFPROMOD_API double Landing(double Rise, double Below);
 	/** Roll in degrees and movement of the view. The view never turns up or sideways, so the aim stays right. */
-	CALLOFPROMOD_API float Shake(double Distance, double Age, FVector& Move);
+	CALLOFPROMOD_API float Shake(const FKind& Kind, double Distance, double Age, FVector& Move);
 }
 
 /**
- * The picture of one frag burst on this PC only. It exists from the throw, hidden, so that the burst
+ * The picture of one grenade burst on this PC only. This class is the frag. It exists from the throw,
+ * hidden, so that the burst
  * itself does not have to create or load anything. It outlives the grenade.
  */
 UCLASS(Transient, NotPlaceable)
@@ -68,6 +82,12 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	explicit AFieldBlast(const FieldBlast::FKind& InKind);
+
+	const FieldBlast::FKind* Kind = &FieldBlast::Frag;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Cloud;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
+	UPROPERTY() TObjectPtr<UMaterialInterface> CloudMaterial;
 
 private:
 	struct FPiece
@@ -86,11 +106,8 @@ private:
 	static FVector Place(const FPiece& Piece, double Time);
 
 	UPROPERTY() TObjectPtr<USceneComponent> Root;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Cloud;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Shards;
-	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Sparks;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Light;
-	UPROPERTY() TObjectPtr<UMaterialInterface> CloudMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> ScorchMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Look;
 	TArray<FPiece> Earth;
@@ -99,7 +116,17 @@ private:
 	float Brightness = 0.f;
 };
 
-/** Puts one hidden burst in the world at the start of a map, so the shaders are ready before the first throw. */
+/** A flash: white light that fills the surroundings, white sparks and a little pale smoke. */
+UCLASS(Transient, NotPlaceable)
+class CALLOFPROMOD_API AFieldFlashBlast final : public AFieldBlast
+{
+	GENERATED_BODY()
+
+public:
+	AFieldFlashBlast();
+};
+
+/** Puts one hidden burst of each kind in the world at the start of a map, so the shaders are ready before the first throw. */
 UCLASS()
 class UFieldBlastPreparation final : public UWorldSubsystem
 {

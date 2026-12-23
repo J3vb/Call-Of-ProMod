@@ -24,27 +24,28 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Quit, "Quit game", "" }
 };
 
-// Multiplayer, solo map travel and demos are hidden online. The kit row opens the preset
+// Multiplayer and solo map travel are hidden online. The kit row opens the preset
 // editor in standard matches and the server class list with ProMod on.
-// Disconnect only exists online.
-inline constexpr bool ShowsHomeItem(EFrontPage Page, bool bSolo)
+// Demos only stand on the title menu, which has nothing to leave yet. So there are never more than nine rows.
+inline constexpr bool ShowsHomeItem(EFrontPage Page, bool bSolo, bool bTitle)
 {
-	if (bSolo) return Page != EFrontPage::Leave;
-	return Page != EFrontPage::SearchDestroy && Page != EFrontPage::Levels && Page != EFrontPage::Demos;
+	if (Page == EFrontPage::Demos) return bSolo && bTitle;
+	if (Page == EFrontPage::Leave) return !bTitle;
+	return bSolo || (Page != EFrontPage::SearchDestroy && Page != EFrontPage::Levels);
 }
 
-inline constexpr int32 HomeCount(bool bSolo)
+inline constexpr int32 HomeCount(bool bSolo, bool bTitle)
 {
 	int32 Count = 0;
-	for (const FHomeItem& Item : HomeItems) Count += ShowsHomeItem(Item.Page, bSolo) ? 1 : 0;
+	for (const FHomeItem& Item : HomeItems) Count += ShowsHomeItem(Item.Page, bSolo, bTitle) ? 1 : 0;
 	return Count;
 }
 
-inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
+inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bTitle)
 {
 	for (const FHomeItem& Item : HomeItems)
 	{
-		if (ShowsHomeItem(Item.Page, bSolo) && Index-- == 0) return Item;
+		if (ShowsHomeItem(Item.Page, bSolo, bTitle) && Index-- == 0) return Item;
 	}
 	return HomeItems[0];
 }

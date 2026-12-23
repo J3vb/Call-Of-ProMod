@@ -102,6 +102,7 @@ private:
 	bool SetSlider(const FVector2D& Pointer, bool bDrag);
 	void SetNotice(const FString& Text);
 	bool CanChooseLevel() const;
+	void QuitToMenu();
 	void OpenLevelMenu(ProMod::EFrontPage Menu);
 	void ActivateLevel();
 	void HostMatch(int32 Route);
