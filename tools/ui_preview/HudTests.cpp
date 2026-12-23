@@ -222,6 +222,22 @@ void CheckPlay(const FProbe& Size, int ScaleIndex)
 	{
 		Require(Label.Y > Size.Height * .55f || Label.X > Center || Label.X + Label.Width < Center, "centre stays free");
 	}
+	FProbe Dead = Size;
+	RenderHud(Dead, Size.Width, Size.Height, Model, {EHudOverlay::Play, 0, ScaleIndex}, false);
+	const size_t Others = Dead.Labels.size();
+	RenderWatched(Dead, Size.Width, Size.Height, Scale, "MMMMMMMMMMMMMMMMMMMM", "GOSHAWK S");
+	Require(Dead.Has("MMMMMMMMMMMMMMMMMMMM") && Dead.Has("GOSHAWK S"), "a dead player reads who is watched and with which weapon");
+	for (size_t I = Others; I < Dead.Labels.size(); ++I)
+	{
+		const auto& Label = Dead.Labels[I];
+		Require(Label.Y > Size.Height * .55f + 21 * Scale && Label.Y < Size.Height, "the watched teammate stays below the centre");
+		for (size_t J = 0; J < Others; ++J)
+		{
+			const auto& Other = Dead.Labels[J];
+			Require(std::abs(Label.Y - Other.Y) > 14 * Scale || Label.X + Label.Width <= Other.X || Other.X + Other.Width <= Label.X,
+				"the watched teammate leaves the rest of the HUD readable");
+		}
+	}
 	float Alpha = 0;
 	for (float Step : {0.f, .5f, 1.f})
 	{

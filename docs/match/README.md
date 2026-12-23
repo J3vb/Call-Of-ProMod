@@ -76,7 +76,7 @@ Blue attacks for six rounds. Orange attacks from round seven. Roles and spawn en
 
 Death or departure drops a carried case to the ground. Players with a clear view see the case on the carrier's back. A living attacker can pick it up. During the hold the operator sees the keypad. Other players see the closed or armed case. Release Use to restore the normal view and weapon. Killing the last attacker after a plant leaves the fuse running. Eliminating the defense wins for the attackers. A timeout before planting or a successful defuse wins for the defenders. After a five-second result display, the next round starts once both teams have a player. A replacement cannot revive an eliminated seat mid-round. The server assigns seats within the chosen team and provides no persistent player identity across reconnects.
 
-A player who is out watches a living teammate in first person: the same aim, weapon, reload, shots and scope. Only on that screen the teammate's body makes way for the first-person arms. The server picks the teammate and moves on when that one dies. The magazine, and the keypad while the teammate plants or defuses, stay private to the teammate and are not shown.
+A player who is out watches a living teammate in first person: the same aim, weapon, reload, shots and scope. Only on that screen the teammate's body makes way for the first-person arms. The server picks the teammate and moves on when that one dies. The magazine, and the keypad while the teammate plants or defuses, stay private to the teammate and are not shown. The name of the teammate and the weapon stand at the bottom of the screen, and your own crosshair setting applies to this view.
 
 ### ProMod rules
 
