@@ -253,11 +253,11 @@
                                    Foreground="#D0DBE4" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         <Button x:Name="OfflineButton" Click="OfflineClick" Style="{StaticResource Action}"
                                 Content="Play offline" Visibility="Collapsed" Margin="0,6,0,0" HorizontalAlignment="Left"/>
-                        <StackPanel x:Name="FolderChoice" Visibility="Collapsed" Margin="0,14,0,0">
+                        <StackPanel x:Name="FolderChoice" Visibility="Collapsed" Margin="0,8,0,0">
                             <TextBlock x:Name="FolderText" FontSize="14" LineHeight="20" MaxHeight="40"
                                        Foreground="#D0DBE4" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                             <Button x:Name="ChangeFolderButton" Click="ChangeFolderClick" Style="{StaticResource SettingAction}"
-                                    Content="Choose another folder" HorizontalAlignment="Left" Width="254"/>
+                                    Content="Choose another folder" HorizontalAlignment="Left" Width="254" Margin="0,6,0,0"/>
                         </StackPanel>
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,57,115">
