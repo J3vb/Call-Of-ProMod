@@ -9,7 +9,7 @@ Every model, material and texture name starts with `Farmland_`, so a search for 
 - The pivot is on the ground. Buildings and props face -Y in Blender, machines point to -X.
 - Buildings you can enter come as separate models with one pivot, for example `Farmland_BarnTimber_Walls`, `_Loft` and `_Roof`. Give all parts the same position. Walls are at least 10 cm thick and floors and roofs are separate, which keeps daylight out.
 - Stream and track pieces are 8 m long or a 45 degree bend, and share one cross-section at both ends. The turf edge of a stream piece is at ground level and the bed is about 1.2 m lower, so leave a hole of 6 m wide in the ground. `Farmland_StreamRamp` lets players walk in. `Farmland_GroundTile` is a flat piece of 8 x 8 m.
-- Grass, crops, bushes, nettles and ivy have no collision, so players and shots pass through. Hedges, trees and rocks block.
+- 17 models have no collision on purpose, so players and shots pass through: all grass and crops (pumpkins too), the three bushes, `Farmland_IvyPanel` and the thin `Farmland_GardenTools`. Hedges, trees and rocks block.
 - Glass is a closed, dusty surface. Broken panes are open.
 
 ## Files
@@ -31,4 +31,6 @@ blender -b --factory-startup --python-exit-code 1 -P ArtSource/Environments/Farm
 
 ## Import into Unreal
 
-Close the editor, run the export above and use the same command as for [Crash](../Crash/README.md#update-the-included-level) with `Farmland/unreal_import.py`. The assets land in `/Game/ProMod/Sets/Farmland`. Check for `FARMLAND READY`. The script stops if that folder already holds assets. This import has not been run yet.
+Close the editor, run the export above and use the same command as for [Crash](../Crash/README.md#update-the-included-level) with `Farmland/unreal_import.py`. The assets land in `/Game/ProMod/Sets/Farmland`. Check for `FARMLAND READY`. The script stops if that folder already holds assets, so remove the folder first to import again.
+
+The imported packages are included: 115 meshes, 75 materials and 125 textures. They load without errors and the triangle counts match the export. No level uses them yet, and the frame cost of the trees and grass is not measured.
