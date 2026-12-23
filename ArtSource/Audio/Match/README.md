@@ -2,7 +2,7 @@
 
 These 46 cues are built from recordings by the people below. The recipes were written with Claude Code: [score.py](../../../tools/audio_match/score.py) cuts, tunes, filters and layers the recordings with [engine.py](../../../tools/audio_match/engine.py). Nothing comes from another game, a video or a voice.
 
-Every recording is offered under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), which allows use, changes and redistribution without conditions. The credit here is a courtesy. The [repository notice](../../../NOTICE.md) covers the scripts. This notice grants no new license to the rendered audio.
+The source library lists every recording as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), which allows use, changes and redistribution without conditions. The credit here is a courtesy. The [repository notice](../../../NOTICE.md) covers the scripts. This notice grants no new license to the rendered audio.
 
 ## How the licence was checked
 
