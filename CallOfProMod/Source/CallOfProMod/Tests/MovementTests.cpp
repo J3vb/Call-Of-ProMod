@@ -238,6 +238,45 @@ bool FClassicPawnIntegrationTest::RunTest(const FString& Parameters)
 	SetStance(false, false);
 	TestEqual(TEXT("Standing clearance restored"), Capsule->GetScaledCapsuleHalfHeight(), StandingHeight);
 
+	// A body that rests against a wall may overlap it by a hair. Only a real obstruction keeps it down.
+	{
+		const FVector Before = Pawn->GetActorLocation();
+		const double Radius = Capsule->GetScaledCapsuleRadius();
+		auto Rise = [&](const FString& Name, bool bProne, double Depth, bool bCorner, bool bRises)
+		{
+			Pawn->SetActorLocation(Before, false, nullptr, ETeleportType::TeleportPhysics);
+			SetStance(!bProne, bProne);
+			const FVector Low = Pawn->GetActorLocation();
+			UBoxComponent* Front = AddBlocker(FVector(Low.X + Radius - Depth + 20., Low.Y, Floor + 100.), FVector(20, 200, 100));
+			UBoxComponent* Beside = AddBlocker(FVector(Low.X, Low.Y + Radius - Depth + 20., Floor + 100.), FVector(200, 20, 100));
+			if (!bCorner) Beside->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// Straight to the resize. A move would push the body out first.
+			Move->SetLowStance(false, false);
+			Move->UnCrouch(false);
+			TestTrue(Name, Move->IsCrouching() != bRises);
+			TestTrue(Name + TEXT(": hardly moves"), FVector::Dist2D(Pawn->GetActorLocation(), Low) < .6);
+			Front->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Beside->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			SetStance(false, false);
+		};
+		Rise(TEXT("Stands up from a crouch against a wall"), false, .2, false, true);
+		Rise(TEXT("Stands up from prone against a wall"), true, .2, false, true);
+		Rise(TEXT("Stands up from a crouch in a corner"), false, .2, true, true);
+		Rise(TEXT("Does not stand up inside a wall"), false, 3., false, false);
+
+		Pawn->SetActorLocation(Before, false, nullptr, ETeleportType::TeleportPhysics);
+		SetStance(false, true);
+		const FVector Low = Pawn->GetActorLocation();
+		UBoxComponent* Front = AddBlocker(FVector(Low.X + Radius - .2 + 20., Low.Y, Floor + 100.), FVector(20, 200, 100));
+		Move->SetLowStance(true, false);
+		Move->Crouch(false);
+		TestTrue(TEXT("Rises from prone to a crouch against a wall"), Move->IsCrouching() && !Move->IsProne());
+		Front->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SetStance(false, false);
+		Pawn->SetActorLocation(Before, false, nullptr, ETeleportType::TeleportPhysics);
+		Fixture.TickTestWorld(Dt);
+	}
+
 	auto View = [&]()
 	{
 		FMinimalViewInfo Camera;
