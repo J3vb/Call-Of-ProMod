@@ -19,7 +19,7 @@ public:
 
 	void Refresh();
 	void Host();
-	void Host(const FString& Map, const FString& Mode, bool bProMod = false, int32 Pairing = 0);
+	void Host(const FString& Map, const FString& Mode, bool bProMod = false, int32 Pairing = 0, bool bKnife = false);
 	void Join(int32 Index);
 	void Connect(const FString& Address);
 	void Leave();
@@ -71,5 +71,6 @@ private:
 	uint32 HostPort = 0;
 	uint32 HostPreset = 0;
 	int32 HostPairing = 0; // The next map keeps the same teams.
+	bool bHostKnife = false; // And the knife round.
 	bool bIncompatible = false;
 };

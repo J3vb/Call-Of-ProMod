@@ -27,6 +27,7 @@ inline FHudInput MakeHudInput(const FMatchSnapshot& Source)
 	case EMatchPhase::WarmUp:
 	case EMatchPhase::Waiting: Input.Phase = EHudPhase::Waiting; break;
 	case EMatchPhase::Strategy:
+	case EMatchPhase::Knife:
 	case EMatchPhase::Live: Input.Phase = EHudPhase::Live; break;
 	case EMatchPhase::Planted: Input.Phase = EHudPhase::Planted; break;
 	case EMatchPhase::RoundOver: Input.Phase = EHudPhase::RoundOver; break;

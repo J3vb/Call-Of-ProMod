@@ -339,9 +339,11 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	if (!State) return false;
 	using EInput = ESearchDestroyGunInput;
-	const bool bFire = Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger;
+	const bool bTrigger = Key == EKeys::LeftMouseButton || Key == EKeys::Gamepad_RightTrigger;
+	const bool bKnife = State->IsKnifeRound();
+	const bool bFire = bTrigger && !bKnife;
 	const bool bAim = Key == EKeys::RightMouseButton || Key == EKeys::Gamepad_LeftTrigger;
-	const bool bMelee = Key == EKeys::V || Key == EKeys::Gamepad_RightThumbstick;
+	const bool bMelee = Key == EKeys::V || Key == EKeys::Gamepad_RightThumbstick || (bTrigger && bKnife);
 	EInput Input = EInput::Reload;
 	if (Key == EKeys::One || Key == EKeys::Gamepad_DPad_Up) Input = EInput::Primary;
 	else if (Key == EKeys::Two || Key == EKeys::Gamepad_DPad_Right) Input = EInput::Secondary;
@@ -354,7 +356,7 @@ bool USearchDestroyCombat::HandleInput(FKey Key, EInputEvent Event)
 	else if (!bFire && !bAim && Key != EKeys::R && Key != EKeys::Gamepad_RightShoulder) return false;
 	const bool bDown = Event == IE_Pressed || Event == IE_DoubleClick;
 	if (!bDown && Event != IE_Released) return true;
-	if (bMelee && !Pose.bProMod) return true;
+	if ((bMelee && !Pose.bProMod) || (bKnife && !bMelee)) return true;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bPredict = !Shooter.HasAuthority();
@@ -467,7 +469,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Mode || !State || !Player || !PC || PC->GetPawn() != &Shooter || GetHealth() <= 0 ||
-		!Mode->CanFight(&Shooter, TriggerRound))
+		!Mode->CanFight(&Shooter, TriggerRound) || State->IsKnifeRound())
 	{
 		Trigger.Drop();
 		Rifle.Interrupt(Pose);

@@ -21,6 +21,7 @@ struct FPlayerPreferences
 	int32 Volume = 100;
 	bool bProModHost = false;
 	int32 HostTeams = 0; // A row of FieldFaction::Pairings.
+	bool bKnifeHost = true; // A knife round before a ProMod Search and Destroy match.
 	FString ServerAddress;
 	FDesktopControls Desktop;
 

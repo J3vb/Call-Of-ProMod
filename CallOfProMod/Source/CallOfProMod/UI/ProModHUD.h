@@ -44,6 +44,7 @@ public:
 	/** Show the team page. Also lets a seated player move to the other team. */
 	void OpenTeams();
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
+	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
 
 	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
@@ -62,6 +63,7 @@ private:
 	int32 BackItem() const;
 	/** The row behind a number key on the open page, or INDEX_NONE. */
 	int32 DigitItem(const FKey& Key) const;
+	bool OffersKnife() const;
 	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
@@ -108,6 +110,7 @@ private:
 	FString LobbyLabel(int32 Item) const;
 	void ActivateLobby(int32 Item);
 	std::string WaitingText(const class ASearchDestroyGameState& State) const;
+	std::string SideText(const ASearchDestroyGameState& State) const;
 	std::string PauseText(const ASearchDestroyGameState& State) const;
 	void EditInput(FKey Key);
 	void PasteDraft(int32 Limit);

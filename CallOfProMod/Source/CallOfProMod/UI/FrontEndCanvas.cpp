@@ -403,6 +403,7 @@ struct FFrontLayout : ProMod::FMenuLayout
 		case EFrontPage::SearchDestroy:
 			if (I == ProMod::RulesShortcut) return Box(620, 161, 460, 38);
 			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
+			if (I == ProMod::KnifeShortcut) return Box(620, 245, 460, 38);
 			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
 		case EFrontPage::Servers:
 		{
@@ -533,6 +534,13 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 
 }
 
+bool AProModHUD::OffersKnife() const
+{
+	if (Page != EFrontPage::SearchDestroy || Selection < 0 || Selection >= BackItem() || !Preferences.bProModHost) return false;
+	const TCHAR* Mode = ProMod::MatchDestinations[Selection].HostMode;
+	return Mode && !FCString::Strcmp(Mode, TEXT("SD"));
+}
+
 int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 {
 	const auto* PC = GetOwningPlayerController();
@@ -584,6 +592,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		{
 			if (Layout.Row(Page, Shortcut).IsInside(Local)) return Shortcut;
 		}
+		if (OffersKnife() && Layout.Row(Page, ProMod::KnifeShortcut).IsInside(Local)) return ProMod::KnifeShortcut;
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
@@ -893,10 +902,17 @@ void AProModHUD::DrawFront()
 			Ink.Choice(Rules, 150, 440, Preferences.bProModHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::RulesShortcut);
 			Ink.Text(Teams.Min.X, Teams.GetCenter().Y, 130, 20, C::Muted, TEXT("Teams"));
 			Ink.Choice(Teams, 150, 440, FieldFaction::Label(Preferences.HostTeams), Pointer == ProMod::TeamsShortcut, false);
+			if (OffersKnife())
+			{
+				const auto Knife = Layout.Row(Page, ProMod::KnifeShortcut);
+				Ink.Text(Knife.Min.X, Knife.GetCenter().Y, 130, 20, C::Muted, TEXT("Knife round"));
+				Ink.Choice(Knife, 150, 440, Preferences.bKnifeHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::KnifeShortcut, false);
+			}
 		}
 		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
 		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams.") :
 			TEXT(" Left and right switch ProMod. T changes the teams.");
+		if (OffersKnife()) Help += bGamepad ? TEXT(" RB switches the knife round.") : TEXT(" K switches the knife round.");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;
 	}

@@ -73,6 +73,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.SearchDestroy.FiveVsFive",
     "CallOfProMod.SearchDestroy.FreeForAll",
     "CallOfProMod.SearchDestroy.MatchReload",
+    "CallOfProMod.SearchDestroy.KnifeRound",
     "CallOfProMod.SearchDestroy.Netcode",
     "CallOfProMod.SearchDestroy.RespawnResults",
     "CallOfProMod.SearchDestroy.RespawnSlots",

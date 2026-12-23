@@ -23,7 +23,7 @@ public:
 	/** Slot five holds one flash or, in ProMod, one smoke. The charge is counted by GetFlashCount. */
 	bool CarriesSmoke() const { return bSmoke; }
 	/** Server only. The choice of this player for the current life. */
-	void Issue(bool bTakeSmoke);
+	void Issue(bool bTakeSmoke, bool bGrenades = true);
 	float GetFlashAlpha() const;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
