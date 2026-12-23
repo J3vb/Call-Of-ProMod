@@ -93,6 +93,15 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
+### Shadows from far and near
+
+`CallOfProMod.Crash.Shadows` finds shadow edges on flat ground. With `-ShadowScreens` it takes pictures of the same square of ground from 40 m to 3 m on High, once as the game is and once for each changed setting. It logs the shadow settings the engine uses. `shadow_walk.py` turns the pictures into one sheet per place, next to the shadow as it should be. Add `-ShadowWidth=5120 -ShadowHeight=1440` for a wide screen.
+
+```powershell
+& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -ShadowScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Shadows;Quit"
+python ArtSource/Environments/Crash/shadow_walk.py CallOfProMod/Saved/CrashShadow
+```
+
 ## Minimap and traversal
 
 After changing footprints, run `python -B ArtSource/Environments/radar.py` with Pillow installed. This regenerates all three local minimaps. Keep the centre and span in sync with `UI/FieldRadar.h`. The white dot follows the player and the arrow follows the camera. The plates stay north up.
