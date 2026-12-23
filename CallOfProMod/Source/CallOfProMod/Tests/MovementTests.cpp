@@ -260,6 +260,8 @@ bool FClassicPawnIntegrationTest::RunTest(const FString& Parameters)
 			SetStance(false, false);
 		};
 		Rise(TEXT("Stands up from a crouch against a wall"), false, .2, false, true);
+		// The dumpster on Crash: contact without any depth.
+		Rise(TEXT("Stands up from a crouch that only touches a wall"), false, 0., false, true);
 		Rise(TEXT("Stands up from prone against a wall"), true, .2, false, true);
 		Rise(TEXT("Stands up from a crouch in a corner"), false, .2, true, true);
 		Rise(TEXT("Does not stand up inside a wall"), false, 3., false, false);
