@@ -22,6 +22,8 @@ static partial class Program
         var window = new MainWindow(library, feed, info =>
         {
             VisualCpp.Require(info.WorkingDirectory);
+            // Keep the player's own settings out of the trial. The game saves in the trial folder too.
+            info.ArgumentList.Add($"-userdir={folder.Replace('\\', '/').TrimEnd('/')}/");
             using var process = Process.Start(info) ?? throw new System.ComponentModel.Win32Exception();
         });
         window.Loaded += async (_, _) => await window.Check(startup: true);

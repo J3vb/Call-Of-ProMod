@@ -107,6 +107,9 @@ the entire tree before a same-volume directory rename and atomic replacement of
 Only the chosen prior verified version is offered for rollback. An exclusive file handle
 serializes changes. Updates never patch installed files in place.
 
+A game started by the launcher uses the settings in `%LOCALAPPDATA%\CallOfProMod\Saved`, for every
+version. It does not find the settings of older friends builds, which saved in their own folder.
+
 Before the first start of each installation, local `Config/**/*.ini` and
 `SaveGames/**/*.sav` under `%LOCALAPPDATA%\CallOfProMod\Saved` are copied to
 `Backups/<installation-id>` when present. Screenshots stay in the original profile.
@@ -175,10 +178,16 @@ python tools/release.py launcher --public-key <public.der> --out D:/launcher
    `.zip.001`, `.zip.002` and subsequent 1 GiB parts with a shorter final part as needed.
    Limits are 64 GiB compressed, 128 GiB extracted, 40,000 files and an 8 MiB manifest.
    Nothing here publishes. A maintainer must authorize any publication.
+   The launcher ignores other files in the release. Add `CallOfProMod-Launcher.zip` and, for
+   players without the launcher, the single `CallOfProMod-<version>.zip` that the game command
+   makes next to `package`. It has the same content as the parts. Players unpack it and start
+   `CallOfProMod.exe`, and it does not update itself. Only share a zip made by this command:
+   other packages still contain local folders.
 8. Try installing, updating and starting without publishing. The command below opens the real
    launcher window with a signed package folder in place of GitHub. It breaks the first large
    download halfway once, to show that it continues. Use a new folder for the test library.
-   Run it again with a newer package and the same folder to test the update.
+   Run it again with a newer package and the same folder to test the update. The library, the
+   game's settings and the backups all stay in that folder, apart from the player's own.
 
 ```powershell
 dotnet publish Launcher/Tests -c Release -r win-x64 --self-contained true -o D:/launcher-trial
