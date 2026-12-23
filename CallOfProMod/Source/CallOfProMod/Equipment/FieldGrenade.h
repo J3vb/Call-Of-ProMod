@@ -110,7 +110,6 @@ private:
 	uint32 Thrower = 0;
 	bool bProMod = false;
 	bool bApplying = false;
-	float PulseAge = 0.f;
 	FVector LastLocation = FVector::ZeroVector;
 	FieldGrenadeTuning::FGlide Glide;
 };
