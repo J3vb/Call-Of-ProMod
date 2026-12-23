@@ -13,6 +13,7 @@
 #include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
+#include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/Material.h"
@@ -109,7 +110,7 @@ void FFieldCombat::ClearView(APlayerController* PC)
 {
 	if (Camera.IsValid())
 	{
-		Camera->SetFieldOfView(BaseFOV);
+		UFieldView::Focus(*Camera, BaseFOV, Current, 1.f, 0.f);
 		if (IsValid(PC) && PC->GetPawn() == Camera->GetOwner()) Recoil.Clear(*PC);
 		Camera.Reset();
 	}
@@ -298,7 +299,7 @@ void FFieldCombat::Tick(APlayerController* PC, float DeltaSeconds, int32 Slot, b
 	const bool bReady = RaiseTime == 0.f && Reload == 0.f;
 	const bool bAim = bReady && bAimDown;
 	Aim = FMath::FInterpConstantTo(Aim, bAim ? 1.f : 0.f, DT, 1.f / (bAim ? Spec.AimIn : Spec.AimOut));
-	Lens->SetFieldOfView(BaseFOV * FMath::Lerp(1.f, Spec.Zoom, Aim * Aim * (3.f - 2.f * Aim)));
+	UFieldView::Focus(*Lens, BaseFOV, Current, Spec.Zoom, Aim);
 	const auto& Move = *Pawn->GetClassicMovement();
 	const auto& Hip = FieldTuning::Spread(Current, false);
 	Spread.Tick(Hip, FFieldSpread::Motion(Move), DT);

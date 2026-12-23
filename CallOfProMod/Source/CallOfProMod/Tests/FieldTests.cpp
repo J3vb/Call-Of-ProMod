@@ -5,6 +5,8 @@
 #include "Animation/AnimationAsset.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Audio/GameAudio.h"
+#include "CallOfProModCharacter.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -620,6 +622,10 @@ namespace FieldPracticeTests
 			const FVector Offset = Gun->GetSocketLocation(TEXT("sight")) - Camera.GetCameraLocation();
 			const double Error = FVector::CrossProduct(Offset, Axis).Size();
 			Test.AddInfo(FString::Printf(TEXT("ADS %.1f degrees, sight offset %.2f cm"), Camera.GetFOVAngle(), Error));
+			const auto* Pawn = Cast<ACallOfProModCharacter>(Camera.GetOwningPlayerController()->GetPawn());
+			const auto* Lens = Pawn ? Pawn->GetFirstPersonCameraComponent() : nullptr;
+			Test.TestTrue(TEXT("The weapon grows along with the world"),
+				Lens && Lens->FirstPersonFieldOfView < FieldTuning::HipLens - 2.f && Lens->FirstPersonFieldOfView > 40.f);
 			Test.TestTrue(TEXT("Sight centered in front of camera"), FVector::DotProduct(Offset, Axis) > 10 && Error < 2);
 		}
 
