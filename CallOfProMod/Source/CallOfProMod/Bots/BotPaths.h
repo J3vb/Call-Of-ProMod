@@ -52,6 +52,8 @@ public:
 	bool Find(int From, int To, std::uint32_t Taste, std::vector<FPoint>& Route) const;
 	// A straight walk stays on known places.
 	bool IsStraight(int From, int To) const;
+	// Room on all sides, so not in a doorway or against a wall.
+	bool IsOpen(int Node) const;
 
 private:
 	struct FNode

@@ -27,6 +27,7 @@ public:
 	int32 Nearest(const FVector& Floor, float Radius = 200.f) const;
 	FVector At(int32 Node) const;
 	bool IsStraight(int32 From, int32 To) const { return Paths.IsStraight(From, To); }
+	bool IsOpen(int32 Node) const { return Paths.IsOpen(Node); }
 	/** A few random places in a ring on the same floor. */
 	void Pick(const FVector& Center, float Inner, float Outer, FRandomStream& Dice, TArray<int32>& Found) const;
 	/** Corners of a route. Busy means that another bot searched during this frame. */

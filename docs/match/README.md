@@ -47,6 +47,9 @@ On a host row press **B** or gamepad **Y**, or click the bots row, to choose off
 - A player who joins takes the seat of a bot, and a bot returns when a player leaves. Bots don't count as players in the server browser.
 - Bots walk, look, shoot, reload, pick up the case, plant and defuse. They use the same weapons, ammunition, spread and damage as players. In ProMod they play Assault. In the warm-up they walk around and fight, and they are always ready, so the match waits for the players only.
 - They only see what is in front of them and not hidden by cover, smoke or a flash. They hear shots nearby and tell teammates what they see. The level changes reaction, aim and turning speed, never damage.
+- They keep to the right of teammates. In a narrow passage one goes back, for a player always the bot. Nobody waits in a doorway.
+- Attackers of a site beside the start of the defenders wait up to seven seconds for each other before the last stretch. Defenders do the same after a plant while there is time. When it is too late to defuse, they stay away.
+- After a plant, attackers watch the case from their posts and move in when somebody defuses it nearby.
 - In the knife round they run at the enemy and strike. A team of bots alone picks its side after three seconds. With a player on the team the choice is for that player.
 - They don't throw grenades, use the knife outside the knife round, climb ladders or jump over walls yet.
 

@@ -44,9 +44,10 @@ private:
 		float Inner = 0.f;
 		float Outer = 0.f;
 		bool bUrgent = false; // Finish this even under fire.
+		bool bGather = false; // Wait for teammates before the last stretch.
 		bool IsSame(const FPlan& Other) const
 		{
-			return Job == Other.Job && FVector::DistSquared(Place, Other.Place) < FMath::Square(150.);
+			return Job == Other.Job && Inner == Other.Inner && Outer == Other.Outer && FVector::DistSquared(Place, Other.Place) < FMath::Square(150.);
 		}
 	};
 
@@ -90,6 +91,14 @@ private:
 	void StartPlan(const FView& V, const FPlan& Next);
 	bool UseObjective(const FView& V, bool bThreat);
 	FVector Walk(const FView& V);
+	bool WaitsForTeam(const FView& V);
+	bool IsWorkedOn(const FView& V, double Range) const;
+	/** Visits the living teammates with a body, players too. */
+	void VisitMates(const FView& V, TFunctionRef<void(const ASearchDestroyPlayerState&, const APawn&)> Visit) const;
+	/** Another step than Way when a teammate is in the way or wants to pass. */
+	FVector GiveWay(const FView& V, const FVector& Way);
+	bool HasRoom(const FVector& Floor, const FVector& Way) const;
+	int32 ChoosePost(const FView& V, const FPlan& Next);
 	FVector Dodge(const FView& V, const FVector& Enemy);
 	/** Knife round only: straight at the enemy, or along the route when something is in between. */
 	FVector Charge(const FView& V, const ACallOfProModCharacter& Enemy);
@@ -114,6 +123,10 @@ private:
 	bool bOffRoute = false; // Left the route for a fight.
 	TArray<FVector> Route;
 	int32 Corner = 0;
+	int32 Post = INDEX_NONE; // Where the route ends.
+	FVector Heading = FVector::ZeroVector; // Where it wants to go, also while something is in the way.
+	bool bBlocked = false; // By a teammate.
+	double GatherUntil = 0.;
 	uint32 Taste = 1;
 	double NextThink = 0.;
 	double RestUntil = 0.;

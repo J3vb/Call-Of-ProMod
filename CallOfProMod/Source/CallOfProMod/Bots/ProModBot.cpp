@@ -139,6 +139,10 @@ void AProModBot::BeginLife(ACallOfProModCharacter& Body)
 	bTrigger = bAims = bPrimaryDry = false;
 	Route.Reset();
 	Corner = Stuck = 0;
+	Post = INDEX_NONE;
+	Heading = FVector::ZeroVector;
+	bBlocked = false;
+	GatherUntil = 0.;
 	Taste = uint32(Dice.RandRange(1, 1'000'000));
 	NextThink = NextLook = Now + Dice.FRandRange(0.f, .2f);
 	RestUntil = NextUse = NextRotation = AlertUntil = NextSweep = ErrorAt = 0.;
@@ -188,8 +192,20 @@ void AProModBot::Tick(float DeltaSeconds)
 	if (V.Now >= NextThink)
 	{
 		NextThink = V.Now + Dice.FRandRange(.25f, .4f);
+		if (bPlanned && !bArrived && Corner > 0 && Route.IsValidIndex(Corner))
+		{
+			// Somebody pushed it off the route, so the way ahead may be blocked.
+			const FVector Floor = BotSkill::Feet(*Body);
+			const FVector Leg = (Route[Corner] - Route[Corner - 1]).GetSafeNormal2D();
+			const double Beside = FMath::Abs(FVector::CrossProduct(Leg, Floor - Route[Corner - 1]).Z);
+			if (Beside > 40. && !Map->IsStraight(Map->Nearest(Floor), Map->Nearest(Route[Corner], 60.f))) bPlanned = false;
+		}
 		const FPlan Next = MakePlan(V);
-		if (bPlanned && Plan.IsSame(Next)) Plan.bUrgent = Next.bUrgent;
+		if (bPlanned && Plan.IsSame(Next))
+		{
+			Plan.bUrgent = Next.bUrgent;
+			Plan.bGather = Next.bGather;
+		}
 		else if (!Enemy || bKnife || Next.bUrgent) StartPlan(V, Next);
 	}
 
@@ -266,6 +282,7 @@ void AProModBot::Rest(const FView& V)
 	AimDown(V, false);
 	V.Body.GetClassicMovement()->SetSprintHeld(false);
 	NextLook = V.Now;
+	Heading = FVector::ZeroVector;
 	LastPlace = V.Body.GetActorLocation();
 	NextStuck = V.Now + 1.;
 }
@@ -440,19 +457,35 @@ AProModBot::FPlan AProModBot::PlanObjective(const FView& V)
 	};
 	if (View.Phase == EMatchPhase::Planted)
 	{
-		if (bAttack) return Guard(V.State.CaseLocation, 250.f, 1100.f);
-		if (V.Me.bHolding || IsNearest(V, V.State.CaseLocation, false))
+		const FVector Case = V.State.CaseLocation;
+		if (bAttack)
 		{
-			return Work(EJob::Use, V.State.CaseLocation, View.RemainingMs < 13'000);
+			if (IsWorkedOn(V, 2000.)) return Guard(Case, 0.f, 350.f);
+			return View.RemainingMs < 6'000 ? Guard(Case, 1800.f, 3200.f) : Guard(Case, 250.f, 1100.f);
 		}
-		return Guard(V.State.CaseLocation, 200.f, 700.f);
+		// Too late to defuse. A run takes about three milliseconds for each centimetre, corners included.
+		const double Run = 3. * FVector::Dist2D(V.Body.GetActorLocation(), Case);
+		if (!V.Me.bHolding && !IsWorkedOn(V, BotSkill::SightRange) && View.RemainingMs < ProMod::FMatchRules::DefuseMs + Run)
+		{
+			return Guard(Case, 1800.f, 3200.f);
+		}
+		FPlan Retake = V.Me.bHolding || IsNearest(V, Case, false) ? Work(EJob::Use, Case, View.RemainingMs < 13'000) : Guard(Case, 200.f, 700.f);
+		Retake.bGather = View.RemainingMs > 25'000;
+		return Retake;
 	}
 
 	const FVector Sites[] = { V.State.SiteA, V.State.SiteB };
 	if (bAttack)
 	{
 		const FVector Goal = Sites[Map->AttacksB(View.Round) ? 1 : 0];
-		if (V.Me.bCarrier) return Work(EJob::Use, Goal, View.RemainingMs < 15'000);
+		// One by one nobody gets through to a site beside the start of the defenders.
+		const bool bGather = View.RemainingMs > 40'000 && FVector::DistSquared2D(Goal, V.Mode.GetBase(false)) < FMath::Square(3000.);
+		if (V.Me.bCarrier)
+		{
+			FPlan Plant = Work(EJob::Use, Goal, View.RemainingMs < 15'000);
+			Plant.bGather = bGather;
+			return Plant;
+		}
 		if (V.State.bDropped)
 		{
 			// A player close to the case gets the first chance.
@@ -468,7 +501,9 @@ AProModBot::FPlan AProModBot::PlanObjective(const FView& V)
 			const int32 Closest = FVector::DistSquared2D(At, Sites[0]) < FVector::DistSquared2D(At, Sites[1]) ? 0 : 1;
 			if (FVector::DistSquared2D(At, Sites[Closest]) < FMath::Square(3500.)) return Guard(Sites[Closest], 200.f, 900.f);
 		}
-		return Guard(Goal, 200.f, 900.f);
+		FPlan Along = Guard(Goal, 200.f, 900.f);
+		Along.bGather = bGather;
+		return Along;
 	}
 
 	const int32 Rank = int32(V.Me.Slot - 1) % int32(ProMod::PlayersPerTeam);
@@ -562,15 +597,8 @@ void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 	int32 To = INDEX_NONE;
 	if (Next.Outer > 0.f)
 	{
-		TArray<int32> Places;
-		Map->Pick(Next.Place, Next.Inner, Next.Outer, Dice, Places);
-		for (const int32 Place : Places)
-		{
-			To = Place;
-			// A guard needs to see what it guards.
-			if (Next.Job != EJob::Guard || !GetWorld()->LineTraceTestByChannel(Map->At(Place) + FVector(0, 0, 150),
-				Next.Place + FVector(0, 0, 60), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(BotPost), false, &V.Body))) break;
-		}
+		// Back to the same post after a fight.
+		To = Next.Job == EJob::Guard && Post != INDEX_NONE && Plan.IsSame(Next) ? Post : ChoosePost(V, Next);
 	}
 	else To = Map->Nearest(Next.Place, 250.f);
 	if (To == INDEX_NONE) return;
@@ -586,10 +614,14 @@ void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 	NextThink = V.Now + Dice.FRandRange(.25f, .4f);
 	bPlanned = true;
 	bOffRoute = false;
+	// The route is free from the middle of its first place.
 	Route = MoveTemp(Found);
+	Route.Insert(Map->At(From), 0);
 	Corner = 0;
 	bArrived = false;
+	if (!Plan.IsSame(Next)) GatherUntil = 0.;
 	Plan = Next;
+	Post = To;
 	Stuck = 0;
 	NextStuck = V.Now + .8;
 	LastPlace = V.Body.GetActorLocation();
@@ -600,7 +632,18 @@ FVector AProModBot::Walk(const FView& V)
 	if (V.Now < SlipUntil) return SlipWay;
 	if (!bPlanned || bArrived) return FVector::ZeroVector;
 	const FVector At = V.Body.GetActorLocation();
-	while (Route.IsValidIndex(Corner) && FVector::DistSquared2D(At, Route[Corner]) < FMath::Square(Corner + 1 < Route.Num() ? 45. : 35.)) ++Corner;
+	const auto IsPassed = [this, &At]
+	{
+		if (FVector::DistSquared2D(At, Route[Corner]) < FMath::Square(30.)) return true;
+		if (!Route.IsValidIndex(Corner + 1)) return false;
+		// Already on the next leg.
+		const FVector Leg = Route[Corner + 1] - Route[Corner];
+		const FVector Own = At - Route[Corner];
+		const FVector Ahead = Leg.GetSafeNormal2D();
+		const double Along = FVector::DotProduct(Own, Ahead);
+		return Along > 0. && Along < Leg.Size2D() && FMath::Abs(FVector::CrossProduct(Ahead, Own).Z) < 20.;
+	};
+	while (Route.IsValidIndex(Corner) && IsPassed()) ++Corner;
 	if (!Route.IsValidIndex(Corner))
 	{
 		bArrived = true;
@@ -608,7 +651,10 @@ FVector AProModBot::Walk(const FView& V)
 		if (Plan.Job == EJob::Guard)
 		{
 			const bool bAttack = V.Me.IsBlue() == (V.State.Snapshot().Attackers == ETeam::Blue);
-			WatchYaw = float((V.Mode.GetBase(!bAttack) - At).Rotation().Yaw);
+			const bool bWatchesCase = bAttack && V.State.Snapshot().Phase == EMatchPhase::Planted &&
+				FVector::DistSquared2D(V.State.CaseLocation, At) > FMath::Square(350.);
+			WatchYaw = float(((bWatchesCase ? V.State.CaseLocation : V.Mode.GetBase(!bAttack)) - At).Rotation().Yaw);
+			if (bWatchesCase) return FVector::ZeroVector;
 			// Face an open direction rather than a wall.
 			double Best = 0.;
 			const FVector Eye = V.Body.GetPawnViewLocation();
@@ -628,7 +674,146 @@ FVector AProModBot::Walk(const FView& V)
 		else WatchYaw = float(GetControlRotation().Yaw);
 		return FVector::ZeroVector;
 	}
-	return (Route[Corner] - At).GetSafeNormal2D();
+	return WaitsForTeam(V) ? FVector::ZeroVector : (Route[Corner] - At).GetSafeNormal2D();
+}
+
+void AProModBot::VisitMates(const FView& V, TFunctionRef<void(const ASearchDestroyPlayerState&, const APawn&)> Visit) const
+{
+	if (!V.State.HasTeams()) return;
+	const auto View = V.State.Snapshot();
+	for (const APlayerState* Entry : V.State.PlayerArray)
+	{
+		const auto* Other = Cast<ASearchDestroyPlayerState>(Entry);
+		if (!IsValid(Other) || Other == &V.Me || !Other->Slot || Other->Slot > View.Players.size() || IsEnemy(V, *Other) ||
+			!View.Players[Other->Slot - 1].bAlive) continue;
+		const APawn* Body = Other->GetPawn();
+		if (Body && Body->GetActorEnableCollision()) Visit(*Other, *Body);
+	}
+}
+
+bool AProModBot::IsWorkedOn(const FView& V, double Range) const
+{
+	for (const APlayerState* Entry : V.State.PlayerArray)
+	{
+		const auto* Other = Cast<ASearchDestroyPlayerState>(Entry);
+		if (IsValid(Other) && Other->bHolding && Other->GetPawn() &&
+			FVector::DistSquared2D(Other->GetPawn()->GetActorLocation(), V.Body.GetActorLocation()) < FMath::Square(Range)) return true;
+	}
+	return false;
+}
+
+bool AProModBot::WaitsForTeam(const FView& V)
+{
+	constexpr double Near = 1500., Far = 2600., Seconds = 7.;
+	if (!Plan.bGather || V.Now < AlertUntil || (GatherUntil > 0. && V.Now >= GatherUntil)) return false;
+	const double Own = FVector::Dist2D(V.Body.GetActorLocation(), Plan.Place);
+	if (Own < Near || Own > Far) return false;
+	bool bExpects = false;
+	VisitMates(V, [&](const ASearchDestroyPlayerState&, const APawn& Mate)
+	{
+		bExpects |= FVector::Dist2D(Mate.GetActorLocation(), Plan.Place) > Own + 500.;
+	});
+	if (!bExpects) return false;
+	if (GatherUntil <= 0.)
+	{
+		GatherUntil = V.Now + Seconds;
+		WatchYaw = float((Route[Corner] - V.Body.GetActorLocation()).Rotation().Yaw);
+	}
+	return true;
+}
+
+int32 AProModBot::ChoosePost(const FView& V, const FPlan& Next)
+{
+	TArray<int32> Places;
+	Map->Pick(Next.Place, Next.Inner, Next.Outer, Dice, Places);
+	int32 Best = INDEX_NONE, BestScore = -1;
+	for (const int32 Place : Places)
+	{
+		const FVector Floor = Map->At(Place);
+		bool bFree = true;
+		VisitMates(V, [&](const ASearchDestroyPlayerState&, const APawn& Mate)
+		{
+			const auto* Bot = Cast<AProModBot>(Mate.GetController());
+			const FVector Theirs = Bot && Bot->bPlanned && Bot->Post != INDEX_NONE ? Map->At(Bot->Post) : Mate.GetActorLocation();
+			bFree &= FVector::DistSquared2D(Theirs, Floor) > FMath::Square(150.);
+		});
+		// A guard needs to see what it guards. Nobody should stop in a doorway.
+		const bool bSees = Next.Job != EJob::Guard || !GetWorld()->LineTraceTestByChannel(Floor + FVector(0, 0, 150),
+			Next.Place + FVector(0, 0, 60), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(BotPost), false, &V.Body));
+		const int32 Score = (bSees ? 4 : 0) + (Map->IsOpen(Place) ? 2 : 0) + (bFree ? 1 : 0);
+		if (Score <= BestScore) continue;
+		Best = Place;
+		BestScore = Score;
+		if (Score == 7) break;
+	}
+	return Best;
+}
+
+bool AProModBot::HasRoom(const FVector& Floor, const FVector& Way) const
+{
+	const int32 From = Map->Nearest(Floor, 60.f), To = Map->Nearest(Floor + Way * 75., 40.f);
+	return From != INDEX_NONE && To != INDEX_NONE && From != To && Map->IsStraight(From, To);
+}
+
+FVector AProModBot::GiveWay(const FView& V, const FVector& Way)
+{
+	const FVector At = V.Body.GetActorLocation();
+	const FVector Floor = BotSkill::Feet(V.Body);
+	const bool bStands = Way.IsNearlyZero();
+	const auto Right = [](const FVector& Ahead) { return FVector::CrossProduct(FVector::UpVector, Ahead); };
+	bBlocked = false;
+	if (V.Me.bHolding) return Way;
+
+	const ASearchDestroyPlayerState* Other = nullptr;
+	FVector Gap = FVector::ZeroVector, Theirs = FVector::ZeroVector;
+	double Closest = bStands ? 140. : 200.;
+	VisitMates(V, [&](const ASearchDestroyPlayerState& State, const APawn& Mate)
+	{
+		const FVector To = Mate.GetActorLocation() - At;
+		const double Distance = To.Size2D();
+		if (Distance >= Closest || Distance < 1. || FMath::Abs(To.Z) > 150.) return;
+		const auto* Bot = Cast<AProModBot>(Mate.GetController());
+		const FVector Walks = Bot ? Bot->Heading : Mate.GetVelocity().Size2D() > 50. ? Mate.GetVelocity().GetSafeNormal2D() : FVector::ZeroVector;
+		const FVector Line = bStands ? Walks : Way;
+		// Only bodies on a collision course count.
+		if (Line.IsNearlyZero() || FVector::DotProduct(To, Line) * (bStands ? -1. : 1.) <= 0. ||
+			FMath::Abs(FVector::DotProduct(To, Right(Line))) > 72.) return;
+		// Behind somebody who goes the same way there is nothing to pass.
+		if (!bStands && FVector::DotProduct(Walks, Way) > .3) return;
+		Closest = Distance;
+		Other = &State;
+		Gap = To;
+		Theirs = Walks;
+	});
+	if (!Other) return Way;
+
+	if (bStands)
+	{
+		const FVector Side = Right(Theirs) * (FVector::DotProduct(Gap, Right(Theirs)) > 0. ? -1. : 1.);
+		for (const FVector& Step : { Side, -Side, Theirs })
+		{
+			if (!HasRoom(Floor, Step)) continue;
+			// The route starts from another place now.
+			if (!bArrived) bOffRoute = true;
+			return Step;
+		}
+		return Way;
+	}
+
+	bBlocked = Closest < 110.;
+	const double Lean = Closest < 120. ? 1.4 : .7;
+	const FVector Side = Right(Way);
+	if (Theirs.IsNearlyZero())
+	{
+		const FVector Free = Side * (FVector::DotProduct(Gap, Side) > 0. ? -1. : 1.);
+		if (HasRoom(Floor, Free)) return (Way + Free * Lean).GetSafeNormal2D();
+		return HasRoom(Floor, -Free) ? (Way - Free * Lean).GetSafeNormal2D() : Way;
+	}
+	// Both keep to the right. In a narrow passage one of them has to go back.
+	if (HasRoom(Floor, Side)) return (Way + Side * Lean).GetSafeNormal2D();
+	if (HasRoom(Floor + Gap, Right(Theirs))) return Way;
+	const bool bYields = !Other->IsABot() || (Other->bCarrier != V.Me.bCarrier ? Other->bCarrier : Other->Slot < V.Me.Slot);
+	return bYields && HasRoom(Floor, -Way) ? -Way : Way;
 }
 
 FVector AProModBot::Charge(const FView& V, const ACallOfProModCharacter& Enemy)
@@ -685,6 +870,8 @@ void AProModBot::Move(const FView& V, FVector Way, bool bSprint)
 {
 	auto& Legs = *V.Body.GetClassicMovement();
 	const FVector At = V.Body.GetActorLocation();
+	Heading = Way;
+	Way = GiveWay(V, Way);
 	if (Way.IsNearlyZero())
 	{
 		Legs.SetSprintHeld(false);
@@ -692,29 +879,25 @@ void AProModBot::Move(const FView& V, FVector Way, bool bSprint)
 		LastPlace = At;
 		return;
 	}
-	// Keep to the right of teammates in the same doorway.
-	for (const APlayerState* Entry : V.State.PlayerArray)
-	{
-		const APawn* Other = IsValid(Entry) ? Entry->GetPawn() : nullptr;
-		if (!Other || Other == &V.Body || !Other->GetActorEnableCollision()) continue;
-		const FVector Gap = Other->GetActorLocation() - At;
-		if (Gap.SizeSquared2D() < FMath::Square(95.) && FMath::Abs(Gap.Z) < 150. && FVector::DotProduct(Gap.GetSafeNormal2D(), Way) > .3)
-		{
-			Way = (Way + FVector::CrossProduct(FVector::UpVector, Way) * .9).GetSafeNormal2D();
-			break;
-		}
-	}
 	if (V.Now >= NextStuck)
 	{
 		NextStuck = V.Now + .8;
 		const bool bStuck = FVector::DistSquared2D(At, LastPlace) < FMath::Square(40.) && V.Now >= DodgeUntil;
 		LastPlace = At;
 		Stuck = bStuck ? Stuck + 1 : 0;
-		if (Stuck == 1) V.Body.Jump();
+		if (Stuck == 1)
+		{
+			if (!bBlocked) V.Body.Jump();
+		}
 		else if (Stuck > 1)
 		{
 			// Step aside and search another way.
-			SlipWay = FRotator(0, Dice.FRandRange(0.f, 360.f), 0).Vector();
+			for (int32 I = 0; I < 6; ++I)
+			{
+				SlipWay = FRotator(0, Dice.FRandRange(0.f, 360.f), 0).Vector();
+				if (HasRoom(BotSkill::Feet(V.Body), SlipWay)) break;
+			}
+			Post = INDEX_NONE;
 			SlipUntil = V.Now + .5;
 			Taste = uint32(Dice.RandRange(1, 1'000'000));
 			bPlanned = false;

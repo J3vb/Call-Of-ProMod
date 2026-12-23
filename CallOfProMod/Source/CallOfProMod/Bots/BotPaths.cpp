@@ -206,22 +206,59 @@ int FBotPaths::Next(int From, int StepX, int StepY) const
 	return Corner >= 0 && Corner == Link(Link(From, 0, StepY), StepX, 0) ? Corner : -1;
 }
 
+bool FBotPaths::IsOpen(int Node) const
+{
+	if (Node < 0 || Node >= Num()) return false;
+	for (int I = -1; I <= 1; ++I)
+	{
+		for (int J = -1; J <= 1; ++J)
+		{
+			if ((I || J) && Next(Node, I, J) < 0) return false;
+		}
+	}
+	return true;
+}
+
 bool FBotPaths::IsStraight(int From, int To) const
 {
 	if (From < 0 || To < 0) return false;
 	const FNode& Start = Nodes[static_cast<std::size_t>(From)];
 	const FNode& End = Nodes[static_cast<std::size_t>(To)];
 	const int X = End.CellX - Start.CellX, Y = End.CellY - Start.CellY;
-	const int Samples = (std::max)(std::abs(X), std::abs(Y));
-	int Current = From;
-	for (int I = 1; I <= Samples && Current >= 0; ++I)
+	const bool bAlongX = std::abs(X) >= std::abs(Y);
+	const int Samples = bAlongX ? std::abs(X) : std::abs(Y);
+	const int Forward = (bAlongX ? X : Y) < 0 ? -1 : 1, Side = bAlongX ? Y : X;
+	const auto Move = [&](int Node, int Ahead, int Across)
 	{
-		const FNode& Node = Nodes[static_cast<std::size_t>(Current)];
-		const int WantX = Start.CellX + static_cast<int>(std::lround(static_cast<double>(X) * I / Samples));
-		const int WantY = Start.CellY + static_cast<int>(std::lround(static_cast<double>(Y) * I / Samples));
-		Current = Next(Current, WantX - Node.CellX, WantY - Node.CellY);
+		if (Node < 0 || (!Ahead && !Across)) return Node;
+		return bAlongX ? Next(Node, Ahead, Across) : Next(Node, Across, Ahead);
+	};
+	// How far the walk passes beside a place, which can lie off the middle of its cell.
+	const auto Beside = [&](int Node)
+	{
+		const FPoint& A = Start.Place;
+		const FPoint& B = End.Place;
+		const FPoint& Place = At(Node);
+		return bAlongX ? A.Y + (B.Y - A.Y) * (Place.X - A.X) / (B.X - A.X) - Place.Y :
+			A.X + (B.X - A.X) * (Place.Y - A.Y) / (B.Y - A.Y) - Place.X;
+	};
+	constexpr float Slack = 4.f;
+	// Between two rows of cells both need to be free, or the walk scrapes along a lamp post.
+	int Low = From, High = From;
+	int LowRow = 0, HighRow = 0;
+	for (int I = 1; I <= Samples; ++I)
+	{
+		const int Product = Side * I;
+		const int Down = Product >= 0 ? Product / Samples : -((-Product + Samples - 1) / Samples);
+		const int Up = Down + (Product - Down * Samples ? 1 : 0);
+		Low = Move(Low, Forward, Down - LowRow);
+		High = Move(High, Forward, Up - HighRow);
+		if (Low < 0 || High < 0 || Move(Low, 0, Up - Down) != High) return false;
+		if (I < Samples && (Beside(Low) < -Slack || Beside(High) > Slack)) return false;
+		LowRow = Down;
+		HighRow = Up;
 	}
-	return Current == To;
+	return Low == To;
 }
 
 bool FBotPaths::Find(int From, int To, std::uint32_t Taste, std::vector<FPoint>& Route) const

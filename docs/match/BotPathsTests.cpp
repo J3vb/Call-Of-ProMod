@@ -190,6 +190,46 @@ static void Tastes()
 	REQUIRE(bNorth && bSouth);
 }
 
+// The whole walk has room for a standing player, so nobody scrapes along a post.
+static bool IsFree(FBoxWorld& World, FPoint At, const std::vector<FPoint>& Route)
+{
+	for (const FPoint& Point : Route)
+	{
+		const int Steps = std::max(1, static_cast<int>(std::hypot(Point.X - At.X, Point.Y - At.Y) / 5.));
+		FPoint Floor = At;
+		for (int I = 0; I <= Steps; ++I)
+		{
+			const float Share = static_cast<float>(I) / static_cast<float>(Steps);
+			if (World.Stand({At.X + (Point.X - At.X) * Share, At.Y + (Point.Y - At.Y) * Share, Floor.Z}, Floor)) continue;
+			std::cerr << "No room at " << Floor.X << ' ' << Floor.Y << '\n';
+			return false;
+		}
+		At = Point;
+	}
+	return true;
+}
+
+static void Posts()
+{
+	// Lamp posts on a square. A straight look between the cells used to miss them.
+	FBoxWorld World;
+	World.Add({0, 0, -10, 1500, 1500, 10, 0});
+	for (int I = -2; I <= 2; ++I)
+	{
+		for (int J = -2; J <= 2; ++J) World.Add({I * 430. + 13., J * 390. - 21., 150, 8, 8, 150, 20. * I});
+	}
+	FBotPaths Paths;
+	REQUIRE(Paths.Add(World, {-1300, -1300, 0}));
+	Explore(Paths, World);
+	const int From = Paths.Nearest({-1300, -1300, 0});
+	REQUIRE(Paths.IsOpen(From) && !Paths.IsOpen(-1) && !Paths.IsOpen(Paths.Nearest({-50, 0, 0})));
+	for (int I = 0; I < Paths.Num(); I += 7)
+	{
+		std::vector<FPoint> Route;
+		REQUIRE(Paths.Find(From, I, static_cast<std::uint32_t>(I), Route) && IsFree(World, Paths.At(From), Route));
+	}
+}
+
 // Lines of "box x y z w d h yaw", "start x y z" and "site x y z" in Unreal centimetres.
 static void Crash(const char* File)
 {
@@ -229,12 +269,12 @@ static void Crash(const char* File)
 		{
 			const int From = Paths.Nearest(Starts[I]);
 			REQUIRE(From >= 0);
-			for (const std::uint32_t Taste : {0u, 7u, 4'242u})
+			for (const std::uint32_t Taste : {0u, 1u, 2u, 3u, 7u, 4'242u})
 			{
 				std::vector<FPoint> Route;
 				REQUIRE(Paths.Find(From, Site, Taste, Route));
 				const double Walk = Length(Paths.At(From), Route);
-				REQUIRE(Walk < 16'000.);
+				REQUIRE(Walk < 16'000. && IsFree(World, Paths.At(From), Route));
 				if (I % 5 == 0 && !Taste) std::cout << "  start " << I + 1 << " to " << (S ? 'B' : 'A') << ": "
 					<< static_cast<int>(Walk / 100.) << " m, " << Route.size() << " corners\n";
 			}
@@ -248,6 +288,7 @@ int main(int Count, char** Arguments)
 	Room();
 	StairsAndEdges();
 	Tastes();
+	Posts();
 	if (Count > 1) Crash(Arguments[1]);
 	std::cout << "Bot path tests passed\n";
 }
