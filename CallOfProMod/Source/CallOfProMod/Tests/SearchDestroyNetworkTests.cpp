@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Audio/GameAudio.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Editor.h"
 #include "Effects/SkyLightCheck.h"
@@ -471,6 +472,8 @@ public:
 			break;
 		case 13:
 			if (!Equipped(2, FieldWeapon::Merlin)) { --Step; return false; }
+			Test.TestTrue(TEXT("A watcher hears what the watched teammate hears"), Watched(1) != 0 &&
+				Clients[1]->GetWorld()->GetSubsystem<UGameAudio>()->GetHearing() == Clients[1]->GetViewTarget());
 			Test.AddInfo(TEXT("Both teams equipped all four classes. A new class waits for the next life. Harrier switched back to Merlin. Shrike stopped the plant."));
 			Test.TestTrue(FString::Printf(TEXT("Living carrier replacement near case %s, pawn %s"),
 				*GS->CaseLocation.ToString(), Owners[2]->GetPawn() ? *Owners[2]->GetPawn()->GetActorLocation().ToString() : TEXT("absent")),
