@@ -34,6 +34,8 @@ def build(g):
     g.cut(block, d.slot(300, 424, 43, 48, 14.6, 30))
     for s in (-1, 1):
         g.cut(block, d.plate([(268, 60, 3), (292, 50, 3), (400, 50, 3), (400, 51.2), (293, 51.2), (270, 60.6)], 1.2, 16.8 * s))
+    # Shallow groove along the top, so that the front blade shows in the notch.
+    g.cut(block, d.box(376, 430, 5, 16.6, -4, 4))
     g.add(block, "gunblue", bevel=.08, segments=3)
     g.add(d.box(300, 424, 43.5, 47.5, 10, 13.8), "void", bevel=0)
     g.add(d.plate([(424, 28), (486, 28), (486, 39), (418, 39)], 8, -8), "worn", "bolt", bevel=.06)
@@ -59,8 +61,8 @@ def build(g):
     g.add(leaf, "gunblue", bevel=.04)
     for s in (-1, 1):
         g.add(g.move(g.lathe([(0, .30), (.16, .30)], n=6), (d.X(308), s * .78, d.Z(19.6)), (0, -90, 0)), "worn", bevel=.03)
-    notch = d.plate([(322, 21), (322, 10, .8), (330, 10, .8), (332, 21)], 19)
-    g.cut(notch, d.box(310, 340, 5, 13.4, -1.7, 1.7))
+    notch = d.plate([(322, 21), (322, 12.8, .8), (330, 12.8, .8), (332, 21)], 19)
+    g.cut(notch, d.box(310, 340, 5, 16.6, -1.7, 1.7))
     g.add(notch, "gunblue", bevel=.05)
     # Trigger housing in one milled piece with the guard.
     frame = d.plate([(258, 101, 2), (262, 95, 2), (300, 91, 6), (300, 88), (402, 88), (402, 94, 1), (419, 94, 3), (421, 98, 3), (421, 119, 3), (417, 122.5, 2), (330, 122.5, 8),
@@ -107,7 +109,7 @@ def build(g):
     hood = g.extrude([(-.62, d.Z(20)), (-.62, d.Z(5), .6), (.62, d.Z(5), .6), (.62, d.Z(20))], d.X(1045), d.X(1059), "x")
     g.cut(hood, g.extrude([(-.44, d.Z(17)), (-.44, d.Z(6.8), .43), (.44, d.Z(6.8), .43), (.44, d.Z(17))], d.X(1000), d.X(1100), "x"))
     g.add(hood, "gunblue", bevel=.03)
-    g.add(g.extrude([(-.13, d.Z(18)), (-.05, d.Z(13)), (.05, d.Z(13)), (.13, d.Z(18))], d.X(1050), d.X(1054), "x"), "black", bevel=0)
+    g.add(g.extrude([(-.16, d.Z(18)), (-.09, d.Z(13)), (.09, d.Z(13)), (.16, d.Z(18))], d.X(1050), d.X(1054), "x"), "black", bevel=0)
     # Flash hider with the clamp and wing nuts of the removed bipod.
     hider = d.turn([(1068, 13), (1070, 14), (1165, 14), (1167, 13)], n=40)
     g.cut(hider, d.turn([(1108, 11.6), (1180, 11.6)], n=32))
