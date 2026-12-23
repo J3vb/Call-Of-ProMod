@@ -3,13 +3,17 @@
 #include "CoreMinimal.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "Scalability.h"
+#include "UI/Dlss.h"
 
 namespace ProMod
 {
 /** Per-menu draft. Only the standalone game can apply video changes. */
 struct FVideoOptions
 {
-	void Begin();
+	/** Rows with DLSS, which is the last one and only counts when it is offered. */
+	static constexpr int32 MaxRows = 18;
+
+	void Begin(bool bWithDlss = FDlss::IsAvailable());
 	int32 Count() const;
 	FString Label(int32 Row) const;
 	FString Value(int32 Row) const;
@@ -32,6 +36,10 @@ private:
 		FIntPoint Size = FIntPoint::ZeroValue;
 		float Limit = 0.f;
 		bool bVSync = false;
+		int32 Dlss = FDlss::Off;
+
+		/** Quality keeps the player's own render scale. DLSS replaces it while it is on. */
+		float RenderScale() const { return Dlss != FDlss::Off ? FDlss::RenderScale(Dlss) : Quality.ResolutionQuality; }
 	};
 
 	FState Initial, Draft;
@@ -40,6 +48,7 @@ private:
 	EWindowMode::Type ConfiguredMode = EWindowMode::WindowedFullscreen;
 	TArray<FIntPoint> Windowed, Fullscreen;
 	bool bConfirming = false;
+	bool bOfferDlss = false;
 
 	int32 Preset() const;
 	void PreviewDisplay(const FState& State) const;

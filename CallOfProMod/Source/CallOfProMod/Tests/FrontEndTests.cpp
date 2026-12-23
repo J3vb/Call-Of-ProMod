@@ -459,6 +459,7 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
 	Apart(TEXT("Graphics"), ProMod::FVideoOptions().Count() + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions().Count() + 2); });
+	Apart(TEXT("Graphics with DLSS"), ProMod::FVideoOptions::MaxRows + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions::MaxRows + 2); });
 	Apart(TEXT("Loadout"), ProMod::FLoadoutLayout::Count, [](int32 I) { return ProMod::FLoadoutLayout::Row(false, I); });
 	Apart(TEXT("Team"), ProMod::FTeamMenu::Count, [](int32 I) { return ProMod::FTeamMenu::Row(I); });
 	TestEqual(TEXT("Every weapon has a mark"), ProMod::WeaponMarkCount, int32(UE_ARRAY_COUNT(FieldTuning::Weapons)));
