@@ -10,6 +10,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldWeapons.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
 
@@ -58,6 +59,20 @@ namespace FieldPose
 		if (Found) UE_LOG(LogCallOfProMod, Error, TEXT("Field view: %s %s"), *Found->GetPathName(), Reason);
 		return false;
 	}
+
+	/** Loading happens in the frame that needs it. This names a slow one, so that a hitch in a match can be found. */
+	struct FLoadTimer
+	{
+		const TCHAR* What;
+		int32 Slot;
+		double Start = FPlatformTime::Seconds();
+
+		~FLoadTimer()
+		{
+			const double Spent = 1000. * (FPlatformTime::Seconds() - Start);
+			if (Spent > 10.) UE_LOG(LogCallOfProMod, Log, TEXT("Field view: %s %s took %.0f ms"), What, FieldTuning::Weapon(Slot).Model, Spent);
+		}
+	};
 
 	void PreparePart(UPrimitiveComponent* Part, bool bView, bool bPlayer, bool bSpectated)
 	{
@@ -268,6 +283,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	using namespace FieldPose;
 	Clear();
 	if (!IsValid(Owner) || !IsValid(Parent) || !FieldTuning::IsWeapon(Slot)) return false;
+	const FLoadTimer Timer{ bFirstPerson ? TEXT("arms with") : TEXT("body with"), Slot };
 
 	bViewArms = bFirstPerson;
 	bSpectated = bWatched;
@@ -285,16 +301,11 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	const FTransform Bind(Mesh->GetComposedRefPoseMatrix(Grip));
 	Alignment = FQuat::FindBetweenNormals(Bind.GetLocation().GetSafeNormal2D(), FVector(33,12,0).GetSafeNormal());
 	GripBasis = Bind.GetRotation().Inverse() * Alignment.Inverse();
-	for (int32 Index = 0; Index < FieldTuning::WeaponCount; ++Index)
-	{
-		if (AddWeapon(Index)) continue;
-		const int32 StandIn = FieldTuning::Weapon(Index).StandIn;
-		if (StandIn >= Index) return false;
-		Weapons.Add(Weapons[StandIn].Get());
-		Mechanics.Add(Mechanics[StandIn].Get());
-		ScopeParts.Add(ScopeParts[StandIn].Get());
-		Rigs.Add(FFieldRig(Rigs[StandIn]));
-	}
+	Weapons.SetNum(FieldTuning::WeaponCount);
+	Mechanics.SetNum(FieldTuning::WeaponCount);
+	ScopeParts.SetNum(FieldTuning::WeaponCount);
+	Rigs.SetNum(FieldTuning::WeaponCount);
+	if (!LoadWeapon(Slot)) return false;
 	const FString Prefix = bViewArms ? TEXT("AS_FieldFP_") : TEXT("AS_Field_");
 	for (const FName Name : {Idle, FName("Walk"), FName("Sprint"), FName("Jump"), FName("Land"),
 		 Crouch, Prone, LeanLeft, LeanRight, Equip, Switch, ReloadAlder, ReloadKestrel, AimDownSights})
@@ -357,6 +368,23 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	return true;
 }
 
+bool UFieldView::LoadWeapon(int32 Slot)
+{
+	if (Weapons[Slot] || AddWeapon(Slot)) return true;
+	const int32 StandIn = FieldTuning::Weapon(Slot).StandIn;
+	if (StandIn == Slot || !LoadWeapon(StandIn)) return false;
+	Borrow(Slot, StandIn);
+	return true;
+}
+
+void UFieldView::Borrow(int32 Slot, int32 From)
+{
+	Weapons[Slot] = Weapons[From];
+	Mechanics[Slot] = Mechanics[From];
+	ScopeParts[Slot] = ScopeParts[From];
+	Rigs[Slot] = Rigs[From];
+}
+
 bool UFieldView::AddWeapon(int32 Slot)
 {
 	using namespace FieldPose;
@@ -387,10 +415,10 @@ bool UFieldView::AddWeapon(int32 Slot)
 	{
 		return Alignment.RotateVector(FVector(Model->GetComposedRefPoseMatrix(FName(Bone)).GetOrigin()));
 	};
-	Weapons.Add(Model);
-	Mechanics.Add(Action);
-	ScopeParts.Add(ScopePart);
-	FFieldRig& Rig = Rigs.AddDefaulted_GetRef();
+	Weapons[Slot] = Model;
+	Mechanics[Slot] = Action;
+	ScopeParts[Slot] = ScopePart;
+	FFieldRig& Rig = Rigs[Slot];
 	Rig.Weapon = Slot;
 	Rig.Sight = Place(TEXT("sight"));
 	Rig.Support = Place(TEXT("support_l"));
@@ -400,6 +428,8 @@ bool UFieldView::AddWeapon(int32 Slot)
 
 void UFieldView::Mount(int32 Slot)
 {
+	// A model that does not load is in the log. Keep showing the weapon in hand and do not try again every frame.
+	if (!LoadWeapon(Slot)) Borrow(Slot, Mounted);
 	Mounted = Slot;
 	HandState.Clip = NAME_None;
 	Weapon->SetTravel(FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector);
@@ -550,6 +580,7 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 	const float Duration = Clips[ActiveClip]->GetPlayLength();
 	if (Requested != Mounted && (bKeepStance || (bSwitch && ClipTime >= Duration * .5f)))
 	{
+		const FLoadTimer Timer{ TEXT("switch to"), Requested };
 		Mount(Requested);
 		TakeInHand();
 	}
