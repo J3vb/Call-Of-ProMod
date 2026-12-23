@@ -38,7 +38,7 @@ This script needs the full editor, a `-run=pythonscript` commandlet has no stati
 
 ## Furniture and litter
 
-`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. Everything is placed after the rest of the district, so older actors keep their names.
+`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. The `Loose` group, cans and bottles on the furniture, is movable and [flies away when it is hit](../../../docs/match/Combat.md#falling-bodies-and-loose-things). Everything is placed after the rest of the district, so older actors keep their names.
 
 `verify.py` fails when a piece stands in a wall or another piece, floats, cuts off or narrows a route, blocks a window or a start, stands where a player plants or defuses at site A, or gives a way up to a new roof.
 
