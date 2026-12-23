@@ -27,8 +27,9 @@ in `Launcher/out/checks/`. The diagnostics fixtures need a local Windows volume 
 hard link support. They use a controlled clock, two hidden test processes and a
 substitute for Explorer. No Unreal automation registration is required.
 
-To produce a standalone preview, run the following command. The first build needs the
-Microsoft runtime packs from NuGet. Keep the executable, LICENSE and notices together.
+To produce a standalone preview without a key, run the following command. The first build
+needs the Microsoft runtime packs from NuGet. Keep the executable, LICENSE and notices together.
+Use `tools/release.py launcher` for the build that players get.
 
 ```powershell
 dotnet publish Launcher/App -c Release -r win-x64 --self-contained true `
@@ -37,9 +38,9 @@ dotnet publish Launcher/App -c Release -r win-x64 --self-contained true `
   -o Launcher/out/preview
 ```
 
-For a trusted build, add `-p:PublisherKey=<absolute-path-to-public.der>` and choose a
-fresh output directory. Supply only the publisher's reviewed **public** ECDSA P-256
-SubjectPublicKeyInfo in binary DER. Verify its fingerprint independently before building.
+For a trusted build, use `tools/release.py launcher` with the publisher's reviewed **public**
+ECDSA P-256 SubjectPublicKeyInfo in binary DER. It prints the key's fingerprint. Compare it
+with the one from `keygen` before you share the launcher.
 The key is embedded at build time. There is no runtime key, path or URL override. Keep the
 private key out of Git and build machines. A key rotation requires a trusted launcher
 replacement and a migration plan for cached signatures. Verify and sign the launcher
@@ -67,6 +68,10 @@ separately before distribution. The project [license](../LICENSE) and
   Shipping executable directly with `-installed -SaveToUserDir`. Multiplayer enforcement
   belongs to the game. Integrate and test its offline and expected-build switches, exact
   server admission, LAN filtering and direct-connect checks before shipping.
+- A dropped download continues behind the last received byte, with up to five retries in a
+  row. Closing or cancelling starts the download from the beginning next time.
+- The launcher starts the game directly, without Unreal's start program. It first checks for
+  the Microsoft Visual C++ runtime 14.44 or newer and shows the download address if a PC lacks it.
 - **Restore previous** verifies the previous build before switching. This also turns
   automatic updates off so the next startup keeps the restored version.
 
@@ -109,11 +114,10 @@ The launcher never restores or deletes profile files. To recover a setting, clos
 game, preserve the current profile, then compare and copy only the needed backup files.
 Treat these backups as private.
 
-Old installations and folders left by a crash can consume space. The launcher intentionally
-keeps committed copies. For manual cleanup, close the launcher and game, preserve backups
-and review the IDs referenced by **both** state files. Remove only obsolete launcher-owned
-game copies or abandoned staging folders after verifying their contents. Preserve the
-profile and `Backups`. If both state files are damaged, preserve the library and restore
+An update removes older launcher-owned game copies and folders left by an interrupted
+download. It keeps the active build, the build behind **Restore previous**, the profile and
+`Backups`. It removes nothing if a state file is unreadable, and it skips a copy that is still
+running. The next update tries again. If both state files are damaged, preserve the library and restore
 a known-good state file or start a fresh library. A new library has no local release history.
 
 ## Game release contract
@@ -141,26 +145,39 @@ a known-good state file or start a fresh library. A new library has no local rel
    crash-report executables, source, debug output, profiles and scripts. DLLs belong in
    binary directories. Check [Package.cs](Core/Package.cs) for the file allowlist.
    Validate actual Shipping output against it before approving a release.
-5. From the repository root, build the local unsigned assets with the following
-   commands. Set the two path variables to the packaged input and a fresh output
-   directory outside it. The output parent must exist. Allow space for two ZIP copies.
+5. From a clean checkout, build, clean and pack the game with the command below. It makes a
+   Shipping build and leaves out debug files, installers and the crash reporter. It also replaces
+   local folders inside the executable, adds the version and notices, and stops if a Windows user
+   folder is left in any file. Add `--packaged <Windows
+   folder>` to reuse an existing Shipping package of the same commit. The folder after `--out` must be new.
 
 ```powershell
-dotnet build Launcher/Pack -c Release
-dotnet Launcher/Pack/bin/Release/net8.0/Pack.dll $packagedWindows $newOutputDirectory
+python tools/release.py game --out D:/release
 ```
 
-6. Review `CallOfProMod-Win64.json` and the archive. Sign the **exact manifest bytes**
-   offline with ECDSA P-256 and SHA-256. Store the binary ASN.1 DER signature in
-   `CallOfProMod-Win64.json.sig`. Do not reformat the JSON. The manifest contains
-   `Version`, `ArchiveSize`, `ArchiveSha256` and `Files` with `Path`, `Size` and
-   `Sha256`. Digests are uppercase hexadecimal. The archive digest covers all parts
-   concatenated in numeric order. Test the signature against the pinned public key.
+6. Review `game` and `package` in that folder, then sign. The tool checks the archive against
+   the manifest, signs the **exact manifest bytes** with ECDSA P-256 and SHA-256, and tests the
+   signature against the public key. Create the key once. Keep the private key and its password
+   in two safe places outside Git. Whoever has both can publish a game to every launcher.
+   Losing them means everyone needs a new launcher.
+
+```powershell
+dotnet run --project Launcher/Pack -- keygen <new-private.pem> <new-public.der>
+dotnet run --project Launcher/Pack -- sign D:/release/package <private.pem> <public.der>
+python tools/release.py launcher --public-key <public.der> --out D:/launcher
+```
+
+   The manifest contains `Version`, `ArchiveSize`, `ArchiveSha256` and `Files` with `Path`,
+   `Size` and `Sha256`. Digests are uppercase hexadecimal. The archive digest covers all parts
+   concatenated in numeric order. The signature is binary ASN.1 DER.
 7. A stable GitHub release needs a tag exactly equal to the full version, both metadata
    files and `CallOfProMod-Win64.zip` up to 1 GiB. Larger archives use consecutive
    `.zip.001`, `.zip.002` and subsequent 1 GiB parts with a shorter final part as needed.
    Limits are 64 GiB compressed, 128 GiB extracted, 40,000 files and an 8 MiB manifest.
-   The packer neither signs nor publishes. A maintainer must authorize any publication.
+   Nothing here publishes. A maintainer must authorize any publication.
+8. Before the first public release, install through the launcher on a PC or Windows Sandbox
+   without Visual Studio or Unreal, and play one online match. The launcher has no Windows code
+   signing certificate, so SmartScreen warns on first start.
 
 The client uses [GitHub release asset IDs](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 over HTTPS, with one optional redirect to a named GitHub asset host. It ignores source

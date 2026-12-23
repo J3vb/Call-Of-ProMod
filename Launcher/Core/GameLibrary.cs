@@ -138,6 +138,7 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
         using var writeLock = Lock();
         var state = Current();
         state?.CheckRelease(manifest);
+        RemoveObsolete();
         long required = manifest.ArchiveSize + manifest.Files.Sum(f => f.Size) + (64 << 20);
         if ((freeBytes?.Invoke() ?? new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace) < required)
             throw new InvalidDataException("Free at least {0} GB on the game drive and retry.")
@@ -166,6 +167,7 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
             Directory.Move(stage, Folder(slot));
             Commit(new(slot, previous, slot, automatic));
             Support.Record(SupportEvent.Installed);
+            RemoveObsolete();
         }
         catch
         {
@@ -188,6 +190,39 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
             using var output = new FileStream(Path.Combine(stage, name), FileMode.CreateNew, FileAccess.Write);
             output.Write(data);
         }
+    }
+
+    // Every build takes gigabytes. Keep the active build and the one behind
+    // "Restore previous". Unless both records are readable, remove nothing.
+    // The rename fails while a game still runs from that folder.
+    void RemoveObsolete()
+    {
+        try
+        {
+            var keep = new HashSet<Guid>();
+            foreach (var record in new[] { ReadPointer(Pointer), ReadPointer(Backup) })
+            {
+                if (record == null) continue;
+                keep.Add(record.Active.Id);
+                if (record.Previous != null) keep.Add(record.Previous.Id);
+            }
+            foreach (var path in Directory.GetDirectories(root))
+            {
+                var name = Path.GetFileName(path);
+                bool leftover = name.EndsWith(".staging", StringComparison.Ordinal) || name.EndsWith(".removed", StringComparison.Ordinal);
+                if (!Guid.TryParseExact(leftover ? Path.GetFileNameWithoutExtension(name) : name, "N", out var id) ||
+                    keep.Contains(id) || !leftover && !File.Exists(Path.Combine(path, Package.ManifestName))) continue;
+                try
+                {
+                    GameFiles.RejectLink(path);
+                    var target = path;
+                    if (!leftover) Directory.Move(path, target = path + ".removed");
+                    Directory.Delete(target, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
     }
 
     Slot? RollbackTarget(Installed? state, Manifest replacing, CancellationToken token)

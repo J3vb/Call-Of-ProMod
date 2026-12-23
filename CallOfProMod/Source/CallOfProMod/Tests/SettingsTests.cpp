@@ -62,6 +62,17 @@ namespace SettingsTests
 				FKey Key = Restored.KeyForAction(Action);
 				Test.TestTrue(TEXT("Weapon shortcut routes to the requested slot"), Restored.Route(Key) && Key == Action);
 			}
+			// Profiles from before the knife still have the outfit on V.
+			GConfig->RemoveKey(Section, TEXT("Melee"), Ini);
+			GConfig->SetString(Section, TEXT("Outfit"), TEXT("V"), Ini);
+			Restored.Load(Ini);
+			Test.TestTrue(TEXT("The knife takes V and the outfit keeps a key"), Restored.KeyForAction(EKeys::V) == EKeys::V &&
+				Restored.KeyForAction(EKeys::B).IsValid() && Restored.KeyForAction(EKeys::B) != EKeys::V);
+			GConfig->SetString(Section, TEXT("Outfit"), TEXT("H"), Ini);
+			GConfig->SetString(Section, TEXT("Crouch"), TEXT("V"), Ini);
+			Restored.Load(Ini);
+			Test.TestTrue(TEXT("The knife never takes V from another action"), Restored.KeyForAction(EKeys::C) == EKeys::V &&
+				Restored.KeyForAction(EKeys::B) == EKeys::H && Restored.KeyForAction(EKeys::V).IsValid());
 			// A hand-edited profile must not leave movement and shooting on the same button.
 			GConfig->SetString(TEXT("CallOfProMod.DesktopControls"), TEXT("Forward"), TEXT("K"), Ini);
 			GConfig->SetInt(TEXT("CallOfProMod.DesktopControls"), TEXT("Sensitivity"), -10, Ini);
@@ -190,7 +201,7 @@ namespace SettingsTests
 				Baseline = Turn;
 				Test.TestTrue(TEXT("Mouse moves both axes"), FMath::Abs(Turn.Yaw) > .01 && FMath::Abs(Turn.Pitch) > .01);
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 5);
+				Tap(EKeys::Down, 6);
 				Tap(EKeys::Enter);
 				Check(EPage::Settings, 0);
 				Delay = bScreens ? 1.f : .1f;
@@ -315,11 +326,11 @@ namespace SettingsTests
 				Test.TestTrue(TEXT("K fires exactly once"), Combat.ShotCount == 1 && Combat.Ammo == 29);
 				Test.TestFalse(TEXT("Releasing K clears the trigger"), PC->IsInputKeyDown(EKeys::LeftMouseButton));
 				Tap(EKeys::M);
-				Tap(EKeys::Down, 5);
+				Tap(EKeys::Down, 6);
 				Tap(EKeys::Enter);
 				Tap(EKeys::Down, 3);
 				Tap(EKeys::Enter);
-				Tap(EKeys::Up, 3);
+				Tap(EKeys::Up, 4);
 				Check(EPage::Controls, 24);
 				Tap(EKeys::Enter);
 				Tap(EKeys::J);

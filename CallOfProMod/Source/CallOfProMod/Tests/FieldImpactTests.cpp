@@ -144,8 +144,8 @@ namespace FieldImpactTests
 			if (!Test.TestNotNull(TEXT("Local equipment"), Kit)) return true;
 			const bool bCrash = Lanes.GetData() == Crash;
 			const auto& Combat = Kit->GetCombat();
-			const TCHAR* LocalCue = Index ? TEXT("Weapons.Alder.ShotLocal") : TEXT("Weapons.Kestrel.ShotLocal");
-			const TCHAR* WorldCue = Index ? TEXT("Weapons.Alder.ShotWorld") : TEXT("Weapons.Kestrel.ShotWorld");
+			const TCHAR* LocalCue = Index ? TEXT("Shots.Alder.Local") : TEXT("Shots.Kestrel.Local");
+			const TCHAR* WorldCue = Index ? TEXT("Shots.Alder.World") : TEXT("Shots.Kestrel.World");
 			auto Tap = [PC](FKey Key)
 			{
 				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));

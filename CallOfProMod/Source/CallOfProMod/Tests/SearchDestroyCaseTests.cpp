@@ -11,12 +11,15 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldFaction.h"
+#include "Equipment/FieldTuning.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
 #include "Misc/FileHelper.h"
@@ -31,6 +34,12 @@
 namespace SearchDestroyCase
 {
 using namespace ProMod;
+
+// Other teams than the default prove that the choice of the host reaches every client.
+int32 TestPairing()
+{
+	return FieldFaction::Next(0, -1);
+}
 
 // Multiplayer version of Tests/PlayViewportCapture.h. The default PIE viewport can
 // belong to a different player. Only arm the screenshot on the requested draw.
@@ -117,12 +126,19 @@ class FSession final : public IAutomationLatentCommand
 		return false;
 	}
 
+	static FName Uniform(bool bBlue, const TCHAR* Module)
+	{
+		return FName(*FString::Printf(TEXT("SKM_%s_%s"), FieldFaction::Spec(FieldFaction::Side(TestPairing(), bBlue)).Outfit, Module));
+	}
+
 	bool CheckUniforms(APlayerController* const* Local)
 	{
 		if (!FApp::CanEverRender()) return true;
 		// Every viewer sees the same faction on the same player. Slot 2 may still wait without a pawn.
 		for (const uint32 Viewer : {1u, 2u, 6u})
 		{
+			const auto* Rules = Local[Viewer]->GetWorld()->GetGameState<ASearchDestroyGameState>();
+			if (!Rules || Rules->Pairing != TestPairing()) return false;
 			int32 Checked = 0;
 			for (TActorIterator<APawn> It(Local[Viewer]->GetWorld()); It; ++It)
 			{
@@ -130,9 +146,11 @@ class FSession final : public IAutomationLatentCommand
 				if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
 				const bool bOwner = PS->Slot == Viewer;
 				const bool bOrange = PS->Slot == 6;
-				const FName ExpectedBody = bOrange ? TEXT("SKM_FieldHeritage_Body") : TEXT("SKM_FieldModern_Body");
-				const FName ExpectedArms = bOrange ? TEXT("SKM_FieldHeritage_Arms") : TEXT("SKM_FieldModern_Arms");
-				const TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				const FName ExpectedBody = Uniform(!bOrange, TEXT("Body"));
+				const FName ExpectedArms = Uniform(!bOrange, TEXT("Arms"));
+				TInlineComponentArray<UFieldPoseDriver*> Drivers(*It);
+				// The undrawn take that only feeds the hands of the world body.
+				Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 				if (Drivers.Num() < (bOwner ? 2 : 1)) return false;
 				int32 Bodies = 0, Arms = 0;
 				for (const auto* Driver : Drivers)
@@ -181,6 +199,13 @@ class FSession final : public IAutomationLatentCommand
 			const FVector Floor = GS->bDropped ? GS->CaseLocation : GS->SiteA;
 			const FVector At = Case->GetActorLocation();
 			Test.TestTrue(Context + TEXT("case placement"), bCarried ? At.Z > Floor.Z + 40. : At.Equals(Floor, 20.));
+			const auto* Body = Cast<UFieldPoseDriver>(Case->GetRootComponent()->GetAttachParent());
+			Test.TestEqual(Context + TEXT("case hangs on the body"), Body != nullptr, bCarried);
+			if (Body)
+			{
+				const double Gap = FVector::Dist(At, Body->GetSocketLocation(TEXT("spine_03")));
+				Test.TestTrue(FString::Printf(TEXT("%scase %.1f cm from the chest bone"), *Context, Gap), Gap > 20. && Gap < 28.);
+			}
 		}
 		if (bHand)
 		{
@@ -316,14 +341,21 @@ public:
 			}
 			if (bAudio)
 			{
+				const auto* Rifle = Local[6]->GetPawn()->FindComponentByClass<USearchDestroyCombat>();
+				const FString Report = FString(TEXT("Shots.")) + FieldTuning::Weapon(Rifle->GetWeaponIndex()).Model;
 				for (int32 Id : {1,2,6})
 				{
-					const int32 WorldShots = Cues(Id,TEXT("Weapons.Kestrel.ShotWorld"));
-					const int32 Close = Cues(Id,TEXT("Weapons.Kestrel.ShotLocal"));
+					// Slot two is still at the attackers' start, 62 m away. From 60 m only the far report is left.
+					const bool bFar = Id == 2;
+					const int32 WorldShots = Cues(Id,*(Report + TEXT(".World")));
+					const int32 FarShots = Cues(Id,*(Report + TEXT(".Far")));
+					const int32 Close = Cues(Id,*(Report + TEXT(".Local")));
 					const int32 Hits = Cues(Id,TEXT("Match.Combat.Hit"));
 					const int32 Damage = Cues(Id,TEXT("Match.Combat.Damage"));
-					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d local %d hits %d damage %d"),Id,WorldShots,Close,Hits,Damage));
-					Test.TestTrue(TEXT("One confirmed report and private feedback"), WorldShots == (Id != 2 || bLateObserverHasPawn) &&
+					Test.AddInfo(FString::Printf(TEXT("Slot %d world %d far %d local %d hits %d damage %d"),
+						Id,WorldShots,FarShots,Close,Hits,Damage));
+					Test.TestTrue(TEXT("One confirmed report and private feedback"), WorldShots == int32(!bFar) &&
+						FarShots == int32(bFar && bLateObserverHasPawn) &&
 						Close == (Id == 6) && Hits == (Id == 6) && Damage == (Id == 1));
 				}
 			}
@@ -495,8 +527,8 @@ public:
 			if (FApp::CanEverRender())
 			{
 				const auto* Body = Fallen.IsValid() ? Fallen->FindComponentByClass<UFieldPoseDriver>() : nullptr;
-				Test.TestTrue(TEXT("Local fall retains the Modern uniform after unpossession"),
-					Body && GetFNameSafe(Body->GetSkeletalMeshAsset()) == TEXT("SKM_FieldModern_Body"));
+				Test.TestTrue(TEXT("Local fall retains the team uniform after unpossession"),
+					Body && GetFNameSafe(Body->GetSkeletalMeshAsset()) == Uniform(true, TEXT("Body")));
 				Test.TestTrue(TEXT("Airborne body settles on the ground"), Body && Body->GetAttachParent() &&
 					FMath::Abs(Body->GetAttachParent()->GetComponentLocation().Z - GS->SiteA.Z) < 10.);
 			}
@@ -558,7 +590,8 @@ bool FSearchDestroyCaseTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->NewWindowWidth = FApp::CanEverRender() ? 1280 : 640;
 	P.EditorPlaySettings->NewWindowHeight = FApp::CanEverRender() ? 720 : 360;
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
-	P.AdditionalUrlOptions = TEXT("?Practice=1?ProModMode=SD?ProModRules=0");
+	P.AdditionalUrlOptions = FString::Printf(TEXT("?Practice=1?ProModMode=SD?ProModRules=0?ProModTeams=%d"),
+		SearchDestroyCase::TestPairing());
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(SearchDestroyCase::FSession(*this));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

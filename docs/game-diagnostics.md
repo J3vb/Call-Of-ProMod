@@ -43,7 +43,7 @@ the same moment in every player's file, apart from a small delay.
 | `you` | | Own team, class, kills and deaths |
 | `match`, `round`, `pause` | Countdown, rounds, score, ready-up and timeouts | The same, as received |
 | `case` | Carrier, planting, defusing and arming with the player | Arming |
-| `kill` | Both players, weapon in hand, distance and both pings | |
+| `kill` | Both players, grenade, knife or weapon in hand, distance and both pings | |
 | `network` | Silent players and the kind of connection failure | The same for the host |
 | `quality` | Every 10 s: ping and lost packets per player, own frame rate | Own ping, lost packets and frame rate |
 
