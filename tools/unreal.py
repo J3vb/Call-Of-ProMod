@@ -23,6 +23,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.FirstPerson.StartupMap",
     "CallOfProMod.FirstPerson.DesktopInput",
     "CallOfProMod.Impacts.Crash",
+    "CallOfProMod.Impacts.Debris",
     "CallOfProMod.Impacts.Training",
     "CallOfProMod.Impacts.Wawa",
     "CallOfProMod.Movement.GroundResponse",
