@@ -106,9 +106,16 @@ def dress():
     require(specs, "Run studio.py first")
     require(LEVELS.load_level(LEVEL), "Crash does not load")
     before = {actor.get_actor_label(): actor for actor in ACTORS.get_all_level_actors()}
-    rest = [index for index, (name, *_) in enumerate(plan["layout"]) if name not in specs]
-    # The dressing comes last, so every older placement must already be in the level under its own number.
-    missing = [f"{plan['layout'][i][0]}_{i:02}" for i in rest if f"{plan['layout'][i][0]}_{i:02}" not in before]
+    # The dressing comes last, so every older placement must already be in the level. Compare mesh and place, not
+    # the label: a gate was removed from both, which left every later label one higher than its number here.
+    have = set()
+    for actor in before.values():
+        model = isinstance(actor, ue.StaticMeshActor) and actor.static_mesh_component.static_mesh
+        if model:
+            at = actor.get_actor_location()
+            have.add((model.get_name(), round(at.x), round(at.y), round(at.z)))
+    missing = [f"{name}_{index:02}" for index, (name, (x, y, z), _) in enumerate(plan["layout"]) if name not in specs
+               and (f"SM_{name}", round(-100*x), round(100*y), round(100*z)) not in have]
     require(not missing, f"The level differs from district.py: {missing[:5]}")
     ue.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.Enable 0")
     models = {name: mesh(name, spec) for name, spec in specs.items()}
