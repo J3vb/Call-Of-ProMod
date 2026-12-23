@@ -19,22 +19,35 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Loadout, "Loadout", "Your weapon and outfit" },
 	{ EFrontPage::Profile, "Player profile", "Your name and highlight color" },
 	{ EFrontPage::Settings, "Settings", "Keys, mouse, graphics and sound" },
+	{ EFrontPage::Demos, "Demos", "Watch your recorded matches" },
 	{ EFrontPage::Leave, "Disconnect", "Back to the main menu" },
 	{ EFrontPage::Quit, "Quit game", "" }
 };
 
 // Multiplayer and solo map travel are hidden online. The kit row opens the preset
 // editor in solo practice and the class page in a match.
-// The title menu has nothing to leave yet, so it skips that row.
+// Demos only stand on the title menu, which has nothing to leave yet. So there are never more than nine rows.
+inline constexpr bool ShowsHomeItem(EFrontPage Page, bool bSolo, bool bTitle)
+{
+	if (Page == EFrontPage::Demos) return bSolo && bTitle;
+	if (Page == EFrontPage::Leave) return !bTitle;
+	return bSolo || (Page != EFrontPage::SearchDestroy && Page != EFrontPage::Levels);
+}
+
 inline constexpr int32 HomeCount(bool bSolo, bool bTitle)
 {
-	return UE_ARRAY_COUNT(HomeItems) - (bSolo ? 0 : 2) - (bTitle ? 1 : 0);
+	int32 Count = 0;
+	for (const FHomeItem& Item : HomeItems) Count += ShowsHomeItem(Item.Page, bSolo, bTitle) ? 1 : 0;
+	return Count;
 }
 
 inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bTitle)
 {
-	const int32 Item = Index + (!bSolo && Index > 0 ? 2 : 0);
-	return HomeItems[Item + (bTitle && HomeItems[Item].Page == EFrontPage::Leave ? 1 : 0)];
+	for (const FHomeItem& Item : HomeItems)
+	{
+		if (ShowsHomeItem(Item.Page, bSolo, bTitle) && Index-- == 0) return Item;
+	}
+	return HomeItems[0];
 }
 
 // Settings beside the match list. Up and Down skip them.

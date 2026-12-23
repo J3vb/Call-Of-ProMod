@@ -12,6 +12,7 @@
 #include "Equipment/FieldHealthComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Movement/ClassicMovementComponent.h"
+#include "Replays/ProModDemoController.h"
 #include "UI/ProModHUD.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
@@ -79,8 +80,9 @@ APlayerController* UGameAudio::ResolveListener()
 {
 	UWorld* World = GetWorld();
 	auto* Instance = World->GetGameInstance();
-	auto* PC = Instance ? Cast<ACallOfProModPlayerController>(Instance->GetFirstLocalPlayerController(World)) : nullptr;
-	if (!IsValid(PC) || !CanRender(PC->IsLocalPlayerController(), World->GetNetMode() == NM_DedicatedServer,
+	APlayerController* PC = Instance ? Instance->GetFirstLocalPlayerController(World) : nullptr;
+	const bool bOurs = IsValid(PC) && (PC->IsA<ACallOfProModPlayerController>() || PC->IsA<AProModDemoController>());
+	if (!bOurs || !CanRender(PC->IsLocalPlayerController(), World->GetNetMode() == NM_DedicatedServer,
 		Instance->GetNumLocalPlayers()))
 	{
 		Mix.Reset();

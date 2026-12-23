@@ -15,7 +15,10 @@
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Match/MatchRules.h"
+#include "Replays/ProModDemoController.h"
+#include "Replays/ProModDemos.h"
 #include "Servers/ProModLanServers.h"
+#include "UI/DemoHud.h"
 #include "UI/HudLayout.h"
 #include "UI/FieldMatchHud.h"
 #include "UI/FieldRadar.h"
@@ -424,6 +427,8 @@ struct FFrontLayout : ProMod::FMenuLayout
 			if (I < Fixed) break;
 			return bConnected ? Box(620, 210 + 33 * (I - 2), 560, 31) : Box(620, 206 + 44 * (I - 4), 580, 40);
 		}
+		case EFrontPage::Demos:
+			return I == 0 ? Box(80, 146, 500, 40) : I == 1 ? BackRow() : Box(80, 196 + 36 * (I - 2), 1100, 34);
 		case EFrontPage::Profile:
 			if (I == 2) return BackRow();
 			break;
@@ -928,6 +933,44 @@ void AProModHUD::DrawFront()
 		Ink.Title(TEXT("QUIT THE GAME?"), FString());
 		for (int32 I = 0; I < Count; ++I) Ink.Item(Layout.Row(Page, I), I + 1, I ? TEXT("Quit game") : TEXT("Cancel"), Selection == I);
 		Ink.Foot(FString(), FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 or 2.")) + Return);
+		return;
+	}
+
+	if (Page == EFrontPage::Demos)
+	{
+		const auto* List = Demos();
+		Ink.Title(TEXT("DEMOS"), TEXT("Your online matches, saved on this PC only"));
+		const auto Toggle = Layout.Row(Page, 0);
+		Ink.Item(Toggle, 1, TEXT("Record matches"), Selection == 0);
+		Ink.Choice(Toggle, Layout.PreviousX, Layout.NextX, Preferences.bRecordDemos ? TEXT("ON") : TEXT("OFF"), Selection == 0);
+		FString Note = FString::Printf(TEXT("The game keeps the newest %d demos."), UProModDemos::KeepFiles);
+		for (int32 I = BackIndex + 1; I < Count; ++I)
+		{
+			const auto Row = Layout.Row(Page, I);
+			const auto& Demo = List->GetEntries()[I - BackIndex - 1];
+			const double Y = Row.GetCenter().Y;
+			const bool bFocus = Selection == I;
+			const unsigned Color = Demo.IsPlayable() ? C::Ink : C::Muted;
+			if (I <= 9) Ink.Text(80, Y, 30, 24, bFocus ? C::Signal : C::Ink, FString::FromInt(I));
+			Ink.Text(116, Y, 190, 20, Color, Demo.Taken.ToString(TEXT("%Y-%m-%d  %H:%M")));
+			Ink.Text(316, Y, 120, 20, Color, Demo.Info.MapLabel());
+			Ink.Text(446, Y, 330, 20, Color, Demo.Info.ModeLabel());
+			Ink.Right(880, Y, 90, 20, Color, ProMod::DemoClock(Demo.Seconds));
+			Ink.Right(1000, Y, 100, 20, C::Muted, FString::Printf(TEXT("%.0f MB"), FMath::Max(1., double(Demo.Bytes) / (1024. * 1024.))));
+			if (bFocus)
+			{
+				Ink.Underline(Row);
+				if (!Demo.IsPlayable()) Note = FString::Printf(TEXT("Recorded with game version %s. It only plays in that version."), *Demo.Info.Version);
+			}
+		}
+		if (Count == BackIndex + 1)
+		{
+			Ink.Text(80, 220, 900, 20, C::Muted, List && List->IsListing() ? TEXT("Looking for demos...") :
+				TEXT("No demos yet. The game records your next online match."));
+		}
+		Ink.Back(Selection == BackIndex);
+		Ink.Foot(bNotice ? Notice : Note, FString(bGamepad ? TEXT("D-pad and A choose.") :
+			TEXT("Press a number, or use the arrows and Enter.")) + Return, bNotice ? C::Warning : C::Muted);
 		return;
 	}
 
@@ -1468,4 +1511,35 @@ void AProModHUD::DrawTeams()
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
 	Ink.Foot(bNotice ? Notice : TeamMenu.Current ? TEXT("Another team during play costs your current life.") : TEXT("Choose a team to join the match."),
 		bGamepad ? TEXT("D-pad and A choose. B goes back.") : TEXT("Press 1 to 3 to choose and close. Esc goes back."), bNotice ? C::Warning : C::Muted);
+}
+
+void AProModDemoHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	const auto* PC = Cast<AProModDemoController>(GetOwningPlayerController());
+	if (!Canvas || !PC || Canvas->ClipX <= 0 || Canvas->ClipY <= 0 || IsBoardVisible()) return;
+	const FHudPainter P{*this, *Canvas};
+	const float S = ProMod::FMenuLayout(Canvas->ClipX, Canvas->ClipY).Scale;
+	const ProMod::THudInk<const FHudPainter> Ink{P, S};
+	const float Mid = Canvas->ClipX / S * .5f;
+	constexpr float Span = 640;
+	const float Total = PC->GetLength();
+	const float Share = Total > 0 ? FMath::Clamp(PC->GetPosition() / Total, 0.f, 1.f) : 0.f;
+
+	Ink.Box(Mid - Span/2, 44, Span, 4, 0x70F6F5EE);
+	Ink.Box(Mid - Span/2, 44, Span * Share, 4, C::Signal);
+	const FString Clock = ProMod::DemoClock(PC->GetPosition()) + TEXT("  /  ") + ProMod::DemoClock(Total);
+	Ink.Left(Mid - Span/2, 28, 220, 20, C::Ink, TCHAR_TO_UTF8(*Clock));
+	const FString Mode = PC->IsJumping() ? TEXT("SEARCHING") : PC->IsHeld() ? TEXT("PAUSED") :
+		PC->GetSpeed() == 1.f ? TEXT("DEMO") : FString::Printf(TEXT("SPEED  %gx"), PC->GetSpeed());
+	Ink.Center(Mid, 28, 180, 20, C::Signal, TCHAR_TO_UTF8(*Mode));
+	Ink.Right(Mid + Span/2, 28, 220, 20, C::Ink, PC->IsFree() ? "FREE CAMERA" : "PLAYER VIEW");
+	const auto& Keys = GetDesktopControls();
+	const auto Name = [&Keys](FKey Action) { return Keys.KeyLabel(Keys.KeyForAction(Action)); };
+	const FString Help = PC->IsLeaving() ? FString(TEXT("Press Esc again to leave the demo. Any other key goes on.")) :
+		TEXT("Space  pause     Left / Right  10 seconds     Up / Down  speed     ") + (PC->IsFree() ?
+		FString::Printf(TEXT("%s %s %s %s  fly     %s / %s  down, up     Enter  player view     Esc  leave"), *Name(EKeys::W), *Name(EKeys::A),
+			*Name(EKeys::S), *Name(EKeys::D), *Name(EKeys::Q), *Name(EKeys::E)) :
+		FString(TEXT("Click  next player     Right click  previous     Enter  free camera     Esc  leave")));
+	Ink.Center(Mid, 64, 1160, 15, PC->IsLeaving() ? C::Warning : C::Muted, TCHAR_TO_UTF8(*Help));
 }

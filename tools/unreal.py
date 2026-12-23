@@ -69,6 +69,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Crash.Mantle",
     "CallOfProMod.Crash.Mood",
     "CallOfProMod.Crash.Traversal",
+    "CallOfProMod.Replays.Files",
     "CallOfProMod.SearchDestroy.BotDuel",
     "CallOfProMod.SearchDestroy.Bots",
     "CallOfProMod.SearchDestroy.CasePIE",
