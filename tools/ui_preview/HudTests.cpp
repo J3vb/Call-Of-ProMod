@@ -287,10 +287,28 @@ void CheckPractice()
 			Label.Text != "DEFEND" && Label.Text != "ATTACK", "practice has no competitive metadata");
 	}
 }
+
+void CheckOutline()
+{
+	FProbe Probe{1280, 720};
+	THudInk<FProbe>{Probe, 1.f}.Outline(640, 360, 106, 18, HudColor::Signal, "A   61 m");
+	const auto& Front = Probe.Labels.back();
+	bool bLeft = false, bRight = false, bAbove = false, bBelow = false;
+	for (const auto& Label : Probe.Labels)
+	{
+		Require(Label.Text == Front.Text, "every layer repeats the label");
+		bLeft |= Label.X < Front.X;
+		bRight |= Label.X > Front.X;
+		bAbove |= Label.Y < Front.Y;
+		bBelow |= Label.Y > Front.Y;
+	}
+	Require(Front.X == 640 - 53 && Front.Y == 360 && bLeft && bRight && bAbove && bBelow, "dark edge on every side");
+}
 }
 
 int main()
 {
+	CheckOutline();
 	CheckSnapshot();
 	CheckStats();
 	CheckMarks();

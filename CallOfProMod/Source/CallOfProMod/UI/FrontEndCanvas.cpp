@@ -14,10 +14,12 @@
 #include "Equipment/FieldHealthComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
+#include "Match/MatchRules.h"
 #include "Servers/ProModLanServers.h"
 #include "UI/HudLayout.h"
 #include "UI/FieldMatchHud.h"
 #include "UI/FieldRadar.h"
+#include "UI/MenuLayout.h"
 #include "UI/PracticeLevels.h"
 #include "UI/SettingsLayout.h"
 
@@ -373,74 +375,123 @@ void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D
 	P.Canvas.DrawItem(Icons);
 }
 
-// Drawing and mouse hit testing share one logical coordinate system.
-struct FFrontLayout
+// These pages keep a picture in view, so their rows stay near the left edge of a wide screen.
+bool IsScene(EFrontPage Page)
 {
-	float S, W, H, Left, Top;
+	return Page == EFrontPage::Home || Page == EFrontPage::Levels || Page == EFrontPage::SearchDestroy;
+}
+
+// Drawing and mouse hit testing share one logical coordinate system.
+struct FFrontLayout : ProMod::FMenuLayout
+{
+	float W, H;
 	bool bConnected; // The server page then lists the lobby in compact rows.
 
-	FFrontLayout(float Width, float Height, bool bInConnected) : bConnected(bInConnected)
+	FFrontLayout(float Width, float Height, EFrontPage Page, bool bInConnected)
+		: FMenuLayout(Width, Height), W(Width / Scale), H(Height / Scale), bConnected(bInConnected)
 	{
-		S = FMath::Max(0.01f, FMath::Min(Width / 1280.f, Height / 720.f));
-		W = Width / S;
-		H = Height / S;
-		Left = W * 0.073f;
-		Top = (H - 720) / 2;
+		if (IsScene(Page)) Origin.X = W * .0625 - 80;
 	}
 
 	FBox2D Row(EFrontPage Page, int32 I) const
 	{
-		if (Page == EFrontPage::Home && I == ProMod::MatchShortcut)
+		switch (Page)
 		{
-			return FBox2D(FVector2D(Left + 340, Top + 258), FVector2D(Left + 668, Top + 303));
-		}
-		float Y = Top + 258 + 51 * I;
-		float Width = 328;
-		float Height = 45;
-		if (Page == EFrontPage::Levels)
+		case EFrontPage::Home: return Box(80, 204 + 47 * I, 340, 44);
+		case EFrontPage::Levels:
+			return I == ProMod::PracticeLevelCount ? BackRow() : Box(80, 158 + 47 * I, 340, 44);
+		case EFrontPage::SearchDestroy:
+			if (I == ProMod::RulesShortcut) return Box(620, 161, 460, 38);
+			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
+			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
+		case EFrontPage::Servers:
 		{
-			Height = 53;
-			Y = Top + 258 + 60 * I + (I == ProMod::PracticeLevelCount ? 35 : 0);
+			const int32 Fixed = bConnected ? 1 : 3;
+			if (I == Fixed) return BackRow();
+			if (I < Fixed) break;
+			return bConnected ? Box(620, 210 + 33 * (I - 2), 560, 31) : Box(620, 206 + 44 * (I - 4), 580, 40);
 		}
-		if (Page == EFrontPage::SearchDestroy)
-		{
-			if (I == ProMod::RulesShortcut)
-			{
-				return FBox2D(FVector2D(Left + 246, Top + 174), FVector2D(Left + 424, Top + 212));
-			}
-			if (I == ProMod::TeamsShortcut)
-			{
-				return FBox2D(FVector2D(Left + 434, Top + 174), FVector2D(Left + 760, Top + 212));
-			}
-			Width = 424;
-			Y = Top + 249 + I * 41 + (I >= 4 ? 12 : 0) + (I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? 8 : 0);
-			Height = 37;
+		case EFrontPage::Profile:
+			if (I == 2) return BackRow();
+			break;
+		default: break;
 		}
-		if (Page == EFrontPage::Quit) Y = Top + 352 + 54 * I;
-		if (Page == EFrontPage::Profile)
-		{
-			Width = 370;
-			Y = Top + 270 + 54 * I + (I == 2 ? 99 : 0);
-		}
-		if (Page == EFrontPage::Servers)
-		{
-			Y = Top + 252 + 42 * I + (I >= 4 ? 18 : 0);
-			Width = 370;
-			Height = 38;
-			if (bConnected && I >= 2)
-			{
-				Y = Top + 352 + 30 * (I - 2);
-				Height = 27;
-			}
-		}
-		return FBox2D(FVector2D(Left, Y), FVector2D(Left + Width, Y + Height));
+		return Box(80, 157 + 54 * I, 500, 46);
 	}
+};
+
+// The parts that all menu pages share. Positions are units of the grid.
+struct FMenuPage
+{
+	const FHudPainter& Painter;
+	const ProMod::FMenuLayout& Layout;
+
+	void Rect(double X, double Y, double W, double H, unsigned Color) const
+	{
+		const float S = Layout.Scale;
+		Painter.Rect(float(X + Layout.Origin.X) * S, float(Y + Layout.Origin.Y) * S, float(W) * S, float(H) * S, Color);
+	}
+	float Text(double X, double Y, float W, float Size, unsigned Color, const FString& Value) const
+	{
+		return Ink().Left(float(X + Layout.Origin.X), float(Y + Layout.Origin.Y), W, Size, Color, TCHAR_TO_UTF8(*Value));
+	}
+	void Middle(double X, double Y, float W, float Size, unsigned Color, const FString& Value) const
+	{
+		Ink().Center(float(X + Layout.Origin.X), float(Y + Layout.Origin.Y), W, Size, Color, TCHAR_TO_UTF8(*Value));
+	}
+	void Right(double X, double Y, float W, float Size, unsigned Color, const FString& Value) const
+	{
+		Ink().Right(float(X + Layout.Origin.X), float(Y + Layout.Origin.Y), W, Size, Color, TCHAR_TO_UTF8(*Value));
+	}
+	/** Darkens the picture or the world behind a page. */
+	void Dim() const { Painter.Rect(0, 0, Painter.Canvas.ClipX, Painter.Canvas.ClipY, 0xDE070B0E); }
+	void Title(const FString& Name, const FString& Sub) const
+	{
+		Text(80, 82, 1100, 32, C::Ink, Name);
+		Text(80, 117, 1100, 19, C::Muted, Sub);
+	}
+	void Underline(const FBox2D& Row) const { Rect(Row.Min.X, Row.Max.Y - 2, Row.GetSize().X, 2, C::Signal); }
+	/** A numbered row. Returns the width of the line below the name. */
+	float Item(const FBox2D& Row, int32 Number, const FString& Name, bool bFocus, const FString& Sub = FString(),
+		unsigned Color = C::Ink) const
+	{
+		const double X = Row.Min.X, Y = Row.GetCenter().Y;
+		const float Width = float(Row.GetSize().X) - 46;
+		Text(X, Y, 40, bFocus ? 40.f : 30.f, bFocus ? C::Signal : Color, FString::FromInt(Number));
+		Text(X + 46, Y - (Sub.IsEmpty() ? 0 : 9), Width, bFocus ? 30.f : 26.f, Color, Name);
+		if (bFocus) Underline(Row);
+		return Sub.IsEmpty() ? 0.f : Text(X + 46, Y + 14, Width, 16, C::Muted, Sub);
+	}
+	/** A value with an arrow on each side of it. */
+	void Choice(const FBox2D& Row, float PreviousX, float NextX, const FString& Value, bool bFocus, bool bPrevious = true,
+		unsigned Color = C::Ink) const
+	{
+		const double Y = Row.GetCenter().Y;
+		const unsigned Arrow = bFocus ? C::Signal : C::Muted;
+		if (bPrevious) Middle(Row.Min.X + PreviousX, Y, 20, 22, Arrow, TEXT("<"));
+		Middle(Row.Min.X + (PreviousX + NextX) / 2, Y, NextX - PreviousX - 30, 20, Color, Value);
+		Middle(Row.Min.X + NextX, Y, 20, 22, Arrow, TEXT(">"));
+	}
+	void Back(bool bFocus) const
+	{
+		const auto Row = ProMod::FMenuLayout::BackRow();
+		Text(Row.Min.X, Row.GetCenter().Y, 140, 20, bFocus ? C::Signal : C::Muted, TEXT("<   Back"));
+	}
+	void Foot(const FString& Note, const FString& Help, unsigned Color = C::Muted) const
+	{
+		Text(80, 634, 1120, 19, Color, Note);
+		Text(80, 664, 1120, 19, C::Ink, Help);
+	}
+
+private:
+	ProMod::THudInk<const FHudPainter> Ink() const { return {Painter, Layout.Scale}; }
 };
 
 void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* Art, bool bRain, float SourceHeight = 1.f)
 {
-	const float Width = L.W * L.S;
-	const float Height = L.H * L.S;
+	const float S = L.Scale;
+	const float Width = L.W * S;
+	const float Height = L.H * S;
 	if (!Art)
 	{
 		P.Rect(0, 0, Width, Height, C::Panel);
@@ -465,82 +516,21 @@ void DrawBackdrop(AHUD& Hud, FHudPainter& P, const FFrontLayout& L, UTexture2D* 
 			const float X = L.W * FMath::Frac(I * 0.618034f) - Y * 0.085f;
 			const float Len = Speed / 44.f;
 			auto& Drop = Rain.TriangleList.AddDefaulted_GetRef();
-			Drop.V0_Pos = {X * L.S, Y * L.S};
-			Drop.V1_Pos = {(X - Len * 0.085f) * L.S, (Y + Len) * L.S};
-			Drop.V2_Pos = Drop.V1_Pos + FVector2D(1.2f * L.S, 0);
+			Drop.V0_Pos = {X * S, Y * S};
+			Drop.V1_Pos = {(X - Len * 0.085f) * S, (Y + Len) * S};
+			Drop.V2_Pos = Drop.V1_Pos + FVector2D(1.2f * S, 0);
 			Drop.V0_Color = FLinearColor::Transparent;
 			Drop.V1_Color = Drop.V2_Color = HudTint(0x3497A9B9);
 		}
 		P.Canvas.DrawItem(Rain);
 	}
-	P.Fade(0, 0, (L.Left + 470) * L.S, Height, Ratio < 0.95f ? 0xF004090D : 0x7F04090D);
-	P.Fade(0, Height - 180 * L.S, Width, 180 * L.S, 0xEA03070A, true);
+	// Two layers keep the dark side even below the text.
+	const float Side = (float(L.Origin.X) + 794) * S;
+	P.Fade(0, 0, Side, Height, 0xB004090D);
+	P.Fade(0, 0, Side, Height, Ratio < 0.95f ? 0xD004090D : 0x9004090D);
+	P.Fade(0, Height - 180 * S, Width, 180 * S, 0xEA03070A, true);
 }
 
-void MenuIcon(const FHudPainter& P, float X, float Y, float Scale, EFrontPage Action, unsigned Color)
-{
-	const auto Stroke = [&](float A, float B, float D, float E)
-	{
-		P.Line(X + A * Scale, Y + B * Scale, X + D * Scale, Y + E * Scale, 1.65f * Scale, Color);
-	};
-	switch (Action)
-	{
-	case EFrontPage::Play:
-		Stroke(-5, -8, 8, 0); Stroke(8, 0, -5, 8); Stroke(-5, 8, -5, -8);
-		break;
-	case EFrontPage::Levels:
-		for (float Offset : {-7.f, 7.f})
-		{
-			Stroke(-9, Offset + 2, -3, Offset - 2);
-			Stroke(-3, Offset - 2, 3, Offset + 2);
-			Stroke(3, Offset + 2, 9, Offset - 2);
-		}
-		Stroke(-9, -5, -9, 9); Stroke(-3, -9, -3, 5);
-		Stroke(3, -5, 3, 9); Stroke(9, -9, 9, 5);
-		break;
-	case EFrontPage::Servers:
-		for (float Top : {-8.f, 2.f})
-		{
-			Stroke(-9, Top, 9, Top); Stroke(-9, Top + 6, 9, Top + 6);
-			Stroke(-9, Top, -9, Top + 6); Stroke(9, Top, 9, Top + 6);
-			Stroke(-6, Top + 3, -3, Top + 3);
-		}
-		break;
-	case EFrontPage::Loadout:
-		Stroke(-10, -5, 10, -5); Stroke(-10, 7, 10, 7);
-		Stroke(-10, -5, -10, 7); Stroke(10, -5, 10, 7);
-		Stroke(-4, -5, -4, -8); Stroke(-4, -8, 4, -8); Stroke(4, -8, 4, -5);
-		Stroke(-10, 0, 10, 0); Stroke(-5, -2, -5, 2); Stroke(5, -2, 5, 2);
-		break;
-	case EFrontPage::Profile:
-		for (int32 I = 0; I < 16; ++I)
-		{
-			const float A = I * UE_PI / 8;
-			Stroke(4 * FMath::Cos(A), 4 * FMath::Sin(A) - 5,
-				4 * FMath::Cos(A + UE_PI / 8), 4 * FMath::Sin(A + UE_PI / 8) - 5);
-		}
-		Stroke(-8, 8, -8, 5); Stroke(-8, 5, -4, 2); Stroke(-4, 2, 4, 2);
-		Stroke(4, 2, 8, 5); Stroke(8, 5, 8, 8); Stroke(-8, 8, 8, 8);
-		break;
-	case EFrontPage::Settings:
-		for (int32 I = -1; I <= 1; ++I)
-		{
-			Stroke(-9, I * 6, 9, I * 6);
-			const float Knob = I ? -4 : 4;
-			Stroke(Knob, I * 6 - 2.5f, Knob, I * 6 + 2.5f);
-		}
-		break;
-	case EFrontPage::Quit:
-		Stroke(0, -9, 0, 1);
-		for (int32 I = 0; I < 18; ++I)
-		{
-			const float A = 0.65f + I * 0.2768f;
-			Stroke(FMath::Sin(A) * 8, -FMath::Cos(A) * 8, FMath::Sin(A + 0.277f) * 8, -FMath::Cos(A + 0.277f) * 8);
-		}
-		break;
-	default: break;
-	}
-}
 }
 
 int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
@@ -563,7 +553,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 				*LoadoutDirection = ProMod::FClassMenu::Choices(I).Num() > 1 ? L::ArmsStep(I, Local) : 0;
 			}
 			else if (LoadoutDirection && (I == L::Weapon || I == L::Outfit) &&
-				FMath::Abs(Local.X - Row.Min.X - L::PreviousX) <= 23) *LoadoutDirection = -1;
+				FMath::Abs(Local.X - Row.Min.X - L::FieldPreviousX) <= 23) *LoadoutDirection = -1;
 			return I;
 		}
 		return INDEX_NONE;
@@ -586,22 +576,18 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 		}
 		return INDEX_NONE;
 	}
-	const FFrontLayout Layout(W, H, GetNetMode() != NM_Standalone);
-	if (Page == EFrontPage::Home && CanChooseLevel() && Layout.Row(Page, ProMod::MatchShortcut).IsInside(Point / Layout.S))
+	const FFrontLayout Layout(W, H, Page, GetNetMode() != NM_Standalone);
+	const FVector2D Local = Layout.Local(Point);
+	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode)
 	{
-		return ProMod::MatchShortcut;
-	}
-	if (Page == EFrontPage::SearchDestroy && Layout.Row(Page, ProMod::RulesShortcut).IsInside(Point / Layout.S))
-	{
-		return ProMod::RulesShortcut;
-	}
-	if (Page == EFrontPage::SearchDestroy && Layout.Row(Page, ProMod::TeamsShortcut).IsInside(Point / Layout.S))
-	{
-		return ProMod::TeamsShortcut;
+		for (const int32 Shortcut : { ProMod::RulesShortcut, ProMod::TeamsShortcut })
+		{
+			if (Layout.Row(Page, Shortcut).IsInside(Local)) return Shortcut;
+		}
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
-		if (Layout.Row(Page, I).IsInside(Point / Layout.S)) return I;
+		if (Layout.Row(Page, I).IsInside(Local)) return I;
 	}
 	return INDEX_NONE;
 }
@@ -615,17 +601,8 @@ void AProModHUD::DrawHUD()
 	const float W = Canvas->ClipX;
 	const float H = Canvas->ClipY;
 	FHudPainter P{*this, *Canvas, WeaponMarks};
-	const FFrontLayout Layout(W, H, GetNetMode() != NM_Standalone);
-	const float S = Layout.S;
-	const float X = Layout.Left;
-	const float T = Layout.Top;
+	const float S = ProMod::FMenuLayout(W, H).Scale;
 	const auto* Range = bFieldRange ? PC->FindComponentByClass<UPracticeEquipment>() : nullptr;
-	const auto Text = [&](float Left, float CenterY, float Width, float Size, unsigned Color,
-		std::string_view Label, bool bBold = false, float Tracking = 0.f, bool bCenter = false)
-	{
-		P.Label(Left * S, CenterY * S, Width * S, Size * S, Color, Label, bCenter, bBold, Tracking * S);
-	};
-
 	if (Page == EFrontPage::Play)
 	{
 		const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
@@ -716,7 +693,13 @@ void AProModHUD::DrawHUD()
 		}
 		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
-			if (Preferences.Crosshair == 1) P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
+			// The dark edge keeps it visible against a bright sky.
+			constexpr unsigned Edge = 0xA005080A;
+			if (Preferences.Crosshair == 1)
+			{
+				P.Rect(W / 2 - S * 1.75f, H / 2 - S * 1.75f, S * 3.5f, S * 3.5f, Edge);
+				P.Rect(W / 2 - S, H / 2 - S, S * 2, S * 2, C::Ink);
+			}
 			else
 			{
 				float Gap = 3 * S;
@@ -726,12 +709,15 @@ void AProModHUD::DrawHUD()
 					FVector Eye;
 					FRotator View;
 					PC->GetPlayerViewPoint(Eye, View);
-					const FVector Edge = Eye + 1000. * (View.Vector() +
+					const FVector Rim = Eye + 1000. * (View.Vector() +
 						FRotationMatrix(View).GetUnitAxis(EAxis::Y) * FMath::Tan(FMath::DegreesToRadians(Weapon->GetSpread())));
-					Gap = FMath::Max(Gap, float(Canvas->Project(Edge).X) - W / 2);
+					Gap = FMath::Max(Gap, float(Canvas->Project(Rim).X) - W / 2);
 				}
 				for (float Sign : {-1.f, 1.f})
 				{
+					const float Near = Sign * (Gap - .75f * S), Far = Sign * (Gap + 5.75f * S);
+					P.Line(W / 2 + Near, H / 2, W / 2 + Far, H / 2, S * 3, Edge);
+					P.Line(W / 2, H / 2 + Near, W / 2, H / 2 + Far, S * 3, Edge);
 					P.Line(W / 2 + Sign * Gap, H / 2, W / 2 + Sign * (Gap + 5 * S), H / 2, S * 1.5f, C::Ink);
 					P.Line(W / 2, H / 2 + Sign * Gap, W / 2, H / 2 + Sign * (Gap + 5 * S), S * 1.5f, C::Ink);
 				}
@@ -742,19 +728,7 @@ void AProModHUD::DrawHUD()
 
 	if (Page == EFrontPage::Home && Support.IsOpen())
 	{
-		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
-		P.Rect(0, 0, W, H, 0xA804080C);
-		const float Left = (Layout.W - 850) * 0.5f;
-		P.Rect(Left * S, (T + 205) * S, 850 * S, 310 * S, 0xF40C1218);
-		P.Rect(Left * S, (T + 205) * S, 5 * S, 310 * S, C::Accent);
-		Text(Left + 38, T + 250, 400, 28, C::Ink, "SUPPORT CONSOLE", true, 2);
-		Text(Left + 660, T + 250, 155, 16, C::Accent, "LOCAL ONLY", true, 1.8f);
-		P.Rect((Left + 38) * S, (T + 286) * S, 774 * S, 58 * S, C::Tile);
-		Text(Left + 56, T + 315, 28, 24, C::Accent, ">", true);
-		Text(Left + 86, T + 315, 690, 24, C::Ink, TCHAR_TO_UTF8(*(Support.Prompt() + TEXT("_"))));
-		Text(Left + 38, T + 387, 774, 23, C::Blue, TCHAR_TO_UTF8(*Support.Result()));
-		Text(Left + 38, T + 444, 774, 17, C::Muted, "Type a command or choose with Up / Down. No data is sent.");
-		Text(Left + 38, T + 481, 774, 17, C::Ink, "ENTER / A   Run             F6 / B   Close", true, 0.5f);
+		DrawSupport();
 		return;
 	}
 
@@ -772,273 +746,216 @@ void AProModHUD::DrawHUD()
 	}
 
 	Selection = FMath::Clamp(Selection, 0, ItemCount() - 1);
-	const bool bSearch = Page == EFrontPage::SearchDestroy;
-	const bool bLevels = Page == EFrontPage::Levels || bSearch;
-	const bool bHost = bSearch && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode;
-	const int32 Preview = bSearch ? ProMod::MatchDestinations[Selection == BackItem() ? 0 : Selection].Level :
-		Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
-	if (Page == EFrontPage::Classes)
+	if (Page == EFrontPage::Classes) DrawClasses();
+	else if (Page == EFrontPage::Loadout || Page == EFrontPage::Team || ProMod::FSettingsLayout::IsSettings(Page))
 	{
-		DrawClasses();
-		return;
+		// The title picture stays behind the page until play starts, the world after that.
+		if (!bEnteredPlay) DrawBackdrop(*this, P, FFrontLayout(W, H, Page, false), Background, Preferences.bRain);
+		if (Page == EFrontPage::Loadout) DrawLoadouts();
+		else if (Page == EFrontPage::Team) DrawTeams();
+		else DrawSettings();
 	}
-	if (bLevels)
+	else DrawFront();
+}
+
+void AProModHUD::DrawSupport()
+{
+	FHudPainter P{*this, *Canvas};
+	const FFrontLayout Layout(Canvas->ClipX, Canvas->ClipY, Page, false);
+	const FMenuPage Ink{P, Layout};
+	DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
+	Ink.Dim();
+	Ink.Title(TEXT("SUPPORT"), TEXT("Local only. No data is sent."));
+	Ink.Text(80, 210, 30, 30, C::Signal, TEXT(">"));
+	Ink.Text(112, 210, 700, 30, C::Ink, Support.Prompt() + TEXT("_"));
+	Ink.Rect(80, 234, 740, 2, C::Signal);
+	Ink.Text(80, 280, 1100, 23, C::Blue, Support.Result());
+	Ink.Foot(TEXT("Type a command, or choose one with Up and Down."),
+		bGamepad ? TEXT("A runs the command. B closes.") : TEXT("Enter runs the command. F6 closes."));
+}
+
+void AProModHUD::DrawFront()
+{
+	FHudPainter P{*this, *Canvas};
+	const bool bConnected = GetNetMode() != NM_Standalone;
+	const FFrontLayout Layout(Canvas->ClipX, Canvas->ClipY, Page, bConnected);
+	const FMenuPage Ink{P, Layout};
+	const float S = Layout.Scale;
+	const int32 Count = ItemCount(), BackIndex = BackItem();
+	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
+	const TCHAR* Return = bGamepad ? TEXT(" B goes back.") : TEXT(" Esc goes back.");
+
+	if (Page == EFrontPage::Levels || Page == EFrontPage::SearchDestroy)
 	{
+		const bool bSearch = Page == EFrontPage::SearchDestroy;
+		const int32 Preview = bSearch ? ProMod::MatchDestinations[Selection == BackIndex ? 0 : Selection].Level :
+			Selection < ProMod::PracticeLevelCount ? Selection : FMath::Max(0, CurrentLevel);
 		// The Training capture includes an ammo display below the usable area.
 		DrawBackdrop(*this, P, Layout, LevelPreviews.IsValidIndex(Preview) ? LevelPreviews[Preview].Get() : nullptr,
 			false, ProMod::PracticeLevels[Preview].PreviewHeight);
-		P.Fade(0, 0, (X + 610) * S, H, 0xFB04090D);
-		P.Fade(0, 0, (X + 408) * S, H, 0xD704090D);
+		if (bSearch) P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0xB4070B0E);
 	}
-	else
-	{
-		DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
-	}
-	if (Page == EFrontPage::Loadout)
-	{
-		DrawLoadouts();
-		return;
-	}
-	if (Page == EFrontPage::Team)
-	{
-		DrawTeams();
-		return;
-	}
-	if (ProMod::FSettingsLayout::IsSettings(Page))
-	{
-		DrawSettings();
-		return;
-	}
-	const bool bHome = Page == EFrontPage::Home;
-	if (Wordmark)
-	{
-		const float Width = (bHome ? 336.f : 245.f) * S;
-		DrawTexture(Wordmark, X * S, (T + (bHome ? 99 : 82)) * S, Width,
-			Width * Wordmark->GetSizeY() / Wordmark->GetSizeX(), 0, 0, 1, 1);
-	}
-	else
-	{
-		Text(X, T + 137, 338, 42, C::Ink, "CALL OF PROMOD", true);
-	}
+	else DrawBackdrop(*this, P, Layout, Background, Preferences.bRain);
 
-	const char* Highlights[] = { "AMBER", "ICE", "MINT" };
-	const bool bServers = Page == EFrontPage::Servers;
-	const bool bConnected = GetNetMode() != NM_Standalone;
-	const auto* Browser = bServers ? Servers() : nullptr;
-	const FString Callsign = Preferences.Callsign.IsEmpty() ? TEXT("PLAYER") : Preferences.Callsign;
-	const auto Heading = [&](const char* Title, float Offset = 225)
+	if (Page == EFrontPage::Home)
 	{
-		Text(X, T + Offset, 360, 26, C::Accent, Title, true, 2);
-	};
-	if (bHome && CanChooseLevel())
-	{
-		const FBox2D Button = Layout.Row(Page, ProMod::MatchShortcut);
-		const float Left = Button.Min.X;
-		const float Y = Button.GetCenter().Y;
-		const bool bHover = !bGamepad && PointerItem() == ProMod::MatchShortcut;
-		const unsigned Tint = bHover ? C::Panel : C::Accent;
-		P.Rect(Left*S, Button.Min.Y*S, Button.GetSize().X*S, Button.GetSize().Y*S, bHover ? C::Accent : 0xEC101B23);
-		P.Rect(Left*S, Button.Min.Y*S, 3*S, Button.GetSize().Y*S, C::Accent);
-		Text(Left+18,Y,221,22,bHover ? C::Panel : C::Ink,"MULTIPLAYER",true,1.3f);
-		Text(Left+275,Y,49,14,Tint,bGamepad ? "D-PAD" : "RIGHT",true,.5f,true);
-		for (float Sign : {-1.f, 1.f}) P.Line((Left+307)*S,(Y+Sign*5)*S,(Left+312)*S,Y*S,1.8f*S,Tint);
-		if (const auto* Service = Servers())
+		if (Wordmark)
 		{
-			const FString& Error = Service->GetLastError();
-			if (!Error.IsEmpty()) Text(X,T+635,550,17,C::Warning,TCHAR_TO_UTF8(*Error));
+			const float Width = 350 * S;
+			DrawTexture(Wordmark, (66 + Layout.Origin.X) * S, (44 + Layout.Origin.Y) * S, Width,
+				Width * Wordmark->GetSizeY() / Wordmark->GetSizeX(), 0, 0, 1, 1);
 		}
-	}
-	if (bSearch)
-	{
-		Heading("MULTIPLAYER", 193);
-		if (bHost)
+		else Ink.Text(80, 100, 500, 42, C::Ink, TEXT("CALL OF PROMOD"));
+		for (int32 I = 0; I < Count; ++I)
 		{
-			const auto Toggle = Layout.Row(Page, ProMod::RulesShortcut);
-			const bool bHover = !bGamepad && PointerItem() == ProMod::RulesShortcut;
-			const unsigned Tint = bHover ? C::Panel : Preferences.bProModHost ? C::Accent : C::Ink;
-			P.Rect(Toggle.Min.X*S,Toggle.Min.Y*S,Toggle.GetSize().X*S,Toggle.GetSize().Y*S,bHover ? C::Accent : C::Tile);
-			Text(Toggle.GetCenter().X,T+193,134,17,Tint,Preferences.bProModHost ? "PROMOD   ON" : "PROMOD   OFF",true,1,true);
-			for (float Sign : {-1.f,1.f}) for (float DY : {-5.f,5.f})
-			{
-				P.Line((Toggle.GetCenter().X+Sign*70)*S,(T+193+DY)*S,(Toggle.GetCenter().X+Sign*75)*S,(T+193)*S,2*S,Tint);
-			}
-			const auto Teams = Layout.Row(Page, ProMod::TeamsShortcut);
-			const bool bTeams = !bGamepad && PointerItem() == ProMod::TeamsShortcut;
-			P.Rect(Teams.Min.X*S,Teams.Min.Y*S,Teams.GetSize().X*S,Teams.GetSize().Y*S,bTeams ? C::Accent : C::Tile);
-			Text(Teams.GetCenter().X,T+193,300,17,bTeams ? C::Panel : C::Ink,
-				TCHAR_TO_UTF8(*FieldFaction::Label(Preferences.HostTeams)),true,1,true);
-		}
-		Text(X,T+226,420,17,C::Ink,!bHost ? "Host a LAN match or practice the objective." :
-			bGamepad ? "D-pad left or right: ProMod rules   /   X: teams" : "Left or right: ProMod rules   /   T: teams");
-		P.Fade(X*S,(T+242)*S,424*S,1,0x96D5DDE5);
-		P.Fade(X*S,(T+417)*S,424*S,1,0x96D5DDE5);
-		if (!Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil)
-		{
-			Text(X,T+590,460,18,C::Accent,TCHAR_TO_UTF8(*Notice));
-		}
-		else if (Selection != BackItem())
-		{
-			Text(X,T+582,460,18,C::Ink,ProMod::MatchDestinations[Selection].Description);
-			Text(X,T+609,460,17,C::Muted,bHost ? "Join via Refresh LAN or Direct Connect." :
-				"Test slots fill the roster. No bots.");
-		}
-	}
-	else if (bLevels)
-	{
-		Heading("SOLO   /   SELECT MAP", 213);
-		P.Fade(X * S, (T + 242) * S, 343 * S, 1, 0x96D5DDE5);
-		P.Fade(X * S, (T + 452) * S, 343 * S, 1, 0x96D5DDE5);
-		const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
-		if (bNotice || Selection != BackItem())
-		{
-			Text(X, T + 576, 406, 18, bNotice ? C::Accent : C::Ink,
-				bNotice ? TCHAR_TO_UTF8(*Notice) : ProMod::PracticeLevels[Preview].Description);
-		}
-	}
-	else if (bServers)
-	{
-		Heading("SERVER BROWSER", 194);
-		FString Message = Browser ? Browser->GetStatus() : TEXT("LAN unavailable.");
-		if (bEditing) Message = EditError.IsEmpty() ? TEXT("Enter IPv4 or IPv4:port. Ctrl+V pastes.") : EditError;
-		Text(X, T + 227, 385, 17, C::Ink, TCHAR_TO_UTF8(*Message));
-	}
-	else if (Page == EFrontPage::Profile)
-	{
-		Heading("PLAYER PROFILE");
-		P.Fade(X * S, (T + 391) * S, 355 * S, 1, 0x68D5DDE5);
-		const unsigned Swatch = Preferences.HighlightColor();
-		P.Rect((X + 17) * S, (T + 409) * S, 4 * S, 18 * S, Swatch);
-		Text(X + 33, T + 418, 235, 20, Swatch, TCHAR_TO_UTF8(*Callsign), true, 1.4f);
-		Text(X + 288, T + 418, 52, 16, Swatch, "YOU", true, 1.6f);
-		const FString Tip = bEditing ? (EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    -    _") : EditError)
-			: TEXT("Your callsign is visible to other players.");
-		Text(X + 17, T + 447, 346, 16, C::Muted, TCHAR_TO_UTF8(*Tip));
-	}
-	else if (Page == EFrontPage::Quit)
-	{
-		Text(X, T + 282, 325, 29, C::Ink, "QUIT THE GAME?", true, 1.8f);
-	}
-
-	const int32 Count = ItemCount();
-	const int32 BackIndex = BackItem();
-	if (bServers && Count > BackIndex + 1)
-	{
-		P.Fade(X * S, (T + (bConnected ? 343 : 427)) * S, 355 * S, 1, 0x68D5DDE5);
-	}
-	for (int32 I = 0; I < Count; ++I)
-	{
-		const FBox2D Row = Layout.Row(Page, I);
-		const float Y = Row.GetCenter().Y;
-		const bool bFocus = Selection == I;
-		const unsigned Tint = bFocus ? C::Accent : 0xE2E4E2;
-		const bool bBack = I == BackIndex;
-		if (bFocus)
-		{
-			P.Fade(X * S, Row.Min.Y * S, Row.GetSize().X * S, Row.GetSize().Y * S, 0x50FFAB4B);
-			P.Rect(X * S, Row.Min.Y * S, 3 * S, Row.GetSize().Y * S, C::Accent);
-			const float End = Row.Max.X - 16;
-			for (float Sign : {-1.f, 1.f})
-			{
-				P.Line((End - (bBack ? 0 : 5)) * S, (Y + Sign * 5) * S,
-					(End - (bBack ? 5 : 0)) * S, Y * S, 1.8f * S, C::Accent);
-			}
-		}
-		if (bHome)
-		{
+			const auto Row = Layout.Row(Page, I);
 			const auto& Item = ProMod::HomeItem(I, CanChooseLevel());
-			MenuIcon(P, (X + 29) * S, Y * S, S, Item.Page, bFocus ? C::Accent : C::Muted);
-			const char* Label = I == 0 && bEnteredPlay ? "RESUME" :
-				Item.Page == EFrontPage::Levels && IsFieldMatch() ? "PLAY SOLO" :
-				Item.Page == EFrontPage::Loadout && bClassRules ? "CHOOSE CLASS" : Item.Label;
-			Text(X + 59, Y, I == 0 ? 138 : 240, 24, Tint, Label, true, 1.6f);
-			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel())
+			const bool bFocus = Selection == I;
+			FString Label = UTF8_TO_TCHAR(Item.Label), Hint = UTF8_TO_TCHAR(Item.Hint);
+			if (I == 0 && bEnteredPlay)
 			{
-				Text(X + 248, Y, 100, 15, Tint, ProMod::PracticeLevels[CurrentLevel].Name, true, 1, true);
+				Label = TEXT("Resume");
+				Hint = TEXT("Back to the game");
 			}
+			else if (Item.Page == EFrontPage::Levels && IsFieldMatch())
+			{
+				Label = TEXT("Play solo");
+				Hint = TEXT("Practice alone against targets");
+			}
+			else if (Item.Page == EFrontPage::Loadout && bClassRules)
+			{
+				Label = TEXT("Choose class");
+				Hint = TEXT("Your class and weapons");
+			}
+			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel() && !IsFieldMatch())
+			{
+				Hint = UTF8_TO_TCHAR(ProMod::PracticeLevels[CurrentLevel].Name) + FString(TEXT(", alone against targets"));
+			}
+			Ink.Item(Row, I + 1, Label, bFocus);
+			if (bFocus) Ink.Text(440, Row.GetCenter().Y, 500, 18, C::Muted, Hint);
 		}
-		else if (Page == EFrontPage::Quit || bBack)
+		const auto* Service = CanChooseLevel() ? Servers() : nullptr;
+		const FString Error = Service ? Service->GetLastError() : FString();
+		Ink.Foot(bNotice ? Notice : Error, bGamepad ? TEXT("D-pad and A choose. Y opens support.") :
+			*FString::Printf(TEXT("Press 1 to %d, or use the arrows and Enter. F6 opens support."), Count), C::Warning);
+		return;
+	}
+
+	if (Page == EFrontPage::Levels)
+	{
+		Ink.Title(TEXT("SELECT MAP"), TEXT("Practice alone"));
+		for (int32 I = 0; I < BackIndex; ++I)
 		{
-			const char* Label = Page == EFrontPage::Quit ? (I ? "QUIT GAME" : "CANCEL") : "BACK";
-			Text(X + 18, Y, 250, 20, Tint, Label, true, 1.2f);
+			const auto Row = Layout.Row(Page, I);
+			Ink.Item(Row, I + 1, UTF8_TO_TCHAR(ProMod::PracticeLevels[I].Name), Selection == I);
+			if (CurrentLevel == I && !IsFieldMatch()) Ink.Text(440, Row.GetCenter().Y, 200, 18, C::Muted, TEXT("You are here"));
 		}
-		else if (bSearch)
+		Ink.Back(Selection == BackIndex);
+		FString Note;
+		if (Selection != BackIndex) Note = UTF8_TO_TCHAR(ProMod::PracticeLevels[Selection].Description);
+		Ink.Foot(bNotice ? Notice : Note, FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 3 to play a map.")) + Return,
+			bNotice ? C::Warning : C::Muted);
+		return;
+	}
+
+	if (Page == EFrontPage::SearchDestroy)
+	{
+		Ink.Title(TEXT("MULTIPLAYER"), TEXT("Start a match on this PC, or practice the objective"));
+		for (int32 I = 0; I < BackIndex; ++I)
 		{
 			const auto& Route = ProMod::MatchDestinations[I];
-			Text(X+18,Y,116,19,Tint,ProMod::PracticeLevels[Route.Level].Name,true,1.4f);
-			Text(X+155,Y,235,17,bFocus ? Tint : C::Muted,Route.Mode,true,1);
+			Ink.Item(Layout.Row(Page, I), I + 1, UTF8_TO_TCHAR(Route.Mode), Selection == I, UTF8_TO_TCHAR(Route.Setting));
 		}
-		else if (bLevels)
+		Ink.Back(Selection == BackIndex);
+		FString Note;
+		const bool bHost = Selection != BackIndex && ProMod::MatchDestinations[Selection].HostMode;
+		if (Selection != BackIndex)
 		{
-			const FString Number = FString::Printf(TEXT("%02d"), I + 1);
-			Text(X + 18, Y, 29, 16, bFocus ? Tint : C::Muted, TCHAR_TO_UTF8(*Number), true, 1);
-			Text(X + 59, Y, 150, 23, Tint, ProMod::PracticeLevels[I].Name, true, 1.6f);
-			if (CurrentLevel == I && !IsFieldMatch()) Text(X + 249, Y, 86, 14, Tint, "CURRENT", true, 1, true);
-		}
-		else if (bEditing && bFocus)
-		{
-			const FString Field = Draft + TEXT("_");
-			Text(X + 18, Y, 315, 21, Tint, TCHAR_TO_UTF8(*Field), true, 1.1f);
-		}
-		else if (bServers)
-		{
-			const char* Actions[] = { "REFRESH LAN", "HOST LAN GAME", "DIRECT CONNECT" };
-			if (bConnected && I > BackIndex)
+			const auto& Route = ProMod::MatchDestinations[Selection];
+			Note = UTF8_TO_TCHAR(Route.Description);
+			if (bHost && FCString::Strcmp(Route.HostMode, TEXT("SD")) == 0)
 			{
-				Text(X + 18, Y, 314, 17, Tint, TCHAR_TO_UTF8(*LobbyLabel(I - BackIndex - 1)), true, 0.6f);
+				const ProMod::FMatchFormat Format = Preferences.bProModHost ? ProMod::CompetitiveFormat : ProMod::FMatchFormat();
+				Note += FString::Printf(TEXT(" First to %d."), int32(Format.RoundsPerHalf) + 1);
 			}
-			else if (bConnected || I < 3)
-			{
-				const char* Leave = GetNetMode() == NM_ListenServer ? "STOP HOSTING" : "LEAVE SERVER";
-				Text(X + 18, Y, 314, 20, Tint, bConnected ? Leave : Actions[I], true, 1.2f);
-			}
-			else if (Browser)
-			{
-				Text(X + 18, Y, 314, 18, Tint, TCHAR_TO_UTF8(*Browser->ServerLabel(I - BackIndex - 1)), true, 0.6f);
-			}
+			Note += bHost ? TEXT(" Others join with the server browser.") : TEXT(" Test players fill the teams. They do not move.");
 		}
-		else if (Page == EFrontPage::Profile)
+		if (bHost)
 		{
-			Text(X + 18, Y, 146, 20, Tint, I ? "HIGHLIGHT" : "CALLSIGN", true, 1.2f);
-			Text(X + 251, Y, 176, 19, I ? Preferences.HighlightColor() : Tint,
-				I ? Highlights[Preferences.Highlight] : TCHAR_TO_UTF8(*Callsign), true, 0.6f, true);
+			const int32 Pointer = bGamepad ? INDEX_NONE : PointerItem();
+			const auto Rules = Layout.Row(Page, ProMod::RulesShortcut), Teams = Layout.Row(Page, ProMod::TeamsShortcut);
+			Ink.Text(Rules.Min.X, Rules.GetCenter().Y, 130, 20, C::Muted, TEXT("ProMod rules"));
+			Ink.Choice(Rules, 150, 440, Preferences.bProModHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::RulesShortcut);
+			Ink.Text(Teams.Min.X, Teams.GetCenter().Y, 130, 20, C::Muted, TEXT("Teams"));
+			Ink.Choice(Teams, 150, 440, FieldFaction::Label(Preferences.HostTeams), Pointer == ProMod::TeamsShortcut, false);
 		}
+		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
+		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams.") :
+			TEXT(" Left and right switch ProMod. T changes the teams.");
+		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
+		return;
 	}
 
-	const float Footer = Layout.H - 48;
-	const auto Hint = [&](float Start, float Width, const char* Key, const char* Action)
+	Ink.Dim();
+	if (Page == EFrontPage::Quit)
 	{
-		P.Rect(Start * S, (Footer - 10) * S, Width * S, 20 * S, 0xD325323D);
-		P.Rect(Start * S, (Footer + 10) * S, Width * S, S, 0xAA8C9AA5);
-		Text(Start + Width / 2, Footer, Width - 6, 13, C::Ink, Key, true, 0.4f, true);
-		Text(Start + Width + 9, Footer, 79, 16, C::Muted, Action);
-	};
-	if (bEditing)
-	{
-		Hint(X, bGamepad ? 62 : 54, bGamepad ? "D-PAD" : "KEYS", "Edit");
-		Hint(X + 123, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", bServers ? "Join" : "Save");
-		Hint(X + 249, bGamepad ? 23 : 62, bGamepad ? "B" : "RMB", "Cancel");
+		Ink.Title(TEXT("QUIT THE GAME?"), FString());
+		for (int32 I = 0; I < Count; ++I) Ink.Item(Layout.Row(Page, I), I + 1, I ? TEXT("Quit game") : TEXT("Cancel"), Selection == I);
+		Ink.Foot(FString(), FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 or 2.")) + Return);
+		return;
 	}
-	else
+
+	const FString Field = Draft + TEXT("_");
+	const unsigned Tone = !EditError.IsEmpty() && bEditing ? C::Warning : C::Muted;
+	const FString Edit = bGamepad ? TEXT("D-pad edits. A confirms. B cancels.") : TEXT("Enter confirms. Right click cancels.");
+	if (Page == EFrontPage::Profile)
 	{
-		Hint(X, 62, bGamepad ? "D-PAD" : "ARROWS", "Navigate");
-		const char* Action = bLevels && Selection != BackIndex ? (bHost ? "Host" :
-			!bSearch && !IsFieldMatch() && Selection == CurrentLevel && bEnteredPlay ? "Resume" : "Play") : "Select";
-		Hint(X + 153, bGamepad ? 23 : 53, bGamepad ? "A" : "ENTER", Action);
-		if (bHome) Hint(X + 460, 32, bGamepad ? "Y" : "F6", "Support");
-		if (!bHome || bEnteredPlay)
+		const TCHAR* Highlights[] = { TEXT("AMBER"), TEXT("ICE"), TEXT("MINT") };
+		const FString Callsign = Preferences.Callsign.IsEmpty() ? FString(TEXT("PLAYER")) : Preferences.Callsign;
+		const unsigned Swatch = Preferences.HighlightColor();
+		Ink.Title(TEXT("PLAYER PROFILE"), TEXT("Saved on this PC"));
+		for (int32 I = 0; I < BackIndex; ++I)
 		{
-			Hint(X + (bGamepad ? 250 : 280), bGamepad ? 23 : 86, bGamepad ? "B" : "BACKSPACE", "Back");
+			const auto Row = Layout.Row(Page, I);
+			Ink.Item(Row, I + 1, I ? TEXT("Highlight") : TEXT("Name"), Selection == I);
+			Ink.Choice(Row, Layout.PreviousX, Layout.NextX, I ? FString(Highlights[Preferences.Highlight]) : bEditing ? Field : Callsign,
+				Selection == I, I == 1, I ? Swatch : C::Ink);
 		}
+		Ink.Text(700, 180, 460, 26, C::Ink, TEXT("Your row on the scoreboard"));
+		Ink.Rect(700, 211, 4, 26, Swatch);
+		Ink.Text(718, 224, 440, 23, Swatch, Callsign);
+		Ink.Back(Selection == BackIndex);
+		Ink.Foot(!bEditing ? TEXT("Other players see your name.") : EditError.IsEmpty() ? TEXT("1 to 16 characters: letters, digits, - and _.") : *EditError,
+			bEditing ? Edit : (bGamepad ? TEXT("D-pad and A change a row.") : TEXT("Press 1 to type a name. Left and right change the highlight.")) + FString(Return), Tone);
+		return;
 	}
-	const float Right = Layout.W - X;
-	for (int32 I = 0; I < 3; ++I)
+
+	const auto* Browser = Servers();
+	Ink.Title(TEXT("SERVER BROWSER"), Browser ? Browser->GetStatus() : TEXT("LAN unavailable."));
+	const TCHAR* Actions[] = { TEXT("Refresh LAN"), TEXT("Host a game"), TEXT("Direct connect") };
+	for (int32 I = 0; I < Count; ++I)
 	{
-		const float Start = Right - 223 + I * 6;
-		P.Line(Start * S, (Footer + 7) * S, (Start + 5) * S, (Footer - 7) * S, 2.5f * S, C::Accent);
+		if (I == BackIndex) continue;
+		const auto Row = Layout.Row(Page, I);
+		const bool bFocus = Selection == I;
+		if (I < BackIndex)
+		{
+			const FString Leave = GetNetMode() == NM_ListenServer ? TEXT("Stop hosting") : TEXT("Leave server");
+			Ink.Item(Row, I + 1, bEditing && bFocus ? Field : bConnected ? Leave : FString(Actions[I]), bFocus);
+			continue;
+		}
+		// Back has no number, so the first of these rows takes the next one.
+		const double Y = Row.GetCenter().Y;
+		if (I <= 9) Ink.Text(Row.Min.X, Y, 30, 24, bFocus ? C::Signal : C::Ink, FString::FromInt(I));
+		Ink.Text(Row.Min.X + 36, Y, float(Row.GetSize().X) - 36, 20, C::Ink,
+			bConnected ? LobbyLabel(I - BackIndex - 1) : Browser ? Browser->ServerLabel(I - BackIndex - 1) : FString());
+		if (bFocus) Ink.Underline(Row);
 	}
-	Text(Right - 190, Footer, 101, 17, C::Ink, bLevels ? ProMod::PracticeLevels[Preview].Name : "LOCKYARD", true, 1.5f);
-	P.Rect((Right - 85) * S, (Footer - 7) * S, 1, 14 * S, 0x90FFFFFF);
-	Text(Right - 72, Footer, 78, 16, C::Muted, bHost ? "LAN" : bLevels ? "SOLO" : "BELGIUM", false, 1.1f);
+	if (Count > BackIndex + 1) Ink.Text(620, 180, 560, 26, C::Ink, bConnected ? TEXT("This match") : TEXT("Found on your network"));
+	Ink.Back(Selection == BackIndex);
+	const TCHAR* Note = bConnected ? TEXT("") : TEXT("Playing over the internet? Ask the host for the address and use Direct connect.");
+	if (bEditing) Note = EditError.IsEmpty() ? TEXT("Type an address, with or without a port. Ctrl+V pastes.") : *EditError;
+	Ink.Foot(Note, bEditing ? Edit : FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press a number, or use the arrows and Enter.")) + Return, Tone);
 }
 
 void AProModHUD::DrawSettings()
@@ -1046,199 +963,148 @@ void AProModHUD::DrawSettings()
 	using ProMod::FSettingsLayout;
 	FHudPainter P{*this, *Canvas};
 	const FSettingsLayout L(Canvas->ClipX, Canvas->ClipY);
-	const float S = L.Scale;
-	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
-	{
-		P.Rect((X + L.Origin.X) * S, (Y + L.Origin.Y) * S, W*S, H*S, Color);
-	};
-	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
-		bool bCenter = false, bool bBold = true, float Spacing = .6f)
-	{
-		P.Label((X + L.Origin.X) * S, (Y + L.Origin.Y) * S, W*S, Size*S, Color,
-			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
-	};
-	const auto Chevron = [&](float X, float Y, int Sign, unsigned Color)
-	{
-		for (int Side : {-1, 1})
-		{
-			P.Line((L.Origin.X + X - 3*Sign)*S, (L.Origin.Y + Y + Side*5)*S,
-				(L.Origin.X + X + 2*Sign)*S, (L.Origin.Y + Y)*S, 1.8f*S, Color);
-		}
-	};
+	const FMenuPage Ink{P, L};
 	const auto Percent = [](int32 Value) { return FString::Printf(TEXT("%d%%"), Value); };
 	const bool bVideo = Page == EFrontPage::Video;
 	const bool bKeys = Page == EFrontPage::Controls;
 	const bool bMouse = Page == EFrontPage::Mouse;
-	const bool bConfirm = Page == EFrontPage::ConfirmVideo;
-	const bool bModal = FSettingsLayout::IsModal(Page);
 	const auto& Keys = Preferences.Desktop;
 	const int32 Count = ItemCount();
 	const double Now = FPlatformTime::Seconds();
 	const bool bNotice = !Notice.IsEmpty() && Now < NoticeUntil;
+	const TCHAR* Return = bGamepad ? TEXT(" B goes back.") : TEXT(" Esc goes back.");
 
-	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x7B070D13);
-	if (bModal)
+	Ink.Dim();
+	if (bBinding)
 	{
-		Box(320, 236, 640, 236, 0xFA101B23);
-		Box(320, 236, 640, 3, C::Accent);
-		Text(640, 284, 550, 29, C::Ink, bConfirm ? TEXT("KEEP DISPLAY SETTINGS?") : TEXT("RESET KEY BINDINGS?"), true);
-		const FString Info = bConfirm ? FString::Printf(TEXT("Reverting in %d seconds."), FMath::Max(0, FMath::CeilToInt32(VideoDeadline - Now))) :
-			TEXT("All keyboard and mouse bindings will return to their defaults.");
-		Text(640, 332, 560, 19, C::Muted, Info, true, false);
-		for (int32 I = 0; I < Count; ++I)
-		{
-			const auto R = L.Row(Page,I,Count);
-			Box(R.Min.X, R.Min.Y, R.GetSize().X, R.GetSize().Y, I == Selection ? C::Accent : C::Tile);
-			Text(R.GetCenter().X, R.GetCenter().Y, 245, 19, I == Selection ? C::Panel : C::Ink,
-				bConfirm ? (I ? TEXT("KEEP") : TEXT("REVERT")) : (I ? TEXT("RESET") : TEXT("CANCEL")), true);
-		}
+		Ink.Title(L.Plain(Keys.Label(BindingIndex(Selection))), TEXT("Press a key or mouse button"));
+		Ink.Foot(bNotice ? Notice : TEXT("A key that is in use swaps the two actions."), TEXT("Backspace cancels."),
+			bNotice ? C::Warning : C::Muted);
+		return;
+	}
+	if (FSettingsLayout::IsModal(Page))
+	{
+		const bool bConfirm = Page == EFrontPage::ConfirmVideo;
+		Ink.Title(bConfirm ? TEXT("KEEP THESE DISPLAY SETTINGS?") : TEXT("RESET ALL KEYS?"), bConfirm ?
+			FString::Printf(TEXT("The old settings return in %d seconds"), FMath::Max(0, FMath::CeilToInt32(VideoDeadline - Now))) :
+			FString(TEXT("Every key and mouse button goes back to its default")));
+		const TCHAR* Choices[] = { bConfirm ? TEXT("Go back to the old settings") : TEXT("Cancel"), bConfirm ? TEXT("Keep") : TEXT("Reset") };
+		for (int32 I = 0; I < Count; ++I) Ink.Item(L.Row(Page, I, Count), I + 1, Choices[I], Selection == I);
+		Ink.Foot(FString(), bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 or 2."));
 		return;
 	}
 
-	Box(84, 55, 1112, 602, 0xEA0C141C);
-	Box(84, 55, 1112, 2, 0x77445560);
-	Box(84, 55, 82, 3, C::Accent);
-	const TCHAR* Title = bKeys ? TEXT("KEY BINDINGS") : bMouse ? TEXT("MOUSE") : bVideo ? TEXT("GRAPHICS") : TEXT("SETTINGS");
-	Text(108, 94, 530, 34, C::Ink, Title, false, true, 1.8f);
-	const TCHAR* Status = bVideo ? (!Video.CanApply() ? TEXT("PREVIEW ONLY") :
-		Video.IsDirty() ? TEXT("UNAPPLIED CHANGES") : TEXT("CURRENT SETTINGS")) : TEXT("LOCAL PROFILE");
-	Text(1064, 94, 218, 16, C::Accent, Status, true, true, 1.4f);
-	Box(108, 121, 1064, 1, C::Line);
-	Text(110, 142, 480, 15, C::Muted, bKeys ? TEXT("MOVEMENT  /  FIRE") : bVideo ? TEXT("DISPLAY  /  QUALITY") :
-		bMouse ? TEXT("LOOK CONTROLS") : TEXT("PLAYER OPTIONS"), false, true, 1.5f);
-	Text(bKeys || bVideo ? 656 : 707, 142, 410, 15, C::Muted, bKeys ? TEXT("EQUIPMENT  /  INTERFACE") :
-		bVideo ? TEXT("DETAIL LEVELS") : bMouse ? TEXT("RELATIVE TURN SPEED") : TEXT("CURRENT CONTROLS"), false, true, 1.5f);
+	if (bVideo) Ink.Title(TEXT("GRAPHICS"), !Video.CanApply() ? TEXT("Preview only") : Video.IsDirty() ? TEXT("Changes not applied yet") : TEXT("Saved on this PC"));
+	else Ink.Title(bKeys ? TEXT("KEY BINDINGS") : bMouse ? TEXT("MOUSE") : TEXT("SETTINGS"), TEXT("Saved on this PC"));
 
-	const TCHAR* General[] = { TEXT("HUD SCALE"), TEXT("CROSSHAIR"), TEXT("MENU RAIN"), TEXT("KEY BINDINGS"),
-		TEXT("MOUSE"), TEXT("GRAPHICS"), TEXT("MASTER VOLUME"), TEXT("BACK") };
-	const TCHAR* MouseRows[] = { TEXT("SENSITIVITY"), TEXT("AIM MULTIPLIER"), TEXT("INVERT Y-AXIS"), TEXT("RESET MOUSE"), TEXT("BACK") };
+	const TCHAR* General[] = { TEXT("HUD scale"), TEXT("Crosshair"), TEXT("Menu rain"), TEXT("Key bindings"),
+		TEXT("Mouse"), TEXT("Graphics"), TEXT("Master volume") };
+	const TCHAR* MouseRows[] = { TEXT("Sensitivity"), TEXT("Aim multiplier"), TEXT("Invert Y-axis"), TEXT("Reset mouse") };
 	const TCHAR* Reticles[] = { TEXT("OFF"), TEXT("DOT"), TEXT("CROSS") };
-	for (int32 I = 0; I < Count; ++I)
+	for (int32 I = 0; I < Count - 1; ++I)
 	{
-		const auto Row = L.Row(Page,I,Count);
-		const float X = Row.Min.X, End = Row.Max.X, Y = Row.GetCenter().Y;
+		const auto Row = L.Row(Page, I, Count);
+		const double X = Row.Min.X, Y = Row.GetCenter().Y;
 		const bool bFocus = Selection == I;
-		const bool bBack = I == Count - 1;
-		const bool bButton = (bVideo || bKeys) && I >= Count - 2;
-		const bool bAdjust = L.Adjustable(Page, I, Count);
-		const unsigned Tint = bFocus ? C::Accent : C::Ink;
-		Box(X, Row.Min.Y, Row.GetSize().X, Row.GetSize().Y, bFocus ? 0xFF3B3530 : bButton ? 0xFF253743 : 0xCF192731);
-		if (bFocus)
+		if (bVideo || bKeys)
 		{
-			Box(X, Row.Min.Y, 3, Row.GetSize().Y, C::Accent);
-			P.Fade((X + L.Origin.X)*S, (Row.Min.Y + L.Origin.Y)*S, 300*S, Row.GetSize().Y*S, 0x32FFB662);
+			// These lists are too long for numbers.
+			const bool bButton = I == Count - 2;
+			const unsigned Tint = bFocus ? C::Signal : C::Ink;
+			const FString Name = bButton ? FString(bKeys ? TEXT("Reset all keys") : TEXT("Apply changes")) :
+				L.Plain(bKeys ? Keys.Label(BindingIndex(I)) : Video.Label(I));
+			Ink.Text(X, Y, bKeys ? 330 : 250, 20, Tint, Name);
+			if (bButton) Ink.Middle(X + 200, Y, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
+			else if (bKeys) Ink.Right(Row.Max.X, Y, 160, 20, Tint, Keys.KeyLabel(Keys.Key(BindingIndex(I))));
+			else Ink.Choice(Row, L.PreviousX, L.NextX, Video.Value(I), bFocus);
+			if (bFocus) Ink.Underline(Row);
+			continue;
 		}
-		FString Name, Value;
-		if (bBack) Name = TEXT("BACK");
-		else if (bKeys)
+		FString Value;
+		if (bMouse)
 		{
-			Name = bButton ? TEXT("RESET BINDINGS") : Keys.Label(BindingIndex(I));
-			if (!bButton) Value = Keys.KeyLabel(Keys.Key(BindingIndex(I)));
-		}
-		else if (bVideo)
-		{
-			Name = bButton ? TEXT("APPLY CHANGES") : Video.Label(I);
-			if (!bButton) Value = Video.Value(I);
-		}
-		else if (bMouse)
-		{
-			Name = MouseRows[I];
 			if (I < 2) Value = Percent(I ? Keys.AdsSensitivity : Keys.Sensitivity);
 			if (I == 2) Value = Keys.bInvertY ? TEXT("ON") : TEXT("OFF");
 		}
 		else
 		{
-			Name = General[I];
 			if (I == 0) Value = Percent(100 + 15 * Controls.ScaleIndex);
 			if (I == 1) Value = Reticles[Preferences.Crosshair];
 			if (I == 2) Value = Preferences.bRain ? TEXT("ON") : TEXT("OFF");
 			if (I == 6) Value = Percent(Preferences.Volume);
 		}
-		Text(X+17, Y, bButton ? 217 : 262, bKeys || bVideo ? 17 : 19, Tint, Name);
-		if (bKeys && !bButton)
+		Ink.Item(Row, I + 1, bMouse ? MouseRows[I] : General[I], bFocus);
+		if (L.HasSlider(Page, I))
 		{
-			Box(End-164, Y-12, 149, 24, bFocus ? C::Accent : 0xFF101A22);
-			Text(End-90, Y, 138, 16, bFocus ? C::Panel : C::Ink, Value, true);
+			const float Fraction = !bMouse ? Preferences.Volume / 100.f :
+				I ? (Keys.AdsSensitivity - 5) / 195.f : (Keys.Sensitivity - 5) / 395.f;
+			const float Track = L.SliderEnd - L.SliderStart;
+			Ink.Rect(L.SliderStart, Y - 2, Track, 4, 0x59C6D0D6);
+			Ink.Rect(L.SliderStart, Y - 2, Track * Fraction, 4, bFocus ? C::Signal : C::Ink);
+			Ink.Rect(L.SliderStart + Track * Fraction - 2, Y - 8, 4, 16, C::Ink);
+			Ink.Middle(545, Y, 66, 20, C::Ink, Value);
 		}
-		else if (bAdjust)
-		{
-			Chevron(L.DecrementX(Page,I,Row), Y, -1, bFocus ? C::Accent : C::Muted);
-			Chevron(End-21, Y, 1, bFocus ? C::Accent : C::Muted);
-			const bool bSlider = L.HasSlider(Page, I);
-			if (bSlider)
-			{
-				const float Fraction = bMouse ? (I ? (Keys.AdsSensitivity-5)/195.f : (Keys.Sensitivity-5)/395.f) : Preferences.Volume/100.f;
-				const float Track = L.SliderEnd-L.SliderStart;
-				Box(L.SliderStart, Y-2, Track, 4, C::Line);
-				Box(L.SliderStart, Y-2, Track*Fraction, 4, C::Accent);
-				Box(L.SliderStart+Track*Fraction-2, Y-8, 4, 16, C::Ink);
-			}
-			Text(bSlider ? End-68 : End-114, Y, bSlider ? 67 : 153, 17, bFocus ? Tint : C::Blue, Value, true);
-		}
-		else Chevron(End-21, Y, bBack ? -1 : 1, Tint);
+		else if (L.Adjustable(Page, I, Count)) Ink.Choice(Row, L.PreviousX, L.NextX, Value, bFocus);
+		else Ink.Middle(X + L.NextX, Y, 20, 22, bFocus ? C::Signal : C::Muted, TEXT(">"));
 	}
+	Ink.Back(Selection == Count - 1);
 
 	if (bMouse)
 	{
 		const float Base = Keys.Sensitivity / 100.f;
 		const float Aim = Base * Keys.AdsSensitivity / 100.f;
-		const float Scale = 425 / FMath::Max3(1.f, Base, Aim);
-		for (int I = 0; I < 2; ++I)
+		const float Scale = 400 / FMath::Max3(1.f, Base, Aim);
+		Ink.Text(700, 180, 400, 26, C::Ink, TEXT("Turn speed"));
+		for (int32 I = 0; I < 2; ++I)
 		{
-			const float Y = 211 + I * 107;
+			const float Y = 226.f + I * 66;
 			const float Factor = I ? Aim : Base;
-			Text(708,Y,230,18,C::Ink,I ? TEXT("AIMING") : TEXT("NORMAL LOOK"));
-			Text(1086,Y,100,24,I ? C::Accent : C::Blue,FString::Printf(TEXT("%.2f x"), Factor),true);
-			Box(708,Y+26,425,8,C::Line);
-			Box(708,Y+26,Factor*Scale,8,I ? C::Accent : C::Blue);
+			Ink.Text(700, Y, 250, 20, C::Muted, I ? TEXT("While aiming") : TEXT("Normal"));
+			Ink.Right(1100, Y, 130, 20, C::Ink, FString::Printf(TEXT("%.2f x"), Factor));
+			Ink.Rect(700, Y + 20, 400, 4, 0x59C6D0D6);
+			Ink.Rect(700, Y + 20, Factor * Scale, 4, C::Ink);
 		}
-		Box(708,400,425,1,C::Line);
-		Text(708,433,436,18,C::Ink,TEXT("100% keeps the same turn angle while aiming."),false,false,0);
-		Text(708,466,436,18,C::Muted,TEXT("Lower it for smaller corrections through the sight."),false,false,0);
 	}
 	else if (!bVideo && !bKeys)
 	{
-		const auto Keycap = [&](float X, float Y, int I)
+		Ink.Text(700, 180, 400, 26, C::Ink, TEXT("Your keys"));
+		const auto Key = [&](int32 I) { return Keys.KeyLabel(Keys.Key(I)); };
+		const TCHAR* Names[] = { TEXT("Move"), TEXT("Jump"), TEXT("Reload"), TEXT("Use, plant and defuse"),
+			TEXT("Knife"), TEXT("Frag"), TEXT("Flash or smoke"), TEXT("Scoreboard") };
+		const int32 Actions[] = { 0, 4, 12, 19, 27, 21, 22, 17 };
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Actions); ++I)
 		{
-			Box(X,Y,77,50,0xFF2A3A46);
-			Box(X,Y+48,77,2,0xFF59717F);
-			Text(X+38,Y+24,69,21,C::Ink,Keys.KeyLabel(Keys.Key(I)),true);
-		};
-		Keycap(790,184,0);
-		Keycap(707,241,2);
-		Keycap(790,241,1);
-		Keycap(873,241,3);
-		const int32 Actions[] = { 10, 11, 12, 4, 18 };
-		for (int I = 0; I < UE_ARRAY_COUNT(Actions); ++I)
-		{
-			const float Y = 348 + I * 48;
-			Box(708,Y-23,441,1,C::Line);
-			Text(708,Y,249,17,C::Muted,Keys.Label(Actions[I]));
-			Text(1078,Y,145,17,C::Blue,Keys.KeyLabel(Keys.Key(Actions[I])),true);
+			const float Y = 226.f + I * 38;
+			Ink.Text(700, Y, 240, 20, C::Muted, Names[I]);
+			Ink.Right(1100, Y, 200, 20, C::Ink, I ? Key(Actions[I]) :
+				Key(0) + TEXT("  ") + Key(2) + TEXT("  ") + Key(1) + TEXT("  ") + Key(3));
 		}
 	}
 
-	FString Help;
-	if (bNotice) Help = Notice;
-	else if (bKeys) Help = TEXT("Select an action, then press a key or mouse button. An occupied key swaps the two actions.");
-	else if (bVideo) Help = Selection < Video.Count() ? Video.Hint(Selection) :
-		(Video.CanApply() ? TEXT("Apply to save. Back discards pending changes.") : TEXT("Launch standalone to apply graphics settings."));
-	else if (bMouse) Help = TEXT("Drag a slider for fine control. The aim multiplier scales your normal sensitivity.");
-	else Help = TEXT("Mouse, keyboard and interface changes save automatically on this device.");
-	Box(108,610,1064,1,C::Line);
-	Text(108,632,810,17,bNotice ? C::Accent : C::Muted,Help,false,false,0);
-	Text(1066,632,212,15,C::Ink,bGamepad ? TEXT("A   SELECT      B   BACK") : TEXT("ENTER   SELECT      RMB   BACK"),true);
-	if (bBinding)
+	FString Note, Help;
+	if (bKeys)
 	{
-		P.Rect(0,0,Canvas->ClipX,Canvas->ClipY,0xBB050A0F);
-		Box(300,238,680,239,0xFF13202A);
-		Box(300,238,680,3,C::Accent);
-		Text(640,281,580,17,C::Accent,TEXT("CHANGE BINDING"),true,true,2);
-		Text(640,326,615,32,C::Ink,Keys.Label(BindingIndex(Selection)),true);
-		Text(640,379,625,20,bNotice ? C::Warning : C::Ink,
-			bNotice ? Notice : TEXT("Press a key or mouse button"),true,false);
-		Text(640,435,600,16,C::Muted,TEXT("BACKSPACE   CANCEL"),true);
+		Note = TEXT("A key that is in use swaps the two actions.");
+		Help = bGamepad ? TEXT("D-pad and A choose an action.") : TEXT("Choose an action and press Enter, then press the new key.");
 	}
+	else if (bVideo)
+	{
+		Note = Selection < Video.Count() ? Video.Hint(Selection) : FString(Video.CanApply() ? TEXT("Back drops changes that are not applied.") :
+			TEXT("Start the game outside the editor to apply graphics settings."));
+		Help = bGamepad ? TEXT("D-pad changes a value.") : TEXT("Left and right change a value. Apply saves it.");
+	}
+	else
+	{
+		const TCHAR* Notes[] = { TEXT("The size of the HUD and the scoreboard."), TEXT("The cross opens with the real spread of your next shot."),
+			TEXT("Rain on the title screen."), TEXT("Choose your own keys."), TEXT("Mouse speed and direction."),
+			TEXT("Picture quality and display."), TEXT("The volume of all game sound.") };
+		const TCHAR* MouseNotes[] = { TEXT("How fast you turn."), TEXT("At 100% you turn at the same speed while aiming."),
+			TEXT("Moving the mouse up looks down."), TEXT("Puts these three back to their defaults.") };
+		if (Selection < Count - 1) Note = bMouse ? MouseNotes[Selection] : Notes[Selection];
+		Help = bGamepad ? TEXT("D-pad and A change a row.") : bMouse ? TEXT("Press 1 to 4 to go to a row. Left and right change it.") :
+			TEXT("Press 1 to 7 to go to a row. Left and right change it.");
+	}
+	Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Signal : C::Muted);
 }
 
 FString AProModHUD::WeaponArtFile(int32 Weapon)
@@ -1280,18 +1146,9 @@ void AProModHUD::DrawLoadouts()
 	using L = ProMod::FLoadoutLayout;
 	FHudPainter P{*this, *Canvas};
 	const L Layout(Canvas->ClipX, Canvas->ClipY);
+	const FMenuPage Ink{P, Layout};
 	const float S = Layout.Scale;
 	const auto& Slots = Preferences.Loadouts;
-	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
-	{
-		P.Rect((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, H*S, Color);
-	};
-	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
-		bool bBold = true, float Spacing = .6f, bool bCenter = false)
-	{
-		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
-			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
-	};
 	const auto WeaponName = [](int32 Id) -> FString
 	{
 		return Id == FieldWeapon::AlderScoped ? TEXT("ALDER SCOPE") : UTF8_TO_TCHAR(FieldTuning::Label(Id));
@@ -1303,82 +1160,53 @@ void AProModHUD::DrawLoadouts()
 		Match ? FieldFaction::Spec(FieldFaction::Side(Match->Pairing, false)).Label : TEXT("HERITAGE")
 	};
 
-	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
-	Box(82, 54, 1114, 612, 0xEA0C141C);
-	Box(82, 54, 1114, 2, C::Line);
-	Box(82, 54, 90, 3, C::Accent);
-	Text(106, 94, 530, 34, C::Ink, TEXT("LOADOUTS"), true, 1.8f);
-	Text(1040, 94, 258, 16, C::Accent, TEXT("STANDARD   /   LOCAL PROFILE"), true, 1.4f, true);
-	Box(106, 121, 1066, 1, C::Line);
-	Text(106, 144, 280, 15, C::Muted, TEXT("SAVED PRESETS"), true, 1.5f);
-	Text(632, 144, 530, 15, C::Muted, FString::Printf(TEXT("EDIT ACTIVE PRESET    /    %02d"), Slots.Active + 1), true, 1.5f);
-
-	const int32 Weapon = GetActiveLoadout().Weapon;
-	Box(632, 164, 540, 212, 0xF113212B);
-	for (int I = 1; I < 18; ++I) Box(632 + I*30, 164, 1, 212, 0x11497489);
-	for (int I = 1; I < 7; ++I) Box(632, 165 + I*30, 540, 1, 0x11497489);
-	if (FieldTuning::IsWeapon(Weapon))
-	{
-		DrawWeapon(Weapon, FBox2D((FVector2D(662, 176) + Layout.Origin)*S, (FVector2D(1142, 326) + Layout.Origin)*S));
-		Text(654, 349, 236, 23, C::Ink, WeaponName(Weapon), true, 1.8f);
-		Text(1034, 349, 222, 15, C::Blue, FString::Printf(TEXT("%s   /   %d ROUNDS"), UTF8_TO_TCHAR(FieldTuning::Weapon(Weapon).Type),
-			FieldTuning::Spec(Weapon).Capacity), true, 1, true);
-	}
-	for (int32 I = 0; I < ItemCount(); ++I)
+	Ink.Dim();
+	Ink.Title(TEXT("LOADOUTS"), TEXT("Standard rules, saved on this PC"));
+	for (int32 I = 0; I < Slots.Count; ++I)
 	{
 		const auto R = L::Row(false, I);
-		const float X = R.Min.X, Y = R.GetCenter().Y;
-		const bool bFocus = Selection == I;
-		const unsigned Tint = bFocus ? C::Accent : C::Ink;
-		Box(X, R.Min.Y, R.GetSize().X, R.GetSize().Y, bFocus ? 0xFF3B3530 : 0xDD192731);
-		if (bFocus)
-		{
-			Box(X, R.Min.Y, 3, R.GetSize().Y, C::Accent);
-			P.Fade((X + Layout.Origin.X)*S, (R.Min.Y + Layout.Origin.Y)*S, R.GetSize().X*S, R.GetSize().Y*S, 0x30FFB662);
-		}
-		if (I == BackItem())
-		{
-			Text(X + 17, Y, 148, 18, Tint, TEXT("<   BACK"));
-		}
-		else if (I < L::Name)
-		{
-			const auto& Slot = Slots.Presets[I];
-			Text(X + 18, Y, 36, 18, bFocus ? Tint : C::Muted, FString::Printf(TEXT("%02d"), I + 1));
-			Text(X + 70, Y - 11, 280, 21, Tint, Slot.Name, true, 1.1f);
-			Text(X + 70, Y + 12, 280, 14, C::Muted, FString::Printf(TEXT("%s   /   %s"),
-				*WeaponName(Slot.Choice.Weapon), Outfits[Slot.Choice.Outfit]), true, 1);
-			if (I == Slots.Active)
-			{
-				Box(X + 370, Y - 12, 92, 24, C::Accent);
-				Text(X + 416, Y, 80, 14, C::Panel, TEXT("ACTIVE"), true, 1.1f, true);
-			}
-		}
-		else
-		{
-			const auto& Active = Slots.Current();
-			const FString Value = I == L::Name ? (bEditing ? Draft + TEXT("_") : Active.Name) :
-				I == L::Weapon ? WeaponName(Active.Choice.Weapon) : Outfits[Active.Choice.Outfit];
-			Text(X + 18, Y, 208, 18, Tint, I == L::Name ? TEXT("RENAME") :
-				I == L::Weapon ? TEXT("STARTING WEAPON") : TEXT("OUTFIT"));
-			Text(X + 373, Y, 246, 19, bFocus ? Tint : C::Blue, Value, true, .7f, true);
-			Text(X + 510, Y, 20, 19, Tint, TEXT(">"));
-			if (I != L::Name) Text(X + L::PreviousX, Y, 20, 19, Tint, TEXT("<"), true, .7f, true);
-		}
+		const auto& Slot = Slots.Presets[I];
+		const float Width = Ink.Item(R, I + 1, Layout.Plain(Slot.Name, true), Selection == I,
+			Layout.Plain(WeaponName(Slot.Choice.Weapon), true) + TEXT(", ") + Layout.Plain(Outfits[Slot.Choice.Outfit], true));
+		if (I == Slots.Active) Ink.Text(R.Min.X + 60 + Width, R.GetCenter().Y + 14, 80, 16, C::Signal, TEXT("In use"));
 	}
 
+	const auto& Active = Slots.Current();
+	const int32 Weapon = GetActiveLoadout().Weapon;
+	if (FieldTuning::IsWeapon(Weapon))
+	{
+		DrawWeapon(Weapon, FBox2D((FVector2D(620, 160) + Layout.Origin)*S, (FVector2D(1180, 362) + Layout.Origin)*S));
+		Ink.Text(620, 392, 560, 44, C::Ink, WeaponName(Weapon));
+		Ink.Text(620, 430, 560, 20, C::Muted, FString::Printf(TEXT("%s, %d rounds"),
+			*Layout.Plain(UTF8_TO_TCHAR(FieldTuning::Weapon(Weapon).Type)), FieldTuning::Spec(Weapon).Capacity));
+	}
+	for (int32 I = L::Weapon; I < L::Back; ++I)
+	{
+		const auto R = L::Row(false, I);
+		const bool bFocus = Selection == I;
+		Ink.Text(R.Min.X, R.GetCenter().Y, 140, 20, bFocus ? C::Ink : C::Muted,
+			I == L::Weapon ? TEXT("Weapon") : I == L::Outfit ? TEXT("Outfit") : TEXT("Name"));
+		Ink.Choice(R, L::FieldPreviousX, L::FieldNextX, I == L::Weapon ? WeaponName(Active.Choice.Weapon) :
+			I == L::Outfit ? FString(Outfits[Active.Choice.Outfit]) : bEditing ? Draft + TEXT("_") : Active.Name, bFocus, I != L::Name);
+		if (bFocus) Ink.Underline(R);
+	}
+	Ink.Back(Selection == L::Back);
+
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
-	FString Status;
-	if (bEditing) Status = EditError.IsEmpty() ? TEXT("1-16 characters    /    A-Z    0-9    space    -    _") : EditError;
-	else if (IsFieldMatch() && !LoadoutOwner.IsValid()) Status = TEXT("Waiting for your server slot. Your active preset will be sent automatically.");
-	else Status = bEnteredPlay ? TEXT("Saved for next spawn. Crash solo and team modes set uniforms.") :
-		TEXT("Preset applies at spawn. Crash solo and team modes set uniforms.");
-	Text(632, 583, 540, 17, bNotice ? C::Warning : C::Ink, bNotice ? Notice : Status, false, .1f);
-	Box(106, 619, 1066, 1, C::Line);
-	const TCHAR* Help = bGamepad ? TEXT("D-PAD   Navigate       A   Select       RIGHT   Edit preset       B   Back") :
-		TEXT("ARROWS   Navigate       ENTER   Select       RIGHT   Edit preset       BACKSPACE   Back");
-	if (bEditing) Help = bGamepad ? TEXT("D-PAD   Edit       A   Save       B   Cancel") :
-		TEXT("ENTER   Save       BACKSPACE   Erase       RMB   Cancel");
-	Text(106, 641, 950, 16, C::Muted, Help);
+	FString Status, Help;
+	if (bEditing)
+	{
+		Status = EditError.IsEmpty() ? TEXT("1 to 16 characters: letters, digits, space, - and _.") : EditError;
+		Help = bGamepad ? TEXT("D-pad edits. A saves. B cancels.") : TEXT("Enter saves. Right click cancels.");
+	}
+	else
+	{
+		Status = IsFieldMatch() && !LoadoutOwner.IsValid() ? TEXT("Waiting for your place on the server. Your loadout follows by itself.") :
+			TEXT("Counts from your next spawn. Team modes and Crash solo choose the uniform.");
+		Help = bGamepad ? TEXT("A chooses. D-pad right opens the weapon, outfit and name. B goes back.") :
+			TEXT("Press 1 to 6 to choose. Right opens the weapon, outfit and name. Esc goes back.");
+	}
+	Ink.Foot(bNotice ? Notice : Status, Help, bNotice || (bEditing && !EditError.IsEmpty()) ? C::Warning : C::Muted);
 }
 
 void AProModHUD::DrawClasses()
@@ -1505,80 +1333,46 @@ void AProModHUD::DrawTeams()
 {
 	using T = ProMod::FTeamMenu;
 	FHudPainter P{*this, *Canvas};
-	const ProMod::FLoadoutLayout Layout(Canvas->ClipX, Canvas->ClipY);
-	const float S = Layout.Scale;
-	const auto Box = [&](float X, float Y, float W, float H, unsigned Color)
-	{
-		P.Rect((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, H*S, Color);
-	};
-	const auto Text = [&](float X, float Y, float W, float Size, unsigned Color, const FString& Value,
-		bool bBold = true, float Spacing = .6f, bool bCenter = false)
-	{
-		P.Label((X + Layout.Origin.X) * S, (Y + Layout.Origin.Y) * S, W*S, Size*S, Color,
-			TCHAR_TO_UTF8(*Value), bCenter, bBold, Spacing*S);
-	};
-	const TCHAR* Factions[] = { FieldFaction::Spec(FieldFaction::Side(TeamMenu.Pairing, true)).Label,
-		FieldFaction::Spec(FieldFaction::Side(TeamMenu.Pairing, false)).Label };
-	const TCHAR* Sides[] = { TEXT("BLUE TEAM"), TEXT("ORANGE TEAM") };
+	const ProMod::FMenuLayout Layout(Canvas->ClipX, Canvas->ClipY);
+	const FMenuPage Ink{P, Layout};
+	const TCHAR* Sides[] = { TEXT("blue team"), TEXT("orange team") };
 	const unsigned Colors[] = { C::Blue, C::Orange };
 
-	P.Rect(0, 0, Canvas->ClipX, Canvas->ClipY, 0x66070D13);
-	Box(82, 54, 1114, 612, 0xEA0C141C);
-	Box(82, 54, 1114, 2, C::Line);
-	Box(82, 54, 90, 3, C::Accent);
-	Text(106, 94, 530, 34, C::Ink, TEXT("CHOOSE TEAM"), true, 1.8f);
-	Box(106, 121, 1066, 1, C::Line);
-	Text(106, 144, 1000, 15, C::Muted,
-		TeamMenu.Current ? TEXT("A CHANGE DURING PLAY COSTS YOUR CURRENT LIFE") : TEXT("EACH TEAM KEEPS ITS UNIFORM FOR THE WHOLE MATCH"), true, 1.5f);
-
-	for (int32 I = 0; I < T::Count; ++I)
+	Ink.Dim();
+	Ink.Title(TEXT("CHOOSE TEAM"), TEXT("Each team keeps its uniform for the whole match"));
+	for (const int32 I : { T::Blue, T::Orange })
 	{
 		const auto R = T::Row(I);
-		const float X = R.Min.X, Y = R.Min.Y;
-		const float W = R.GetSize().X, H = R.GetSize().Y;
+		const double X = R.Min.X;
 		const bool bFocus = Selection == I;
-		const unsigned Tint = bFocus ? C::Accent : C::Ink;
-		Box(X, Y, W, H, bFocus ? 0xFF3B3530 : 0xDD192731);
-		if (I == T::Back)
-		{
-			Text(X + 17, Y + H/2, 148, 18, Tint, TEXT("<   BACK"));
-			continue;
-		}
-		if (I == T::Automatic)
-		{
-			Text(X + W/2, Y + H/2, W - 30, 18, TeamMenu.CanRequest(I) ? Tint : C::Muted,
-				I == PendingTeam ? TEXT("WAITING FOR SERVER") : TEXT("AUTOMATIC   /   SMALLEST TEAM"), true, 1, true);
-			continue;
-		}
 		const auto& Names = TeamMenu.Names[I];
 		const bool bMine = T::Request(I) == TeamMenu.Current;
-		Box(X, Y, W, 4, Colors[I]);
-		if (bFocus) Box(X, Y + H - 3, W, 3, C::Accent);
-		Text(X + 24, Y + 45, 300, 34, Colors[I], Factions[I], true, 1.8f);
-		Text(X + 24, Y + 78, 300, 15, C::Muted, Sides[I], true, 1.2f);
-		Text(X + W - 75, Y + 45, 110, 24, C::Ink,
-			FString::Printf(TEXT("%d / %d"), Names.Num(), ProMod::PlayersPerTeam), true, .6f, true);
-		const TCHAR* Status = I == PendingTeam ? TEXT("PENDING") : bMine ? TEXT("YOUR TEAM") :
-			TeamMenu.IsFull(I) ? TEXT("FULL") : TEXT("JOIN");
-		Text(X + W - 75, Y + 78, 120, 15, TeamMenu.IsFull(I) && !bMine ? C::Warning : Tint, Status, true, 1, true);
-		Box(X + 24, Y + 104, W - 48, 1, C::Line);
+		const bool bFull = TeamMenu.IsFull(I) && !bMine;
+		FString Status = FString::Printf(TEXT("%d of %d, %s"), Names.Num(), ProMod::PlayersPerTeam, Sides[I]);
+		if (I == PendingTeam) Status += TEXT(", waiting for the server");
+		else if (bMine) Status += TEXT(", your team");
+		else if (bFull) Status += TEXT(", full");
+		Ink.Text(X, 196, 50, bFocus ? 54.f : 40.f, bFocus ? C::Signal : C::Ink, FString::FromInt(I + 1));
+		Ink.Text(X + 56, 186, 440, bFocus ? 44.f : 40.f, Colors[I], FieldFaction::Spec(FieldFaction::Side(TeamMenu.Pairing, I == T::Blue)).Label);
+		Ink.Text(X + 56, 220, 440, 18, bFull ? C::Warning : C::Muted, Status);
+		if (bFocus) Ink.Rect(X, 246, 500, 2, C::Signal);
 		for (int32 Seat = 0; Seat < ProMod::PlayersPerTeam; ++Seat)
 		{
 			const bool bTaken = Names.IsValidIndex(Seat);
-			const float Line = Y + 134 + 48 * Seat;
-			Text(X + 24, Line, 36, 16, C::Muted, FString::Printf(TEXT("%02d"), Seat + 1));
-			if (bTaken)
-			{
-				const std::string Name = ProMod::HudName(TCHAR_TO_UTF8(*Names[Seat]), uint32(Seat + 1));
-				Text(X + 72, Line, W - 100, 19, C::Ink, UTF8_TO_TCHAR(Name.c_str()));
-			}
-			else Text(X + 72, Line, W - 100, 17, C::Muted, TEXT("OPEN"), false);
+			const float Y = 284.f + 46 * Seat;
+			Ink.Rect(X + 56, Y - 5, 10, 10, bTaken ? Colors[I] : 0x61C6D0D6);
+			const std::string Name = bTaken ? ProMod::HudName(TCHAR_TO_UTF8(*Names[Seat]), uint32(Seat + 1)) : std::string("Open");
+			Ink.Text(X + 84, Y, 410, bTaken ? 23.f : 19.f, bTaken ? C::Ink : C::Muted, UTF8_TO_TCHAR(Name.c_str()));
 		}
 	}
+	const auto R = T::Row(T::Automatic);
+	const bool bOpen = TeamMenu.CanRequest(T::Automatic);
+	Ink.Item(R, 3, TEXT("Automatic"), Selection == T::Automatic, FString(), bOpen ? C::Ink : 0x9AA3A8);
+	Ink.Text(300, R.GetCenter().Y + 1, 280, 18, C::Muted, PendingTeam == T::Automatic ? TEXT("Waiting for the server") :
+		bOpen ? TEXT("puts you in the smallest team") : TEXT("Not available"));
+	Ink.Back(Selection == T::Back);
 
 	const bool bNotice = !Notice.IsEmpty() && FPlatformTime::Seconds() < NoticeUntil;
-	Box(106, 619, 1066, 1, C::Line);
-	Text(106, 641, 1050, 16, bNotice ? C::Warning : C::Muted, bNotice ? Notice :
-		bGamepad ? TEXT("D-PAD   Navigate       A   Select       B   Back") :
-		TEXT("ARROWS   Navigate       ENTER   Select       BACKSPACE   Back"));
+	Ink.Foot(bNotice ? Notice : TeamMenu.Current ? TEXT("Another team during play costs your current life.") : TEXT("Choose a team to join the match."),
+		bGamepad ? TEXT("D-pad and A choose. B goes back.") : TEXT("Press 1 to 3 to choose and close. Esc goes back."), bNotice ? C::Warning : C::Muted);
 }

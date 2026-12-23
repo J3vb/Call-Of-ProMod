@@ -11,6 +11,8 @@ import town
 
 MODE = Path(__file__).resolve().parents[3] / "CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp"
 RADIUS, HEIGHT, STEP = .42, 1.92, .21
+# The highest edge a player can pull up to, see Movement/ClassicMantle.cpp.
+CLIMB = 1.45
 SCALE = 5  # Cells per metre, finer than each stair tread.
 
 
@@ -59,6 +61,25 @@ def reachable(cells, start):
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             queue.append((x+dx, y+dy, ground))
     return {(x, y, round(z, 2)) for x, y, z in seen}
+
+
+def climbable(cells, seen):
+    """Everything within reach once players climb and drop as well as walk. A generous estimate."""
+    near = [(i*n, j*n) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j for n in (1, 3)]
+    queue = deque(seen)
+    found = set(seen)
+    while queue:
+        x, y, z = queue.popleft()
+        for dx, dy in near:
+            cell = x+dx, y+dy
+            column = cells.get(cell, ())
+            for top in {hi for _, hi, _ in column if hi-z <= CLIMB}:
+                spot = (*cell, round(top, 2))
+                if spot in found or any(lo < top+HEIGHT and hi > top+.01 for lo, hi, _ in column):
+                    continue
+                found.add(spot)
+                queue.append(spot)
+    return found
 
 
 def sites(source):
@@ -178,7 +199,7 @@ def verify(kit):
     # the outer road unless another collider seals the opening.
     xs, ys = zip(*(town.xy(*point) for point in town.EDGE))
     west, east, south, north = min(xs), max(xs), min(ys), max(ys)
-    for i, j, _ in seen:
+    for i, j, _ in climbable(cells, seen):
         if not (west <= i/SCALE <= east and south <= j/SCALE <= north):
             errors.append(f"Escaped perimeter at {(i/SCALE, j/SCALE)} m")
             break

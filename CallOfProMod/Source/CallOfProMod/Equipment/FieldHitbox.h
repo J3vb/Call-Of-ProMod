@@ -9,8 +9,8 @@
  */
 namespace FieldHitbox
 {
-	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb };
-	inline constexpr int32 StanceCount = 10;
+	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb, Haul, Ledge, Vault };
+	inline constexpr int32 StanceCount = 13;
 
 	enum EJoint : int32
 	{
@@ -37,6 +37,9 @@ namespace FieldHitbox
 		double Distance = 0.;
 		FieldTuning::EZone Zone = FieldTuning::EZone::Limb;
 	};
+
+	/** The stance on the way over an obstacle, from the height left to its edge and then the distance across it. */
+	CALLOFPROMOD_API EStance Obstacle(double Left, double Across, bool bOver);
 
 	/** The resting shape of one stance at the origin. */
 	CALLOFPROMOD_API FPose Rest(EStance Stance);
