@@ -1,6 +1,6 @@
 # Field impact marks
 
-In matches and on the solo range, all six Field weapons leave temporary marks on solid scenery. The normal flash and the feedback for damaging a target still run separately.
+In matches and on the solo range, all six Field weapons leave temporary marks on solid scenery. The muzzle flash and the feedback for damaging a target still run separately. A bullet never gives light where it lands. Only the muzzle glows.
 
 ## Placement and budget
 

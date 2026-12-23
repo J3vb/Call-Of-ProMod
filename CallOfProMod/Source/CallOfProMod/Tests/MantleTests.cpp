@@ -63,12 +63,12 @@ bool FMantleTest::RunTest(const FString& Parameters)
 		FVector At = FVector::ZeroVector;
 	};
 	// Stand 20 cm in front of a wall at X = 100, press jump and keep the same input until the pawn rests.
-	auto Try = [&](const FVector& Input, int32 Hz = 60, int32 SecondPress = 0)
+	auto Try = [&](const FVector& Input, int32 Hz = 60, int32 SecondPress = 0, double Floor = 0.)
 	{
 		const float Dt = 1.f / Hz;
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Falling);
-		Pawn->SetActorLocation(FVector(46, 0, 98.2), false, nullptr, ETeleportType::TeleportPhysics);
+		Pawn->SetActorLocation(FVector(46, 0, Floor + 98.2), false, nullptr, ETeleportType::TeleportPhysics);
 		for (int32 Frame = 0; Frame < Hz / 2; ++Frame) Fixture.TickTestWorld(Dt);
 		TestTrue(TEXT("Starts on the ground"), Move->IsMovingOnGround());
 		FResult Result;
@@ -120,7 +120,10 @@ bool FMantleTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("A jump without forward stays a jump"), Try(FVector::ZeroVector).bClimbed);
 	TestFalse(TEXT("Moving away stays a jump"), Try(-Forward).bClimbed);
 	Remove(Block);
-	Block = AddBlock(FVector(250, 0, 75), FVector(300, 300, 150));
+	Block = AddBlock(FVector(250, 0, 76), FVector(300, 300, 152));
+	TestTrue(TEXT("Climbs what a standing player looks over"), Try(Forward).bClimbed);
+	Remove(Block);
+	Block = AddBlock(FVector(250, 0, 80), FVector(300, 300, 160));
 	TestFalse(TEXT("Too high from the ground"), Try(Forward).bClimbed);
 	TestFalse(TEXT("A jump does not raise the limit"), Try(Forward, 60, 20).bClimbed);
 	Remove(Block);
@@ -130,6 +133,37 @@ bool FMantleTest::RunTest(const FString& Parameters)
 	Remove(Block);
 	Block = AddBlock(FVector(115, 0, 65), FVector(30, 30, 130));
 	TestFalse(TEXT("A post is too narrow"), Try(Forward).bClimbed);
+	Remove(Block);
+
+	// Obstacles that look climbable next to the plain walls above.
+	Block = AddBlock(FVector(127.5, 0, 46), FVector(55, 55, 92));
+	const FResult Drum = Try(Forward);
+	TestTrue(TEXT("Climbs onto a drum"), Drum.bClimbed && Drum.At.Z > 85.);
+	Remove(Block);
+	Block = AddBlock(FVector(112, 145, 55), FVector(24, 300, 110));
+	TestTrue(TEXT("Swings over the last bit of a wall"), Try(Forward).bOver);
+	Remove(Block);
+	Block = AddBlock(FVector(112, 145, 51), FVector(24, 300, 102));
+	UBoxComponent* Step = AddBlock(FVector(112, -155, 67), FVector(24, 300, 134));
+	const FResult Broken = Try(Forward);
+	TestTrue(TEXT("Swings over the step of a broken wall"), Broken.bOver && FMath::IsNearlyEqual(Broken.Edge, 134., .5));
+	Remove(Step);
+	Remove(Block);
+	Block = AddBlock(FVector(185, 0, 43.5), FVector(170, 430, 87));
+	Step = AddBlock(FVector(185, 0, 113), FVector(142, 214, 52));
+	const FResult Car = Try(Forward);
+	TestTrue(TEXT("Climbs a car from its side"), Car.bClimbed && !Car.bOver && Car.At.Z > 135.);
+	Remove(Step);
+	Remove(Block);
+
+	// The start of every try stands on this wall, 200 cm up. The next edge is 150 cm higher.
+	Block = AddBlock(FVector(46, 0, 100), FVector(32, 300, 200));
+	Step = AddBlock(FVector(250, 0, 175), FVector(300, 300, 350));
+	TestFalse(TEXT("The top of a wall is no floor for the highest climb"), Try(Forward, 60, 0, 200.).bClimbed);
+	Remove(Block);
+	Block = AddBlock(FVector(-100, 0, 100), FVector(324, 300, 200));
+	TestTrue(TEXT("A real floor at the same height is"), Try(Forward, 60, 0, 200.).bClimbed);
+	Remove(Step);
 	Remove(Block);
 	Block = AddBlock(FVector(250, 0, 60), FVector(300, 300, 120));
 	UBoxComponent* Ceiling = AddBlock(FVector(250, 0, 275), FVector(300, 300, 10));
