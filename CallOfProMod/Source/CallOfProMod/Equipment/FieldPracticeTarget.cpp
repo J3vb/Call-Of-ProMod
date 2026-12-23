@@ -45,6 +45,15 @@ bool AFieldPracticeTarget::Setup(bool bHeritage, int32 WeaponSlot, bool bAlly, i
 	return true;
 }
 
+bool AFieldPracticeTarget::GetHitPose(FieldHitbox::FPose& Out) const
+{
+	if (!GetActorEnableCollision() || !Health->IsAlive()) return false;
+	Out = FieldHitbox::Sample(TEXT("Idle"), 0.);
+	Out.Feet = GetActorLocation();
+	Out.Yaw = GetActorRotation().Yaw;
+	return true;
+}
+
 void AFieldPracticeTarget::Wound(FVector Point)
 {
 	WoundSide = GetActorTransform().InverseTransformPosition(Point).Y >= 0. ? 1.f : -1.f;

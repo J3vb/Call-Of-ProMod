@@ -46,28 +46,6 @@ namespace SearchDestroyHandling
 		return Move.IsProne() ? 2 : Move.IsCrouching() ? 1 : 0;
 	}
 
-	/** The stance that UFieldView::PlaceBody shows. A busy or walking body leans at the waist instead. */
-	static FieldHitbox::EStance BodyStance(const ACallOfProModCharacter& Character, const FFieldGait& Gait, double Crossed, bool bBusy)
-	{
-		using EMode = FFieldGait::EMode;
-		using EStance = FieldHitbox::EStance;
-		const bool bMoving = Gait.Velocity.SizeSquared2D() >= FMath::Square(FieldStride::StandStill);
-		switch (Gait.Mode)
-		{
-		case EMode::Climb: return EStance::Climb;
-		case EMode::Prone: return EStance::Prone;
-		case EMode::Crouch: return bMoving ? EStance::CrouchWalk : EStance::Crouch;
-		case EMode::Air: return EStance::Stand;
-		case EMode::Kneel: return EStance::Kneel;
-		case EMode::Mantle: return FieldHitbox::Obstacle(Gait.Edge - Gait.Height, Crossed, Gait.bOver);
-		default: break;
-		}
-		if (!bMoving) return !Gait.Lean || bBusy ? EStance::Stand : Gait.Lean < 0 ? EStance::LeanLeft : EStance::LeanRight;
-		if (Gait.bSprint) return EStance::Sprint;
-		const double Forward = FVector::DotProduct(Gait.Velocity, Character.GetActorForwardVector());
-		return Forward < -.9 * Gait.Velocity.Size2D() ? EStance::WalkBack : EStance::Walk;
-	}
-
 	static double AimPitch(const ACallOfProModCharacter& Character)
 	{
 		const auto* Controller = Character.GetController();
@@ -655,7 +633,7 @@ double USearchDestroyCombat::ShotDelay(const APawn& Shooter)
 FieldHitbox::FPose USearchDestroyCombat::BuildHitPose(const ACallOfProModCharacter& Character) const
 {
 	FieldHitbox::FPose Result = HitMotion.Get();
-	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character) * (1. - Work), CrouchLean + UprightLean, ProneLean);
+	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character) * (1. - Work), CrouchLean + HitMotion.GetLean(), ProneLean);
 	Result.Feet = Character.GetActorLocation() - FVector(0, 0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	Result.Yaw = Character.GetActorRotation().Yaw + WorkTurn;
 	return Result;
@@ -929,8 +907,6 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	const bool bProne = Move.IsProne();
 	CrouchLean = FMath::FInterpConstantTo(CrouchLean, Move.IsCrouching() && !bProne ? Lean : 0.f, Dt, 5.f);
 	ProneLean = FMath::FInterpConstantTo(ProneLean, bProne ? Lean : 0.f, Dt, 5.f);
-	using EStance = FieldHitbox::EStance;
-	const bool bBusy = Pose.ActionEnd > 0. || Game->GetServerWorldTimeSeconds() < Pose.ReadyAt;
 	FFieldGait Gait = FFieldGait::Of(Character);
 	FVector Case = FVector::ZeroVector;
 	float Toward = 0.f;
@@ -946,11 +922,7 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	WorkTurn = FRotator3f::NormalizeAxis(WorkTurn + FMath::Clamp(FRotator3f::NormalizeAxis(Toward - WorkTurn), -500.f * Dt, 500.f * Dt));
 	if (bKneel) CrouchLean = FMath::FInterpConstantTo(CrouchLean, 0.f, Dt, 10.f);
 	LastGait = Gait;
-	Crossed = Gait.Mode == FFieldGait::EMode::Mantle && Gait.Edge <= Gait.Height ? Crossed + Gait.Velocity.Size2D() * Dt : 0.;
-	const EStance Stance = SearchDestroyHandling::BodyStance(Character, Gait, Crossed, bBusy);
-	const bool bWaist = Stance == EStance::Stand || Stance == EStance::Walk || Stance == EStance::WalkBack;
-	UprightLean = FMath::FInterpConstantTo(UprightLean, bWaist ? .8f * Lean : 0.f, Dt, 5.f);
-	HitMotion.Advance(Stance, Dt);
+	HitMotion.Advance(Gait, Character.GetActorRotation().Yaw + WorkTurn, Aim, Dt);
 }
 
 void USearchDestroyCombat::UpdateHandlingAudio(ACallOfProModCharacter& Character)

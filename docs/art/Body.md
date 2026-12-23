@@ -31,13 +31,18 @@ Standing still, the boots stay planted until the view has turned 35 degrees and 
 away from the shot. Players who die do not see their own body fall while the view stays at their eyes, because the
 view would be inside the head. Without the clips in this table the body keeps the original set.
 
-Hits use the averages of these poses in `FieldHitbox`. Update that table and its stance times after a change to a
-clip or a fade. `verify_body.py` prints the difference.
+## Hit shapes
 
-A climb over an obstacle uses three of those poses: `Haul` up to 85 cm below the edge, then `Ledge` or `Vault`, and
-`Walk` from 12 cm behind the edge. The fades between them follow the speed of the climb.
+Hits use capsules on the bones of these clips. `FieldHitbox` runs the same `FFieldBodyState` as the visible body, so
+clip, stride, fade, boots and raised sights match. All outfits share one set of shapes, and no team is easier to hit.
+Packs, pouches and helmet brims do not count. The targets of the range use the same shapes.
 
-A player who plants or defuses kneels toward the case. The server uses the hit shape `Kneel` in the same place. Other
+[hit_shapes.py](../../tools/art/hit_shapes.py) writes the poses and the shapes to `FieldHitboxPoses.inl`. Run it after a
+change to a clip. With `--check` it lays the shapes over the outline of every outfit in every clip and fails when the
+head shape lies more than 4 cm beside the model, or any other shape more than 7 cm. Each computer advances the stride
+from the distance that it sees, so the legs of a player on another computer can differ a little from the shapes.
+
+A player who plants or defuses kneels toward the case. The server uses the hit shapes of `Kneel` in the same place. Other
 clients learn about the hold as soon as they see any part of the player, so they never aim at a standing pose that is
 not there. See `CanSeeWorker` and `FindCaseWork`.
 
@@ -46,5 +51,6 @@ not there. See `CanSeeWorker` and `FindCaseWork`.
 1. Edit `tools/art/body_motion.py`. Stride lengths and names also live in `FieldStride.cpp`.
 2. With Blender 4.3 as a Python module, run `python tools/art/build_body.py`, then
    `python tools/art/verify_body.py`. It checks loops, sliding boots, the floor for every outfit and the FBX files.
-3. In Unreal run `tools/art/import_body.py`. It refreshes the 29 sequences in `/Game/ProMod/Animations/Field`.
-4. Run `CallOfProMod.Equipment.FieldStride` and look at each movement from a second client.
+3. Run `python tools/art/hit_shapes.py` and then the same with `--check`.
+4. In Unreal run `tools/art/import_body.py`. It refreshes the 29 sequences in `/Game/ProMod/Animations/Field`.
+5. Run `CallOfProMod.Equipment.FieldStride` and look at each movement from a second client.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldHitbox.h"
 #include "GameFramework/Actor.h"
 #include "FieldPracticeTarget.generated.h"
 
@@ -18,6 +19,9 @@ public:
 	bool Setup(bool bHeritage, int32 WeaponSlot, bool bAlly, int32 Class);
 	int32 GetWeaponSlot() const { return Slot; }
 	void Update(float DeltaSeconds);
+
+	/** Shapes of the standing operator. False while it cannot be hit. */
+	bool GetHitPose(FieldHitbox::FPose& Out) const;
 
 private:
 	void Wound(FVector Point);

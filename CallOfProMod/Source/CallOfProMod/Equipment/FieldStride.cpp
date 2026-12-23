@@ -175,3 +175,97 @@ void FFieldBodyState::Plant(double Yaw, double InTurn, bool bStill, double Delta
 	// A quick spin drags the boots along instead of crossing the legs.
 	for (int32 I = 0; I < 2; ++I) Boots[I] = Yaw + FMath::Clamp(Behind(I), -Reach - 15., Reach + 15.);
 }
+
+double FFieldBodyState::Advance(double Yaw, bool bBusy, double Aim, bool bFired, double Dt, TFunctionRef<double(FName)> LengthOf)
+{
+	using EMode = FFieldGait::EMode;
+	const FName Idle(TEXT("Idle"));
+	const FVector Local = FRotator(0., Yaw, 0.).UnrotateVector(Gait.Velocity);
+	FieldStride::FLoop Loop = FieldStride::Pick(Gait.Mode, Gait.bSprint, Local.X, Local.Y);
+	const bool bMantle = Gait.Mode == EMode::Mantle;
+	const bool bKneel = Gait.Mode == EMode::Kneel;
+	const bool bUpright = Gait.Mode != EMode::Crouch && Gait.Mode != EMode::Prone && !bKneel;
+
+	const double Left = Gait.Edge - Gait.Height;
+	Across = bMantle && Left <= 0. ? Across + Gait.Velocity.Size2D() * Dt : 0.;
+	LandTime = Gait.Mode == EMode::Air ? .3 : FMath::Max(0., LandTime - Dt);
+	bool bLeanClip = false;
+	FName Next = Loop.Clip;
+	double Start = 0.;
+	if (Gait.Mode == EMode::Climb) Next = TEXT("Climb");
+	else if (bMantle) Next = Gait.bOver ? TEXT("Vault") : TEXT("Mantle");
+	else if (bKneel) Next = TEXT("Kneel");
+	else if (Gait.Mode == EMode::Air) Next = TEXT("Jump");
+	else if (Next.IsNone())
+	{
+		if (Gait.Mode == EMode::Prone) Next = TEXT("Prone");
+		else if (Gait.Mode == EMode::Crouch) Next = TEXT("Crouch");
+		else if (Gait.Lean && !bBusy)
+		{
+			Next = Gait.Lean < 0 ? TEXT("LeanL") : TEXT("LeanR");
+			bLeanClip = true;
+		}
+		else Next = LandTime > 0. ? FName(TEXT("Land")) : Idle;
+	}
+	if (LengthOf(Next) <= 0.)
+	{
+		// Content without the new clips.
+		Next = Gait.Mode == EMode::Prone ? TEXT("Prone") : Gait.Mode == EMode::Crouch || bKneel ? TEXT("Crouch") :
+			Gait.Mode == EMode::Climb ? TEXT("Idle") : bMantle ? TEXT("Jump") : Gait.bSprint ? TEXT("Sprint") : TEXT("Walk");
+		Loop.Turn = 0.;
+	}
+
+	auto IsLow = [](FName Name) { return Name.ToString().StartsWith(TEXT("Crouch")); };
+	auto IsLying = [](FName Name) { const FString Text = Name.ToString(); return Text == TEXT("Prone") || Text.StartsWith(TEXT("Crawl")); };
+	const FName Last = Clip;
+	if (Next != Last)
+	{
+		const FName Kneel(TEXT("Kneel"));
+		const bool bWasLow = IsLow(Last) || IsLying(Last) || Last == Kneel;
+		// The stance clips begin upright. Skip that part when the body is already down.
+		if (bWasLow && (Next == TEXT("Crouch") || Next == TEXT("Prone"))) Start = 10.;
+		Clip = Next;
+		Time = Start;
+		if (Last.IsNone()) Fade = .105f;
+		else if (Next == Kneel || Last == Kneel) Fade = .3f;
+		else if (IsLying(Next) != IsLying(Last)) Fade = Next == TEXT("Prone") && !bWasLow ? .105f : .34f;
+		else if (IsLow(Next) != IsLow(Last)) Fade = Next == TEXT("Crouch") ? .105f : .2f;
+		else Fade = .13f;
+	}
+	const double Length = LengthOf(Clip);
+	double At;
+	if (Gait.Mode == EMode::Climb && Clip != Idle) At = FieldStride::ClimbPhase(Gait.Height) * Length;
+	else if (bMantle && Clip != TEXT("Jump")) At = FieldStride::MantlePhase(Left, Across, Gait.bOver) * Length;
+	else if (Loop.Length > 0.)
+	{
+		// The boots cover the same ground as the capsule at any speed.
+		Phase = FMath::Frac(Phase + Gait.Velocity.Size2D() * Dt / Loop.Length);
+		At = Phase * Length;
+		if (Clip == TEXT("Crouch") || Clip == TEXT("Prone")) At = Length;
+	}
+	else
+	{
+		Phase = 0.;
+		Time += Dt;
+		At = Clip == Idle || Clip == TEXT("Kneel") ? FMath::Fmod(Time, Length) : FMath::Min(Time, Length);
+	}
+
+	const bool bMoving = Loop.Length > 0.;
+	const bool bPlants = !bMoving && (Gait.Mode == EMode::Stand || Gait.Mode == EMode::Crouch);
+	Plant(Yaw, Loop.Turn, bPlants, Dt);
+
+	// On a ladder the weapon hangs on the back until it is used.
+	Armed = bFired ? .7f : FMath::Max(0.f, Armed - float(Dt));
+	bHold = !bMantle && !bKneel && (bBusy || (bUpright && Aim > 0. && !bLeanClip) || (Gait.Mode == EMode::Climb && Armed > 0.f));
+	Handling = FMath::FInterpConstantTo(Handling, bHold ? 1.f : 0.f, float(Dt), 1.f / .13f);
+	Torso = FMath::FInterpConstantTo(Torso, bUpright ? 1.f : 0.f, float(Dt), 1.f / .13f);
+	Lean = FMath::FInterpConstantTo(Lean, Gait.Mode == EMode::Stand && !bLeanClip ? .8f * Gait.Lean : 0.f, float(Dt), 5.f);
+	return At;
+}
+
+void FFieldBodyState::Offsets(double Yaw, double (&Out)[2]) const
+{
+	using EMode = FFieldGait::EMode;
+	const bool bFixed = Gait.Mode == EMode::Prone || Gait.Mode == EMode::Climb || Gait.Mode == EMode::Mantle || Gait.Mode == EMode::Kneel;
+	for (int32 I = 0; I < 2; ++I) Out[I] = bFixed ? 0. : FRotator::NormalizeAxis(Boots[I] - Yaw);
+}
