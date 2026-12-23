@@ -91,10 +91,40 @@
       "loop": false
     },
     {
-      "id": "Interface.Music.Lockyard",
-      "file": "Lockyard.wav",
+      "id": "Interface.Menu.Team01",
+      "file": "Team01.wav",
       "spatial": false,
       "loop": false
+    },
+    {
+      "id": "Interface.Menu.Team02",
+      "file": "Team02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Class01",
+      "file": "Class01.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Class02",
+      "file": "Class02.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Menu.Class03",
+      "file": "Class03.wav",
+      "spatial": false,
+      "loop": false
+    },
+    {
+      "id": "Interface.Music.Staging",
+      "file": "Staging.wav",
+      "spatial": false,
+      "loop": true
     }
   ]
 }
