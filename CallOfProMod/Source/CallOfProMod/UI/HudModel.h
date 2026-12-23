@@ -151,6 +151,7 @@ struct FHudModel
 	EHudSide LocalTeam = EHudSide::Unassigned;
 	bool bUrgent = false;
 	bool bPractice = false;
+	bool bKnife = false; // The knife round and the choice after it have no number and no roles.
 	EHudMode Mode = EHudMode::SearchDestroy;
 	std::string Announcement;
 
@@ -168,7 +169,7 @@ struct FHudModel
 		if (Mode == EHudMode::TeamDeathmatch) return "TDM";
 		if (Mode == EHudMode::Duel) return "DUEL";
 		if (Mode == EHudMode::FreeForAll) return "FFA";
-		return "ROUND " + Round;
+		return bKnife ? "KNIFE ROUND" : "ROUND " + Round;
 	}
 };
 

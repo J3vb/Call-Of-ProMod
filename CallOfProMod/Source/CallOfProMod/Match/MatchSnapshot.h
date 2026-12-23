@@ -9,13 +9,15 @@ inline constexpr int PlayersPerTeam = 5;
 
 enum class ETeam : std::uint8_t { Unassigned, Blue, Orange };
 enum class ESite : std::uint8_t { Inactive, A, B };
-// Strategy is the frozen time before a competitive round goes live. WarmUp is round zero: play without a score.
-enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver, Strategy, WarmUp };
+// Strategy is the frozen time before a competitive round goes live. WarmUp and Knife are
+// round zero: play without a score. The winners of the knife round pick their side for round one.
+enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver, Strategy, WarmUp, Knife };
 
 // Weapons, grenades and damage work.
 constexpr bool IsFighting(EMatchPhase Phase)
 {
-	return Phase == EMatchPhase::Live || Phase == EMatchPhase::Planted || Phase == EMatchPhase::WarmUp;
+	return Phase == EMatchPhase::Live || Phase == EMatchPhase::Planted || Phase == EMatchPhase::WarmUp ||
+		Phase == EMatchPhase::Knife;
 }
 
 enum class ERoundResult : std::uint8_t { Pending, Elimination, Timeout, Detonation, Defused };
@@ -47,4 +49,10 @@ struct FMatchSnapshot
 	ERoundResult Result = ERoundResult::Pending;
 	std::array<FPlayerSnapshot, 2 * PlayersPerTeam> Players{};
 };
+
+// The knife round is over and its winners pick their side.
+constexpr bool IsSideChoice(const FMatchSnapshot& View)
+{
+	return View.Phase == EMatchPhase::RoundOver && !View.Round;
+}
 }

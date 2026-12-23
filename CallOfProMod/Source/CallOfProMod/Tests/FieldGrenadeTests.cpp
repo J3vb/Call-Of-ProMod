@@ -6,6 +6,7 @@
 #include "Editor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldGrenadeComponent.h"
 #include "Equipment/FieldGrenadeTuning.h"
@@ -189,6 +190,16 @@ namespace FieldGrenadeTests
 				const auto* Health = Owners[1]->GetPawn()->FindComponentByClass<UFieldHealthComponent>();
 				Test.TestTrue(TEXT("A frag kill marks the crosshair of the thrower"), bKillMarked);
 				Test.TestTrue(TEXT("Late throw cannot damage after owner dies"), Health && Health->GetHealth() == 100.f);
+				if (FApp::CanEverRender())
+				{
+					// The late throw never burst, so each player sees one burst and the server draws none.
+					for (UWorld* World : { Server, Clients[0]->GetWorld(), Clients[1]->GetWorld() })
+					{
+						int32 Lit = 0;
+						for (TActorIterator<AFieldBlast> It(World); It; ++It) Lit += It->IsLit();
+						Test.TestEqual(TEXT("Bursts drawn"), Lit, World == Server ? 0 : 1);
+					}
+				}
 				Test.TestTrue(TEXT("No refill during a match life"), !Gear(Clients[1])->GetFragCount() && !Gear(Clients[1])->GetFlashCount());
 				break;
 			}

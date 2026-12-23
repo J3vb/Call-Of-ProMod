@@ -70,7 +70,8 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	if (Status.Phase != uint8(View.Phase) || Status.Round != View.Round)
 	{
 		Status.Deadline = GetServerWorldTimeSeconds() +
-			(View.Phase == EMatchPhase::RoundOver ? IntermissionSeconds : View.RemainingMs * .001);
+			(IsSideChoice(View) ? FMatchRules::SideMs * .001 : View.Phase == EMatchPhase::RoundOver ? IntermissionSeconds :
+				View.RemainingMs * .001);
 	}
 	Status.Round = uint8(View.Round);
 	Status.Phase = uint8(View.Phase);
@@ -144,6 +145,11 @@ int32 ASearchDestroyGameState::TimeoutSeconds() const
 	return TimeoutEnds > 0. ? SecondsUntil(*this, TimeoutEnds, FReadyUpRules::TimeoutMs) : 0;
 }
 
+int32 ASearchDestroyGameState::SideSeconds() const
+{
+	return SecondsUntil(*this, Status.Deadline, FMatchRules::SideMs);
+}
+
 FMatchSnapshot ASearchDestroyGameState::Snapshot() const
 {
 	FMatchSnapshot View;
@@ -160,11 +166,12 @@ FMatchSnapshot ASearchDestroyGameState::Snapshot() const
 	View.Attackers = ETeam(Status.Attackers);
 	View.BlueScore = Status.BlueScore;
 	View.OrangeScore = Status.OrangeScore;
-	if (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted || View.Phase == EMatchPhase::Strategy)
+	if (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted || View.Phase == EMatchPhase::Strategy ||
+		View.Phase == EMatchPhase::Knife)
 	{
 		const auto Limit = Mode != EFieldMode::SearchDestroy ? FRespawnRules::DurationMs :
 			View.Phase == EMatchPhase::Strategy ? CompetitiveFormat.StrategyMs :
-			View.Phase == EMatchPhase::Live ? FMatchRules::RoundMs : FMatchRules::PlantedMs;
+			View.Phase == EMatchPhase::Planted ? FMatchRules::PlantedMs : FMatchRules::RoundMs;
 		View.RemainingMs = uint32(FMath::Clamp((Status.Deadline - GetServerWorldTimeSeconds()) * 1000., 0., double(Limit)));
 	}
 	for (uint32 I = 0; I < View.Players.size(); ++I)

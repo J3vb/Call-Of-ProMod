@@ -197,7 +197,8 @@ def barrel(g):
     g.meet(post, g.extrude(across([(.5, 17), (.5, Z(45)), (1.1, Z(53)), (1.16, Z(62)), (1.1, Z(70)), (.42, Z(76)), (.42, 4)]),
                            -FAR, FAR, "x"))
     g.cut(post, g.plate(L((637, 48, .3), (650, 25, .3), (656, 25, .3), (658, 48, .3)), 4))
-    g.cut(post, g.box((X(656), 0, 15.3), (1.0, .72, 1.6)))
+    # Open between the two ears, so that the target stays in view round the post.
+    g.cut(post, g.box((X(656), 0, 15.3), (4, .72, 2.4)))
     g.add(post, "phosphate", bevel=.08)
     g.add(g.lathe([(0, .3), (.4, .3), (.45, .1), (SIGHT - 14.1, .085)], (X(656), 0, 14.1), 12, (0, -90, 0)), "black", "sight", bevel=0)
     for s in (-1, 1):
