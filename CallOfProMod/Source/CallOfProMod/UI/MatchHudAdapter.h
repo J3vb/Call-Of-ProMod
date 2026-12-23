@@ -24,6 +24,7 @@ inline FHudInput MakeHudInput(const FMatchSnapshot& Source)
 		Source.ActiveSite == ESite::B ? EHudSite::B : EHudSite::Inactive;
 	switch (Source.Phase)
 	{
+	case EMatchPhase::WarmUp:
 	case EMatchPhase::Waiting: Input.Phase = EHudPhase::Waiting; break;
 	case EMatchPhase::Strategy:
 	case EMatchPhase::Live: Input.Phase = EHudPhase::Live; break;
