@@ -1,68 +1,62 @@
-"""Compare the same shadow from 40 m to 3 m in the pictures of CallOfProMod.Crash.Shadows.
+"""Find places that get darker or lighter while walking towards them, from CallOfProMod.Crash.Shadows.
 
-python shadow_walk.py <folder with the pictures>. Needs NumPy and Pillow.
-Writes one sheet per place: a row per setting, the camera comes closer from left to right, the last column is the
-shadow as it should be. Prints how much darker the shade is than the light, and how well it follows the real shadow.
+python shadow_walk.py <folder with walk.csv> [place]. Needs NumPy. With a place it lists what changes most there.
+A change is the difference in brightness (0 to 255) between two stretches of 1.6 m, less what the whole picture does.
 """
 import csv
+from collections import defaultdict
 from pathlib import Path
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
 
-SIZE = 160
-
-
-def perspective(corners):
-    """Coefficients for Image.transform, from a square of SIZE pixels to the four corners in the picture."""
-    rows, values = [], []
-    for (x, y), (u, v) in zip(((0, 0), (SIZE, 0), (SIZE, SIZE), (0, SIZE)), corners):
-        rows += [[x, y, 1, 0, 0, 0, -u*x, -u*y], [0, 0, 0, x, y, 1, -v*x, -v*y]]
-        values += [u, v]
-    return np.linalg.solve(np.array(rows, float), np.array(values, float))
+SPAN = 4
+SAMPLE = .4
 
 
-def measure(ground, shade):
-    light = np.asarray(ground.convert("L"), float)
-    lit, dark = light[~shade].mean(), light[shade].mean()
-    return 1-dark/max(lit, 1.), -np.corrcoef(light.ravel(), shade.ravel().astype(float))[0, 1]
+def load(path):
+    walks = defaultdict(list)
+    with open(path, newline="", encoding="utf-8-sig") as file:
+        for place, variant, x, y, z, up, *light in csv.reader(file):
+            walks[place, variant].append(((float(x), float(y), float(z), float(up)),
+                                          [float(value) if value else np.nan for value in light]))
+    return {key: (np.array([row[0] for row in rows]), np.array([row[1] for row in rows])) for key, rows in walks.items()}
 
 
-def main(folder):
-    spots = {}
-    with open(folder/"pictures.csv", newline="", encoding="utf-8-sig") as file:
-        for name, *numbers in csv.reader(file):
-            spot, variant, metres = Path(name).stem.split("_")
-            points = np.array(numbers, float).reshape(4, 2)
-            spots.setdefault(spot, {}).setdefault(variant, []).append((int(metres), folder/name, points))
-    for spot, variants in spots.items():
-        rows = (folder/f"{spot}_truth.txt").read_text(encoding="utf-8-sig").split()
-        mask = np.array([[cell == "1" for cell in row] for row in rows])
-        truth = Image.fromarray(np.where(mask, 60, 210).astype(np.uint8)).resize((SIZE, SIZE), Image.Resampling.NEAREST)
-        shade = np.asarray(truth) < 128
-        columns = max(map(len, variants.values()))
-        sheet = Image.new("RGB", (110+(columns+1)*(SIZE+4), 20+len(variants)*(SIZE+4)), "white")
-        draw = ImageDraw.Draw(sheet)
-        print(f"{spot}: darker / follows the real shadow")
-        for row, (variant, pictures) in enumerate(variants.items()):
-            top = 20+row*(SIZE+4)
-            draw.text((4, top+SIZE//2), variant, fill="black")
-            text = []
-            for column, (metres, path, points) in enumerate(pictures):
-                with Image.open(path) as picture:
-                    ground = picture.convert("RGB").transform((SIZE, SIZE), Image.Transform.PERSPECTIVE,
-                                                              perspective(points), Image.Resampling.BICUBIC)
-                left = 110+column*(SIZE+4)
-                sheet.paste(ground, (left, top))
-                if row == 0:
-                    draw.text((left, 4), f"{metres} m", fill="black")
-                darker, follows = measure(ground, shade)
-                text.append(f"{metres:2} m {darker:4.0%}/{follows:4.2f}")
-            sheet.paste(truth, (110+columns*(SIZE+4), top))
-            print(f"  {variant:12}" + "  ".join(text))
-        sheet.save(folder/f"walk_{spot}.png")
+def steps(light):
+    """Change at every sample for every place: the mean of the next SPAN samples less the mean of the last SPAN."""
+    if light.shape[1] < 2*SPAN:
+        return np.full((len(light), 1), np.nan)
+    drift = np.zeros(light.shape[1])
+    pairs = np.diff(light, axis=1)
+    known = np.isfinite(pairs).any(axis=0)
+    drift[1:][known] = np.nanmedian(pairs[:, known], axis=0)
+    light = light-np.cumsum(drift)
+    windows = np.lib.stride_tricks.sliding_window_view(light, SPAN, axis=1).mean(axis=2)
+    return windows[:, SPAN:]-windows[:, :-SPAN]
+
+
+def main(folder, only=None):
+    walks = load(folder/"walk.csv")
+    print("Share of places that change by more than 12 while walking, and the 99th percentile of the change")
+    for place in dict.fromkeys(key[0] for key in walks):
+        for variant in (key[1] for key in walks if key[0] == place):
+            points, light = walks[place, variant]
+            change = steps(light)
+            seen = np.isfinite(change).any(axis=1)
+            if not seen.any():
+                print(f"{place:8} {variant:16} too short")
+                continue
+            largest = np.nanmax(np.abs(change[seen]), axis=1)
+            print(f"{place:8} {variant:16}{(largest > 12).mean():6.1%}{np.percentile(largest, 99):7.1f}  of {seen.sum()}")
+            if place != only:
+                continue
+            for index in np.flatnonzero(seen)[np.argsort(-largest)[:12]]:
+                at = int(np.nanargmax(np.abs(change[index])))
+                x, y, z, up = points[index]
+                print(f"    {change[index, at]:+6.1f} after {(at+SPAN)*SAMPLE:4.1f} m at ({x:.0f}, {y:.0f}, {z:.0f}) "
+                      f"{'ground' if up > .7 else 'wall'}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None)

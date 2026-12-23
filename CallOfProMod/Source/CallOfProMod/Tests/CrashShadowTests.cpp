@@ -8,29 +8,45 @@
 #include "Editor.h"
 #include "Effects/MapMood.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FileHelpers.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "ImageUtils.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/FileHelper.h"
 #include "PlayInEditorDataTypes.h"
 #include "Scalability.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
-#include "Tests/PlayViewportCapture.h"
+#include "UnrealClient.h"
 
 namespace CrashShadow
 {
 	constexpr const TCHAR* Map = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash");
-	constexpr double Half = 200.;
-	constexpr int32 MaskSize = 40;
-	constexpr double Distances[] = { 4000., 2800., 2000., 1400., 1000., 700., 500., 300. };
+	/** Running speed: 480 cm a second at 60 frames. */
+	constexpr double Step = 8.;
+	constexpr int32 FramesPerSample = 5;
+	constexpr int32 FramesPerPicture = 50;
+	constexpr double LongestWalk = 2400.;
+	constexpr double Eye = 164.;
+	constexpr int32 Columns = 48;
+	constexpr int32 Rows = 16;
+
+	struct FStart { FVector From; const TCHAR* Name; };
+	const FStart Starts[] = {
+		{{-1156,-911,186}, TEXT("Wreck")},
+		{{1044,1889,213}, TEXT("Garden")},
+		{{3911,-2644,254}, TEXT("Corner")},
+		{{-422,1000,213}, TEXT("Service")},
+		{{-120,2800,164}, TEXT("SiteA")},
+		{{5140,-1850,170}, TEXT("Garage")}
+	};
 
 	struct FVariant
 	{
@@ -39,7 +55,6 @@ namespace CrashShadow
 		const TCHAR* Value = nullptr;
 		int32 Mood = 0;
 		float SunSize = 0.f;
-		int32 ShadowQuality = 2;
 		int32 Preset = 2;
 	};
 	/** Each changes one thing on High. Mood 0 is the light of builds up to 0.1.0.11. */
@@ -48,113 +63,97 @@ namespace CrashShadow
 		{ .Name = TEXT("Warm"), .Mood = 2 },
 		{ .Name = TEXT("SmallSun"), .SunSize = .53f },
 		// Before the variables below: a quality level cannot change a variable that was set by hand.
-		{ .Name = TEXT("EpicShadows"), .ShadowQuality = 3 },
-		{ .Name = TEXT("Epic"), .ShadowQuality = 3, .Preset = 3 },
-		{ .Name = TEXT("HardEdge"), .Variable = TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), .Value = TEXT("0") },
-		{ .Name = TEXT("LongRays"), .Variable = TEXT("r.Shadow.Virtual.SMRT.RayLengthScaleDirectional"), .Value = TEXT("10") },
-		{ .Name = TEXT("FineMap"), .Variable = TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), .Value = TEXT("-1.5") },
-		{ .Name = TEXT("MorePages"), .Variable = TEXT("r.Shadow.Virtual.MaxPhysicalPages"), .Value = TEXT("8192") },
-		{ .Name = TEXT("AllCasters"), .Variable = TEXT("r.Shadow.RadiusThreshold"), .Value = TEXT("0") },
+		{ .Name = TEXT("Epic"), .Preset = 3 },
+		{ .Name = TEXT("NoLocalExposure"), .Variable = TEXT("r.LocalExposure"), .Value = TEXT("0") },
+		{ .Name = TEXT("NoShortAO"), .Variable = TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), .Value = TEXT("0") },
+		{ .Name = TEXT("NoScreenTraces"), .Variable = TEXT("r.Lumen.ScreenProbeGather.ScreenTraces"), .Value = TEXT("0") },
+		{ .Name = TEXT("NoFog"), .Variable = TEXT("r.Fog"), .Value = TEXT("0") },
+		{ .Name = TEXT("NoSunShadow") },
 		{ .Name = TEXT("NoLumen"), .Variable = TEXT("r.DynamicGlobalIlluminationMethod"), .Value = TEXT("0") }
 	};
+	constexpr int32 NoSunShadow = 8;
 
 	const TCHAR* Logged[] = {
-		TEXT("r.ShadowQuality"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.Shadow.DistanceScale"), TEXT("r.Shadow.RadiusThreshold"),
-		TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),
-		TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), TEXT("r.Shadow.Virtual.DynamicRes.MaxResolutionLodBias"),
-		TEXT("r.Shadow.Virtual.Clipmap.FirstLevel"), TEXT("r.Shadow.Virtual.Clipmap.LastLevel"),
-		TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), TEXT("r.Shadow.Virtual.SMRT.SamplesPerRayDirectional"),
-		TEXT("r.Shadow.Virtual.SMRT.RayLengthScaleDirectional"), TEXT("r.Shadow.Virtual.SMRT.TexelDitherScaleDirectional"),
-		TEXT("r.Shadow.Virtual.SMRT.MaxSlopeBiasDirectional"), TEXT("r.DynamicGlobalIlluminationMethod"),
-		TEXT("r.Lumen.TraceMeshSDFs.Allow"), TEXT("r.DistanceFieldAO"), TEXT("r.ContactShadows"), TEXT("r.ScreenPercentage")
+		TEXT("r.Shadow.Virtual.Enable"), TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.Shadow.RadiusThreshold"),
+		TEXT("r.LocalExposure"), TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), TEXT("r.Lumen.ScreenProbeGather.ScreenTraces"),
+		TEXT("r.Lumen.TraceMeshSDFs.Allow"), TEXT("r.Fog"), TEXT("r.ScreenPercentage")
 	};
 
-	/** A flat piece of ground with the edge of a sun shadow on it, and a clear view of it from 40 m to 3 m. */
-	struct FSpot
+	struct FPoint { FVector At; FVector Normal; };
+
+	struct FWalk
 	{
-		const TCHAR* Name;
-		FVector Centre = FVector::ZeroVector;
-		FVector Back = FVector::ZeroVector;
-		double Caster = 0.;
-		double Score = 0.;
+		TArray<FVector> Eyes;
+		FRotator Look = FRotator::ZeroRotator;
+		TArray<FPoint> Points;
+		/** One flag per point and sample: nothing stands between the eye and the point. */
+		TArray<bool> Clear;
+		int32 Samples() const { return (Eyes.Num() + FramesPerSample - 1) / FramesPerSample; }
 	};
 
-	bool Ground(const UWorld* World, const FVector& At, const FCollisionQueryParams& Params, FVector& Out)
-	{
-		FHitResult Hit;
-		if (!World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 60), At - FVector(0, 0, 60), ECC_Visibility, Params) ||
-			Hit.bStartPenetrating || Hit.ImpactNormal.Z < .95f) return false;
-		Out = Hit.ImpactPoint;
-		return true;
-	}
-
-	/** Distance to whatever keeps the sun away, or zero in the light. */
-	double Shade(const UWorld* World, const FVector& At, const FVector& ToSun, const FCollisionQueryParams& Params)
-	{
-		FHitResult Hit;
-		return World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 2), At + ToSun * 20000., ECC_Visibility, Params)
-			? FMath::Max(1., double(Hit.Distance)) : 0.;
-	}
-
-	void FindSpots(UWorld* World, const FVector& ToSun, FSpot& Low, FSpot& High)
+	/** The longest straight line from this place that a player can walk with his eyes at the same height above the floor. */
+	void Plan(const UWorld* World, const FVector& From, FWalk& Walk)
 	{
 		const FCollisionQueryParams Params(NAME_None, true, World->GetFirstPlayerController()->GetPawn());
-		for (TActorIterator<APlayerStart> Start(World); Start; ++Start)
+		const FCollisionShape Body = FCollisionShape::MakeSphere(35.f);
+		for (int32 Turn = 0; Turn < 24; ++Turn)
 		{
-			for (int32 Cell = 0; Cell < 121; ++Cell)
+			const FRotator Look(0., Turn * 15., 0.);
+			TArray<FVector> Eyes;
+			FVector Last = From;
+			for (double Distance = 0.; Distance < LongestWalk; Distance += Step)
 			{
-				FVector Centre;
-				const FVector Guess = Start->GetActorLocation() + FVector((Cell % 11 - 5) * 300., (Cell / 11 - 5) * 300., -90.);
-				if (!Ground(World, Guess, Params, Centre)) continue;
-				int32 Shaded = 0;
-				double Caster = 0.;
-				bool bFlat = true;
-				for (int32 I = 0; I < 49 && bFlat; ++I)
-				{
-					FVector Point;
-					bFlat = Ground(World, Centre + FVector((I % 7 - 3) * Half / 3., (I / 7 - 3) * Half / 3., 0.), Params, Point) &&
-						FMath::Abs(Point.Z - Centre.Z) < 8.;
-					const double Distance = bFlat ? Shade(World, Point, ToSun, Params) : 0.;
-					Shaded += Distance > 0.;
-					Caster += Distance;
-				}
-				const double Part = Shaded / 49.;
-				if (!bFlat || Part < .25 || Part > .75) continue;
-				Caster /= Shaded;
-				FSpot& Best = Caster < 400. ? Low : High;
-				const double Score = 1. - FMath::Abs(Part - .5);
-				if ((Caster >= 400. && Caster < 600.) || Score <= Best.Score) continue;
-				for (int32 Turn = 0; Turn < 16; ++Turn)
-				{
-					const FVector Back = FRotator(30., Turn * 22.5, 0.).Vector();
-					if (World->LineTraceTestByChannel(Centre + Back * 60., Centre + Back * (Distances[0] + 50.), ECC_Visibility, Params)) continue;
-					Best.Centre = Centre;
-					Best.Back = Back;
-					Best.Caster = Caster;
-					Best.Score = Score;
-					break;
-				}
+				FVector Next = From + Look.Vector() * Distance;
+				Next.Z = Last.Z;
+				FHitResult Floor;
+				if (!World->LineTraceSingleByChannel(Floor, Next, Next - FVector(0, 0, 260), ECC_Visibility, Params)) break;
+				// Slopes and kerbs, without a jump in the picture.
+				Next.Z += FMath::Clamp(Floor.ImpactPoint.Z + Eye - Last.Z, -Step / 2., Step / 2.);
+				if (World->SweepTestByChannel(Last, Next + Look.Vector() * 120., FQuat::Identity, ECC_Visibility, Body, Params)) break;
+				Eyes.Add(Next);
+				Last = Next;
+			}
+			if (Eyes.Num() <= Walk.Eyes.Num()) continue;
+			Walk.Eyes = MoveTemp(Eyes);
+			Walk.Look = Look;
+		}
+		if (Walk.Eyes.IsEmpty()) return;
+
+		for (int32 I = 0; I < Columns * Rows; ++I)
+		{
+			const FRotator Ray(-24. + 32. * (I / Columns) / (Rows - 1), Walk.Look.Yaw - 38. + 76. * (I % Columns) / (Columns - 1), 0.);
+			FHitResult Hit;
+			if (!World->LineTraceSingleByChannel(Hit, Walk.Eyes[0], Walk.Eyes[0] + Ray.Vector() * 5000., ECC_Visibility, Params)) continue;
+			if (Hit.Distance > 400.f) Walk.Points.Add({ Hit.ImpactPoint, Hit.ImpactNormal });
+		}
+		for (int32 Sample = 0; Sample < Walk.Samples(); ++Sample)
+		{
+			for (const FPoint& Point : Walk.Points)
+			{
+				Walk.Clear.Add(!World->LineTraceTestByChannel(Walk.Eyes[Sample * FramesPerSample], Point.At + Point.Normal * 2., ECC_Visibility, Params));
 			}
 		}
 	}
 
+	/** Walks through Crash and follows the brightness of fixed places on the ground and the walls. */
 	class FTour final : public IAutomationLatentCommand
 	{
 		FAutomationTestBase& Test;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ShadowScreens"));
 		const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
 		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("ShadowScreens")) ? 1500. : 120.);
+		const FString Folder = FPaths::ProjectSavedDir() / TEXT("CrashShadow");
 		double Next = 0.;
-		int32 Spot = 0;
+		int32 Place = 0;
 		int32 Variant = 0;
-		int32 Stop = 0;
-		int32 Step = 0;
+		int32 Frame = -1;
 		bool bChecked = false;
-		FSpot Spots[2] = { { TEXT("Low") }, { TEXT("High") } };
+		FWalk Walks[UE_ARRAY_COUNT(Starts)];
 		FString Before;
 		TArray<FString> Lines;
+		TArray<FString> Values;
+		TArray<FColor> Pixels;
 		TWeakObjectPtr<ACameraActor> Camera;
-		FPlayViewportCapture Picture;
 
 		static UDirectionalLightComponent* Sun(UWorld* World)
 		{
@@ -162,15 +161,12 @@ namespace CrashShadow
 			return It ? Cast<UDirectionalLightComponent>(It->GetLightComponent()) : nullptr;
 		}
 
-		static void SetQuality(int32 Shadows, int32 Preset = 2)
+		static void SetQuality(int32 Preset)
 		{
 			Scalability::FQualityLevels Levels;
 			Levels.SetFromSingleQualityLevel(Preset);
-			Levels.ShadowQuality = Shadows;
 			Scalability::SetQualityLevels(Levels, true);
 		}
-
-		int32 First() const { return Spots[0].Score > 0. ? 0 : 1; }
 
 		void LogVariables(const TCHAR* Title)
 		{
@@ -184,9 +180,10 @@ namespace CrashShadow
 		void Begin(UWorld* World, UMapMood* Moods)
 		{
 			const FVariant& Now = Variants[Variant];
-			SetQuality(Now.ShadowQuality, Now.Preset);
+			SetQuality(Now.Preset);
 			Moods->Apply(Now.Mood);
 			if (Now.SunSize > 0.f) Sun(World)->SetLightSourceAngle(Now.SunSize);
+			Sun(World)->SetCastShadows(Variant != NoSunShadow);
 			if (!Now.Variable) return;
 			auto* Variable = IConsoleManager::Get().FindConsoleVariable(Now.Variable);
 			if (!Variable)
@@ -205,29 +202,64 @@ namespace CrashShadow
 			Before.Reset();
 		}
 
-		/** What the sun really does on the ground, by tracing the models. One row per line, 1 is shade. */
-		void SaveTruth(UWorld* World)
+		/** Average brightness of about 25 cm around each place, or nothing when it is hidden or out of view. */
+		void Sample(APlayerController* PC, const FWalk& Walk, int32 Index)
 		{
-			const FCollisionQueryParams Params(NAME_None, true, World->GetFirstPlayerController()->GetPawn());
-			const FVector ToSun = -Sun(World)->GetForwardVector();
-			for (const FSpot& At : Spots)
+			FViewport* Viewport = PC->GetWorld()->GetGameViewport()->Viewport;
+			Viewport->Draw(false);
+			const FIntPoint Size = Viewport->GetSizeXY();
+			if (!Viewport->ReadPixels(Pixels) || Pixels.Num() != Size.X * Size.Y)
 			{
-				if (At.Score <= 0.) continue;
-				TArray<FString> Rows;
-				for (int32 Y = 0; Y < MaskSize; ++Y)
-				{
-					FString Row;
-					for (int32 X = 0; X < MaskSize; ++X)
-					{
-						const FVector Offset((X + .5) / MaskSize * 2. - 1., (Y + .5) / MaskSize * 2. - 1., 0.);
-						FVector Point = At.Centre + Offset * Half;
-						Ground(World, Point, Params, Point);
-						Row += Shade(World, Point, ToSun, Params) > 0. ? TEXT("1") : TEXT("0");
-					}
-					Rows.Add(Row);
-				}
-				FFileHelper::SaveStringArrayToFile(Rows, *(FPaths::ProjectSavedDir() / TEXT("CrashShadow") / At.Name + TEXT("_truth.txt")));
+				Test.AddError(TEXT("The picture could not be read"));
+				return;
 			}
+			const FVector& From = Walk.Eyes[Index * FramesPerSample];
+			for (int32 I = 0; I < Walk.Points.Num(); ++I)
+			{
+				Values[I] += TEXT(",");
+				FVector2D Pixel;
+				if (!Walk.Clear[Index * Walk.Points.Num() + I] || !PC->ProjectWorldLocationToScreen(Walk.Points[I].At, Pixel)) continue;
+				const int32 Radius = FMath::Clamp(FMath::RoundToInt32(12.5 * Size.X / 2. / FVector::Dist(From, Walk.Points[I].At)), 2, 40);
+				const int32 X = FMath::RoundToInt32(Pixel.X), Y = FMath::RoundToInt32(Pixel.Y);
+				if (X < Radius || Y < Radius || X >= Size.X - Radius || Y >= Size.Y - Radius) continue;
+				int64 Sum = 0;
+				int32 Count = 0;
+				for (int32 V = Y - Radius; V <= Y + Radius; V += 1 + Radius / 8)
+				{
+					for (int32 U = X - Radius; U <= X + Radius; U += 1 + Radius / 8)
+					{
+						const FColor& Colour = Pixels[V * Size.X + U];
+						Sum += Colour.R * 2 + Colour.G * 5 + Colour.B;
+						++Count;
+					}
+				}
+				Values[I] += FString::Printf(TEXT("%.1f"), Sum / 8. / Count);
+			}
+			if (Index % (FramesPerPicture / FramesPerSample) != 0) return;
+			for (FColor& Colour : Pixels) Colour.A = 255;
+			TArray64<uint8> Png;
+			FImageUtils::PNGCompressImageArray(Size.X, Size.Y, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+			FFileHelper::SaveArrayToFile(Png, *(Folder / FString::Printf(TEXT("%s_%s_%02d.png"),
+				Starts[Place].Name, Variants[Variant].Name, FMath::RoundToInt32(Index * FramesPerSample * Step / 100.))));
+		}
+
+		void Finish(const FWalk& Walk)
+		{
+			for (int32 I = 0; I < Walk.Points.Num(); ++I)
+			{
+				const FPoint& Point = Walk.Points[I];
+				Lines.Add(FString::Printf(TEXT("%s,%s,%.0f,%.0f,%.0f,%.2f%s"), Starts[Place].Name, Variants[Variant].Name,
+					Point.At.X, Point.At.Y, Point.At.Z, Point.Normal.Z, *Values[I]));
+			}
+		}
+
+		void Leave()
+		{
+			Frame = -1;
+			if (++Place < UE_ARRAY_COUNT(Starts)) return;
+			Place = 0;
+			End();
+			++Variant;
 		}
 
 	public:
@@ -243,25 +275,30 @@ namespace CrashShadow
 			const double Now = FPlatformTime::Seconds();
 			if (Now > Deadline)
 			{
-				Test.AddError(FString::Printf(TEXT("Crash shadow timeout at spot %d, variant %d, stop %d"), Spot, Variant, Stop));
+				Test.AddError(FString::Printf(TEXT("Crash shadow timeout at place %d, variant %d, frame %d"), Place, Variant, Frame));
 				return true;
 			}
 			UWorld* World = GEditor->PlayWorld;
 			auto* PC = World ? World->GetFirstPlayerController() : nullptr;
-			if (Now < Next || !PC || !PC->GetPawn() || !PC->GetPawn()->HasActorBegunPlay() || Picture.IsPending()) return false;
+			if (Now < Next || !PC || !PC->GetPawn() || !PC->GetPawn()->HasActorBegunPlay()) return false;
 			auto* Moods = World->GetSubsystem<UMapMood>();
 			if (!Test.TestNotNull(TEXT("Map mood"), Moods) || !Test.TestNotNull(TEXT("Sun"), Sun(World))) return true;
 			if (!bChecked)
 			{
 				bChecked = true;
 				Test.TestTrue(TEXT("The sun casts shadows"), Sun(World)->CastShadows && Sun(World)->CastDynamicShadows);
-				FindSpots(World, -Sun(World)->GetForwardVector(), Spots[0], Spots[1]);
-				for (const FSpot& At : Spots)
+				int32 Good = 0;
+				for (int32 I = 0; I < UE_ARRAY_COUNT(Starts); ++I)
 				{
-					Test.AddInfo(FString::Printf(TEXT("Spot %s at %s, caster at %.1f m, score %.2f"), At.Name, *At.Centre.ToCompactString(),
-						At.Caster / 100., At.Score));
+					FWalk& Walk = Walks[I];
+					Plan(World, Starts[I].From, Walk);
+					Test.AddInfo(FString::Printf(TEXT("%s: %.1f m towards %.0f degrees, %d places to follow"), Starts[I].Name,
+						Walk.Eyes.Num() * Step / 100., Walk.Look.Yaw, Walk.Points.Num()));
+					if (Walk.Eyes.Num() * Step < 500. || Walk.Points.IsEmpty()) Walk.Eyes.Reset();
+					Good += !Walk.Eyes.IsEmpty();
 				}
-				if (!Test.TestTrue(TEXT("A shadow edge to look at"), Spots[0].Score > 0. || Spots[1].Score > 0.) || !bScreens) return true;
+				Test.TestTrue(TEXT("Room for at least four walks"), Good >= 4);
+				if (!bScreens || Test.HasAnyErrors()) return true;
 				// Leave the menu, which pauses the world.
 				for (bool bDown : { true, false })
 				{
@@ -272,58 +309,50 @@ namespace CrashShadow
 				Camera = World->SpawnActor<ACameraActor>();
 				if (!Test.TestTrue(TEXT("Camera"), Camera.IsValid())) return true;
 				Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
-				Camera->GetCameraComponent()->SetFieldOfView(80.f);
+				Camera->GetCameraComponent()->SetFieldOfView(90.f);
 				PC->SetViewTarget(Camera.Get());
-				SaveTruth(World);
-				for (int32 Shadows : { 3, 2 })
+				for (int32 Preset : { 3, 2 })
 				{
-					SetQuality(Shadows);
-					LogVariables(Shadows == 3 ? TEXT("Epic shadows") : TEXT("High"));
+					SetQuality(Preset);
+					LogVariables(Preset == 3 ? TEXT("Epic") : TEXT("High"));
 				}
-				Spot = First();
+				const FIntPoint Size = World->GetGameViewport()->Viewport->GetSizeXY();
+				Test.AddInfo(FString::Printf(TEXT("Picture size %d x %d"), Size.X, Size.Y));
 				// The last extra capture of the sky light can come 14 seconds after the map starts.
 				Next = Now + 16.;
 				return false;
 			}
 			if (Variant >= UE_ARRAY_COUNT(Variants))
 			{
-				Test.TestTrue(TEXT("List of pictures saved"), FFileHelper::SaveStringArrayToFile(Lines,
-					*(FPaths::ProjectSavedDir() / TEXT("CrashShadow/pictures.csv"))));
+				Test.TestTrue(TEXT("Brightness saved"), FFileHelper::SaveStringArrayToFile(Lines, *(Folder / TEXT("walk.csv"))));
 				return true;
 			}
-			const FSpot& At = Spots[Spot];
-			const FString Name = FString::Printf(TEXT("%s_%s_%02d.png"), At.Name, Variants[Variant].Name, FMath::RoundToInt32(Distances[Stop] / 100.));
-			switch (Step++)
+			const FWalk& Walk = Walks[Place];
+			if (Frame < 0)
 			{
-			case 0:
-				if (Stop == 0 && Spot == First()) Begin(World, Moods);
-				Camera->SetActorLocationAndRotation(At.Centre + At.Back * Distances[Stop], (-At.Back).Rotation());
-				// Time for the light and the smoothing over frames to settle.
-				Next = Now + (Stop == 0 ? 3. : 1.5);
-				break;
-			case 1:
-			{
-				// Corners of the square of ground in the picture, in the order of the truth: X first, then Y.
-				FString Line = Name;
-				for (const FVector2D Corner : { FVector2D(-1, -1), FVector2D(1, -1), FVector2D(1, 1), FVector2D(-1, 1) })
+				if (Place == 0) Begin(World, Moods);
+				if (Walk.Eyes.IsEmpty())
 				{
-					FVector2D Pixel = FVector2D::ZeroVector;
-					Test.TestTrue(TEXT("Ground in view"), PC->ProjectWorldLocationToScreen(At.Centre + FVector(Corner * Half, 0.), Pixel));
-					Line += FString::Printf(TEXT(",%.2f,%.2f"), Pixel.X, Pixel.Y);
+					Leave();
+					return false;
 				}
-				Lines.Add(Line);
-				Picture.Request(TEXT("CrashShadow/") + Name);
-				break;
+				Camera->SetActorLocationAndRotation(Walk.Eyes[0], Walk.Look);
+				Values.Reset();
+				Values.SetNum(Walk.Points.Num());
+				Frame = 0;
+				// Stand still until the light and the smoothing over frames have settled.
+				Next = Now + (Place == 0 ? 3. : 2.);
+				return false;
 			}
-			default:
-				Step = 0;
-				if (++Stop < UE_ARRAY_COUNT(Distances)) break;
-				Stop = 0;
-				if (++Spot < UE_ARRAY_COUNT(Spots) && Spots[Spot].Score > 0.) break;
-				End();
-				++Variant;
-				Spot = First();
+			// The camera moved here in the update before, so this frame is drawn while walking.
+			if (Frame % FramesPerSample == 0) Sample(PC, Walk, Frame / FramesPerSample);
+			if (++Frame < Walk.Eyes.Num())
+			{
+				Camera->SetActorLocation(Walk.Eyes[Frame]);
+				return false;
 			}
+			Finish(Walk);
+			Leave();
 			return false;
 		}
 	};

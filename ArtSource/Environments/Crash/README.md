@@ -93,12 +93,12 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
-### Shadows from far and near
+### Shadows while walking
 
-`CallOfProMod.Crash.Shadows` finds shadow edges on flat ground. With `-ShadowScreens` it takes pictures of the same square of ground from 40 m to 3 m on High, once as the game is and once for each changed setting. It logs the shadow settings the engine uses. `shadow_walk.py` turns the pictures into one sheet per place, next to the shadow as it should be. Add `-ShadowWidth=5120 -ShadowHeight=1440` for a wide screen.
+`CallOfProMod.Crash.Shadows` plans six walks through the map at eye height. With `-ShadowScreens` it walks them at running speed on High, once as the game is and once for each changed setting. It follows the brightness of hundreds of fixed places on the ground and the walls, and saves a picture every 4 m. A shadow that only appears from close by shows up as a place that suddenly gets darker. `shadow_walk.py` lists those places. The virtual display must be as large as the picture, so `r.SetRes` goes first. Its height includes 32 pixels for the title bar.
 
 ```powershell
-& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -ShadowScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Shadows;Quit"
+& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -ShadowScreens -ShadowWidth=5120 -ShadowHeight=1440 -stdout "-ExecCmds=r.SetRes 5120x1472w,t.MaxFPS 60,Automation RunTests CallOfProMod.Crash.Shadows;Quit"
 python ArtSource/Environments/Crash/shadow_walk.py CallOfProMod/Saved/CrashShadow
 ```
 
