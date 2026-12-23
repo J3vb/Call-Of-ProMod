@@ -240,8 +240,12 @@ def author():
     paint = node("Multiply", 0, -80)
     wire(shade, paint, "A")
     wire(node("Constant3Vector", -220, 60, constant=ue.LinearColor(.44, .45, .46, 1)), paint, "B")
+    # A dark map lowers this for the colour only. How much the smoke hides never changes.
+    daylight = node("Multiply", 100, -80)
+    wire(paint, daylight, "A")
+    wire(node("ScalarParameter", -220, 120, parameter_name="Daylight", default_value=1.), daylight, "B")
     glow = node("Divide", 200, -80)
-    wire(paint, glow, "A")
+    wire(daylight, glow, "A")
     wire(node("EyeAdaptation", 0, 60), glow, "B")
     opacity = node("ComponentMask", -220, 200, r=False, g=False, b=False, a=True)
     wire(cloud, opacity)
