@@ -220,6 +220,8 @@ namespace
 				Tap(EKeys::Enter);
 				Test.TestEqual(TEXT("Scale wraps"), HUD->GetScaleIndex(), 0);
 				Tap(EKeys::Two);
+				Check(EPage::Crosshair, 0);
+				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 1);
 				Tap(EKeys::Eight);
 				Check(EPage::Settings, 1);
