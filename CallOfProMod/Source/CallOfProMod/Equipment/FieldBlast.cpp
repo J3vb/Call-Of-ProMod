@@ -45,14 +45,14 @@ FieldBlast::FFling FieldBlast::Shard(FRandomStream& Random)
 {
 	const FVector Way = Toss(Random, .45f, .98f);
 	const float Speed = Random.FRandRange(450.f, 1150.f);
-	return { Way * Speed, Random.FRandRange(2.4f, 7.f), Seconds };
+	return { Way * Speed, float(Random.FRandRange(2.4f, 7.f)), float(Seconds) };
 }
 
 FieldBlast::FFling FieldBlast::Spark(FRandomStream& Random)
 {
 	const FVector Way = Toss(Random, .08f, .95f);
 	const float Speed = Random.FRandRange(1100.f, 2600.f);
-	return { Way * Speed, Random.FRandRange(1.2f, 2.2f), Random.FRandRange(.22f, .6f) };
+	return { Way * Speed, float(Random.FRandRange(1.2f, 2.2f)), float(Random.FRandRange(.22f, .6f)) };
 }
 
 double FieldBlast::Landing(double Rise, double Below)
@@ -154,7 +154,7 @@ void AFieldBlast::Survey()
 	for (TActorIterator<AFieldPracticeTarget> It(World); It; ++It) Query.AddIgnoredActor(*It);
 
 	// The same place gives the same burst.
-	FRandomStream Random(int32(GetTypeHash(FIntVector(At))));
+	FRandomStream Random{ int32(GetTypeHash(FIntVector(At))) };
 	const double Edge = FieldBlast::CubeScale * .5;
 	FVector Low(-Edge, -Edge, FieldBlast::Middle.Z - Edge);
 	FVector High(Edge, Edge, FieldBlast::Middle.Z + Edge);
