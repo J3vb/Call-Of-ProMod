@@ -68,6 +68,19 @@ namespace FieldGrenadeTests
 		bool bObservedBounce = false;
 		bool bKillMarked = false;
 
+		/** Each player sees one burst of this kind and the server draws none. */
+		template<class T>
+		void CountBursts(UWorld* Server, APlayerController* const (&Clients)[2])
+		{
+			if (!FApp::CanEverRender()) return;
+			for (UWorld* World : { Server, Clients[0]->GetWorld(), Clients[1]->GetWorld() })
+			{
+				int32 Lit = 0;
+				for (TActorIterator<T> It(World); It; ++It) Lit += It->GetClass() == T::StaticClass() && It->IsLit();
+				Test.TestEqual(FString::Printf(TEXT("Bursts of %s drawn"), *T::StaticClass()->GetName()), Lit, World == Server ? 0 : 1);
+			}
+		}
+
 	public:
 		explicit FSession(FAutomationTestBase& InTest) : Test(InTest) {}
 
@@ -148,14 +161,15 @@ namespace FieldGrenadeTests
 					return true;
 				}
 				bObservedFlight |= bool(TActorIterator<AFieldGrenade>(Clients[1]->GetWorld()));
-				if (Gear(Clients[0])->GetFlashAlpha() < .5f) return Test.HasAnyErrors();
+				if (Gear(Clients[0])->GetFlashAlpha() < 1.f) return Test.HasAnyErrors();
 				Test.TestTrue(TEXT("Remote flight and server bounce"), bObservedFlight && bObservedBounce);
 				Test.TestTrue(TEXT("Only one charge consumed"), !Gear(Clients[0])->GetFlashCount() && Gear(Clients[0])->GetFragCount());
 				Test.TestTrue(TEXT("Wall blocks the other player's flash"), Gear(Clients[1])->GetFlashAlpha() == 0.f);
-				Next = Now + 2.4;
+				Next = Now + FieldGrenadeTuning::FlashLongest + .2;
 				break;
 			}
 			case 3:
+				CountBursts<AFieldFlashBlast>(Server, Clients);
 				Test.TestTrue(TEXT("Flash dissipates"), Gear(Clients[0])->GetFlashAlpha() == 0.f);
 				Test.TestTrue(TEXT("No delayed wash behind cover"), Gear(Clients[1])->GetFlashAlpha() == 0.f);
 				if (!Test.TestTrue(TEXT("Cover must persist"), Wall.IsValid())) return true;
@@ -190,16 +204,8 @@ namespace FieldGrenadeTests
 				const auto* Health = Owners[1]->GetPawn()->FindComponentByClass<UFieldHealthComponent>();
 				Test.TestTrue(TEXT("A frag kill marks the crosshair of the thrower"), bKillMarked);
 				Test.TestTrue(TEXT("Late throw cannot damage after owner dies"), Health && Health->GetHealth() == 100.f);
-				if (FApp::CanEverRender())
-				{
-					// The late throw never burst, so each player sees one burst and the server draws none.
-					for (UWorld* World : { Server, Clients[0]->GetWorld(), Clients[1]->GetWorld() })
-					{
-						int32 Lit = 0;
-						for (TActorIterator<AFieldBlast> It(World); It; ++It) Lit += It->IsLit();
-						Test.TestEqual(TEXT("Bursts drawn"), Lit, World == Server ? 0 : 1);
-					}
-				}
+				// The late throw never burst.
+				CountBursts<AFieldBlast>(Server, Clients);
 				Test.TestTrue(TEXT("No refill during a match life"), !Gear(Clients[1])->GetFragCount() && !Gear(Clients[1])->GetFlashCount());
 				break;
 			}
@@ -224,18 +230,13 @@ bool FFieldGrenadeTest::RunTest(const FString& Parameters)
 	using namespace FieldGrenadeTuning;
 	TestTrue(TEXT("Frag damage is bounded and falls off"), Damage(0.f) == 130.f && Damage(300.f) > Damage(450.f) &&
 		Damage(450.f) > 0.f && Damage(FragRange) == 0.f && Damage(-1.f) == 0.f);
-	TestTrue(TEXT("Turning and distance diminish exposure"), Exposure(50.f, 1.f) > Exposure(50.f, 0.f) &&
-		Exposure(50.f, 0.f) > Exposure(50.f, -1.f) && Exposure(700.f, 1.f) < Exposure(50.f, 1.f) &&
-		Exposure(FlashRange, 1.f) == 0.f);
-	TestTrue(TEXT("Fade is time-based and limited"), Fade(1.f, 0.f) < 1.f && Fade(1.f, 0.f) > Fade(1.f, 1.f) &&
-		Fade(1.f, 1.f) > 0.f && Fade(1.f, 2.3f) == 0.f && Fade(.1f, 1.f) == 0.f);
 	TestTrue(TEXT("ProMod frag runs from 270 to 67.5 over 256 inches"), Damage(0.f, true) == 270.f &&
 		Damage(325.12f, true) == 169.f && Damage(650.f, true) == 68.f && Damage(650.24f, true) == 0.f && Damage(-1.f, true) == 0.f);
-	TestTrue(TEXT("ProMod flash is full nearby and at least half when looking away"), Exposure(500.f, 1.f, true) == 1.f &&
-		Exposure(500.f, -1.f, true) == .5f && Exposure(1270.f, 1.f, true) == .5f && Exposure(2032.f, 1.f, true) == 0.f);
-	TestTrue(TEXT("A weak ProMod flash is shorter, not paler"), FlashSeconds(1.f, true) == 6.f &&
-		Fade(.5f, .1f, true) == Fade(1.f, .1f, true) && Fade(.5f, 2.9f, true) > 0.f && Fade(.5f, 3.f, true) == 0.f &&
-		Fade(1.f, 5.9f, true) > 0.f && Fade(1.f, 6.f, true) == 0.f);
+	TestTrue(TEXT("A flash is full nearby and at least half when looking away"), Exposure(500.f, 1.f) == 1.f &&
+		Exposure(500.f, -1.f) == .5f && Exposure(1270.f, 1.f) == .5f && Exposure(FlashRange, 1.f) == 0.f && Exposure(-1.f, 1.f) == 0.f);
+	TestTrue(TEXT("A flash first hides everything"), Fade(1.f, 0.f) == 1.f && Fade(1.f, 2.9f) == 1.f && Fade(.1f, .2f) == 1.f);
+	TestTrue(TEXT("A weak flash is shorter, not paler"), FlashSeconds(1.f) == 6.f && Fade(.5f, 1.4f) == 1.f &&
+		Fade(.5f, 2.9f) > 0.f && Fade(.5f, 3.f) == 0.f && Fade(1.f, 5.9f) > 0.f && Fade(1.f, 6.f) == 0.f);
 	for (const int32 Rate : { 60, 90, 144, 240 })
 	{
 		const double Dt = 1. / Rate;

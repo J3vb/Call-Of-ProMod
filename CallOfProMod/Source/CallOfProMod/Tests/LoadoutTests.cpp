@@ -47,7 +47,7 @@ namespace LoadoutTests
 	{
 		for (int32 I = 0; I < UE_ARRAY_COUNT(HomeItems); ++I)
 		{
-			if (HomeItem(I, bSolo).Page == EPage::Loadout) break;
+			if (HomeItem(I, bSolo, false).Page == EPage::Loadout) break;
 			Tap(PC, EKeys::Down);
 		}
 		Tap(PC, EKeys::Enter);

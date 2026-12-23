@@ -26,7 +26,7 @@ bool FFieldFeedbackTest::RunTest(const FString& Parameters)
 		PCM[0] == 0 && PCM.Last() == 0 && Peak > 2000 && Peak < 20000);
 	using namespace FieldGrenadeTuning;
 	TestTrue(TEXT("Looking away reduces flash and no infinite afterimage"),
-		Exposure(300,-1) < Exposure(300,1) && Exposure(FlashRange,1) == 0 && Fade(1,2.21f) == 0);
+		Exposure(300,-1) < Exposure(300,1) && Exposure(FlashRange,1) == 0 && Fade(1,6) == 0);
 	TestTrue(TEXT("Blast falloff and range"), Damage(100) > 100 && Damage(400) < 100 &&
 		Damage(400) > 0 && Damage(FragRange) == 0);
 	ProMod::FDesktopControls Keys;

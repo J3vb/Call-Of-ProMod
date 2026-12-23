@@ -25,16 +25,16 @@ inline constexpr FHomeItem HomeItems[] = {
 
 // Multiplayer and solo map travel are hidden online. The kit row opens the preset
 // editor in standard matches and the server class list with ProMod on.
-// Disconnect only exists online.
-inline constexpr int32 HomeCount(bool bSolo)
+// The title menu has nothing to leave yet, so it skips that row.
+inline constexpr int32 HomeCount(bool bSolo, bool bTitle)
 {
-	return UE_ARRAY_COUNT(HomeItems) - (bSolo ? 1 : 2);
+	return UE_ARRAY_COUNT(HomeItems) - (bSolo ? 0 : 2) - (bTitle ? 1 : 0);
 }
 
-inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
+inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bTitle)
 {
 	const int32 Item = Index + (!bSolo && Index > 0 ? 2 : 0);
-	return HomeItems[Item + (bSolo && HomeItems[Item].Page == EFrontPage::Leave ? 1 : 0)];
+	return HomeItems[Item + (bTitle && HomeItems[Item].Page == EFrontPage::Leave ? 1 : 0)];
 }
 
 // Settings beside the match list. Up and Down skip them.

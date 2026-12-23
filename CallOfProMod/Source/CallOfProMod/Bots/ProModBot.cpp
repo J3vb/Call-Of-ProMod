@@ -143,6 +143,7 @@ void AProModBot::BeginLife(ACallOfProModCharacter& Body)
 	Heading = FVector::ZeroVector;
 	bBlocked = false;
 	GatherUntil = 0.;
+	LastFloor = FVector::ZeroVector;
 	Taste = uint32(Dice.RandRange(1, 1'000'000));
 	NextThink = NextLook = Now + Dice.FRandRange(0.f, .2f);
 	RestUntil = NextUse = NextRotation = AlertUntil = NextSweep = ErrorAt = 0.;
@@ -593,7 +594,18 @@ void AProModBot::StartPlan(const FView& V, const FPlan& Next)
 	bPlanned = false;
 	NextThink = V.Now + .5;
 	const int32 From = Map->Nearest(BotSkill::Feet(V.Body));
-	if (From == INDEX_NONE) return;
+	if (From == INDEX_NONE)
+	{
+		// A jump can end on a roof or a ladder that no route knows. Go back the same way.
+		const FVector Back = LastFloor - BotSkill::Feet(V.Body);
+		if (!LastFloor.IsZero() && Back.SizeSquared2D() > FMath::Square(50.))
+		{
+			SlipWay = Back.GetSafeNormal2D();
+			SlipUntil = V.Now + .6;
+		}
+		return;
+	}
+	LastFloor = Map->At(From);
 	int32 To = INDEX_NONE;
 	if (Next.Outer > 0.f)
 	{

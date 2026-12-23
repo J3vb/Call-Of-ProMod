@@ -169,8 +169,19 @@ namespace LevelSelectionTests
 				Tap(EKeys::Enter);
 				Expected = TEXT("Lvl_FirstPerson");
 				break;
-			default:
+			case 13:
 				Arrived();
+				Tap(EKeys::M);
+				Check(EPage::Home, 0);
+				Capture(TEXT("SoloMenu.png"));
+				break;
+			case 14:
+				Tap(EKeys::Eight);
+				break;
+			default:
+				// The same map loads again, so wait for the title menu of the new world.
+				if (!HUD->IsMainMenu()) return false;
+				Check(EPage::Home, 0);
 				return true;
 			}
 			return Test.HasAnyErrors();

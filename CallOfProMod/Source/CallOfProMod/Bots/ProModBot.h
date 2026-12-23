@@ -127,6 +127,7 @@ private:
 	FVector Heading = FVector::ZeroVector; // Where it wants to go, also while something is in the way.
 	bool bBlocked = false; // By a teammate.
 	double GatherUntil = 0.;
+	FVector LastFloor = FVector::ZeroVector; // The last place on the map where it planned a route.
 	uint32 Taste = 1;
 	double NextThink = 0.;
 	double RestUntil = 0.;
