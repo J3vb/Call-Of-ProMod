@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "Equipment/FieldArsenal.h"
 #include "Equipment/FieldFaction.h"
+#include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldMelee.h"
@@ -541,7 +542,7 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		break;
 	}
 	MulticastShot(Impact, uint8(Pose.Slot));
-	bool bConfirmed = false;
+	FFieldHitReport Report;
 	for (const auto& Shot : Shots)
 	{
 		// Each pellet needs its own range, zone and cover revalidation. A lethal
@@ -554,9 +555,9 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		const float Before = Health->GetHealth();
 		const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
 		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
-		if (State && Shot.AllowsMarker(State->bProMod) && Health->GetHealth() < Before) bConfirmed = true;
+		if (State && Shot.AllowsMarker(State->bProMod)) Report.Add(*Health, Before);
 	}
-	if (bConfirmed) ClientHit();
+	ConfirmHit(Report);
 }
 
 void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotator& View)
@@ -581,7 +582,9 @@ void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotat
 	const float Before = Health->GetHealth();
 	const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
 	UGameplayStatics::ApplyPointDamage(Hit.GetActor(), FieldMelee::Damage, Ray, Hit, Attacker.GetController(), &Attacker, nullptr);
-	if (Health->GetHealth() < Before) ClientHit();
+	FFieldHitReport Report;
+	Report.Add(*Health, Before);
+	ConfirmHit(Report);
 }
 
 bool USearchDestroyCombat::IsStriking() const
@@ -758,9 +761,20 @@ void USearchDestroyCombat::OnRep_EliminatedAt()
 	Character->GetClassicMovement()->DisableMovement();
 }
 
-void USearchDestroyCombat::ClientHit_Implementation()
+void USearchDestroyCombat::ConfirmHit(const FFieldHitReport& Report)
+{
+	// A thrower can die before or in the blast. Without a controller the message has no receiver.
+	const auto* Shooter = Cast<APawn>(GetOwner());
+	if (Report.bHit && GetOwner()->HasAuthority() && Shooter->GetController() && GetHealth() > 0)
+	{
+		ClientHit(Report.bKill && !Pose.bProMod);
+	}
+}
+
+void USearchDestroyCombat::ClientHit_Implementation(bool bKill)
 {
 	HitFeedback = 1.f;
+	bHitKill = bKill;
 	// The server suppresses this RPC for ProMod penetration. Never infer a hit from a decal.
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
@@ -869,7 +883,7 @@ void USearchDestroyCombat::TickComponent(float Dt, ELevelTick TickType, FActorCo
 		}
 		if (GetNetMode() != NM_DedicatedServer) UpdateHandlingAudio(*Character);
 	}
-	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / .19f);
+	HitFeedback = FMath::Max(0.f, HitFeedback - Dt / FieldFeedback::HitDuration);
 	if (LastMelee != Pose.MeleeAt)
 	{
 		// The owner already showed this attack. Late news of an old one stays silent.

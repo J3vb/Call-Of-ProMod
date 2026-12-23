@@ -676,7 +676,6 @@ void AProModHUD::DrawHUD()
 		{
 			const bool bArmed = FieldTuning::IsWeapon(Range->GetEquippedIndex());
 			const auto& Action = Range->GetCombat();
-			const unsigned Accent = Preferences.HighlightColor();
 			ProMod::FHudGear Gear;
 			if (bArmed) Gear.Weapon = FieldTuning::Label(Range->GetEquippedIndex());
 			Gear.Ammo = Action.Ammo;
@@ -689,13 +688,7 @@ void AProModHUD::DrawHUD()
 			Gear.Note = TCHAR_TO_UTF8(*Note);
 			ProMod::AddGrenades(Gear, Shooter->FindComponentByClass<UFieldGrenadeComponent>(), Preferences.Desktop);
 			ProMod::RenderGear(P, W, H, S*Controls.Scale(), Gear);
-			if (bArmed && Action.HitFeedback > 0)
-			{
-				for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
-				{
-					P.Line(W/2+DX*5*S,H/2+DY*5*S,W/2+DX*11*S,H/2+DY*11*S,2.2f*S,Accent);
-				}
-			}
+			if (bArmed) ProMod::RenderHitMarker(P, W/2, H/2, S*Controls.Scale(), Action.HitFeedback, Action.bHitKill);
 		}
 		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{

@@ -97,6 +97,9 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			IsValid(Mate) ? HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot) : std::string(),
 			FieldTuning::Label(Watched->GetWeaponIndex()));
 	}
+	// Before the announcement, so that the hit that ends a round shows as well.
+	if (const auto* Own = PC.GetPawn() ? PC.GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+		RenderHitMarker(P, Width/2, Height/2, Scale, Own->GetHitFeedback(), Own->IsHitKill());
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	const auto View = State.Snapshot();
 	const bool bWarmUp = View.Phase == EMatchPhase::WarmUp;
@@ -139,11 +142,6 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		}
 		AddGrenades(Gear, Thrown, Keys);
 		RenderGear(P, Width, Height, Scale, Gear);
-		if (Weapon->GetHitFeedback() > 0)
-		{
-			for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
-				P.Line(Width/2+DX*5*Scale,Height/2+DY*5*Scale,Width/2+DX*11*Scale,Height/2+DY*11*Scale,2*Scale,C::Accent);
-		}
 	}
 
 	// World-space labels would otherwise track opponents through the flash.
