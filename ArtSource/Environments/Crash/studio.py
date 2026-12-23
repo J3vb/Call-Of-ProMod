@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/"Wawa")]
 import surfaces
 import meshes as finish
+import finish as shine
 import road
 import district
 
@@ -60,7 +61,7 @@ def surface(key):
         node.image.packed_files[0].filepath = node.image.filepath
         return node
 
-    rough = {"glass":.28, "metal":.64, "tarp":.58, "paint":.42}.get(kind,.9)
+    rough = shine.roughness(key,kind)
     bs.inputs["Roughness"].default_value = rough
     mat.diffuse_color = [*(float(c/255)**2.2 for c in bytes.fromhex(spec[0].strip("#"))),1]
     paint = texture("",320)

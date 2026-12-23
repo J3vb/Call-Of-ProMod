@@ -18,10 +18,11 @@ struct FRow
 	const TCHAR* Title;
 	const TCHAR* Help;
 	int32 FQuality::*Group = nullptr;
+	bool FPictureOptions::*Effect = nullptr;
 };
 
 constexpr FRow Rows[] = {
-	{TEXT("QUALITY PRESET"), TEXT("Set all quality groups. Render scale stays separate.")},
+	{TEXT("QUALITY PRESET"), TEXT("Set all quality groups, ambient occlusion and fog. Blur stays as it is.")},
 	{TEXT("DISPLAY MODE"), TEXT("Try the new display mode for 15 seconds.")},
 	{TEXT("RESOLUTION"), TEXT("Choose a supported display size.")},
 	{TEXT("RENDER SCALE"), TEXT("Lower the 3D resolution without scaling the menus.")},
@@ -32,12 +33,16 @@ constexpr FRow Rows[] = {
 	{TEXT("ANTI-ALIASING"), TEXT("Reduce jagged edges and flicker in motion."), &FQuality::AntiAliasingQuality},
 	{TEXT("VIEW DISTANCE"), TEXT("How far away scenery stays visible."), &FQuality::ViewDistanceQuality},
 	{TEXT("EFFECTS"), TEXT("Particle and visual effect detail."), &FQuality::EffectsQuality},
-	{TEXT("POST PROCESSING"), TEXT("Bloom, depth of field and image effects."), &FQuality::PostProcessQuality},
-	{TEXT("GLOBAL ILLUMINATION"), TEXT("Indirect light and ambient shading."), &FQuality::GlobalIlluminationQuality},
+	{TEXT("POST PROCESSING"), TEXT("Bloom and the detail of image effects."), &FQuality::PostProcessQuality},
+	{TEXT("GLOBAL ILLUMINATION"), TEXT("Light that bounces off walls and floors."), &FQuality::GlobalIlluminationQuality},
 	{TEXT("REFLECTIONS"), TEXT("Reflected detail on glossy surfaces."), &FQuality::ReflectionQuality},
 	{TEXT("FOLIAGE"), TEXT("Density of grass and vegetation."), &FQuality::FoliageQuality},
 	{TEXT("SHADING"), TEXT("Surface lighting and material detail."), &FQuality::ShadingQuality},
 	{TEXT("LANDSCAPE"), TEXT("Terrain detail at a distance."), &FQuality::LandscapeQuality},
+	{TEXT("AMBIENT OCCLUSION"), TEXT("Soft shade in corners and under objects."), nullptr, &FPictureOptions::bAmbientOcclusion},
+	{TEXT("FOG AND LIGHT RAYS"), TEXT("Light in dust and haze, on maps that have it."), nullptr, &FPictureOptions::bFog},
+	{TEXT("MOTION BLUR"), TEXT("Smears fast movement. Off shows enemies more clearly."), nullptr, &FPictureOptions::bMotionBlur},
+	{TEXT("DEPTH OF FIELD"), TEXT("Blurs your weapon a little while you aim."), nullptr, &FPictureOptions::bDepthOfField},
 };
 
 constexpr const TCHAR* Levels[] = { TEXT("LOW"), TEXT("MEDIUM"), TEXT("HIGH"), TEXT("EPIC") };
@@ -94,6 +99,7 @@ void FVideoOptions::Begin()
 	const auto* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings) return;
 	Initial.Quality = Settings->ScalabilityQuality;
+	Initial.Picture = FPictureOptions::Load(Initial.Quality);
 	Initial.bVSync = Settings->IsVSyncEnabled();
 	Initial.Limit = Settings->GetFrameRateLimit();
 	Desktop = Settings->GetDesktopResolution();
@@ -149,6 +155,7 @@ FString FVideoOptions::Value(int32 Row) const
 {
 	using namespace Video;
 	if (Row < 0 || Row >= Count()) return {};
+	if (const auto Effect = Rows[Row].Effect) return Draft.Picture.*Effect ? TEXT("ON") : TEXT("OFF");
 	switch (Row)
 	{
 	case Mode: return Modes[Draft.Mode];
@@ -169,6 +176,11 @@ void FVideoOptions::Change(int32 Row, int32 Direction)
 	using namespace Video;
 	if (bConfirming || Row < 0 || Row >= Count() || Direction == 0) return;
 	Direction = Direction < 0 ? -1 : 1;
+	if (const auto Effect = Rows[Row].Effect)
+	{
+		Draft.Picture.*Effect = !(Draft.Picture.*Effect);
+		return;
+	}
 	constexpr int32 Rates[] = {0, 30, 60, 75, 90, 120, 125, 144, 165, 180, 200, 240, 250, 300, 360, 500};
 	constexpr int32 Scales[] = {0, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100};
 	switch (Row)
@@ -177,6 +189,7 @@ void FVideoOptions::Change(int32 Row, int32 Direction)
 	{
 		const int32 Level = Cycle(Preset(), Direction, LevelCount);
 		for (const auto& Option : Rows) if (Option.Group) Draft.Quality.*Option.Group = Level;
+		Draft.Picture.FollowPreset(Level);
 		break;
 	}
 	case Mode:
@@ -205,7 +218,8 @@ void FVideoOptions::Change(int32 Row, int32 Direction)
 bool FVideoOptions::IsDirty() const
 {
 	return Draft.Quality != Initial.Quality || Draft.Mode != Initial.Mode || Draft.Size != Initial.Size ||
-		Draft.bVSync != Initial.bVSync || Draft.Limit != Initial.Limit;
+		Draft.bVSync != Initial.bVSync || Draft.Limit != Initial.Limit ||
+		!(Draft.Picture == Initial.Picture);
 }
 
 bool FVideoOptions::Apply()
@@ -245,6 +259,8 @@ void FVideoOptions::Commit()
 		Settings->ConfirmVideoMode();
 	}
 	Settings->ScalabilityQuality = Draft.Quality;
+	Draft.Picture.Save();
+	Draft.Picture.Apply();
 	Settings->SetVSyncEnabled(Draft.bVSync);
 	Settings->SetFrameRateLimit(Draft.Limit);
 	if (bConfirming) Settings->ApplySettings(false);

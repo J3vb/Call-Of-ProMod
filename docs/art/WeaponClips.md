@@ -46,11 +46,20 @@ The owner never sees the shoulders. Each one slides so that its arm keeps an eas
 stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
 and says so in the log. Meshes and clips from different versions of the hand do not mix.
 
-## Place on the screen
+## Place and size on the screen
+
+The clips hold every weapon at the same place. `FieldTuning::Closer` brings it from there to the eye of the owner, so that
+it looks as large as in the classics. `HipLens` and `AimLens` set the lens for the hands and the weapon. With raised sights
+it narrows together with the lens for the world, so the sights grow. Both lenses and the sight share the middle of the
+screen: the tip points at the same spot at every size. The size only changes the picture of the owner, never a shot.
+
+`Close` in the weapon table takes a share of that distance. Use less than one for a weapon with large parts near the eye,
+or with an arm that crosses the view in its reload. Such a weapon moves back while it is reloaded. Parts within 8.3 cm of
+the eye are cut off.
 
 The sight height of a model decides how high the owner holds it. `CarryRight` and `CarryDown` in the weapon table move a
 weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
-reload. The aimed view never changes.
+reload.
 
 ## Climbing
 
@@ -66,6 +75,9 @@ upper left to the lower right and returns. [knife_motion.py](../../tools/art/kni
 for the owner and for others. The game draws `SM_Nuthatch` in the hand from 6% to 60% of the clip, so it goes away below
 the view. After a change of the grip in `knife_motion.py`, copy the numbers that `build_body.py` prints to `KnifePlace`
 in [FieldView.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldView.cpp). Without the clip the weapon only thrusts.
+
+In the knife round `UFieldView::SetKnifeOnly` keeps the knife in the left hand between attacks, in the pose of 16% of the
+same clip but lower, and hides the weapon. An attack then returns to that guard. The right hand waits below the view.
 
 ## Import
 

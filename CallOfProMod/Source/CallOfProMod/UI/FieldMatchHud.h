@@ -8,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/DesktopControls.h"
+#include "Match/MatchRules.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 #include "UI/HudLayout.h"
@@ -97,14 +98,19 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			IsValid(Mate) ? HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot) : std::string(),
 			FieldTuning::Label(Watched->GetWeaponIndex()));
 	}
+	// Before the announcement, so that the hit that ends a round shows as well.
+	if (const auto* Own = PC.GetPawn() ? PC.GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+		RenderHitMarker(P, Width/2, Height/2, Scale, Own->GetHitFeedback(), Own->IsHitKill());
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
+	const auto View = State.Snapshot();
+	const bool bWarmUp = View.Phase == EMatchPhase::WarmUp;
+	const bool bKnife = View.Phase == EMatchPhase::Knife;
 	if (!Model.Announcement.empty())
 	{
 		Banner(Model.Announcement);
-		return false;
+		if (!bWarmUp) return false;
 	}
 	const APawn* Pawn = PC.GetPawn();
-	const auto View = State.Snapshot();
 	const auto Alive = [&](const ASearchDestroyPlayerState* Player)
 	{
 		return IsValid(Player) && Player->Slot && Player->Slot <= View.Players.size() &&
@@ -112,10 +118,10 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	};
 	const bool bSearch = State.Mode == EFieldMode::SearchDestroy;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
-	if (View.Phase != EMatchPhase::Live && View.Phase != EMatchPhase::Planted) return false;
+	if (!IsFighting(View.Phase)) return false;
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
-		Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
+		if (!bWarmUp) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
 		return Watched && Watched->GetAim() < .1f;
 	}
 
@@ -137,12 +143,9 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			Gear.bWarning = true;
 		}
 		AddGrenades(Gear, Thrown, Keys);
-		RenderGear(P, Width, Height, Scale, Gear);
-		if (Weapon->GetHitFeedback() > 0)
-		{
-			for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
-				P.Line(Width/2+DX*5*Scale,Height/2+DY*5*Scale,Width/2+DX*11*Scale,Height/2+DY*11*Scale,2*Scale,C::Accent);
-		}
+		// The sidearm in hand has no use, so its rounds stay out of sight.
+		if (bKnife) Ink.Right(W - 28, H - 63, 190, 22, C::Ink, "KNIFE");
+		else RenderGear(P, Width, Height, Scale, Gear);
 	}
 
 	// World-space labels would otherwise track opponents through the flash.
@@ -167,7 +170,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
-	if (bSearch)
+	if (bKnife && View.RemainingMs + 6000 > FMatchRules::RoundMs) Banner("KNIVES ONLY   /   WINNERS PICK THEIR SIDE", C::Signal);
+	if (bSearch && !bWarmUp && !bKnife)
 	{
 		const bool bPlanted = View.Phase == EMatchPhase::Planted;
 		// Static site bearings remain available for navigation. The movable

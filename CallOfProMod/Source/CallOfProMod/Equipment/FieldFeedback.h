@@ -9,6 +9,7 @@ namespace FieldFeedback
 {
 	inline constexpr float BreathThreshold = 35.f;
 	inline constexpr float DirectionDuration = 2.f;
+	inline constexpr float HitDuration = .5f;
 	inline constexpr int32 BreathRate = 24000;
 
 	inline bool NeedsBreath(float HP) { return HP > 0.f && HP < BreathThreshold; }

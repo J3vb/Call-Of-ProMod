@@ -244,8 +244,8 @@ private:
 		}
 		Line.AppendChar(TEXT('\n'));
 		const FTCHARToUTF8 Bytes(*Line);
+		// The script can read the line at once. A Flush would make the game wait until a busy disk is done.
 		Output->Write(reinterpret_cast<const uint8*>(Bytes.Get()), Bytes.Length());
-		Output->Flush();
 	}
 
 	static const TCHAR* PageName(ProMod::EFrontPage Page)
@@ -257,6 +257,7 @@ private:
 		case ProMod::EFrontPage::Servers: return TEXT("servers");
 		case ProMod::EFrontPage::Classes: return TEXT("classes");
 		case ProMod::EFrontPage::Team: return TEXT("team");
+		case ProMod::EFrontPage::Leave: return TEXT("leave");
 		default: return TEXT("other");
 		}
 	}

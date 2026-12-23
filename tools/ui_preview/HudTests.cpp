@@ -1,3 +1,4 @@
+#include "UI/Crosshair.h"
 #include "UI/HudLayout.h"
 
 #include <cmath>
@@ -304,6 +305,36 @@ void CheckPractice()
 	}
 }
 
+void CheckHitMarker()
+{
+	struct FLines
+	{
+		struct FLine { float X1, Y1, X2, Y2, Wide; unsigned Color; };
+		std::vector<FLine> Lines{};
+		void Line(float X1, float Y1, float X2, float Y2, float Wide, unsigned Color) { Lines.push_back({X1, Y1, X2, Y2, Wide, Color}); }
+	};
+	const auto Draw = [](float Feedback, bool bKill)
+	{
+		FLines Probe;
+		RenderHitMarker(Probe, 640, 360, 1, Feedback, bKill);
+		return Probe.Lines;
+	};
+	Require(Draw(0, false).empty() && Draw(-1, true).empty(), "no marker without a hit");
+	const auto Hit = Draw(1, false), Kill = Draw(1, true), Late = Draw(.2f, false);
+	Require(Hit.size() == 8 && Kill.size() == 8 && Late.size() == 8, "four strokes with an edge");
+	float X = 0, Y = 0;
+	for (const auto& Line : Hit)
+	{
+		Require(std::abs(Line.X1 - 640) > 5 && std::abs(Line.Y1 - 360) > 5, "the marker leaves the aiming point free");
+		X += Line.X1 + Line.X2 - 1280;
+		Y += Line.Y1 + Line.Y2 - 720;
+	}
+	Require(std::abs(X) < .01f && std::abs(Y) < .01f, "the marker is centred");
+	Require(std::abs(Kill[7].X2 - 640) > std::abs(Hit[7].X2 - 640) && Kill[7].Wide > Hit[7].Wide && Kill[7].Color != Hit[7].Color,
+		"a kill differs in size and color");
+	Require(Hit[0].Wide > Hit[7].Wide && (Late[7].Color >> 24) < (Hit[7].Color >> 24), "dark edge and fade");
+}
+
 void CheckOutline()
 {
 	FProbe Probe{1280, 720};
@@ -320,16 +351,110 @@ void CheckOutline()
 	}
 	Require(Front.X == 640 - 53 && Front.Y == 360 && bLeft && bRight && bAbove && bBelow, "dark edge on every side");
 }
+
+struct FArea { float X, Y, W, H; unsigned Color; };
+struct FAreas
+{
+	std::vector<FArea> List;
+	void Rect(float X, float Y, float W, float H, unsigned Color) { List.push_back({X, Y, W, H, Color}); }
+	unsigned At(float X, float Y) const
+	{
+		unsigned Found = 0;
+		for (const auto& Area : List)
+		{
+			if (X <= Area.X || X >= Area.X + Area.W || Y <= Area.Y || Y >= Area.Y + Area.H) continue;
+			Require(!Found, "no part of the crosshair is painted twice");
+			Found = Area.Color;
+		}
+		return Found;
+	}
+};
+
+void CheckCrosshair()
+{
+	using Cross = FCrosshair;
+	Cross Look;
+	Require(Look.HasCross() && !Look.HasDot() && Look.FollowsSpread(), "default crosshair");
+	Look.Set(Cross::Length, 1000);
+	Require(Look.Values[Cross::Length] == Cross::Rows[Cross::Length].Default, "a damaged setting returns to the default");
+	for (int Row = 0; Row < Cross::Count; ++Row)
+	{
+		const auto& R = Cross::Rows[Row];
+		Require(R.Min <= R.Default && R.Default <= R.Max && (R.Max - R.Min) % R.Step == 0 && (R.Default - R.Min) % R.Step == 0, "row limits");
+		if (!Cross::IsSize(Row)) continue;
+		Look.Slide(Row, 2.f);
+		Look.Change(Row, 1);
+		Require(Look.Values[Row] == R.Max && Look.Fraction(Row) == 1.f, "slider end");
+		Look.Slide(Row, -1.f);
+		Look.Change(Row, -1);
+		Require(Look.Values[Row] == R.Min && Look.Fraction(Row) == 0.f, "slider start");
+	}
+	Look.Reset();
+	Look.Change(Cross::Color, -1);
+	Require(Look.Values[Cross::Color] == Cross::Rows[Cross::Color].Max, "colors wrap");
+
+	// Every style, extreme and default sizes, see-through, at common screen heights.
+	for (int Style = 0; Style <= Cross::CrossDot; ++Style)
+	for (int Size = 0; Size < 3; ++Size)
+	for (int Gap : {0, 12})
+	for (float Scale : {1.f, 1.5f, 2.f, 3.f})
+	for (float Cone : {0.f, 41.3f})
+	{
+		Look.Reset();
+		for (int Row = Cross::Length; Row < Cross::Opacity; ++Row)
+		{
+			Look.Values[Row] = Size == 0 ? Cross::Rows[Row].Min : Size == 1 ? Cross::Rows[Row].Default : Cross::Rows[Row].Max;
+		}
+		Look.Values[Cross::Style] = Style;
+		Look.Values[Cross::Gap] = Gap;
+		Look.Values[Cross::Opacity] = 50;
+		FAreas Areas;
+		RenderCrosshair(Areas, Look, 640, 360, Scale, Cone);
+		Require(Areas.List.empty() == (Style == Cross::Off), "only Off draws nothing");
+		if (Areas.List.empty()) continue;
+		float Left = 9999, Right = 0, Top = 9999, Bottom = 0;
+		for (const auto& Area : Areas.List)
+		{
+			Require(Area.X == std::floor(Area.X) && Area.Y == std::floor(Area.Y) && Area.W >= 1 && Area.H >= 1 &&
+				Area.W == std::floor(Area.W) && Area.H == std::floor(Area.H), "whole pixels");
+			Left = (std::min)(Left, Area.X);
+			Top = (std::min)(Top, Area.Y);
+			Right = (std::max)(Right, Area.X + Area.W);
+			Bottom = (std::max)(Bottom, Area.Y + Area.H);
+		}
+		Require(Right - Left == Bottom - Top && std::abs(Left + Right - 1280) <= 1 && std::abs(Top + Bottom - 720) <= 1, "centred and square");
+		for (float Y = Top + .5f; Y < Bottom; ++Y) for (float X = Left + .5f; X < Right; ++X)
+		{
+			const unsigned Here = Areas.At(X, Y);
+			Require(Here == Areas.At(Left + Right - X, Y) && Here == Areas.At(X, Top + Bottom - Y), "symmetrical");
+		}
+	}
+
+	const auto Width = [](const Cross& Shape, float Cone)
+	{
+		FAreas Areas;
+		RenderCrosshair(Areas, Shape, 640, 360, 1.f, Cone);
+		float Right = 0;
+		for (const auto& Area : Areas.List) Right = (std::max)(Right, Area.X + Area.W);
+		return Right;
+	};
+	Look.Reset();
+	Require(Width(Look, 40) == Width(Look, 0) + 37 && Width(Look, 2) == Width(Look, 0), "opens with the spread from its own gap");
+	Look.Change(Cross::Spread, 1);
+	Require(Width(Look, 40) == Width(Look, 0), "a fixed crosshair stays still");
+}
 }
 
 int main()
 {
+	CheckCrosshair();
 	CheckOutline();
+	CheckHitMarker();
 	CheckSnapshot();
 	CheckStats();
 	CheckMarks();
 	CheckMenu();
 	CheckLayout();
 	CheckPractice();
-	std::cout << "PASS HUD projection, controls, 36 viewport/overlay/scale combinations, stacked rosters, practice, contrast\n";
+	std::cout << "PASS HUD projection, controls, crosshair, 36 viewport/overlay/scale combinations, stacked rosters, practice, contrast\n";
 }
