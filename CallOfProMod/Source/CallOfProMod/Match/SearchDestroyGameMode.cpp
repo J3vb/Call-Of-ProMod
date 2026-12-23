@@ -640,7 +640,13 @@ void ASearchDestroyGameMode::StartIfReady()
 	bExploded = false;
 	if (bCompetitive) CaseFloor = CaseStart();
 	Publish();
-	for (int32 I = 0; I < Capacity; ++I) SpawnSlot(I, true);
+	Opening = 0;
+	for (int32 I = 0; I < Capacity; ++I)
+	{
+		// Ten bodies in one frame are a visible hitch, so the bots follow in the next ones.
+		if (IsBot(I)) Opening |= 1u << I;
+		else SpawnSlot(I, true);
+	}
 }
 
 void ASearchDestroyGameMode::OpenRules()
@@ -676,6 +682,7 @@ void ASearchDestroyGameMode::ResetMatch()
 	Lobby.Open();
 	CaseFloor = FVector::ZeroVector;
 	NextRoundAt = NextMatchAt = 0.;
+	Opening = 0;
 	for (int32 I = 0; I < Capacity; ++I)
 	{
 		Spawned[I] = false;
@@ -805,15 +812,23 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 	bool bChanged = Before.Phase != After.Phase || Before.HolderId != After.HolderId;
 	if (IsRoundRunning(After.Phase))
 	{
+		int32 BotsLeft = 2;
 		for (int32 I = 0; I < Capacity; ++I)
 		{
-			if (!After.Players[I].bAlive || !Seats[I].IsValid()) continue;
+			const uint32 Bit = 1u << I;
+			if (!After.Players[I].bAlive || !Seats[I].IsValid())
+			{
+				Opening &= ~Bit;
+				continue;
+			}
 			if (!Seats[I]->GetPawn())
 			{
-				if ((bObjectiveMode && After.Phase != EMatchPhase::WarmUp) || Spawned[I]) RemoveLife(I + 1, nullptr, 0);
-				else
+				const bool bOpens = (Opening & Bit) != 0;
+				if (!bOpens && ((bObjectiveMode && After.Phase != EMatchPhase::WarmUp) || Spawned[I])) RemoveLife(I + 1, nullptr, 0);
+				else if (!IsBot(I) || BotsLeft-- > 0)
 				{
-					SpawnSlot(I);
+					Opening &= ~Bit;
+					SpawnSlot(I, bOpens);
 					bChanged = true;
 				}
 			}

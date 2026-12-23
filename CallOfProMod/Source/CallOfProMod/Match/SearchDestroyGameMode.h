@@ -68,6 +68,8 @@ private:
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
 	TWeakObjectPtr<AController> Seats[Capacity];
 	bool Spawned[Capacity] = {};
+	// Bots that still have to appear in a new round, one bit per seat.
+	uint32 Opening = 0;
 	FTransform Starts[Capacity];
 	// Respawn candidates. Opening lives use Starts, except in free-for-all.
 	TArray<FTransform> SpawnPoints;
