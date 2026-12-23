@@ -57,6 +57,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.UI.Loadouts",
     "CallOfProMod.UI.LevelSelection",
     "CallOfProMod.UI.Settings",
+    "CallOfProMod.UI.SettingsHome",
     "CallOfProMod.UI.TrainingSettings",
     "CallOfProMod.Wawa.Court",
     "CallOfProMod.Wawa.FieldPractice",
