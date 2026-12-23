@@ -46,11 +46,20 @@ The owner never sees the shoulders. Each one slides so that its arm keeps an eas
 stance and solves both arms. It refuses a clip when its finger bones have another length than those of the operator,
 and says so in the log. Meshes and clips from different versions of the hand do not mix.
 
-## Place on the screen
+## Place and size on the screen
+
+The clips hold every weapon at the same place. `FieldTuning::Closer` brings it from there to the eye of the owner, so that
+it looks as large as in the classics. `HipLens` and `AimLens` set the lens for the hands and the weapon. With raised sights
+it narrows together with the lens for the world, so the sights grow. Both lenses and the sight share the middle of the
+screen: the tip points at the same spot at every size. The size only changes the picture of the owner, never a shot.
+
+`Close` in the weapon table takes a share of that distance. Use less than one for a weapon with large parts near the eye,
+or with an arm that crosses the view in its reload. Such a weapon moves back while it is reloaded. Parts within 8.3 cm of
+the eye are cut off.
 
 The sight height of a model decides how high the owner holds it. `CarryRight` and `CarryDown` in the weapon table move a
 weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
-reload. The aimed view never changes.
+reload.
 
 ## Climbing
 

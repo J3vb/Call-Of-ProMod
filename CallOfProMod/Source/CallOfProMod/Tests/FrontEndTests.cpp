@@ -21,6 +21,7 @@
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/DiagnosticsTests.h"
+#include "UI/PracticeLevels.h"
 #include "UI/ProModHUD.h"
 #include "UI/SettingsLayout.h"
 #include "UI/FieldRadar.h"

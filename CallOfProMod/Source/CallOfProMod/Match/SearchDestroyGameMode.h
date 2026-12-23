@@ -59,6 +59,8 @@ private:
 	ProMod::ETeam PauseCaller = ProMod::ETeam::Unassigned;
 	ProMod::FMatchRules Rules;
 	ProMod::FRespawnRules Respawn;
+	// Runs from joining a team match until everybody is ready. Replaces the match rules in that time.
+	ProMod::FRespawnRules WarmUp;
 	ProMod::FFieldWounds Wounds;
 	static constexpr int32 Capacity = ProMod::PlayersPerTeam * 2;
 	TWeakObjectPtr<APlayerController> Seats[Capacity];
@@ -87,7 +89,9 @@ private:
 	void StartIfReady();
 	bool HoldForReadyUp(uint64 Now);
 	void OpenRules();
-	void ResetMatch(bool bRematch);
+	void ResetMatch();
+	void Connect(uint32 Slot, bool bConnected);
+	void AdvanceTo(uint64 Now);
 	void NextMatch();
 	void TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index);
 	void Vacate(ASearchDestroyPlayerState& PS, APawn* Pawn);

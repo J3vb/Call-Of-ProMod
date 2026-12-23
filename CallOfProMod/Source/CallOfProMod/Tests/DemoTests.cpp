@@ -48,7 +48,8 @@ bool FDemoFilesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Rounds are recorded"), FDemoInfo::Records(EPhase::Strategy, false) && FDemoInfo::Records(EPhase::Live, false) &&
 		FDemoInfo::Records(EPhase::Planted, false) && FDemoInfo::Records(EPhase::RoundOver, false));
 	TestTrue(TEXT("A pause belongs to the match, the wait before it does not"),
-		FDemoInfo::Records(EPhase::Waiting, true) && !FDemoInfo::Records(EPhase::Waiting, false) && !FDemoInfo::Records(EPhase::MatchOver, false));
+		FDemoInfo::Records(EPhase::Waiting, true) && !FDemoInfo::Records(EPhase::Waiting, false) && !FDemoInfo::Records(EPhase::MatchOver, false) &&
+		!FDemoInfo::Records(EPhase::WarmUp, true) && !FDemoInfo::Records(EPhase::WarmUp, false));
 	TestEqual(TEXT("Clock"), DemoClock(754.9f), FString(TEXT("12:34")));
 
 	const auto* Mode = GetDefault<ASearchDestroyGameMode>();

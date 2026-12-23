@@ -107,6 +107,7 @@ bool FDemoInfo::Records(EMatchPhase Phase, bool bPaused)
 	case EMatchPhase::Live:
 	case EMatchPhase::Planted:
 	case EMatchPhase::RoundOver: return true;
+	case EMatchPhase::WarmUp: // It also waits for everybody to be ready.
 	case EMatchPhase::MatchOver: return false;
 	default: return bPaused;
 	}
