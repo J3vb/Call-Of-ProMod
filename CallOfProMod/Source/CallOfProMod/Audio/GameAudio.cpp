@@ -13,9 +13,18 @@
 #include "Kismet/GameplayStatics.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "UI/ProModHUD.h"
+#include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 
 using namespace ProMod::FieldAudio;
+
+// The own pawn, or else the teammate whose eyes a dead player looks through.
+static APawn* HearingPawn(const APlayerController& PC)
+{
+	if (APawn* Own = PC.GetPawn()) return Own;
+	auto* Seen = Cast<ACallOfProModCharacter>(PC.GetViewTarget());
+	return Seen && Seen->FindComponentByClass<USearchDestroyCombat>() ? Seen : nullptr;
+}
 
 bool UGameAudio::DoesSupportWorldType(EWorldType::Type Type) const
 {
@@ -77,7 +86,7 @@ APlayerController* UGameAudio::ResolveListener()
 	if (Listener.Get() != PC)
 	{
 		Listener = PC;
-		Controlled = PC->GetPawn();
+		Hearing = HearingPawn(*PC);
 		Mix = MakeUnique<FListenerMix>(*PC);
 		ResetVoices();
 		Rounds = {};
@@ -91,9 +100,9 @@ APlayerController* UGameAudio::ResolveListener()
 			if (!Bank->Load()) UE_LOG(LogTemp, Warning, TEXT("ProMod audio library incomplete"));
 		}
 	}
-	else if (Controlled.IsStale() || Controlled.Get() != PC->GetPawn())
+	else if (Hearing.IsStale() || Hearing.Get() != HearingPawn(*PC))
 	{
-		Controlled = PC->GetPawn();
+		Hearing = HearingPawn(*PC);
 		ChangePawn();
 	}
 	return PC;
@@ -136,9 +145,9 @@ void UGameAudio::Tick(float DeltaSeconds)
 	auto* PC = ResolveListener();
 	if (!PC) return;
 	UpdateRound(*PC);
-	auto* Pawn = Cast<ACallOfProModCharacter>(PC->GetPawn());
+	const auto* Pawn = Cast<ACallOfProModCharacter>(Hearing.Get());
 	const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
-	const auto* Receiver = Pawn ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
+	const auto* Receiver = Pawn && PC->GetPawn() ? Pawn->FindComponentByClass<UFieldHealthComponent>() : nullptr;
 	const bool bPlaying = Pawn && Pawn->GetClassicMovement()->bUseClassicMovement &&
 		(!HUD || HUD->GetPage() == ProMod::EFrontPage::Play) && (!Receiver || Receiver->IsAlive());
 	bool bAmbience = bPlaying;
@@ -194,8 +203,8 @@ void UGameAudio::Menu(EMenu Action)
 void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 {
 	auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
-	const bool bOwn = PC->GetPawn() == &Source;
+	if (!PC || !Hearing.IsValid() || Source.GetWorld() != GetWorld() || !FieldTuning::IsWeapon(Slot)) return;
+	const bool bOwn = Hearing.Get() == &Source;
 	if (Action == EWeapon::Shot)
 	{
 		Shot(*PC, Source, Slot, bOwn);
@@ -241,7 +250,7 @@ void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Sl
 void UGameAudio::Handle(APawn& Source, const FHandling& Action, bool bNewLength)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn() || Source.GetWorld() != GetWorld()) return;
+	if (!PC || !Hearing.IsValid() || Source.GetWorld() != GetWorld()) return;
 	const bool bGoesOn = bNewLength && Hands.Contains(&Source);
 	if (!bGoesOn) CancelHandling(&Source);
 	FHands& Held = Hands.FindOrAdd(&Source);
@@ -265,7 +274,7 @@ void UGameAudio::UpdateHandling()
 		}
 		FHands& Held = It.Value();
 		if (Held.Contacts.IsEmpty() || !Bank) continue;
-		const bool bOwn = Source == Controlled.Get();
+		const bool bOwn = Source == Hearing.Get();
 		const auto* Body = Source->FindComponentByClass<UFieldHealthComponent>();
 		if (!bOwn && Body && !Body->IsAlive())
 		{
@@ -291,6 +300,7 @@ void UGameAudio::UpdateHandling()
 void UGameAudio::LastShot(APawn& Source, int32 Slot)
 {
 	const auto* PC = ResolveListener();
+	// Only the owner knows how many rounds are left, so a watcher does not hear this.
 	if (!PC || PC->GetPawn() != &Source || !Bank || !ThrowsClip(Slot)) return;
 	// On the stream of the shot, so that a quick reload does not cut the ringing.
 	Play(EStream::LocalShot, ContactFamily(*Bank, Slot, EContact::ClipOut), EProfile::Handling, ERoute::Owner2D,
@@ -302,13 +312,13 @@ void UGameAudio::CancelHandling(const APawn* Source)
 	// A short contact of somebody else rings out. Only the ones to come are dropped.
 	if (Source) Hands.Remove(Source);
 	else Hands.Reset();
-	if (Mix && (!Source || Source == Controlled.Get())) Mix->StopStream(uint64(EStream::Handling));
+	if (Mix && (!Source || Source == Hearing.Get())) Mix->StopStream(uint64(EStream::Handling));
 }
 
 void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn()) return;
+	if (!PC || !Hearing.IsValid()) return;
 	using FieldImpacts::EFinish;
 	const TCHAR* Family = Finish == EFinish::Wood ? TEXT("Environment.Wood.Impact") :
 		Finish == EFinish::Metal ? TEXT("Environment.Metal.Impact") :
@@ -319,8 +329,8 @@ void UGameAudio::SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin)
 void UGameAudio::WorldSound(const FString& Family, EProfile Profile, FVector Origin, const APawn* Source)
 {
 	const auto* PC = ResolveListener();
-	if (!PC || !PC->GetPawn()) return;
-	const bool bOwn = Source && Source == PC->GetPawn();
+	if (!PC || !Hearing.IsValid()) return;
+	const bool bOwn = Source && Source == Hearing.Get();
 	Play(EStream::World, Family, Profile, bOwn ? ERoute::Owner2D : ERoute::Public3D, Origin, bOwn);
 }
 

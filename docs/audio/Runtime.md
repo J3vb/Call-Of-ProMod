@@ -24,6 +24,8 @@ Both practice and match shots use the [impact subsystem](../impacts.md). One sho
 
 Only a server-confirmed hit callback plays the private hit tone. A rise in the listener's own replicated kill count adds the elimination cue. The [combat rules](../match/Combat.md) suppress both the tone and the visual hit marker on ProMod penetration. A surviving victim hears a separate injury cue on health loss. The critical breathing and grenade burst bypass the mixer at fixed volumes. Breathing sits near the level of your own footsteps, and a close grenade about 6 dB above a shot. The previous carrier hears a confirmed drop, the new carrier a pickup and the operator a cancelled hold. A respawn plays a private cue in the respawn modes. These cues come from the listener's own replicated state and never on a late join or a new round. The reload, bolt or pump of another player carries 12 m, softer than your own and muffled behind a wall. The pose that every client already gets drives it, without an extra message. The empty clicks and weapon switches of others stay silent.
 
+A player who is out hears the match from the head of the watched teammate: the steps, shots, reloads and weapon switches of that teammate sound like your own. The hit tone, the injury cue and empty clicks stay with their owner. Nothing around the player sounds until the server has picked a teammate.
+
 ## Verification
 
 Run the repository checks and the Win64 runner described in [CI](../ci.md). The regular run disables audio. The tests under `CallOfProMod.Audio.` exercise staged PCM, surfaces and movement, case transitions and a dedicated server with two clients.

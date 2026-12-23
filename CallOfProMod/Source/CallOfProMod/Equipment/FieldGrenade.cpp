@@ -431,6 +431,7 @@ void AFieldGrenade::OnRep_Cloud()
 		HazeLook->SetVectorParameterValue(*FString::Printf(TEXT("Puff%d"), I),
 			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
 	}
+	HazeLook->SetScalarParameterValue(TEXT("Swell"), FieldSmoke::Swell);
 	Haze->RegisterComponent();
 	UpdateCloud();
 }
