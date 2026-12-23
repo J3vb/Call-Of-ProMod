@@ -16,6 +16,8 @@ struct FClip
 	EProfile Profile;
 	bool bSpatial;
 	bool bLoop;
+	float Gain = 1.f;
+	const void* Tail = nullptr; // The source of a tail. Its next tail takes over from this one.
 };
 
 // Game thread only. One per local controller, shared across every event path.
@@ -41,6 +43,7 @@ private:
 		std::uint64_t Stream;
 		bool bLoop;
 		float Transmission;
+		const void* Tail;
 	};
 	void StopAll();
 	float VoiceGain(EBus Bus, int32 Count) const;

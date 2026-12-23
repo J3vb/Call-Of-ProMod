@@ -7,7 +7,7 @@ import re
 import stat
 import struct
 
-BANKS = ("Weapons", "Movement", "Match", "Environment", "Interface")
+BANKS = ("Weapons", "Shots", "Movement", "Match", "Environment", "Interface")
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+")
 RESERVED = re.compile(r"CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]", re.I)
 

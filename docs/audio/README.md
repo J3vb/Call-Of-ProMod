@@ -1,6 +1,6 @@
 # Audio review and playback
 
-The [game audio subsystem](../../CallOfProMod/Source/CallOfProMod/Audio/GameAudio.cpp) connects the five source banks to one eligible local listener per world. [Runtime setup and tests](Runtime.md) cover packaging, online movement and server-confirmed shots. The commands below are optional authoring checks.
+The [game audio subsystem](../../CallOfProMod/Source/CallOfProMod/Audio/GameAudio.cpp) connects the source banks to one eligible local listener per world. [Runtime setup and tests](Runtime.md) cover packaging, online movement and server-confirmed shots. The commands below are optional authoring checks.
 
 ## Local checks and previews
 
@@ -13,7 +13,7 @@ python -B -m tools.audio_mix ArtSource/Audio/Movement --prepare-import
 python -B -m tools.audio_mix --demo
 ```
 
-The first two commands work with no banks present. Validation and import preparation accept one or more bank folders, including paths in separate worktrees. Without folder arguments the tool checks all five. The demo needs all five source banks with the referenced cue IDs and hydrated WAVs.
+The first two commands work with no banks present. Validation and import preparation accept one or more bank folders, including paths in separate worktrees. Without folder arguments the tool checks all of them. The demo needs all source banks with the referenced cue IDs and hydrated WAVs.
 
 Find private results in `CallOfProMod/Saved/AudioMix/`. Start playback manually at a comfortable listening level.
 
@@ -27,11 +27,12 @@ The stereo renderer uses the tested C++ profile constants, equal-power panning, 
 
 ## Provenance
 
-The Call Of ProMod audio teams created the following original WAV sets with Codex through synthesis. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
+The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots and reloads are built from free recordings of real guns, listed with their licence in their source records. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
 
 | Bank | Source record when installed |
 | --- | --- |
 | Weapons | `ArtSource/Audio/Weapons/README.md` |
+| Shots | `ArtSource/Audio/Shots/README.md` |
 | Movement | `ArtSource/Audio/Movement/README.md` |
 | Match | `ArtSource/Audio/Match/README.md` |
 | Environment | `ArtSource/Audio/Environment/README.md` |
@@ -77,13 +78,13 @@ The original Training and Wawa path used five generated 24 kHz mono buffers. [Fi
 | Release | Cross 25% of Kestrel reload or 24% of Alder action | 0.19 |
 | Seat | Cross 72% or 70% respectively, including automatic bolt cycling | 0.19 |
 
-The replacement plays each complete reload or bolt recording once at action start. It no longer fires release and seat separately.
+The replacement plays [the contacts of a reload or bolt](Weapons/README.md) at the moments of the weapon clip.
 
 ## Integration contract
 
 * Keep one `ProMod::FieldAudio::FListenerMix` per local controller on the game thread. Begin with `Reset(1)`. Playback requires exactly one local player and rejects dedicated servers. Tear down active voices before adding another local listener to a shared device.
 * Authorize recipients **before replication**. Send no hidden coordinates, carrier changes, private inputs, cancels, hit feedback or hidden team information to ineligible clients. The local recipient enum is a final guard. Distance and walls cannot protect information already sent.
-* Use `Owner2D` for private feedback and `Others3D` for an alternative world perspective. `Public3D` includes the owner. For the additive weapon design, send one public ShotWorld and an owner-only ShotLocal on a **different** layer. Use `Public2D` for approved announcements or a local ambience bed. Planted ticks originate only at the public case position.
+* Use `Owner2D` for private feedback and `Others3D` for an alternative world perspective. `Public3D` includes the owner. For the additive weapon design, send one public `World` report and an owner-only `Local` clip on a **different** layer. Use `Public2D` for approved announcements or a local ambience bed. Planted ticks originate only at the public case position.
 * Share the same positive epoch, source/layer stream and sequence across prediction, authority confirmation, host callbacks and retries. Allocate stable streams locally from trusted state, never per sound variation. The gate tracks 128 streams per epoch. One-shots tolerate reordering within 64 sequence numbers. Loop changes require a strictly newer sequence on a dedicated stream. Use `StopLoop` for cancellation, even if the start has yet to arrive.
 * Call `Reset` with a higher epoch on round changes, restart, listener changes or travel. It stops voices and drops old history, retaining bus levels. Reject old epochs and rebuild current loops from eligible state. On disconnect destroy the mixer. Keep the existing `UI/SettingsMenu.cpp` device master as the only master. `SetLevel` scales one bus between 0 and 1. Reissue authorized loops with a new sequence after muting or loss of the device.
 
@@ -91,13 +92,15 @@ Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) v
 
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
-| Weapons | Fire 3–120, handling 1–12 | 10 | 0.115 | 3 |
+| Weapons | Fire 3–120, handling 1–12 | 14 sharing 8 gains | 0.115 through eight | 3 |
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
-| Match | Objective 1–25 | 2 | 0.070 | 5 |
+| Match | Objective 1–25 | 4 sharing 2 gains | 0.070 through two | 5 |
 | Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
 | Interface | Local 2D | 2 | 0.036 | 2 |
+| Impacts | Bullet on scenery 2–40 | 6 sharing 3 gains | 0.026 through three | 1.5 |
+| Tails | Street or room after a shot 6–120 | 6 sharing 4 gains | 0.050 through four | 2.5 |
 
-No bank sample peaks above 0.57 of full scale. At that level the sum of all full-gain voices is 0.943, before engine effects or unrelated voices. The mix tests check both numbers. Full buses retire the oldest one-shot of the same stream, then the oldest one-shot of the bus, and retain loops. Verify masking and actual peaks with the real device and imported assets.
+Each bus declares the loudest sample its clips may have, at most 0.57 of full scale. At those levels the sum of all full-gain voices stays under full scale, before engine effects or unrelated voices. The mix tests check both. Full buses retire the oldest one-shot of the same stream, then the oldest one-shot of the bus, and retain loops. Verify masking and actual peaks with the real device and imported assets.
 
 ## Required live verification after gameplay integration
 

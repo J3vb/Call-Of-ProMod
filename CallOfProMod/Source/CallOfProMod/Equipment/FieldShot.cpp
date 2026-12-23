@@ -159,26 +159,25 @@ namespace FieldShot
 
 	void Fire(APawn& Shooter, const FVector& Direction, int32 Slot, TArray<FResult, TInlineAllocator<8>>& Out, float Cone)
 	{
+		const int32 Pellets = FieldTuning::Weapon(Slot).Pellets;
 		Out.Reset();
 		if (!Shooter.HasAuthority() || !FieldTuning::IsWeapon(Slot) ||
 			Direction.ContainsNaN() || !Direction.IsNormalized()) return;
 		if (Cone > 0.f)
 		{
-			for (int32 I = 0; I < (Slot == 4 ? 8 : 1); ++I)
+			for (int32 I = 0; I < Pellets; ++I)
 			{
 				Out.Add(Resolve(Shooter, FieldTuning::Scatter(Direction, Cone, FMath::FRand(), FMath::FRand())));
 			}
 			return;
 		}
 		Out.Add(Resolve(Shooter, Direction));
-		if (Slot != 4) return;
-
-		// Seven peripheral pellets and a central ray. The server owns the entire pattern.
+		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
 		FVector Right, Up;
 		Direction.FindBestAxisVectors(Right, Up);
-		for (int32 I = 0; I < 7; ++I)
+		for (int32 I = 1; I < Pellets; ++I)
 		{
-			const double Angle = I * (2. * UE_DOUBLE_PI / 7.);
+			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
 			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
 			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
 		}

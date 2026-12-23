@@ -24,6 +24,7 @@ bool AProModHUD::RefreshTeam(const ASearchDestroyGameState& Rules, const ASearch
 	ProMod::FTeamMenu State;
 	if (Player && Rules.HasTeams())
 	{
+		State.Pairing = Rules.Pairing;
 		State.bPick = Player->bPickTeam;
 		State.Refused = Player->RefusedTeam;
 		State.Current = Player->Slot ? (Player->IsBlue() ? 1 : 2) : 0;

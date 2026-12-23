@@ -5,6 +5,9 @@
 
 GUNS_DIR holds one module per weapon with build(gun). It may set BONES to move or add bones.
 A module with STATIC = True, such as a scope, becomes SM_<Name>.fbx without a skeleton.
+LOOSE = {bone: (x, y, z)} is for reload parts such as a cartridge. Draw them, and give their BONES,
+where they sit during the reload. The shift parks part and bone inside the weapon, where nothing
+shows. An animation puts the part in place by moving the bone back by that shift.
 NAME overrides the asset name, which is otherwise the file name with a capital.
 OUT_DIR gets SKM_<Name>.fbx, LOD/, Textures/T_<Name>_BC|ORM|N.png and Masters/<Name>.blend.
 Other weapon sets use this script too, with their own two folders.
@@ -22,7 +25,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "equipment")]
 import build
 import detail
 import surface
-from solid import Gun
+from solid import Gun, park, spread
 
 BONES = dict(bolt=(0, 0, 7), magazine=(10, 0, 3), trigger=(5, 0, 3), sight=(0, 0, 12),
              support_l=(21, 0, 3), muzzle=(54, 0, 7))
@@ -40,7 +43,10 @@ def module(path):
 
 
 def bones(found):
-    return {**BONES, **getattr(found, "BONES", {})}
+    places = {**BONES, **getattr(found, "BONES", {})}
+    for key, shift in getattr(found, "LOOSE", {}).items():
+        places[key] = tuple(a + b for a, b in zip(places[key], shift))
+    return places
 
 
 def title(path, found):
@@ -85,7 +91,10 @@ def make(path, out):
     found.build(gun)
     obj = gun.assemble()
     surface.unwrap(obj)
+    loose = getattr(found, "LOOSE", {})
+    spread(obj, loose)
     maps = surface.bake(obj, out / "Textures", SIZE, SAMPLES)
+    park(obj, loose)
     plain(obj, name)
     obj.name = obj.data.name = asset
     static = asset.startswith("SM_")
