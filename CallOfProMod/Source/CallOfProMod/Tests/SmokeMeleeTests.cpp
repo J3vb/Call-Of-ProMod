@@ -49,6 +49,24 @@ const AFieldGrenade* Smoke(UWorld* World)
 	return Found;
 }
 
+/** The drawn cloud, only if its material knows every puff. */
+UStaticMeshComponent* FindHaze(UWorld* World)
+{
+	const AFieldGrenade* Can = Smoke(World);
+	if (!Can) return nullptr;
+	TArray<UStaticMeshComponent*> Meshes;
+	Can->GetComponents(Meshes);
+	const FMaterialParameterInfo Last(*FString::Printf(TEXT("Puff%d"), FieldSmoke::PuffCount - 1));
+	for (auto* Mesh : Meshes)
+	{
+		const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+		FLinearColor Value;
+		if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage &&
+			Look->Parent->GetVectorParameterValue(Last, Value)) return Mesh;
+	}
+	return nullptr;
+}
+
 struct FPatch
 {
 	double Mean[3] = {};
@@ -161,21 +179,32 @@ class FSession final : public IAutomationLatentCommand
 		Test.TestTrue(TEXT("Read the picture"), bSeen);
 	}
 
-	/** Draws and reads the same view again and again. Reading waits for the graphics card. */
+	/** The same view with and without the drawn cloud, in turns. Reading waits for the graphics card. */
 	void Measure(APlayerController* PC, const TCHAR* Name)
 	{
-		constexpr int32 Frames = 30;
-		FViewport* Viewport = PC->GetWorld()->GetGameViewport()->Viewport;
+		UWorld* World = PC->GetWorld();
+		FViewport* Viewport = World->GetGameViewport()->Viewport;
+		UStaticMeshComponent* Haze = FindHaze(World);
+		if (!Test.TestNotNull(TEXT("A cloud to measure"), Haze)) return;
+		TArray<double> Times[2];
 		TArray<FColor> Pixels;
-		double Start = 0.;
-		for (int32 I = -5; I < Frames; ++I)
+		for (int32 Block = 0; Block < 8; ++Block)
 		{
-			if (I == 0) Start = FPlatformTime::Seconds();
-			Viewport->Draw(false);
-			Viewport->ReadPixels(Pixels);
+			const int32 Shown = Block % 2;
+			Haze->SetVisibility(Shown == 1);
+			World->SendAllEndOfFrameUpdates();
+			for (int32 I = -3; I < 10; ++I)
+			{
+				const double Start = FPlatformTime::Seconds();
+				Viewport->Draw(false);
+				Viewport->ReadPixels(Pixels);
+				if (I >= 0) Times[Shown].Add((FPlatformTime::Seconds() - Start) * 1000.);
+			}
 		}
-		Test.AddInfo(FString::Printf(TEXT("%s: %.2f ms per frame at %d x %d"), Name,
-			(FPlatformTime::Seconds() - Start) * 1000. / Frames, Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y));
+		for (auto& List : Times) List.Sort();
+		const double Without = Times[0][Times[0].Num() / 2], With = Times[1][Times[1].Num() / 2];
+		Test.AddInfo(FString::Printf(TEXT("%s: %.2f ms per frame with smoke, %.2f without, at %d x %d"), Name,
+			With, Without, Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y));
 	}
 
 	/** The pictures decide, not the state of a component. */
@@ -191,7 +220,7 @@ class FSession final : public IAutomationLatentCommand
 			Test.TestTrue(FString::Printf(TEXT("%s hides the opponent"), *View.Name), View.Opponent.Contrast < Clear.Opponent.Contrast * .35);
 			if (bInside) continue;
 			// The lumps move between the pictures, so the same view differs a little.
-			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 20.);
+			Test.TestTrue(FString::Printf(TEXT("%s looks like Low"), *View.Name), View.Opponent.Difference(Views[0].Opponent) < 35.);
 			Test.TestTrue(FString::Printf(TEXT("%s keeps the own weapon clear"), *View.Name),
 				View.Weapon.Contrast > Clear.Weapon.Contrast * .5);
 		}
@@ -319,16 +348,7 @@ public:
 			{
 				for (int32 I = 1; I < 3; ++I)
 				{
-					TArray<UStaticMeshComponent*> Meshes;
-					Smoke(Worlds[I])->GetComponents(Meshes);
-					const UStaticMeshComponent* Haze = nullptr;
-					for (const auto* Mesh : Meshes)
-					{
-						const auto* Look = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
-						float Wide = 0.f;
-						if (Look && Look->Parent && Look->Parent->GetOutermost()->GetName() == FieldSmoke::MaterialPackage &&
-							Look->Parent->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Swell")), Wide)) Haze = Mesh;
-					}
+					const UStaticMeshComponent* Haze = FindHaze(Worlds[I]);
 					Test.TestTrue(TEXT("Every client draws the full cloud"), Haze && Haze->IsRegistered() && Haze->IsVisible() &&
 						Haze->GetComponentScale().Equals(FVector(FieldSmoke::CubeScale), .01) && Haze->Bounds.SphereRadius > 400.);
 				}
@@ -390,7 +410,6 @@ public:
 			}
 			if (bScreens)
 			{
-				Measure(Client[1], TEXT("Clear.png"));
 				Capture(Client[1], TEXT("Clear.png"));
 				CompareViews(Seen);
 			}

@@ -2,7 +2,7 @@
 
 ROOT = "/Game/ProMod/Weapons/Field/Smoke"
 NAME = "M_FieldSmoke"
-PUFFS = 4
+PUFFS = 8
 
 # Smooth noise from 0 to 1, added to Sum. A Custom node cannot hold functions, so noise() pastes it in.
 NOISE = """{
@@ -32,8 +32,8 @@ def noise(at, octaves, out):
 # cube that carries the cloud. Scene and Near are distances along the view axis, to the scenery and
 # to this side of the cube.
 CLOUD = """
-float3 Centers[4] = { P0, P1, P2, P3 };
-float Radii[4] = { R0, R1, R2, R3 };
+float3 Centers[8] = { P0, P1, P2, P3, P4, P5, P6, P7 };
+float Radii[8] = { R0, R1, R2, R3, R4, R5, R6, R7 };
 float3 Reach = (Pixel - Eye) * (Scene / max(Near, .001f));
 float Far = max(length(Reach), .0001f);
 float3 Dir = Reach / Far;
@@ -43,7 +43,7 @@ float Gap = max(length(Eye) - 50.f, 0.f);
 float Total = 0.f;
 float Paint = 0.f;
 float Leads = .000001f;
-for (int I = 0; I < 4; ++I)
+for (int I = 0; I < 8; ++I)
 {
 	float3 Local = (Eye - Centers[I]) / Radii[I];
 	float Along = dot(Local, Dir);
@@ -71,13 +71,13 @@ for (int I = 0; I < 4; ++I)
 @Lit@
 	float Lead = Inside * (Half - Start) * exp((Gap - Front) * .12f);
 	Leads += Lead;
-	Paint += Lead * (.82f + .2f * dot(Local + Dir * (Start - Along), Light) + clamp((Bump - Lit) * .8f, -.13f, .13f) + (Bump - .47f) * .3f);
+	Paint += Lead * (.8f + .34f * dot(Local + Dir * (Start - Along), Light) + clamp((Bump - Lit) * 1.5f, -.25f, .25f) + (Bump - .47f) * .5f);
 }
 float Shade = Paint / Leads;
 float Opacity = Side < 0.f ? 1.f - exp(-Total * Thickness) : 0.f;
 return float4(Shade, Shade, Shade, Opacity);
 """
-for name, at in {"Lump": "(Eye + Dir * max(-Along * Radii[I], 0.f)) * .1f + Drift * .5f",
+for name, at in {"Lump": "(Eye + Dir * max(-Along * Radii[I], 0.f)) * .15f + Drift * .5f",
                  "Bump": "Skin", "Lit": "Skin + Light * .35f"}.items():
     CLOUD = CLOUD.replace(f"@{name}@", noise(at, 3, name))
 

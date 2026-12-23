@@ -8,11 +8,16 @@
 const FieldSmoke::FPuff& FieldSmoke::Puff(int32 Index)
 {
 	// One tall middle and three wide sides. Together about 4 m from the canister to the edge.
+	// The four small ones break up the round outline.
 	static const FPuff Puffs[PuffCount] = {
 		{ FVector(0, 0, 130), 260.f },
 		{ FVector(190, 0, 105), 230.f },
 		{ FVector(-95, 165, 105), 230.f },
-		{ FVector(-95, -165, 105), 230.f }
+		{ FVector(-95, -165, 105), 230.f },
+		{ FVector(40, -70, 325), 150.f },
+		{ FVector(150, -215, 165), 150.f },
+		{ FVector(-190, 40, 260), 160.f },
+		{ FVector(70, 235, 180), 145.f }
 	};
 	return Puffs[FMath::Clamp(Index, 0, PuffCount - 1)];
 }

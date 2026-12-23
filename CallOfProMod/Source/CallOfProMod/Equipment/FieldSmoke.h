@@ -30,7 +30,7 @@ namespace FieldSmoke
 		FVector Offset;
 		float Radius;
 	};
-	inline constexpr int32 PuffCount = 4;
+	inline constexpr int32 PuffCount = 8;
 	CALLOFPROMOD_API const FPuff& Puff(int32 Index);
 
 	/** Size from 0 to 1. */
