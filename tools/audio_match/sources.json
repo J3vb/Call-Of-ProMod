@@ -1,0 +1,450 @@
+{
+  "bang": {
+    "title": "bang_06.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/25-cc0-bang-firework-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/fireworks-bang-06.ogg",
+    "sha256": "1209d7d44cd333abe089bb0ed8ac684381abfde8e4baad20bd5a0005168fd9ea"
+  },
+  "belt-1": {
+    "title": "OGG/clothBelt.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-cloth-belt.ogg",
+    "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253"
+  },
+  "belt-2": {
+    "title": "OGG/clothBelt2.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-cloth-belt-2.ogg",
+    "sha256": "d545b1d9f20e6188140aaf551a96f1e82fe0d15f7ca066fac8b065e1231e0038"
+  },
+  "booms": {
+    "title": "Booms.wav",
+    "maker": "studiomandragore",
+    "page": "https://freesound.org/s/401630/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/booms-401630.ogg",
+    "sha256": "07d37a8f099ba9fae74e3d8b5b8aaa05abc128125b21a61c300718bd734e5ef4"
+  },
+  "buckle-5": {
+    "title": "sfx/belt-buckle-05.wav",
+    "maker": "Vehicle",
+    "page": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/arsenal-belt-buckle-05.ogg",
+    "sha256": "252dbe45d340cba41b2499ad6ba0573bdda64f5dff406b6c1afdd288ab1a4ac2"
+  },
+  "button-1": {
+    "title": "metal_interactions/metal_button_press1.wav",
+    "maker": "qubodup",
+    "page": "https://opengameart.org/content/metal-interactions",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/metal-metal-button-press-1.ogg",
+    "sha256": "8bb5692fcaf4ad5884afed5006333ba88ddfe9a595ce9cf0c40c90d583f6e8ea"
+  },
+  "button-2": {
+    "title": "metal_interactions/metal_button_press2.wav",
+    "maker": "qubodup",
+    "page": "https://opengameart.org/content/metal-interactions",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/metal-metal-button-press-2.ogg",
+    "sha256": "ed1385f40ddff9fa18239a3a4bb21be0a4483e708175c9aed9c2184018a73331"
+  },
+  "cannon": {
+    "title": "cannon_boom10.wav",
+    "maker": "ReadeOnly",
+    "page": "https://freesound.org/s/186930/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/cannon-boom10-186930.ogg",
+    "sha256": "e63e06bbafbe13672e9b4e7150b546ea3c6444100e70412640f6f791098e1ff7"
+  },
+  "cello-d2": {
+    "title": "cello-D2.wav",
+    "maker": "xserra",
+    "page": "https://freesound.org/s/257996/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/cello-d2-257996.ogg",
+    "sha256": "2a16e731d2ceb6314af90e12ee383cdbf54eaf631c8c8783ca410e47b417d620"
+  },
+  "click-3": {
+    "title": "click3.wav",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-ui-click-3.ogg",
+    "sha256": "bbd5b60c6e09fd23a42206a3605a07cf56feea662fbb0541c93459def4ce8cbb"
+  },
+  "clock-tock": {
+    "title": "Clock Tick-Tock.wav",
+    "maker": "Lynx_5969",
+    "page": "https://freesound.org/s/418896/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/clock-tick-tock-418896.ogg",
+    "sha256": "36c759118282d6904ca6b769e8efd30ab2a9d5aa20f5cb8f09b9626b87ab4878"
+  },
+  "cloth-1": {
+    "title": "OGG/cloth1.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-cloth-1.ogg",
+    "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d"
+  },
+  "cloth-2": {
+    "title": "OGG/cloth2.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-cloth-2.ogg",
+    "sha256": "8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201"
+  },
+  "cloth-3": {
+    "title": "OGG/cloth3.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-cloth-3.ogg",
+    "sha256": "a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b"
+  },
+  "dark-crash": {
+    "title": "Dark K Custom Crash",
+    "maker": "_micro",
+    "page": "https://freesound.org/s/213943/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/dark-k-custom-crash-213943.ogg",
+    "sha256": "0e69329eebd2f99fd210f4c6a1622f1570c90a631089fa6f46949e19dcc776bc"
+  },
+  "deep-drum": {
+    "title": "Big Round Soft Kick Drum",
+    "maker": "ani_music",
+    "page": "https://freesound.org/s/201161/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/big-round-soft-kick-drum-201161.ogg",
+    "sha256": "e7f570c32aa27a83cd84bfde6aef8c646c56b7285b2df0fcda947c5e01a1b0ee"
+  },
+  "explosion-dark": {
+    "title": "explosion.aif",
+    "maker": "plamdi1",
+    "page": "https://freesound.org/s/95058/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/explosion-95058.ogg",
+    "sha256": "6f02f8016360e8d5a8b8b099f54327d988d147a8f5b1f0772b86e2c947bd5a39"
+  },
+  "explosion-glass": {
+    "title": "Explosion",
+    "maker": "frolickingdp1",
+    "page": "https://freesound.org/s/353928/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/explosion-353928.ogg",
+    "sha256": "419bc8268028402c2cc13b4058bd28283e1ed2dd58dacfc24b19ca86350a05b8"
+  },
+  "explosion-rubble": {
+    "title": "Explosion with Debris.wav",
+    "maker": "FxKid2",
+    "page": "https://freesound.org/s/367622/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/explosion-with-debris-367622.ogg",
+    "sha256": "50285f05e4b15d9c7350e76122c8f571729f0b85702df8d4bd8082eb6b4b4431"
+  },
+  "glass-smash": {
+    "title": "Glass Smash.wav",
+    "maker": "chewiesmissus",
+    "page": "https://freesound.org/s/244238/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/glass-smash-244238.ogg",
+    "sha256": "cd447d1c2c3e80337986dee1e8a4e30a5f0ee2b42e3652b18c9d4c9c535c8887"
+  },
+  "gun-room": {
+    "title": "Gun_big_reverb 1.wav",
+    "maker": "Adam_N",
+    "page": "https://freesound.org/s/164666/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/gun-big-reverb-1-164666.ogg",
+    "sha256": "0db013250a9075d40b60e0cceed91f26be01280b3a6b35a99365eefeaa8c2013"
+  },
+  "hammer-1": {
+    "title": "hammer_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-hammer-01.ogg",
+    "sha256": "ebbeac7365b2b4f4eaa6829a3c09e0be46e20950f8322eb5c72a616679d6c482"
+  },
+  "hammer-2": {
+    "title": "hammer_02.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-hammer-02.ogg",
+    "sha256": "0e4a3eac2ffd7bd7f3d7dea84df761bd2ef1dbe754199d16f11aa8dd5a668781"
+  },
+  "hammer-hit": {
+    "title": "sfx-cc0/metal-hammer-hit-02.wav",
+    "maker": "Vehicle",
+    "page": "https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/equipment-metal-hammer-hit-02.ogg",
+    "sha256": "66c25455630f663dee6d6336e113d2c6c0305afdb6b962cd481da8844d2d0010"
+  },
+  "handcuffs-1": {
+    "title": "sfx-cc0/handcuffs-metal-lock-01.wav",
+    "maker": "Vehicle",
+    "page": "https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/equipment-handcuffs-metal-lock-01.ogg",
+    "sha256": "27ccac88939b8dec18d7d785afcc080e9474a6d05843200d518dc0d8f8246082"
+  },
+  "junk-crash": {
+    "title": "Junk Drum Kit: Crash (Single Hit)",
+    "maker": "daehedon",
+    "page": "https://freesound.org/s/340470/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/junk-drum-kit-crash-single-hit-340470.ogg",
+    "sha256": "2ae01bb9353c2a2855d4dba597f3ee8607f2f850b5dda20efc4e9ddae724fa67"
+  },
+  "leather-drop": {
+    "title": "OGG/dropLeather.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-drop-leather.ogg",
+    "sha256": "097e1d3b74949b0145fda0519d40b7e0773ab82ec4858727f95be830927e1a45"
+  },
+  "light-hit-1": {
+    "title": "Audio/impactGeneric_light_000.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-generic-light-000.ogg",
+    "sha256": "f0e982611e97512fee5f777986b67e8b435434b601f94992ec044f7e89fb5acb"
+  },
+  "light-hit-2": {
+    "title": "Audio/impactGeneric_light_003.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-generic-light-003.ogg",
+    "sha256": "0e8896706130f6bc88cdf1f0157aaacdbe88dce86cf0330f9136e44eb1209e81"
+  },
+  "lock-open": {
+    "title": "lock_open_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-lock-open-01.ogg",
+    "sha256": "f37728690c9559d32527b55e25102a1acb7beafdfab7ad12e099285d13d29e01"
+  },
+  "metal-close": {
+    "title": "metal_close_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-metal-close-01.ogg",
+    "sha256": "f504b912782760ff3ec25814db6c27bd2d884a94cda2a94d0ffbec921ab478b6"
+  },
+  "metal-hit-1": {
+    "title": "metal_hit_02.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-metal-hit-02.ogg",
+    "sha256": "9074c0828727bd00834cabcaaf5b8cbff2cfad7b45676b95d86c0919e444f8b1"
+  },
+  "metal-hit-2": {
+    "title": "metal_hit_03.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-metal-hit-03.ogg",
+    "sha256": "9daf6e7e1fc1871acfb063cb25ce050faab559ee6c42fed84bf18a4067f26a4d"
+  },
+  "metal-hit-3": {
+    "title": "metal_hit_04.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-metal-hit-04.ogg",
+    "sha256": "dfc5ebc2cafcf2670f3937882c5040abe5c8855885c886023592d9a0779dde48"
+  },
+  "metal-latch": {
+    "title": "OGG/metalLatch.ogg",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/50-rpg-sound-effects",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-rpg-metal-latch.ogg",
+    "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708"
+  },
+  "metal-slam": {
+    "title": "metal_slam_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-metal-slam-01.ogg",
+    "sha256": "a335ccf202578bd740f930f0648a4dcbbbce3ebb2519335be023532578f56176"
+  },
+  "microwave-beep": {
+    "title": "microwave beep.wav",
+    "maker": "photogtony",
+    "page": "https://freesound.org/s/242006/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/microwave-beep-242006.ogg",
+    "sha256": "617a47fc5d96c0e6a3b76cd4704c68be00926817610fa8d3e437338df0206bd1"
+  },
+  "piano-strings": {
+    "title": "piano_string_hit_short 1",
+    "maker": "Daphne_in_Wonderland",
+    "page": "https://freesound.org/s/148763/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/piano-string-hit-short-1-148763.ogg",
+    "sha256": "3ab407ac797d0acf698c94e10c08f64f52e766b738dabdc6d69249fec078ffa3"
+  },
+  "punch-1": {
+    "title": "Audio/impactPunch_heavy_000.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-punch-heavy-000.ogg",
+    "sha256": "b33a8f14068aec24ec69ba85e5e87fdc41228975f6a1a3e44a6e7d6fc3d9f8d8"
+  },
+  "punch-2": {
+    "title": "Audio/impactPunch_heavy_001.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-punch-heavy-001.ogg",
+    "sha256": "f92f5cb6ba4ff2766497292ffd90865654317eeca976f5652e0708dbdcdc0dd9"
+  },
+  "punch-3": {
+    "title": "Audio/impactPunch_heavy_002.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-punch-heavy-002.ogg",
+    "sha256": "7993dd4c156b9979ad69f17be5ebe31850b16039a3857f8477141be54dfee1b3"
+  },
+  "rock-fall-1": {
+    "title": "bfh1_rock_falling_03.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/break-rock-falling-03.ogg",
+    "sha256": "16080f9bc90924b0e4ede52922529e30e34e72af32a505b39bdfc5ebcbb9248c"
+  },
+  "rock-fall-2": {
+    "title": "bfh1_rock_falling_05.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/break-rock-falling-05.ogg",
+    "sha256": "5ccb5d99ae33341d9f80fe760174182f0d2d98477b8340ee51d3f7de31279693"
+  },
+  "rock-kick": {
+    "title": "rock-metal kick.wav",
+    "maker": "Veiler",
+    "page": "https://freesound.org/s/209904/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/rock-metal-kick-209904.ogg",
+    "sha256": "3733881da7e5824032e1c66d468cc030a052b691596c25be840dd4f17663a9e7"
+  },
+  "scissors": {
+    "title": "sfx-cc0/scissors-close-01.wav",
+    "maker": "Vehicle",
+    "page": "https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/equipment-scissors-close-01.ogg",
+    "sha256": "7689c1fe4bef3de752ec56559f188799688e13b98a484922b0d9e679056acdea"
+  },
+  "snare-off": {
+    "title": "snarenorattlesclose1.WAV",
+    "maker": "stomachache",
+    "page": "https://freesound.org/s/136651/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/snarenorattlesclose1-136651.ogg",
+    "sha256": "e42d05ec9c2e584d19e1ef58364966b55cf4fbae9655418a7d0a4cfb8e8d19a7"
+  },
+  "soft-hit-1": {
+    "title": "Audio/impactSoft_heavy_001.ogg",
+    "maker": "Kenney",
+    "page": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-impact-impact-soft-heavy-001.ogg",
+    "sha256": "4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6"
+  },
+  "switch-1": {
+    "title": "switch_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/props-switch-01.ogg",
+    "sha256": "a24004ad0adbc08571324456963533c496bd27cf4808b40cb90833dc06b95792"
+  },
+  "switch-13": {
+    "title": "switch13.wav",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-ui-switch-13.ogg",
+    "sha256": "1a8dbf7ea3bca7dc18bab605c093c5c4ac61e804b66797f672ff0344d1c68a92"
+  },
+  "switch-2": {
+    "title": "switch_02.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/props-switch-02.ogg",
+    "sha256": "769dca6ccbea5c33cef602cdaa6ab0350b0dc2b093f02eae36f33e2552036f67"
+  },
+  "switch-7": {
+    "title": "switch7.wav",
+    "maker": "Kenney",
+    "page": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/kenney-ui-switch-7.ogg",
+    "sha256": "a3609495f646eb0a8b5d7fb78020e7c72cb4537b8765033daf8a25e5d08ef32b"
+  },
+  "tom": {
+    "title": "ADRUM10.wav",
+    "maker": "menegass",
+    "page": "https://freesound.org/s/99742/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/adrum10-99742.ogg",
+    "sha256": "d2f07d7b6abe54e0baaa0e1098d01f8f8831141e7caafc3d262b4263302a7da5"
+  },
+  "tools-1": {
+    "title": "tools_01.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-tools-01.ogg",
+    "sha256": "a679ab1a1d3fafcddf408e3f39fa55c23f5725ff84d8c9aff6e04511805616cc"
+  },
+  "tools-2": {
+    "title": "tools_04.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-tools-04.ogg",
+    "sha256": "38dff738edb9ad33e35dd65dedd1d3c07e5a04c4613631daa99b0a6a7bf2597b"
+  },
+  "tools-3": {
+    "title": "tools_09.ogg",
+    "maker": "rubberduck",
+    "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+    "license": "CC0-1.0",
+    "file": "packs/game/audio/hardware-tools-09.ogg",
+    "sha256": "81a2a696eff9980f31e4081470d4ce5de40477f52177aa9c0d7f7f18166a2086"
+  },
+  "trumpet-e4": {
+    "title": "trumpet-E4",
+    "maker": "germanio",
+    "page": "https://freesound.org/s/369912/",
+    "license": "CC0-1.0",
+    "file": "packs/field/audio/trumpet-e4-369912.ogg",
+    "sha256": "2938ba4102dd36b9d43aec9238f23f39ea75dabfab19a992615819a3d85981d3"
+  }
+}
