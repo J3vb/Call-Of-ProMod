@@ -21,4 +21,6 @@ blender -b --factory-startup --python-exit-code 1 -P ArtSource/Environments/Wint
 
 `textures` must run first. The files go to `CallOfProMod/Saved/WinterCity`: FBX files, textures and `set.json` in `Export`, and `WinterCity.blend` with every model next to each other. The word `label` needs Pillow.
 
-`unreal_import.py` brings the export into `/Game/ProMod/Sets/WinterCity`. Run it like the Crash importer, with the editor closed. It has not been run in Unreal yet.
+`unreal_import.py` brings the export into `/Game/ProMod/Sets/WinterCity`. Run it like the Crash importer, with the editor closed. The import of 22 December 2026 made the 215 packages in this repository: 65 meshes, 53 materials and 97 textures. They load without errors. The set has not been placed in a level or played yet.
+
+Three pieces of the tram have no collision boxes of their own. The boxes of `WinterCity_TramWreck_Body` cover the roof and the space above the axles, and the snow is only for the eye. So always place the body together with the other pieces.
