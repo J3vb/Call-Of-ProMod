@@ -65,6 +65,8 @@ namespace WreckFire
 AWreckFire::AWreckFire()
 {
 	bReplicates = false;
+	// A jump in a demo destroys every actor that is not in the map file, except these.
+	bReplayRewindable = true;
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 1.f / 40.f;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
