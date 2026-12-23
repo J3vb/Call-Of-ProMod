@@ -1064,7 +1064,9 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
 	const float Swing = GetSwing();
-	const FQuat Twist = FRotator(0, WorkTurn - 18.f * Swing, 0).Quaternion();
+	const double SwingAge = SwingAt < 0. ? -1. : GetWorld()->GetTimeSeconds() - SwingAt;
+	Body->SetKnife(SwingAge);
+	const FQuat Twist = FRotator(0, WorkTurn - (Body->ShowsKnife() ? 0.f : 18.f * Swing), 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
 	Feet->SetRelativeLocationAndRotation(Smoothing + Behind + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
@@ -1119,10 +1121,11 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	Action.Rounds = Spec.Rounds;
 	Body->SetAction(Action);
 	if (Arms) Arms->SetAction(Action);
+	if (Arms) Arms->SetKnife(SwingAge);
 	Body->Move(LastGait);
 	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);
 	if (Arms) Arms->SetMantle(bWatched && !Character.HasAuthority() ? -1.f : Move->GetMantleSeconds());
 	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f),
 		Move->IsMantling() ? FName(TEXT("Mantle")) : Motion, Pose.bCycling);
-	if (Arms && Arms->GetDriver()) FieldMelee::PoseArms(*Arms->GetDriver(), Swing);
+	if (Arms && Arms->GetDriver() && !Arms->ShowsKnife()) FieldMelee::PoseArms(*Arms->GetDriver(), Swing);
 }

@@ -111,8 +111,8 @@ struct FPicture
 	FPatch Weapon;
 };
 
-/** The hand with the weapon of the other player, as this client sees it. */
-bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
+/** The left hand of the other player and whether it shows the knife, as this client sees it. */
+bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing, bool& bKnife)
 {
 	for (TActorIterator<APawn> It(Viewer->GetWorld()); It; ++It)
 	{
@@ -123,7 +123,12 @@ bool FindHand(const APlayerController* Viewer, FVector& Out, float& Swing)
 		// The hidden pose source behind the body does not count.
 		Drivers.RemoveAll([](const UFieldPoseDriver* Driver) { return Driver->ComponentHasTag(TEXT("Take")); });
 		const auto* Body = Drivers.IsEmpty() ? nullptr : Drivers[0];
-		if (Body) Out = Body->GetSocketLocation(TEXT("weapon_r"));
+		if (Body) Out = Body->GetSocketLocation(TEXT("hand_l"));
+		bKnife = false;
+		for (const auto* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
+		{
+			bKnife |= Part->GetAttachParent() == Body && Part->GetAttachSocketName() == TEXT("hand_l") && Part->IsVisible();
+		}
 		return Body || !FApp::CanEverRender();
 	}
 	return false;
@@ -421,7 +426,9 @@ public:
 		case 7:
 		{
 			float Swing = 0.f;
-			if (!FindHand(Client[1], RestHand, Swing)) return false;
+			bool bKnife = false;
+			if (!FindHand(Client[1], RestHand, Swing, bKnife)) return false;
+			Test.TestFalse(TEXT("No knife before the attack"), bKnife);
 			Test.TestEqual(TEXT("At rest before the attack"), Swing, 0.f);
 			Tap(Client[0], EKeys::V);
 			break;
@@ -431,10 +438,12 @@ public:
 			// Wait for the full stretch on the screen of the opponent.
 			FVector Hand = RestHand;
 			float Swing = 0.f;
-			if (!FindHand(Client[1], Hand, Swing) || Swing < .85f) return false;
+			bool bKnife = false;
+			if (!FindHand(Client[1], Hand, Swing, bKnife) || Swing < .85f) return false;
 			const double Travel = FVector::Dist(Hand, RestHand);
 			if (FApp::CanEverRender() && Travel < 20.) return false;
-			Test.AddInfo(FString::Printf(TEXT("The opponent sees the weapon hand move %.0f cm"), Travel));
+			Test.AddInfo(FString::Printf(TEXT("The opponent sees the left hand move %.0f cm"), Travel));
+			if (FApp::CanEverRender()) Test.TestTrue(TEXT("The opponent sees the knife"), bKnife);
 			Test.TestEqual(TEXT("Nothing happens out of reach"), Part<UFieldHealthComponent>(Owner[1])->GetHealth(), 100.f);
 			Test.TestTrue(TEXT("Everybody knows about the attack"), Part<USearchDestroyCombat>(Owner[0])->IsStriking());
 			if (bScreens) Capture(Client[1], TEXT("MeleeSeen.png"));
@@ -452,7 +461,7 @@ public:
 			break;
 		case 10:
 			Tap(Client[0], EKeys::V);
-			Next = Now + .1;
+			Next = Now + .18;
 			break;
 		default:
 			if (bScreens && !bMeleeShown)
