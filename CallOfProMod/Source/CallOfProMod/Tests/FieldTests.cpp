@@ -651,6 +651,7 @@ namespace FieldPracticeTests
 		const bool bWawa;
 		const bool bCrash;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("FieldScreens"));
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 120;
 		float Next = 0, BaseFOV = 0;
 		int32 Step = 0, Shots = 0, Hits = 0, Spent = 0;
@@ -867,6 +868,7 @@ namespace FieldPracticeTests
 
 	private:
 		FAutomationTestBase& Test;
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
 		FVector SpawnForward = FVector::ZeroVector;
 		int32 Start = 0, Step = 0, Sounds = 0;
