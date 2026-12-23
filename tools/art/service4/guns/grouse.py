@@ -118,16 +118,16 @@ def sights(g):
     base = g.plate(L((392, 2), (393, -1, .1), (430, -1, .1), (431, 3)), 3.3)
     g.add(base, "phosphate", "cover", bevel=.08)
     for s in (-1, 1):
+        g.add(g.rod((X(423), .95 * s, Z(-7)), (X(423), 1.6 * s, Z(-7)), .34, 16), "steel", "cover", bevel=0)
         ear = g.plate(L((393, 1), (392.5, -7, .3), (402, -11.5, 1), (419, -16, 1), (427, -11, 1.4), (429, 1)), .3, 1.55 * s)
         g.cut(ear, g.rod((X(410), -4, Z(-7.5)), (X(410), 4, Z(-7.5)), .66, 22))
         g.add(ear, "graphite", "cover", bevel=.07)
         g.add(knob(g, (X(423), 1.7 * s, Z(-7)), .82, .62, (-90 * s, 0, 0), 18), "phosphate", "cover", bevel=0)
         g.add(g.lathe([(0, .62), (.16, .5)], (X(423), 2.32 * s, Z(-7)), 18, (0, 0, 90 * s)), "steel", "cover", bevel=0)
         g.add(knob(g, (X(400), 1.7 * s, Z(-4.5)), .58, .4, (-90 * s, 0, 0), 14), "phosphate", "cover", bevel=0)
-    g.add(g.rod((X(423), -1.6, Z(-7)), (X(423), 1.6, Z(-7)), .34, 16), "steel", "cover", bevel=0)
     g.add(g.box((X(412), 0, Z(-2.6)), (1.4, 1.5, .8)), "graphite", "cover", bevel=.08)
     drum = g.lathe([(X(415), .78), (X(409), .78)][::1], (0, 0, SIGHT), 24)
-    g.cut(drum, g.lathe([(X(413), .2), (X(400), .2)], (0, 0, SIGHT), 14), g.lathe([(X(420), .62), (X(412.6), .3)], (0, 0, SIGHT), 20), g.lathe([(X(411), .3), (X(405), .62)], (0, 0, SIGHT), 20))
+    g.cut(drum, g.lathe([(X(420), .26), (X(400), .26)], (0, 0, SIGHT), 20), g.lathe([(X(420), .62), (X(412.6), .34)], (0, 0, SIGHT), 20), g.lathe([(X(411), .34), (X(405), .62)], (0, 0, SIGHT), 20))
     g.add(drum, "steel", "cover", bevel=0)
     # Front sight: pierced tower with a ring guard.
     tower = g.plate(L((126, 15), (127, 4, .4), (130, -2, .4), (138, -2, .4), (142, 6, .4), (143, 15)), .9)
