@@ -2,7 +2,7 @@
 
 [Source and provenance](../../../ArtSource/Audio/Interface/README.md) · [Manifest](../../../ArtSource/Audio/Interface/manifest.json)
 
-The sound follows the plain ProMod look of the HUD: short dry clicks, with weight only when something was decided. Everything is built from CC0 recordings of switches, latches, cloth, drums and low strings. The [front end](../Runtime.md) plays every cue in this bank. All effects are mono, 48 kHz PCM16 and private to the local player.
+The sound follows the plain ProMod look of the HUD: short dry clicks, with weight only when something was decided. Everything is built from recordings, which the source library lists as CC0, of switches, latches, cloth, drums and low strings. The [front end](../Runtime.md) plays every cue in this bank. All effects are mono, 48 kHz PCM16 and private to the local player.
 
 | Cue under `Interface.Menu` | Takes | Longest | Peak dBFS | Plays on |
 | --- | ---: | ---: | ---: | --- |

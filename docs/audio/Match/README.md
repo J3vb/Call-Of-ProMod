@@ -2,7 +2,7 @@
 
 [Source notice](../../../ArtSource/Audio/Match/README.md) · [Manifest](../../../ArtSource/Audio/Match/manifest.json) · [Runtime](../Runtime.md)
 
-Mono one-shots at 48 kHz PCM16. Everything is built from CC0 recordings of real drums, metal, explosions, a cello, a trumpet and a microwave buzzer. Cues that carry a meaning have one take, because a player learns them. Contacts, hits and injuries vary per take. A D chord means good news. B flat means bad news.
+Mono one-shots at 48 kHz PCM16. Everything is built from recordings, which the source library lists as CC0, of real drums, metal, explosions, a cello, a trumpet and a microwave buzzer. Cues that carry a meaning have one take, because a player learns them. Contacts, hits and injuries vary per take. A D chord means good news. B flat means bad news.
 
 | Cue under `Match` | Takes | Longest | Peak dBFS | Who hears it, and when |
 | --- | ---: | ---: | ---: | --- |
