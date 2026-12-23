@@ -71,6 +71,7 @@ void FPlayerPreferences::Load()
 	Volume = FMath::Clamp(Volume, 0, 100);
 	GConfig->GetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
 	ReadIndex(TEXT("HostTeams"), HostTeams, FieldFaction::PairingCount - 1);
+	ReadIndex(TEXT("HostBots"), HostBots, BotLevels);
 	GConfig->GetString(ProfileSection, TEXT("ServerAddress"), ServerAddress, Ini);
 	ServerAddress = FTextEntry::Address(ServerAddress);
 	Desktop.Load(Ini);
@@ -91,6 +92,7 @@ void FPlayerPreferences::Save() const
 	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	GConfig->SetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HostTeams"), HostTeams, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("HostBots"), HostBots, Ini);
 	GConfig->SetString(ProfileSection, TEXT("ServerAddress"), *ServerAddress, Ini);
 	Desktop.Save(Ini);
 	GConfig->Flush(false, Ini);

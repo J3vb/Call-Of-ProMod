@@ -64,7 +64,7 @@ namespace SearchDestroyHandling
 	{
 		auto* Viewer = Character.GetWorld()->GetFirstPlayerController();
 		return Viewer && Viewer->IsLocalPlayerController() && Viewer->PlayerCameraManager && !Viewer->GetPawn() &&
-			!Character.IsLocallyControlled() && Viewer->GetViewTarget() == &Character ? Viewer : nullptr;
+			!Character.HasLocalPlayer() && Viewer->GetViewTarget() == &Character ? Viewer : nullptr;
 	}
 }
 
@@ -467,7 +467,7 @@ void USearchDestroyCombat::AdvanceWeapon(ACallOfProModCharacter& Shooter, ESearc
 	const FRotator& View, double Dt)
 {
 	auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>();
-	const auto* PC = Cast<APlayerController>(Shooter.GetController());
+	const AController* PC = Shooter.GetController();
 	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
 	const auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
 	if (!Mode || !State || !Player || !PC || PC->GetPawn() != &Shooter || GetHealth() <= 0 ||
@@ -561,7 +561,7 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
 		if (State && Shot.AllowsMarker(State->bProMod) && Health->GetHealth() < Before) bConfirmed = true;
 	}
-	if (bConfirmed) ClientHit();
+	if (bConfirmed && Shooter.IsPlayerControlled()) ClientHit();
 }
 
 void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotator& View)
@@ -586,7 +586,7 @@ void USearchDestroyCombat::Strike(ACallOfProModCharacter& Attacker, const FRotat
 	const float Before = Health->GetHealth();
 	const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
 	UGameplayStatics::ApplyPointDamage(Hit.GetActor(), FieldMelee::Damage, Ray, Hit, Attacker.GetController(), &Attacker, nullptr);
-	if (Health->GetHealth() < Before) ClientHit();
+	if (Health->GetHealth() < Before && Attacker.IsPlayerControlled()) ClientHit();
 }
 
 bool USearchDestroyCombat::IsStriking() const

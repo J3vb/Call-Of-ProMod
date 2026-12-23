@@ -1,5 +1,7 @@
 #include "Match/SearchDestroyGameMode.h"
 
+#include "Bots/BotMap.h"
+#include "Bots/ProModBot.h"
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
 #include "Diagnostics/ProModMatchLog.h"
@@ -68,6 +70,7 @@ void ASearchDestroyGameMode::InitGameState()
 	GS->Pairing = uint8(FieldFaction::IsInstalled(Pairing) ? Pairing : 0);
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
+	BotLevel = GS->bPractice ? 0 : FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModBots"), 0), 0, AProModBot::Levels);
 	OpenRules();
 	Lobby.Configure(GS->Mode != EFieldMode::FreeForAll, GameSession->MaxPlayers / 2, GS->HasTeams() && !GS->bPractice);
 	Publish();
@@ -188,11 +191,116 @@ void ASearchDestroyGameMode::HandleStartingNewPlayer_Implementation(APlayerContr
 		PS->ForceNetUpdate();
 		return;
 	}
-	const int32 Index = Lobby.FreeSeat(SeatMask(false));
+	const int32 Index = ClaimSeat(0);
 	if (Index >= 0) TakeSeat(*NewPlayer, *PS, Index);
 }
 
-void ASearchDestroyGameMode::TakeSeat(APlayerController& PC, ASearchDestroyPlayerState& PS, int32 Index)
+bool ASearchDestroyGameMode::IsBot(int32 Index) const
+{
+	return Seats[Index].IsValid() && Seats[Index]->IsA<AProModBot>();
+}
+
+void ASearchDestroyGameMode::UpdateBots()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!BotLevel) return;
+	if (BotMap) BotMap->Tick();
+	if (Now < NextBotCheck || Current().Phase == EMatchPhase::MatchOver) return;
+	NextBotCheck = Now + .2;
+	if (!bLayoutReady) BuildLayout();
+	if (!BotMap)
+	{
+		TArray<FVector> Floors;
+		for (const FTransform& Start : Starts) Floors.Add(Start.GetLocation() - FVector(0, 0, 105));
+		for (const FTransform& Point : SpawnPoints) Floors.Add(Point.GetLocation() - FVector(0, 0, 105));
+		if (bObjectiveMode) Floors.Append({ State()->SiteA, State()->SiteB });
+		BotMap = MakeShared<FBotMap>(*GetWorld(), Floors);
+	}
+	bool bPlayers = false;
+	for (int32 I = 0; I < Capacity; ++I) bPlayers |= Seats[I].IsValid() && !IsBot(I);
+	const int32 Index = bPlayers ? Lobby.FreeSeat(SeatMask(false)) : INDEX_NONE;
+	if (Index >= 0) AddBot(Index);
+}
+
+void ASearchDestroyGameMode::AddBot(int32 Index)
+{
+	FActorSpawnParameters Parameters;
+	Parameters.ObjectFlags |= RF_Transient;
+	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto* Bot = GetWorld()->SpawnActor<AProModBot>(Parameters);
+	auto* PS = Bot ? Bot->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!PS)
+	{
+		if (Bot) Bot->Destroy();
+		return;
+	}
+	static const TCHAR* Names[] = {
+		TEXT("BOT-OTTER"), TEXT("BOT-LYNX"), TEXT("BOT-BADGER"), TEXT("BOT-FERRET"), TEXT("BOT-MARTEN"), TEXT("BOT-BISON"),
+		TEXT("BOT-VIPER"), TEXT("BOT-IBEX"), TEXT("BOT-WOLF"), TEXT("BOT-MOOSE"), TEXT("BOT-STOAT"), TEXT("BOT-COBRA")
+	};
+	static_assert(UE_ARRAY_COUNT(Names) > Capacity);
+	const auto IsUsed = [this](const TCHAR* Name)
+	{
+		for (const APlayerState* Other : State()->PlayerArray)
+		{
+			if (IsValid(Other) && Other->GetPlayerName() == Name) return true;
+		}
+		return false;
+	};
+	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Names)) && IsUsed(Names[NextBotName]); ++I)
+	{
+		NextBotName = (NextBotName + 1) % int32(UE_ARRAY_COUNT(Names));
+	}
+	ChangeName(Bot, Names[NextBotName], true);
+	Bot->Setup(BotMap, BotLevel);
+	TakeSeat(*Bot, *PS, Index);
+	PS->LoadoutDeadline = 0.;
+	Bot->ChooseArms(*this);
+}
+
+void ASearchDestroyGameMode::RemoveBot(int32 Index)
+{
+	if (!IsBot(Index)) return;
+	auto* Bot = Seats[Index].Get();
+	auto* PS = Bot->GetPlayerState<ASearchDestroyPlayerState>();
+	UProModMatchLog::Note(this, TEXT("leave"), UProModMatchLog::Describe(PS) + TEXT(" gives its seat to a player"));
+	Vacate(*PS, Bot->GetPawn());
+	// Between rounds the previous pawn is still standing without a life to lose.
+	if (APawn* Pawn = Bot->GetPawn()) Pawn->Destroy();
+	Bot->Destroy();
+	// A new opponent means a new duel, as after a departure.
+	if (State()->Mode == EFieldMode::Duel && Current().Phase == EMatchPhase::Live) ResetMatch(false);
+}
+
+int32 ASearchDestroyGameMode::FindSeat(uint8 Team) const
+{
+	const auto Taken = SeatMask(false);
+	auto Players = Taken;
+	for (int32 I = 0; I < Capacity; ++I)
+	{
+		if (IsBot(I)) Players = FLobbyRules::Seats(Players & ~(1u << I));
+	}
+	const int32 Free = Team ? Lobby.FreeSeat(Players, Team == 1) : Lobby.FreeSeat(Players);
+	if (Free < 0 || Players == Taken) return Free;
+	const bool bBlue = Free < PlayersPerTeam;
+	if (const int32 Empty = Lobby.FreeSeat(Taken, bBlue); Empty >= 0) return Empty;
+	// Rather a bot that is out of the round than one in the middle of a fight.
+	const int32 First = bBlue ? 0 : PlayersPerTeam;
+	for (int32 I = First; I < First + PlayersPerTeam; ++I)
+	{
+		if (IsBot(I) && !Seats[I]->GetPawn()) return I;
+	}
+	return Free;
+}
+
+int32 ASearchDestroyGameMode::ClaimSeat(uint8 Team)
+{
+	const int32 Index = FindSeat(Team);
+	if (Index >= 0) RemoveBot(Index);
+	return Index;
+}
+
+void ASearchDestroyGameMode::TakeSeat(AController& PC, ASearchDestroyPlayerState& PS, int32 Index)
 {
 	// An arrival on the final scoreboard keeps this seat for the next match.
 	Seats[Index] = &PC;
@@ -219,8 +327,7 @@ bool ASearchDestroyGameMode::ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Tea
 		if (!Team || !PS->Slot || PS->Slot > Capacity || Seats[PS->Slot - 1].Get() != PC || PS->IsBlue() == (Team == 1) ||
 			Now < PS->NextTeamChange) return false;
 	}
-	const auto Taken = SeatMask(false);
-	const int32 Index = Team ? Lobby.FreeSeat(Taken, Team == 1) : Lobby.FreeSeat(Taken);
+	const int32 Index = ClaimSeat(Team);
 	PS->RefusedTeam = Index < 0 ? Team : 0;
 	PS->ForceNetUpdate();
 	if (Index < 0)
@@ -393,7 +500,7 @@ void ASearchDestroyGameMode::RefreshSpectators()
 	if (!State()->HasTeams()) return;
 	for (auto& Seat : Seats)
 	{
-		auto* Viewer = Seat.Get();
+		auto* Viewer = Cast<APlayerController>(Seat.Get());
 		if (!Viewer || Viewer->GetPawn()) continue;
 		auto* Watching = Cast<APawn>(Viewer->GetViewTarget());
 		if (Watching && CanSpectate(Viewer, Watching->GetPlayerState())) continue;
@@ -412,6 +519,11 @@ bool ASearchDestroyGameMode::HoldForReadyUp(uint64 Now)
 {
 	if (Pause.IsOpen())
 	{
+		for (int32 I = 0; I < Capacity; ++I)
+		{
+			// Bots are ready as soon as they can play.
+			if (IsBot(I) && !(Pause.Ready() & (1u << I)) && (SeatMask(true) & (1u << I)) && Pause.Toggle(I)) Publish();
+		}
 		const auto Before = Pause.StartsAt();
 		if (Pause.Advance(SeatMask(false), Lobby.HasOpponents(SeatMask(true)), Now)) return false;
 		if (Before != Pause.StartsAt()) Publish();
@@ -605,6 +717,7 @@ void ASearchDestroyGameMode::Equip(ASearchDestroyPlayerState& PS, const APawn& P
 void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateBots();
 	if (Current().Phase == EMatchPhase::MatchOver)
 	{
 		if (NextMatchAt && GetWorld()->GetTimeSeconds() >= NextMatchAt) NextMatch();
@@ -966,7 +1079,7 @@ void ASearchDestroyGameMode::DropAt(const APawn* Pawn)
 	}
 }
 
-void ASearchDestroyGameMode::Objective(APlayerController* PC, uint32 Round, bool bPressed, bool bDrop)
+void ASearchDestroyGameMode::Objective(AController* PC, uint32 Round, bool bPressed, bool bDrop)
 {
 	const auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>();
 	APawn* Pawn = PC->GetPawn();

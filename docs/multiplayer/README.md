@@ -65,7 +65,8 @@ for Crash Search & Destroy with ProMod enabled. It selects the native
 `/Script/CallOfProMod.SearchDestroyGameMode` when integrated. In the base
 checkout, the map's original game mode runs and only the networking layer
 is present. Read `ProModMode` and `ProModRules` from the server's
-`InitGame` options. Never take the mode from a joining player. Training stays
+`InitGame` options. Never take the mode from a joining player.
+`ProModBots` from 1 to 3 adds [bots](../match/README.md#bots). Training stays
 offline. The match code owns teams, spawns, round start, scoring and damage.
 
 `Refresh()` discovers hosts. When `IsBusy()` clears, use `NumServers()` and

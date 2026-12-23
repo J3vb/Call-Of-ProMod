@@ -273,7 +273,7 @@ void AFieldGrenade::Detonate()
 	bApplying = true;
 	if (GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
 	{
-		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		for (auto It = GetWorld()->GetControllerIterator(); It; ++It)
 		{
 			auto* PC = It->Get();
 			if (PC && IsValid(PC->GetPawn())) Affect(*PC->GetPawn());

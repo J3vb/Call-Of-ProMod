@@ -554,7 +554,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.HostBots);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -872,6 +872,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = Preferences.bProModHost;
 	const int32 Teams = Preferences.HostTeams;
+	const int32 Bots = Preferences.HostBots;
 	ON_SCOPE_EXIT
 	{
 		if (!bCheck || bDragging) return;
@@ -885,7 +886,7 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Volume != Preferences.Volume) Audio->Menu(EMenu::Confirm);
-		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
+		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams || Bots != Preferences.HostBots ||
 			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
 			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
@@ -908,6 +909,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, 1);
 		if (Teams == Preferences.HostTeams) SetNotice(TEXT("This build has no other teams yet."));
 		else SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && (Click == ProMod::BotsShortcut || Key == EKeys::B || Key == EKeys::Gamepad_FaceButton_Top))
+	{
+		Preferences.HostBots = (Preferences.HostBots + 1) % (ProMod::FPlayerPreferences::BotLevels + 1);
+		SavePreferences();
 	}
 	else if (bHostRow && (Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
 	{

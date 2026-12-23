@@ -1,0 +1,211 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+
+#include "Editor.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Match/SearchDestroyGameMode.h"
+#include "Match/SearchDestroyState.h"
+#include "PlayInEditorDataTypes.h"
+#include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "UI/PlayerPreferences.h"
+
+namespace BotTests
+{
+// One player who stands still on a listen server. The bots play the rest.
+class FSession final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	const bool bDuel;
+	const int32 Seats;
+	const double Deadline = FPlatformTime::Seconds() + 240.;
+	int32 Step = 0;
+	double NextNote = 0.;
+	FVector Origins[10];
+	bool bSpawned[10] = {};
+	bool bMoved[10] = {};
+	bool bCarried = false;
+	bool bPlanted = false;
+
+	int32 Moved() const
+	{
+		int32 Count = 0;
+		for (const bool bOne : bMoved) Count += bOne ? 1 : 0;
+		return Count;
+	}
+
+	// Every seat is taken, by one player and otherwise by bots with their own names.
+	bool IsFull(const ASearchDestroyGameState& State) const
+	{
+		TSet<uint32> Slots;
+		TSet<FString> Names;
+		int32 Bots = 0;
+		for (const APlayerState* Entry : State.PlayerArray)
+		{
+			const auto* Player = Cast<ASearchDestroyPlayerState>(Entry);
+			if (!IsValid(Player) || !Player->Slot) return false;
+			Slots.Add(Player->Slot);
+			if (!Player->IsABot()) continue;
+			++Bots;
+			Names.Add(Player->GetPlayerName());
+			if (!ProMod::FPlayerPreferences::IsCallsign(Player->GetPlayerName())) return false;
+		}
+		return Slots.Num() == Seats && Bots == Seats - 1 && Names.Num() == Bots;
+	}
+
+	void Watch(const ASearchDestroyGameState& State)
+	{
+		bPlanted |= State.Snapshot().Phase == ProMod::EMatchPhase::Planted;
+		for (const APlayerState* Entry : State.PlayerArray)
+		{
+			const auto* Player = Cast<ASearchDestroyPlayerState>(Entry);
+			if (!IsValid(Player) || !Player->IsABot() || !Player->Slot || !Player->GetPawn()) continue;
+			const int32 Index = int32(Player->Slot) - 1;
+			const FVector At = Player->GetPawn()->GetActorLocation();
+			if (!bSpawned[Index])
+			{
+				bSpawned[Index] = true;
+				Origins[Index] = At;
+			}
+			bMoved[Index] |= FVector::Dist2D(At, Origins[Index]) > 800.;
+			bCarried |= Player->bCarrier;
+		}
+	}
+
+public:
+	FSession(FAutomationTestBase& InTest, bool bInDuel) : Test(InTest), bDuel(bInDuel), Seats(bInDuel ? 2 : 10) {}
+
+	virtual bool Update() override
+	{
+		const double Now = FPlatformTime::Seconds();
+		UWorld* World = nullptr;
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			if (Context.WorldType == EWorldType::PIE && Context.World() && Context.World()->GetNetMode() == NM_ListenServer) World = Context.World();
+		}
+		auto* PC = World && World->HasBegunPlay() ? World->GetFirstPlayerController() : nullptr;
+		auto* Mode = World ? World->GetAuthGameMode<ASearchDestroyGameMode>() : nullptr;
+		const auto* State = World ? World->GetGameState<ASearchDestroyGameState>() : nullptr;
+		auto* Own = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+		if (Now > Deadline)
+		{
+			const auto View = State ? State->Snapshot() : ProMod::FMatchSnapshot();
+			Test.AddError(FString::Printf(TEXT("Bots timed out at step %d: %d players, phase %d, round %u, score %u to %u, %d bots moved, carried %d"),
+				Step, State ? State->PlayerArray.Num() : 0, int32(View.Phase), View.Round, View.BlueScore, View.OrangeScore, Moved(), bCarried ? 1 : 0));
+			return true;
+		}
+		if (!PC || !Mode || !State || !Own) return false;
+		const auto View = State->Snapshot();
+		if (Now > NextNote)
+		{
+			NextNote = Now + 15.;
+			Test.AddInfo(FString::Printf(TEXT("Step %d, phase %d, round %u, score %u to %u, %d bots moved, carried %d, planted %d"), Step,
+				int32(View.Phase), View.Round, View.BlueScore, View.OrangeScore, Moved(), bCarried ? 1 : 0, bPlanted ? 1 : 0));
+		}
+		switch (Step)
+		{
+		case 0:
+			if (!bDuel)
+			{
+				if (!Own->bPickTeam) return false;
+				Test.TestEqual(TEXT("Bots wait for the first player"), State->PlayerArray.Num(), 1);
+				Own->RequestTeam(1);
+				Own->RequestClass(0);
+			}
+			++Step;
+			return false;
+		case 1:
+			// ProMod waits for the player only.
+			if (!IsFull(*State) || !Own->bReadyForSpawn) return false;
+			if (!bDuel)
+			{
+				if (!State->bPaused) return false;
+				for (const APlayerState* Entry : State->PlayerArray)
+				{
+					const auto* Player = Cast<ASearchDestroyPlayerState>(Entry);
+					if (Player && Player->IsABot() && !Player->bReadyUp) return false;
+				}
+				Test.TestFalse(TEXT("Nobody marks the player as ready"), Own->bReadyUp);
+				Mode->Objective(PC, View.Round, true, false);
+			}
+			++Step;
+			return false;
+		case 2:
+			if (View.Phase != ProMod::EMatchPhase::Live || !PC->GetPawn()) return false;
+			if (!bDuel) PC->GetPawn()->SetCanBeDamaged(false);
+			++Step;
+			return false;
+		case 3:
+			Watch(*State);
+			if (bDuel)
+			{
+				// The bot has to find a player who stands still and win a point.
+				if (!View.OrangeScore && !View.BlueScore) return false;
+				Test.TestTrue(TEXT("The bot scores, not the player"), View.OrangeScore == 1 || (!Own->IsBlue() && View.BlueScore == 1));
+				return true;
+			}
+			if (View.Round < 2 && View.Phase != ProMod::EMatchPhase::RoundOver) return false;
+			{
+				int32 Deaths = 0;
+				for (const APlayerState* Entry : State->PlayerArray)
+				{
+					if (const auto* Player = Cast<ASearchDestroyPlayerState>(Entry)) Deaths += Player->Deaths;
+				}
+				Test.TestTrue(FString::Printf(TEXT("At least seven of nine bots leave their start, %d did"), Moved()), Moved() >= 7);
+				Test.TestTrue(TEXT("A bot picks up the case"), bCarried);
+				Test.TestTrue(FString::Printf(TEXT("Bots fight, %d deaths"), Deaths), Deaths > 0);
+				Test.AddInfo(bPlanted ? TEXT("A bot planted the case") : TEXT("The round ended before a plant"));
+			}
+			Own->RequestTeam(2);
+			Test.TestFalse(TEXT("A bot makes room on the other team"), Own->IsBlue());
+			++Step;
+			return false;
+		default:
+			return IsFull(*State);
+		}
+	}
+};
+
+bool Run(FAutomationTestBase& Test, bool bDuel)
+{
+	if (!Test.TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = bDuel ? TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa.Lvl_Wawa") : TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash.Lvl_Crash");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_ListenServer);
+	P.EditorPlaySettings->SetPlayNumberOfClients(1);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17957);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 640;
+	P.EditorPlaySettings->NewWindowHeight = 360;
+	P.AdditionalUrlOptions = bDuel ? TEXT("?ProModMode=DM?MaxPlayers=2?ProModBots=3") : TEXT("?ProModMode=SD?MaxPlayers=10?ProModRules=1?ProModBots=3");
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, bDuel));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyBotsTest, "CallOfProMod.SearchDestroy.Bots",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyBotsTest::RunTest(const FString& Parameters)
+{
+	return BotTests::Run(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSearchDestroyBotDuelTest, "CallOfProMod.SearchDestroy.BotDuel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSearchDestroyBotDuelTest::RunTest(const FString& Parameters)
+{
+	return BotTests::Run(*this, true);
+}
+
+#endif

@@ -38,6 +38,17 @@ In Search & Destroy and Team Deathmatch each player joins a team first. Each sid
 
 Visible teammates carry a green name with a plus and **ALLY**. An opponent shows a red name with a cross and **FOE** only while your crosshair is on them. Both labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
+## Bots
+
+On a host row press **B** or gamepad **Y**, or click the bots row, to choose off, easy, normal or hard. The choice is saved and off is the default. Hosting with bots gives one player a full match. Bots appear after the first player has a seat. They fill both teams up to the limit of the map, or all ten places in Deathmatch.
+
+- A player who joins takes the seat of a bot, and a bot returns when a player leaves. Bots don't count as players in the server browser.
+- Bots walk, look, shoot, reload, pick up the case, plant and defuse. They use the same weapons, ammunition, spread and damage as players. In ProMod they play Assault and are always ready.
+- They only see what is in front of them and not hidden by cover, smoke or a flash. They hear shots nearby and tell teammates what they see. The level changes reaction, aim and turning speed, never damage.
+- They don't throw grenades, use the knife, climb ladders or jump over walls yet.
+
+A map needs no preparation. The server finds the walkable places by itself in short steps during the first seconds of a match, see [BotPaths.h](../../CallOfProMod/Source/CallOfProMod/Bots/BotPaths.h). Until it knows a place, bots don't walk there. `python tools/test_bot_paths.py` checks this on the collision of Crash.
+
 ## Factions
 
 On a host row press **T** or gamepad **X**, or click the team names, to change the factions. The choice is saved and the next map keeps it.
