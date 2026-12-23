@@ -115,7 +115,9 @@ void UFieldImpactSubsystem::Place(const FHitResult& Surface)
 	const FVector Point = Surface.ImpactPoint;
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
-		Audio->SceneryImpact(Kind, Point + Surface.ImpactNormal * 2.);
+		const FVector Path = (Surface.TraceEnd - Surface.TraceStart).GetSafeNormal();
+		Audio->SceneryImpact(GetNameSafe(Face), Kind, Point + Surface.ImpactNormal * 2.,
+			float(FMath::Abs(FVector::DotProduct(Path, Surface.ImpactNormal))));
 	}
 	if (!Material) return;
 	const FVector Axis = -Surface.ImpactNormal;
