@@ -26,6 +26,9 @@ Loose models for a WW2 village on a canal in Western Europe. It is a set to buil
 - Buildings to enter are split in `_Walls`, `_Floors` and `_Roof`, so each can light and cull on its own. Give all parts the same position and rotation. Parts with a pivot of their own are listed with their offset in `ASSEMBLY` in `village.py`: the church tower stands 12 m in front of the nave, the mill cap and sails sit on the tower.
 - Walls and quays are 4 m long. The quay face looks to -Y with land behind it. The water is at -1.3 m, the bed at -2.6 m. The canal is 6 m wide. The lock head replaces two quays on both banks.
 - The cap of the mill turns around Z, the sails around their own Y axis.
+- These have no collision on purpose: water, spire, bell, mill cap and sails, ruin rafters, ladder, bicycle, fallen chair, loose sandbags, loose bricks, dirt track, bush, reeds, grass, ivy and leaves. Players and bullets pass through them.
+- `Crater` has no collision either, but its rim is about 0.5 m high and can hide a prone player. Give it collision before using it in a map.
+- The ladders are models only. The game's climbing code knows one fixed ladder in Crash, so the first floor of the church tower cannot be reached yet.
 - Sandbag walls are about 1 m high. Hedges hide a player and have collision; bullets are not treated differently by the model.
 
 ## Files
@@ -55,4 +58,4 @@ Copy-Item ArtSource/Environments/Sluisdorp/unreal_import.py -Destination $script
 & $editor $project -run=pythonscript "-script=$script" -EnablePlugins=PythonScriptPlugin -unattended -AllowCommandletRendering -RenderOffscreen -NoSound -NoSplash -NoP4 -NoLiveCoding -stdout
 ```
 
-Check for `SLUISDORP READY`. The import has not been run in Unreal yet. It creates `/Game/ProMod/Sets/Sluisdorp` and refuses to overwrite an existing set.
+Check for `SLUISDORP READY`. It creates `/Game/ProMod/Sets/Sluisdorp` and refuses to overwrite an existing set. The 299 packages in `CallOfProMod/Content/ProMod/Sets/Sluisdorp` come from this import. All assets loaded and the triangle counts matched the export. Walking through the set in the game and frame rate are not tested yet.
