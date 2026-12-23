@@ -29,5 +29,4 @@ namespace FieldMelee
 
 	/** A plain thrust of arms and weapon, for a weapon without clips of its own. */
 	void PoseArms(USceneComponent& Arms, float Amount);
-	void PlaySwing(const APawn& Attacker);
 }
