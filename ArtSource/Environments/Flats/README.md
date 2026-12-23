@@ -31,7 +31,7 @@ python walk.py                         # walks a player-sized cylinder through t
 1. Run `studio.py` with `CallOfProMod/Saved/Flats` as OUT and the `fbx` option.
 2. Run [unreal_import.py](unreal_import.py) in the full editor with `-ExecutePythonScript`. It writes to `/Game/ProMod/Sets/Flats` and stops if that folder already holds assets.
 
-The import script has not been run yet. Frame cost and lighting in Unreal are not measured. Interiors get little light in Blender and need lamps in a real map.
+The set was imported in Unreal 5.9 on 23 December 2026. The 323 packages are in `CallOfProMod/Content/ProMod/Sets/Flats`. All of them load without errors and the triangle counts match the export. Walking through the set in the game, frame cost and lighting in Unreal are not tested. Interiors get little light in Blender and need lamps in a real map.
 
 ## Models
 
