@@ -135,8 +135,7 @@ bool ASearchDestroyGameState::IsBetweenRounds() const
 
 int32 ASearchDestroyGameState::SecondsToStart() const
 {
-	const auto Limit = bPaused ? FReadyUpRules::CountdownMs :
-		EMatchPhase(Status.Phase) == EMatchPhase::MatchOver ? FLobbyRules::ResultMs : FLobbyRules::CountdownMs;
+	const auto Limit = bPaused ? FReadyUpRules::CountdownMs : FLobbyRules::ResultMs;
 	return StartsAt > 0. ? SecondsUntil(*this, StartsAt, Limit) : INDEX_NONE;
 }
 

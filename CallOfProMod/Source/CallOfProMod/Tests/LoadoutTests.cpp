@@ -519,6 +519,13 @@ namespace LoadoutTests
 			Tap(*Clients[0], EKeys::M);
 			Test.TestEqual(TEXT("Client one queued Alder"), int32(First->GetActiveLoadout().Weapon), 1);
 			Test.TestEqual(TEXT("Client two retains Kestrel"), int32(Other->GetActiveLoadout().Weapon), 0);
+			Tap(*Clients[0], EKeys::M);
+			Tap(*Clients[0], EKeys::Six);
+			Test.TestTrue(TEXT("Online menu offers Disconnect"), First->GetPage() == EPage::Leave);
+			Test.TestEqual(TEXT("Disconnect starts on Cancel"), First->GetSelection(), 0);
+			Tap(*Clients[0], EKeys::One);
+			Test.TestTrue(TEXT("Cancel returns to the menu"), First->GetPage() == EPage::Home);
+			Tap(*Clients[0], EKeys::M);
 			Test.TestTrue(TEXT("Both menus closed"), First->GetPage() == EPage::Play && Other->GetPage() == EPage::Play);
 			return false;
 		}

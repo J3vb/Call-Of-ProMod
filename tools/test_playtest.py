@@ -12,10 +12,9 @@ from unittest.mock import patch
 import zipfile
 
 import playtest
-from playtest import DEFUSED, DETONATION, ELIMINATION, LIVE, MATCH_OVER, PLANTED, ROUND_OVER, TIMEOUT, WAITING
+from playtest import DEFUSED, DETONATION, ELIMINATION, LIVE, MATCH_OVER, PLANTED, ROUND_OVER, TIMEOUT, WARM_UP
 
 
-STRATEGY = 5
 MODELS = [0, 1, 2, 3, 5]
 NAMES = ["GUN A", "GUN B", "PISTOL C", "GUN D", "GUN E", "GUN F"]
 KINDS = [[0, 1], [3], [4], [5]]
@@ -75,8 +74,7 @@ class FakeGame:
         elif verb == "connect":
             self.connect(args[0])
         elif verb == "leave":
-            self.net, self.page, self.slot, self.body, self.left = "alone", "home", 0, None, world.time
-            self.late, self.kind = [], 255
+            self.leave()
         elif verb == "class":
             self.kind = int(args[0])
         elif verb == "arms":
@@ -98,6 +96,10 @@ class FakeGame:
         if address == self.machine.address:
             self.net, self.page = "client", "team"
 
+    def leave(self):
+        self.net, self.page, self.slot, self.body, self.left = "alone", "home", 0, None, self.machine.time
+        self.late, self.kind = [], 255
+
     def press(self, key):
         world, body = self.machine, self.body
         if self.page == "home" and key == "Enter" and self.index == 3:
@@ -116,6 +118,12 @@ class FakeGame:
             self.index = int(key == "Right")
         elif self.page == "classes" and key == "Enter":
             self.kind, self.page = 0, "play"
+        elif self.page == "play" and key == "Escape":
+            self.page = "home"
+        elif self.page == "home" and key == "Six" and self.net == "client":
+            self.page = "leave"
+        elif self.page == "leave" and key == "Two" and "disconnect" not in world.faults:
+            self.leave()
         elif key == "F" and world.paused:
             self.ready = not self.ready
         if self.page != "play" or not body or world.phase not in (LIVE, PLANTED):
@@ -178,8 +186,8 @@ class FakeMachine:
     def __init__(self, folder, promod=False, faults=()):
         self.folder, self.promod, self.faults, self.address = folder, promod, faults, "127.0.0.1:17777"
         self.time, self.games, self.lost = 0., [], {}
-        self.round, self.phase, self.score, self.result, self.winner = 0, WAITING, [0, 0], 0, 0
-        self.until, self.paused, self.timeout, self.bomb = None, promod, 0, None
+        self.round, self.phase, self.score, self.result, self.winner = 0, WARM_UP, [0, 0], 0, 0
+        self.until, self.paused, self.timeout, self.bomb = None, True, 0, None
         self.grenades, self.dropped, self.case, self.carrier, self.hold = [], False, [3900, -2000, 5], None, 0
 
     def now(self):
@@ -233,7 +241,11 @@ class FakeMachine:
     def sleep(self, seconds):
         self.time += seconds
         if "crash" in self.faults and self.round == 2:
-            next(game for game in self.games if game.name == "SPELER-3").code = 3
+            game = next(game for game in self.games if game.name == "SPELER-3")
+            if game.code is None:
+                # The server frees the seat of a lost connection later, as after a kill.
+                game.code = 3
+                self.lost[game.name] = (self.time + 20, game)
         if "stuck" in self.faults and self.round == 1 and self.phase == ROUND_OVER:
             return
         for grenade in [entry for entry in self.grenades if self.time >= entry[0]]:
@@ -246,13 +258,17 @@ class FakeMachine:
                         self.hurt(game, 1000 if "frag kills" in self.faults else 60, grenade[2])
                     else:
                         game.body.blind = 1
-        if self.phase in (WAITING, ROUND_OVER) and (self.until is None or self.time >= self.until):
+        if self.phase == WARM_UP and "no warm-up" not in self.faults:
+            for game in self.online():
+                if game.slot and game.body is None and self.can_spawn(game):
+                    game.body = Body(game.slot, game.next_gun)
+        if self.phase in (WARM_UP, ROUND_OVER) and (self.until is None or self.time >= self.until):
             if self.phase == ROUND_OVER and self.promod and not self.paused and (self.round == 10 or self.timeout):
                 self.paused = True
                 for game in self.online():
                     game.ready = False
             seated = [game for game in self.online() if game.slot]
-            if self.paused and seated and all(game.ready for game in seated) and len(seated) > 3:
+            if self.paused and seated and all(game.ready for game in seated) and len({game.slot <= 5 for game in seated}) == 2:
                 self.paused, self.timeout = False, 0
             if not self.paused and len({game.slot <= 5 for game in seated}) == 2:
                 self.begin()
@@ -271,15 +287,18 @@ class FakeMachine:
             elif not sides[1] or not sides[2]:
                 self.settle(1 if sides[1] else 2, ELIMINATION)
         elif self.phase == MATCH_OVER and self.time >= self.until and "no next match" not in self.faults:
-            self.__dict__.update(phase=WAITING, round=0, score=[0, 0], until=self.time + 5, paused=self.promod)
+            self.__dict__.update(phase=WARM_UP, round=0, score=[0, 0], until=self.time + 5, paused=True)
             for game in self.online():
                 game.ready, game.kills, game.body = False, 0, None
+
+    def can_spawn(self, game):
+        return not self.promod or game.kind != 255
 
     def view(self, watcher):
         blue = self.score[0] + (self.faults == ("score",) and watcher.name == "SPELER-2")
         players = []
         for game in self.online():
-            entry = {"slot": game.slot, "name": game.callsign, "class": game.kind, "spawns": game.kind != 255,
+            entry = {"slot": game.slot, "name": game.callsign, "class": game.kind, "spawns": self.can_spawn(game),
                      "ready": game.ready, "kills": game.kills, "alive": game.body is not None}
             # Only the host knows at once that a body on the ground is no player anymore.
             body = game.body
@@ -340,6 +359,11 @@ class PlayTestTests(unittest.TestCase):
         self.assert_clean(test)
         self.assertTrue(all(not player.guns for player in test.players))
 
+    def test_missing_warm_up_is_reported(self):
+        self.play("no warm-up")
+        self.assertTrue(any("HOST: staat na 5 seconden nog niet in de warm-up" in text for text in self.texts), self.texts)
+        self.assertEqual(self.code, 1)
+
     def test_six_players(self):
         self.assert_clean(self.play(players=6))
 
@@ -352,6 +376,11 @@ class PlayTestTests(unittest.TestCase):
         test = self.play("crash")
         self.assertTrue(any("SPELER-3: het spel stopte vanzelf (code 3)" in text for text in self.texts), self.texts)
         self.assertGreater(test.round, 2 if not test.steps.get("Match uitspelen") else 0)
+
+    def test_broken_disconnect_is_reported_and_the_match_goes_on(self):
+        test = self.play("disconnect")
+        self.assertEqual(self.texts, ["SPELER-4: Disconnect in het menu brengt de speler niet terug in het hoofdmenu."])
+        self.assertTrue(test.steps["Weggaan en opnieuw meedoen"])
 
     def test_different_score_is_reported(self):
         self.play("score")

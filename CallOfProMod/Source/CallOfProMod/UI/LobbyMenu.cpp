@@ -91,8 +91,6 @@ void AProModHUD::ActivateLobby(int32 Item)
 
 std::string AProModHUD::WaitingText(const ASearchDestroyGameState& State) const
 {
-	const int32 Seconds = State.SecondsToStart();
-	if (Seconds != INDEX_NONE) return "STARTS IN " + std::to_string(Seconds);
 	int32 Ready[2] = {};
 	for (const APlayerState* Player : State.PlayerArray)
 	{
@@ -108,7 +106,8 @@ std::string AProModHUD::WaitingText(const ASearchDestroyGameState& State) const
 
 std::string AProModHUD::PauseText(const ASearchDestroyGameState& State) const
 {
-	std::string Text = State.Snapshot().Round ? "HALF TIME" : "READY UP";
+	const bool bWarmUp = State.Snapshot().Phase == ProMod::EMatchPhase::WarmUp;
+	std::string Text = bWarmUp ? "WARM-UP" : "HALF TIME";
 	if (State.TimeoutEnds > 0.)
 	{
 		const int32 Seconds = State.TimeoutSeconds();
@@ -118,13 +117,18 @@ std::string AProModHUD::PauseText(const ASearchDestroyGameState& State) const
 	const int32 Seconds = State.SecondsToStart();
 	if (Seconds != INDEX_NONE) return Text + "    /    STARTS IN " + std::to_string(Seconds);
 
-	int32 Ready = 0, Present = 0;
+	int32 Ready = 0, Present = 0, Blue = 0;
 	for (const APlayerState* Player : State.PlayerArray)
 	{
 		const auto* Other = Cast<ASearchDestroyPlayerState>(Player);
 		if (!IsValid(Other) || !Other->Slot) continue;
 		++Present;
+		Blue += Other->IsBlue() ? 1 : 0;
 		Ready += Other->bReadyUp ? 1 : 0;
+	}
+	if (bWarmUp && (!Blue || Blue == Present))
+	{
+		return Text + "    /    WAITING FOR " + (!Present ? "PLAYERS" : Blue ? "ORANGE" : "BLUE");
 	}
 	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const auto& Keys = GetDesktopControls();

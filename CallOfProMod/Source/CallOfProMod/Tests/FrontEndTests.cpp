@@ -21,6 +21,7 @@
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/DiagnosticsTests.h"
+#include "UI/PracticeLevels.h"
 #include "UI/ProModHUD.h"
 #include "UI/SettingsLayout.h"
 #include "UI/FieldRadar.h"
@@ -458,6 +459,15 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	};
 	using EPage = ProMod::EFrontPage;
 	using Options = ProMod::FSettingsLayout;
+	const auto HomeRow = [](EPage Wanted, bool bSolo)
+	{
+		for (int32 I = 0; I < ProMod::HomeCount(bSolo); ++I) if (ProMod::HomeItem(I, bSolo).Page == Wanted) return I;
+		return int32(INDEX_NONE);
+	};
+	TestEqual(TEXT("Solo has no Disconnect"), HomeRow(EPage::Leave, true), int32(INDEX_NONE));
+	TestEqual(TEXT("Quit is the last solo row"), HomeRow(EPage::Quit, true), ProMod::HomeCount(true) - 1);
+	TestEqual(TEXT("Disconnect stands above Quit online"), HomeRow(EPage::Leave, false), ProMod::HomeCount(false) - 2);
+	TestEqual(TEXT("Quit is the last online row"), HomeRow(EPage::Quit, false), ProMod::HomeCount(false) - 1);
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
 	Apart(TEXT("Crosshair"), ProMod::FCrosshair::Count + 2, [](int32 I) { return Options::Row(EPage::Crosshair, I, ProMod::FCrosshair::Count + 2); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });

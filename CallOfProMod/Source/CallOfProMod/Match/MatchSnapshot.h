@@ -9,8 +9,15 @@ inline constexpr int PlayersPerTeam = 5;
 
 enum class ETeam : std::uint8_t { Unassigned, Blue, Orange };
 enum class ESite : std::uint8_t { Inactive, A, B };
-// Strategy is the frozen time before a competitive round goes live.
-enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver, Strategy };
+// Strategy is the frozen time before a competitive round goes live. WarmUp is round zero: play without a score.
+enum class EMatchPhase : std::uint8_t { Waiting, Live, Planted, RoundOver, MatchOver, Strategy, WarmUp };
+
+// Weapons, grenades and damage work.
+constexpr bool IsFighting(EMatchPhase Phase)
+{
+	return Phase == EMatchPhase::Live || Phase == EMatchPhase::Planted || Phase == EMatchPhase::WarmUp;
+}
+
 enum class ERoundResult : std::uint8_t { Pending, Elimination, Timeout, Detonation, Defused };
 
 struct FPlayerSnapshot

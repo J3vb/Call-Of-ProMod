@@ -27,7 +27,7 @@ constexpr double BlastRadius = 512. * 2.54;
 
 bool IsRoundRunning(EMatchPhase Phase)
 {
-	return Phase == EMatchPhase::Strategy || Phase == EMatchPhase::Live || Phase == EMatchPhase::Planted;
+	return Phase == EMatchPhase::Strategy || IsFighting(Phase);
 }
 }
 
@@ -69,7 +69,7 @@ void ASearchDestroyGameMode::InitGameState()
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	OpenRules();
-	Lobby.Configure(GS->Mode != EFieldMode::FreeForAll, GameSession->MaxPlayers / 2, GS->HasTeams() && !GS->bPractice);
+	Lobby.Configure(GS->Mode != EFieldMode::FreeForAll, GameSession->MaxPlayers / 2);
 	Publish();
 }
 
@@ -96,13 +96,42 @@ uint64 ASearchDestroyGameMode::NowMs() const
 
 FMatchSnapshot ASearchDestroyGameMode::Current() const
 {
-	return bObjectiveMode ? Rules.Snapshot() : Respawn.Snapshot();
+	return WarmUp.IsWarmUp() ? WarmUp.Snapshot() : bObjectiveMode ? Rules.Snapshot() : Respawn.Snapshot();
+}
+
+void ASearchDestroyGameMode::AdvanceTo(uint64 Now)
+{
+	if (WarmUp.IsWarmUp()) WarmUp.AdvanceTo(Now);
+	else if (bObjectiveMode) Rules.AdvanceTo(Now);
+	else Respawn.AdvanceTo(Now);
+}
+
+void ASearchDestroyGameMode::Connect(uint32 Slot, bool bConnected)
+{
+	// An objective round fixes its players at the start.
+	if (WarmUp.IsWarmUp()) WarmUp.SetConnected(Slot, bConnected, NowMs());
+	else if (!bObjectiveMode) Respawn.SetConnected(Slot, bConnected, NowMs());
 }
 
 void ASearchDestroyGameMode::BuildLayout()
 {
 	const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
 	const bool bCrash = Map == TEXT("Lvl_Crash");
+	SpawnPoints.Reset();
+	if (bCrash)
+	{
+		// Sheltered points across the map, at least 15 m apart. Z is the pawn centre, 105 above its floor.
+		struct FPoint { double X, Y, Z, Yaw; };
+		static constexpr FPoint Sheltered[] = {
+			{-3600,-1040,113,-150}, {1600,-3360,113,135}, {2320,240,113,-105}, {80,2960,113,-95}, {80,-3040,105,100},
+			{-2640,2880,113,-165}, {3200,-3440,113,105}, {-4000,2160,105,-15}, {-4000,560,113,55}, {960,-1360,105,130},
+			{3120,-1840,113,110}, {2080,2880,105,-105}, {-2000,-2320,105,75}, {-800,1200,113,-75}
+		};
+		for (const FPoint& Point : Sheltered)
+		{
+			SpawnPoints.Emplace(FRotator(0, Point.Yaw, 0), FVector(Point.X, Point.Y, Point.Z));
+		}
+	}
 	if (bCrash && bObjectiveMode)
 	{
 		// Five per side around the west wreck and the east palms. The first
@@ -118,6 +147,7 @@ void ASearchDestroyGameMode::BuildLayout()
 		}
 		State()->SiteA = FVector(185,2500,8);     // Ground floor inside the north house.
 		State()->SiteB = FVector(-4690,-1040,0); // Eastern courtyard, clear of the palms and litter.
+		SpawnPoints.Append(Starts, Capacity); // Only the warm-up leaves the fixed starts.
 		bLayoutReady = true;
 		return;
 	}
@@ -131,7 +161,6 @@ void ASearchDestroyGameMode::BuildLayout()
 	}
 	State()->SiteA = bCrash ? FVector(-1156,-911,0) : FVector(220,-1120,0);
 	State()->SiteB = bCrash ? FVector(1044,1889,0) : FVector(220,1120,0);
-	SpawnPoints.Reset();
 	if (Map == TEXT("Lvl_Wawa"))
 	{
 		// One and two face each other through cover and open the duel. All four corners serve later lives.
@@ -155,17 +184,6 @@ void ASearchDestroyGameMode::BuildLayout()
 			{
 				if (It->PlayerStartTag == FName(*FString::Printf(TEXT("Quarter%d"), I + 1))) Starts[I] = It->GetActorTransform();
 			}
-		}
-		// Sheltered points across the map, at least 15 m apart. Z is the pawn centre, 105 above its floor.
-		struct FPoint { double X, Y, Z, Yaw; };
-		static constexpr FPoint Sheltered[] = {
-			{-3600,-1040,113,-150}, {1600,-3360,113,135}, {2320,240,113,-105}, {80,2960,113,-95}, {80,-3040,105,100},
-			{-2640,2880,113,-165}, {3200,-3440,113,105}, {-4000,2160,105,-15}, {-4000,560,113,55}, {960,-1360,105,130},
-			{3120,-1840,113,110}, {2080,2880,105,-105}, {-2000,-2320,105,75}, {-800,1200,113,-75}
-		};
-		for (const FPoint& Point : Sheltered)
-		{
-			SpawnPoints.Emplace(FRotator(0, Point.Yaw, 0), FVector(Point.X, Point.Y, Point.Z));
 		}
 	}
 	SpawnPoints.Append(Starts, Capacity);
@@ -249,7 +267,7 @@ bool ASearchDestroyGameMode::ChooseTeam(ASearchDestroyPlayerState* PS, uint8 Tea
 		PS->SelectedClass = 255;
 		PS->bReadyForSpawn = false;
 	}
-	if (!bObjectiveMode && PS->bReadyForSpawn) Respawn.SetConnected(PS->Slot, true, NowMs());
+	if (PS->bReadyForSpawn) Connect(PS->Slot, true);
 	Publish();
 	RefreshSpectators();
 	return true;
@@ -297,7 +315,7 @@ void ASearchDestroyGameMode::EquipEarly(ASearchDestroyPlayerState& PS)
 bool ASearchDestroyGameMode::CallTimeout(ASearchDestroyPlayerState* PS)
 {
 	const auto Phase = Current().Phase;
-	if (!bCompetitive || !PS || !PS->Slot || Phase == EMatchPhase::Waiting || Phase == EMatchPhase::MatchOver ||
+	if (!bCompetitive || !PS || !PS->Slot || Phase == EMatchPhase::WarmUp || Phase == EMatchPhase::MatchOver ||
 		!Pause.CallTimeout(PS->IsBlue() ? ETeam::Blue : ETeam::Orange)) return false;
 	Publish();
 	return true;
@@ -339,7 +357,7 @@ void ASearchDestroyGameMode::RefreshSeats()
 		if (!PS || PS->bReadyForSpawn || GetWorld()->GetTimeSeconds() < PS->LoadoutDeadline ||
 			(State()->bProMod && PS->SelectedClass == 255)) continue;
 		PS->bReadyForSpawn = true;
-		if (!bObjectiveMode) Respawn.SetConnected(PS->Slot, true, NowMs());
+		Connect(PS->Slot, true);
 		bChanged = true;
 	}
 	if (bChanged)
@@ -361,7 +379,7 @@ void ASearchDestroyGameMode::Logout(AController* Exiting)
 	{
 		Vacate(*PS, Exiting->GetPawn());
 		// A new opponent means a new duel. Neither player's previous score carries over.
-		if (State()->Mode == EFieldMode::Duel && Current().Phase == EMatchPhase::Live) ResetMatch(false);
+		if (State()->Mode == EFieldMode::Duel && Current().Phase == EMatchPhase::Live) ResetMatch();
 		else Publish();
 	}
 	Super::Logout(Exiting);
@@ -372,7 +390,7 @@ void ASearchDestroyGameMode::Vacate(ASearchDestroyPlayerState& PS, APawn* Pawn)
 	RemoveLife(PS.Slot, Pawn, 0);
 	Wounds.Leave(PS.Slot);
 	Pause.Leave(PS.Slot - 1);
-	if (!bObjectiveMode) Respawn.SetConnected(PS.Slot, false, NowMs());
+	Connect(PS.Slot, false);
 	Spawned[PS.Slot - 1] = false;
 	Seats[PS.Slot - 1].Reset();
 	PS.Slot = 0;
@@ -441,30 +459,17 @@ void ASearchDestroyGameMode::StartIfReady()
 	{
 		if (!Active) return;
 	}
-	else if (bCompetitive)
+	else if (bCompetitive || Pause.IsOpen())
 	{
 		if (HoldForReadyUp(Now)) return;
 	}
-	else if (Current().Phase == EMatchPhase::RoundOver)
-	{
-		if (!Lobby.HasOpponents(Active)) return;
-	}
-	else
-	{
-		const auto Before = Lobby.StartsAt();
-		const bool bStart = Lobby.CanStart(SeatMask(false), Active, Now);
-		if (!bStart)
-		{
-			if (Before != Lobby.StartsAt()) Publish();
-			return;
-		}
-	}
+	else if (!Lobby.HasOpponents(Active)) return;
 
 	if (!bLayoutReady) BuildLayout();
 	if (bObjectiveMode)
 	{
 		if (bSolo) Active = 1 | (1 << PlayersPerTeam);
-		if (!Rules.StartRound(Current().Round + 1, Now, Active)) return;
+		if (!Rules.StartRound(Rules.Snapshot().Round + 1, Now, Active)) return;
 		if (bSolo)
 		{
 			auto* PC = GetWorld()->GetFirstPlayerController();
@@ -481,6 +486,13 @@ void ASearchDestroyGameMode::StartIfReady()
 		{
 			if (!(Active & (1u << I))) Respawn.SetConnected(I + 1, false, Now);
 		}
+	}
+	if (WarmUp.IsWarmUp())
+	{
+		// Nothing from the warm-up reaches the match.
+		WarmUp = FRespawnRules{};
+		Wounds = {};
+		State()->Kills.Reset();
 	}
 	for (auto& Seat : Seats)
 	{
@@ -503,17 +515,19 @@ void ASearchDestroyGameMode::OpenRules()
 	Pause = FReadyUpRules{};
 	PauseCaller = ETeam::Unassigned;
 	bExploded = false;
-	if (!bCompetitive) return;
-	Rules.Configure(CompetitiveFormat);
+	if (bCompetitive) Rules.Configure(CompetitiveFormat);
+	WarmUp = FRespawnRules{};
+	if (!State()->HasTeams() || State()->bPractice) return;
+	WarmUp.StartWarmUp(NowMs());
 	Pause.Open(NowMs(), false);
 }
 
-void ASearchDestroyGameMode::ResetMatch(bool bRematch)
+void ASearchDestroyGameMode::ResetMatch()
 {
 	OpenRules();
 	Respawn = FRespawnRules{};
 	Wounds = {};
-	Lobby.Open(bRematch);
+	Lobby.Open();
 	CaseFloor = FVector::ZeroVector;
 	NextRoundAt = NextMatchAt = 0.;
 	for (int32 I = 0; I < Capacity; ++I)
@@ -524,6 +538,7 @@ void ASearchDestroyGameMode::ResetMatch(bool bRematch)
 		if (!PS) continue;
 		PS->ResetStandings();
 		if (APawn* Pawn = PC->GetPawn()) Pawn->Destroy();
+		if (PS->bReadyForSpawn) Connect(PS->Slot, true);
 	}
 	Publish();
 }
@@ -532,7 +547,7 @@ void ASearchDestroyGameMode::NextMatch()
 {
 	// A single map for this mode restarts in place, without a reload or reconnects.
 	auto* Servers = GetGameInstance()->GetSubsystem<UProModLanServers>();
-	if (!Servers || !Servers->OpenNextMap()) ResetMatch(true);
+	if (!Servers || !Servers->OpenNextMap()) ResetMatch();
 }
 
 FTransform ASearchDestroyGameMode::SafeSpawn(int32 Index) const
@@ -581,7 +596,7 @@ void ASearchDestroyGameMode::SpawnSlot(int32 Index, bool bOpening)
 	if (!PS || !PS->bReadyForSpawn) return;
 	const bool bSwap = bObjectiveMode && Current().Attackers == ETeam::Orange;
 	const int32 Start = bSwap ? (Index + PlayersPerTeam) % Capacity : Index;
-	const bool bFixed = bObjectiveMode || (bOpening && State()->Mode != EFieldMode::FreeForAll);
+	const bool bFixed = !WarmUp.IsWarmUp() && (bObjectiveMode || (bOpening && State()->Mode != EFieldMode::FreeForAll));
 	RestartPlayerAtTransform(PC, bFixed ? Starts[Start] : SafeSpawn(Index));
 	if (PC->GetPawn())
 	{
@@ -616,11 +631,11 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 	const auto Before = Current();
 	// A timeout gives an empty side its full five minutes to return.
 	const bool bTimeout = Pause.IsTimeout() && Now < *Pause.EndsAt();
-	if (!bSolo && !bTimeout && Before.Phase != EMatchPhase::Waiting && Before.Phase != EMatchPhase::MatchOver &&
-		Lobby.IsAbandoned(SeatMask(true), Now))
+	if (!bSolo && !bTimeout && Before.Phase != EMatchPhase::Waiting && Before.Phase != EMatchPhase::WarmUp &&
+		Before.Phase != EMatchPhase::MatchOver && Lobby.IsAbandoned(SeatMask(true), Now))
 	{
 		UProModMatchLog::Note(this, TEXT("round"), TEXT("one side stayed empty, the match resets"));
-		ResetMatch(false);
+		ResetMatch();
 		return;
 	}
 	if (Before.Phase == EMatchPhase::Waiting || Before.Phase == EMatchPhase::RoundOver)
@@ -629,15 +644,14 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	if (Before.Phase == EMatchPhase::MatchOver) return;
-	if (bObjectiveMode)
+	if (Before.Phase == EMatchPhase::WarmUp)
 	{
-		Rules.AdvanceTo(Now);
-		if (Rules.Snapshot().HolderId) UpdateHold(Now);
+		if (!bLayoutReady) BuildLayout();
+		StartIfReady();
+		if (!WarmUp.IsWarmUp()) return;
 	}
-	else
-	{
-		Respawn.AdvanceTo(Now);
-	}
+	AdvanceTo(Now);
+	if (Rules.Snapshot().HolderId) UpdateHold(Now);
 	const auto After = Current();
 	if (GetWorld()->GetTimeSeconds() >= NextSightCheck) UpdateCaseSight(After);
 	bool bChanged = Before.Phase != After.Phase || Before.HolderId != After.HolderId;
@@ -648,7 +662,7 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 			if (!After.Players[I].bAlive || !Seats[I].IsValid()) continue;
 			if (!Seats[I]->GetPawn())
 			{
-				if (bObjectiveMode || Spawned[I]) RemoveLife(I + 1, nullptr, 0);
+				if ((bObjectiveMode && After.Phase != EMatchPhase::WarmUp) || Spawned[I]) RemoveLife(I + 1, nullptr, 0);
 				else
 				{
 					SpawnSlot(I);
@@ -703,8 +717,7 @@ void ASearchDestroyGameMode::Publish()
 	{
 		NextMatchAt = GetWorld()->GetTimeSeconds() + FLobbyRules::ResultMs * .001;
 	}
-	const auto StartMs = Pause.IsOpen() ? Pause.StartsAt() :
-		View.Phase == EMatchPhase::Waiting ? Lobby.StartsAt() : std::nullopt;
+	const auto StartMs = Pause.StartsAt();
 	auto* GS = State();
 	GS->StartsAt = View.Phase == EMatchPhase::MatchOver ? NextMatchAt : StartMs ? *StartMs * .001 : 0.;
 	GS->bPaused = Pause.IsOpen();
@@ -739,11 +752,10 @@ bool ASearchDestroyGameMode::CanFight(const APawn* Pawn, uint32 Round)
 bool ASearchDestroyGameMode::IsRunning(uint32 Round)
 {
 	const auto Before = Current();
-	if (bObjectiveMode) Rules.AdvanceTo(NowMs());
-	else Respawn.AdvanceTo(NowMs());
+	AdvanceTo(NowMs());
 	const auto View = Current();
 	if (Before.Phase != View.Phase) Publish();
-	return Round == View.Round && (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted);
+	return Round == View.Round && IsFighting(View.Phase);
 }
 
 bool ASearchDestroyGameMode::HasLivePawn(const APawn* Pawn, uint32 Round)
@@ -811,19 +823,20 @@ void ASearchDestroyGameMode::Perish(APawn* Victim, uint32 Killer)
 void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Killer, bool bBody, bool bGrenade)
 {
 	const auto Before = Current();
+	const bool bWarmUp = WarmUp.IsWarmUp();
 	// ProMod allows friendly fire. It costs a life and never earns a score.
 	const bool bTeamKill = Killer && State()->HasTeams() && (Killer <= PlayersPerTeam) == (Slot <= PlayersPerTeam);
-	const bool bAccepted = bObjectiveMode ? Rules.Eliminate(Before.Round, Slot, NowMs()) :
-		Respawn.Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs(), bBody);
+	const bool bAccepted = bObjectiveMode && !bWarmUp ? Rules.Eliminate(Before.Round, Slot, NowMs()) :
+		(bWarmUp ? WarmUp : Respawn).Eliminate(Slot, bTeamKill ? 0 : Killer, NowMs(), bBody);
 	if (bAccepted)
 	{
-		NoteKill(Slot, Victim, Killer, bGrenade);
+		if (!bWarmUp) NoteKill(Slot, Victim, Killer, bGrenade);
 		ShowKill(Slot, Killer, bBody, bGrenade);
 		Spawned[Slot - 1] = false;
 		if (Before.CarrierId == Slot) DropAt(Victim);
 		// Eliminate is the only commit point for a kill, including lethal headshots.
 		const uint16 Helpers = Wounds.TakeAssists(Slot, Killer);
-		if (Killer && !bTeamKill)
+		if (Killer && !bTeamKill && !bWarmUp)
 		{
 			Seats[Killer - 1]->GetPlayerState<ASearchDestroyPlayerState>()->Award(EFieldAward::Kill);
 			for (int32 I = 0; I < Capacity; ++I)
@@ -835,7 +848,7 @@ void ASearchDestroyGameMode::RemoveLife(uint32 Slot, APawn* Victim, uint32 Kille
 				}
 			}
 		}
-		if (auto* PC = Seats[Slot - 1].Get())
+		if (auto* PC = Seats[Slot - 1].Get(); PC && !bWarmUp)
 		{
 			if (auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>()) ++PS->Deaths;
 		}
@@ -970,7 +983,7 @@ void ASearchDestroyGameMode::Objective(APlayerController* PC, uint32 Round, bool
 {
 	const auto* PS = PC->GetPlayerState<ASearchDestroyPlayerState>();
 	APawn* Pawn = PC->GetPawn();
-	if (!bObjectiveMode || !PS || !PS->Slot || Seats[PS->Slot - 1] != PC) return;
+	if (!PS || !PS->Slot || Seats[PS->Slot - 1] != PC) return;
 	if (Pause.IsOpen())
 	{
 		// A player without a class cannot spawn, so the first choice comes before the mark.
@@ -982,7 +995,7 @@ void ASearchDestroyGameMode::Objective(APlayerController* PC, uint32 Round, bool
 		}
 		return;
 	}
-	if (!Pawn) return;
+	if (!bObjectiveMode || !Pawn) return;
 	const uint32 Id = PS->Slot;
 	const uint64 Now = NowMs();
 	const auto View = Rules.Snapshot();

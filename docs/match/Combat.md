@@ -25,7 +25,14 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 - [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
 - [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s, or 6 s in ProMod. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
-- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes are original runtime placeholders. No hand animation, stun, controller throw binding or dedicated result for blast hitmarkers is included.
+- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. Grenade shapes are original runtime placeholders. No hand animation, stun or controller throw binding is included.
+
+## Hit marker
+
+- The server confirms damage from a bullet, a knife attack or a frag to the player behind it. That player alone sees a white cross around the crosshair for half a second and hears the hit tone. One trigger pull, attack or blast gives one marker, however many pellets or players it hit. A miss never shows anything, not even for a moment.
+- In Standard and on the range a kill shows a larger, thicker red cross. ProMod shows the same white cross for both, and none through cover.
+- A flash and smoke give no marker. Neither does your own frag on yourself, nor a frag that bursts after its thrower died. A ProMod kill with it still scores.
+- [RenderHitMarker](../../CallOfProMod/Source/CallOfProMod/UI/HudLayout.h) draws it, apart from the crosshair and its settings.
 
 ## Shot handling
 

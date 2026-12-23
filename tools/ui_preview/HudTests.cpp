@@ -305,6 +305,36 @@ void CheckPractice()
 	}
 }
 
+void CheckHitMarker()
+{
+	struct FLines
+	{
+		struct FLine { float X1, Y1, X2, Y2, Wide; unsigned Color; };
+		std::vector<FLine> Lines{};
+		void Line(float X1, float Y1, float X2, float Y2, float Wide, unsigned Color) { Lines.push_back({X1, Y1, X2, Y2, Wide, Color}); }
+	};
+	const auto Draw = [](float Feedback, bool bKill)
+	{
+		FLines Probe;
+		RenderHitMarker(Probe, 640, 360, 1, Feedback, bKill);
+		return Probe.Lines;
+	};
+	Require(Draw(0, false).empty() && Draw(-1, true).empty(), "no marker without a hit");
+	const auto Hit = Draw(1, false), Kill = Draw(1, true), Late = Draw(.2f, false);
+	Require(Hit.size() == 8 && Kill.size() == 8 && Late.size() == 8, "four strokes with an edge");
+	float X = 0, Y = 0;
+	for (const auto& Line : Hit)
+	{
+		Require(std::abs(Line.X1 - 640) > 5 && std::abs(Line.Y1 - 360) > 5, "the marker leaves the aiming point free");
+		X += Line.X1 + Line.X2 - 1280;
+		Y += Line.Y1 + Line.Y2 - 720;
+	}
+	Require(std::abs(X) < .01f && std::abs(Y) < .01f, "the marker is centred");
+	Require(std::abs(Kill[7].X2 - 640) > std::abs(Hit[7].X2 - 640) && Kill[7].Wide > Hit[7].Wide && Kill[7].Color != Hit[7].Color,
+		"a kill differs in size and color");
+	Require(Hit[0].Wide > Hit[7].Wide && (Late[7].Color >> 24) < (Hit[7].Color >> 24), "dark edge and fade");
+}
+
 void CheckOutline()
 {
 	FProbe Probe{1280, 720};
@@ -419,6 +449,7 @@ int main()
 {
 	CheckCrosshair();
 	CheckOutline();
+	CheckHitMarker();
 	CheckSnapshot();
 	CheckStats();
 	CheckMarks();
