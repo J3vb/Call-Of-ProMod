@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Equipment/FieldHandling.h"
 #include "Equipment/FieldTuning.h"
 #include "InputCoreTypes.h"
 
@@ -31,6 +32,7 @@ struct FFieldCombat
 	float Reload = 0.f;
 	float Kick = 0.f;
 	float HitFeedback = 0.f;
+	float Cone = 0.f; // Half angle of the spread in degrees.
 	bool bCycling = false;
 	bool bEmptyReload = false;
 	int32 Ammo = 0;
@@ -40,6 +42,16 @@ struct FFieldCombat
 
 	/** Single rounds in the running reload, or one for a magazine. */
 	int32 GetLoads() const { return FMath::Max(1, Loads); }
+
+	/** Tests that need every shot in the middle keep one of these while they run. */
+	struct FSteady
+	{
+		FSteady() { ++Count; }
+		~FSteady() { --Count; }
+		FSteady(const FSteady&) = delete;
+		FSteady& operator=(const FSteady&) = delete;
+		inline static int32 Count = 0;
+	};
 
 private:
 	struct FMagazine
@@ -53,7 +65,8 @@ private:
 	int32 Current = INDEX_NONE;
 	float RaiseTime = 0.f;
 	float Cooldown = 0.f;
-	float RecoilPitch = 0.f;
+	FFieldRecoil Recoil;
+	FFieldSpread Spread;
 	float PulseTime = 0.f;
 	int32 Burst = 0;
 	float ReloadAge = 0.f;
@@ -74,7 +87,6 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> Impact;
 
 	void Fire(APlayerController& PC);
-	void ChangeRecoil(APlayerController& PC, float Offset);
 	void ClearView(APlayerController* PC);
 	void ShowEffects(APlayerController& PC, const FHitResult& Hit);
 };

@@ -300,6 +300,7 @@ namespace FieldImpactTests
 		TConstArrayView<FLane> Lanes;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ImpactScreens"));
 		const bool bAudio = FParse::Param(FCommandLine::Get(), TEXT("DeterministicAudio"));
+		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 150.;
 		int32 Step = 0, Index = 0, Shots = 0, Hits = 0, Ammo = 0;
 		int32 Impacts = 0, LocalShots = 0, WorldShots = 0;

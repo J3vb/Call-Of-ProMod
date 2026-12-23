@@ -2,6 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Movement/ClassicMovementComponent.h"
 
 namespace FieldTuning
 {
@@ -19,6 +20,16 @@ namespace FieldTuning
 void FFieldSpread::Tick(const FieldTuning::FSpread& Spread, double Motion, double DeltaSeconds)
 {
 	Heat = FMath::Clamp(Heat + (Spread.Move * FMath::Clamp(Motion, 0., 1.) - Spread.Cool) * DeltaSeconds, 0., 1.);
+}
+
+int32 FFieldSpread::Stance(const UClassicMovementComponent& Move)
+{
+	return Move.IsProne() ? 2 : Move.IsCrouching() ? 1 : 0;
+}
+
+double FFieldSpread::Motion(const UClassicMovementComponent& Move)
+{
+	return Move.IsFalling() ? 1. : Move.Velocity.Size2D() / FMath::Max(1., Move.GetWalkSpeed());
 }
 
 void FFieldSpread::Shot(const FieldTuning::FSpread& Spread)
@@ -69,28 +80,22 @@ void FFieldRecoil::Turn(APlayerController& PC, FVector2D Change)
 
 void FFieldRecoil::Fire(APlayerController& PC, int32 Slot, float Aim, bool bProMod)
 {
-	const auto& Kick = FieldTuning::Kick(Slot, Aim > .5f);
-	if (bProMod && Kick.Brake > 0.f)
-	{
-		Speed = FVector2D(FMath::FRandRange(Kick.UpMin, Kick.UpMax), FMath::FRandRange(Kick.RightMin, Kick.RightMax));
-		Brake = Kick.Brake;
-		return;
-	}
-	const auto& Spec = FieldTuning::Spec(Slot);
-	Speed = FVector2D::ZeroVector;
-	Brake = 0.;
-	Recovery = Spec.bAutomatic ? 6. : 9.;
-	Turn(PC, FVector2D(Spec.Rise * (1.f - Aim * .45f), 0.));
+	const auto& Kick = FieldTuning::Kick(Slot, Aim > .5f, bProMod);
+	Speed = FVector2D(FMath::FRandRange(Kick.UpMin, Kick.UpMax), FMath::FRandRange(Kick.RightMin, Kick.RightMax));
+	Brake = Kick.Brake;
 }
 
 void FFieldRecoil::Tick(APlayerController& PC, double DeltaSeconds)
 {
+	if (Brake <= 0.) return;
 	FVector2D Next = Offset;
-	if (Brake > 0.)
-	{
-		Swing(Next.X, Speed.X, Brake, DeltaSeconds);
-		Swing(Next.Y, Speed.Y, Brake, DeltaSeconds);
-	}
-	else Next.X = FMath::Max(0., Next.X - Recovery * DeltaSeconds);
+	Swing(Next.X, Speed.X, Brake, DeltaSeconds);
+	Swing(Next.Y, Speed.Y, Brake, DeltaSeconds);
 	Turn(PC, Next - Offset);
+}
+
+void FFieldRecoil::Clear(APlayerController& PC)
+{
+	Turn(PC, -Offset);
+	*this = {};
 }
