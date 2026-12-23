@@ -14,6 +14,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
+#include "UI/PictureOptions.h"
 
 namespace FieldPose
 {
@@ -312,6 +313,7 @@ void UFieldView::Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, flo
 	const float Share = FMath::SmoothStep(0.f, 1.f, Aim);
 	Camera.SetFieldOfView(WorldFOV * FMath::Lerp(1.f, Zoom, Share));
 	Camera.FirstPersonFieldOfView = FMath::Lerp(FieldTuning::HipLens, FieldTuning::AimLens(Slot, Zoom), Share);
+	ProMod::FPictureOptions::Lens(Camera, Aim, FieldTuning::HasScope(Slot));
 }
 
 bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class, bool bWatched)

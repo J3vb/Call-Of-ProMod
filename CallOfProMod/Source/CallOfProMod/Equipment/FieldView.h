@@ -139,7 +139,7 @@ public:
 		bool bWatched = false);
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
-	/** Sets the lens for the world and the one for the hands and weapon. WorldFOV is the angle without aim. */
+	/** Sets the lens for the world and the one for the hands and weapon, with the blur the player chose. WorldFOV is the angle without aim. */
 	static void Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
