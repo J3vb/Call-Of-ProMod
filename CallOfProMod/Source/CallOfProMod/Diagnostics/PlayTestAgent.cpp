@@ -257,6 +257,7 @@ private:
 		case ProMod::EFrontPage::Servers: return TEXT("servers");
 		case ProMod::EFrontPage::Classes: return TEXT("classes");
 		case ProMod::EFrontPage::Team: return TEXT("team");
+		case ProMod::EFrontPage::Demos: return TEXT("demos");
 		case ProMod::EFrontPage::Leave: return TEXT("leave");
 		default: return TEXT("other");
 		}

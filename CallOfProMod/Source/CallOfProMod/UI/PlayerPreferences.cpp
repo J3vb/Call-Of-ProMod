@@ -70,6 +70,7 @@ void FPlayerPreferences::Load()
 	GConfig->GetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	Volume = FMath::Clamp(Volume, 0, 100);
 	GConfig->GetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
+	GConfig->GetBool(ProfileSection, TEXT("RecordDemos"), bRecordDemos, Ini);
 	ReadIndex(TEXT("HostTeams"), HostTeams, FieldFaction::PairingCount - 1);
 	GConfig->GetString(ProfileSection, TEXT("ServerAddress"), ServerAddress, Ini);
 	ServerAddress = FTextEntry::Address(ServerAddress);
@@ -90,6 +91,7 @@ void FPlayerPreferences::Save() const
 	GConfig->SetBool(ProfileSection, TEXT("MenuRain"), bRain, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	GConfig->SetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
+	GConfig->SetBool(ProfileSection, TEXT("RecordDemos"), bRecordDemos, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HostTeams"), HostTeams, Ini);
 	GConfig->SetString(ProfileSection, TEXT("ServerAddress"), *ServerAddress, Ini);
 	Desktop.Save(Ini);

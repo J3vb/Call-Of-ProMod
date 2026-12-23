@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Replays/ProModDemoController.h"
 #include "Servers/ProModLanServers.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -44,6 +45,7 @@ ASearchDestroyGameMode::ASearchDestroyGameMode()
 	GameStateClass = ASearchDestroyGameState::StaticClass();
 	PlayerStateClass = ASearchDestroyPlayerState::StaticClass();
 	SpectatorClass = nullptr;
+	ReplaySpectatorPlayerControllerClass = AProModDemoController::StaticClass();
 }
 
 void ASearchDestroyGameMode::InitGame(const FString& MapName, const FString& Options, FString& Error)
@@ -52,6 +54,11 @@ void ASearchDestroyGameMode::InitGame(const FString& MapName, const FString& Opt
 	const FString Mode = UGameplayStatics::ParseOption(Options, TEXT("ProModMode"));
 	const bool bDuel = Mode == TEXT("DM") && MapName.EndsWith(TEXT("Lvl_Wawa"));
 	GameSession->MaxPlayers = bDuel ? 2 : Capacity;
+}
+
+APlayerController* ASearchDestroyGameMode::SpawnPlayerController(ENetRole InRemoteRole, const FString& Options)
+{
+	return SpawnPlayerControllerCommon(InRemoteRole, FVector::ZeroVector, FRotator::ZeroRotator, PlayerControllerClass);
 }
 
 void ASearchDestroyGameMode::InitGameState()

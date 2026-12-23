@@ -238,21 +238,34 @@ namespace
 				Check(EPage::Home, 6);
 				Tap(EKeys::Down);
 				Check(EPage::Home, 7);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 8);
 				Tap(EKeys::Enter);
 				Check(EPage::Quit, 0);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 7);
+				Check(EPage::Home, 8);
 				Tap(EKeys::Two);
 				Check(EPage::SearchDestroy, 0);
 				Capture(TEXT("Multiplayer.png"));
 				break;
 			case 14:
+				if (!bDemosSeen)
+				{
+					bDemosSeen = true;
+					Tap(EKeys::BackSpace);
+					Check(EPage::Home, 1);
+					Tap(EKeys::Eight);
+					Check(EPage::Demos, 0);
+					Capture(TEXT("Demos.png"));
+					Step = 14;
+					break;
+				}
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 1);
-				Tap(EKeys::Eight);
+				Check(EPage::Home, 7);
+				Tap(EKeys::Nine);
 				Check(EPage::Quit, 0);
 				Tap(EKeys::One);
-				Check(EPage::Home, 7);
+				Check(EPage::Home, 8);
 				Tap(EKeys::Down);
 				Check(EPage::Home, 0);
 				Tap(EKeys::Enter);
@@ -412,6 +425,7 @@ namespace
 		double Next = 0;
 		int32 Step = 0;
 		int32 ArsenalStep = 0;
+		bool bDemosSeen = false;
 		FVector Start = FVector::ZeroVector;
 		FPlayViewportCapture Shot;
 	};
@@ -465,6 +479,9 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Quit is the last solo row"), HomeRow(EPage::Quit, true), ProMod::HomeCount(true) - 1);
 	TestEqual(TEXT("Disconnect stands above Quit online"), HomeRow(EPage::Leave, false), ProMod::HomeCount(false) - 2);
 	TestEqual(TEXT("Quit is the last online row"), HomeRow(EPage::Quit, false), ProMod::HomeCount(false) - 1);
+	TestEqual(TEXT("Demos stand above Quit in solo"), HomeRow(EPage::Demos, true), ProMod::HomeCount(true) - 2);
+	TestEqual(TEXT("No demos during a match"), HomeRow(EPage::Demos, false), int32(INDEX_NONE));
+	TestTrue(TEXT("Every home row has a number key"), ProMod::HomeCount(true) <= 9 && ProMod::HomeCount(false) <= 9);
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
 	Apart(TEXT("Graphics"), ProMod::FVideoOptions().Count() + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions().Count() + 2); });

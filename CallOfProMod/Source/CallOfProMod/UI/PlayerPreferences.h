@@ -20,6 +20,7 @@ struct FPlayerPreferences
 	bool bRain = true;
 	int32 Volume = 100;
 	bool bProModHost = false;
+	bool bRecordDemos = true;
 	int32 HostTeams = 0; // A row of FieldFaction::Pairings.
 	FString ServerAddress;
 	FDesktopControls Desktop;

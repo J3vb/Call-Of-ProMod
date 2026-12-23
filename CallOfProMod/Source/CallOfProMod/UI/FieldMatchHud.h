@@ -115,7 +115,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	if (View.Phase != EMatchPhase::Live && View.Phase != EMatchPhase::Planted) return false;
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
-		Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
+		// Someone who watches a demo has no seat.
+		if (IsValid(Local)) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
 		return Watched && Watched->GetAim() < .1f;
 	}
 
