@@ -459,15 +459,17 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 	};
 	using EPage = ProMod::EFrontPage;
 	using Options = ProMod::FSettingsLayout;
-	const auto HomeRow = [](EPage Wanted, bool bSolo)
+	const auto HomeRow = [](EPage Wanted, bool bSolo, bool bTitle)
 	{
-		for (int32 I = 0; I < ProMod::HomeCount(bSolo); ++I) if (ProMod::HomeItem(I, bSolo).Page == Wanted) return I;
+		for (int32 I = 0; I < ProMod::HomeCount(bSolo, bTitle); ++I) if (ProMod::HomeItem(I, bSolo, bTitle).Page == Wanted) return I;
 		return int32(INDEX_NONE);
 	};
-	TestEqual(TEXT("Solo has no Disconnect"), HomeRow(EPage::Leave, true), int32(INDEX_NONE));
-	TestEqual(TEXT("Quit is the last solo row"), HomeRow(EPage::Quit, true), ProMod::HomeCount(true) - 1);
-	TestEqual(TEXT("Disconnect stands above Quit online"), HomeRow(EPage::Leave, false), ProMod::HomeCount(false) - 2);
-	TestEqual(TEXT("Quit is the last online row"), HomeRow(EPage::Quit, false), ProMod::HomeCount(false) - 1);
+	TestEqual(TEXT("The title menu has nothing to leave"), HomeRow(EPage::Leave, true, true), int32(INDEX_NONE));
+	TestEqual(TEXT("Quit game is the last title row"), HomeRow(EPage::Quit, true, true), 7);
+	TestEqual(TEXT("Quit to menu stands above Quit game solo"), HomeRow(EPage::Leave, true, false), 7);
+	TestEqual(TEXT("Quit game is the last solo row"), HomeRow(EPage::Quit, true, false), 8);
+	TestEqual(TEXT("Disconnect stands above Quit game online"), HomeRow(EPage::Leave, false, false), 5);
+	TestEqual(TEXT("Quit game is the last online row"), HomeRow(EPage::Quit, false, false), 6);
 	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
 	Apart(TEXT("Crosshair"), ProMod::FCrosshair::Count + 2, [](int32 I) { return Options::Row(EPage::Crosshair, I, ProMod::FCrosshair::Count + 2); });
 	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
