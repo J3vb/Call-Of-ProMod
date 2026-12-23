@@ -9,8 +9,8 @@
  */
 namespace FieldHitbox
 {
-	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb, Haul, Ledge, Vault };
-	inline constexpr int32 StanceCount = 13;
+	enum class EStance : uint8 { Stand, Walk, WalkBack, Sprint, Crouch, CrouchWalk, Prone, LeanLeft, LeanRight, Climb, Haul, Ledge, Vault, Kneel };
+	inline constexpr int32 StanceCount = 14;
 
 	enum EJoint : int32
 	{

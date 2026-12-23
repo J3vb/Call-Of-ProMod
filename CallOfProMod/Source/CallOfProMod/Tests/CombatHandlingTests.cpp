@@ -256,7 +256,7 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	};
 	constexpr EStance Stances[] = { EStance::Stand, EStance::Walk, EStance::WalkBack, EStance::Sprint,
 		EStance::Crouch, EStance::CrouchWalk, EStance::Prone, EStance::LeanLeft, EStance::LeanRight, EStance::Climb,
-		EStance::Haul, EStance::Ledge, EStance::Vault };
+		EStance::Haul, EStance::Ledge, EStance::Vault, EStance::Kneel };
 	static_assert(UE_ARRAY_COUNT(Stances) == StanceCount);
 	for (const EStance Stance : Stances)
 	{

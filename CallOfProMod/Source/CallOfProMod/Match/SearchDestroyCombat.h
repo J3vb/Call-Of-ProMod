@@ -175,10 +175,11 @@ public:
 	float GetSwing() const;
 	/** The body that other players see, or null while there is none. */
 	UFieldPoseDriver* GetBody() const;
-	uint8 GetFaction() const { return Pose.Faction; }
+	const FFieldGait& GetGait() const { return LastGait; }
 	/** The first person arms on this machine: of the own soldier, or of the teammate that a dead player watches. */
 	UFieldPoseDriver* GetArms() const;
 	bool IsWatched() const { return bWatched; }
+	uint8 GetFaction() const { return Pose.Faction; }
 	float GetHitFeedback() const { return HitFeedback; }
 	float GetAim() const { return Aim; }
 	/** Half angle of the current hip spread in degrees, for the reticle. */
@@ -269,6 +270,8 @@ private:
 	float ProneLean = 0.f;
 	float UprightLean = 0.f;
 	double Crossed = 0.; // Distance over the edge of an obstacle.
+	float Work = 0.f; // Share of the pose at the case.
+	float WorkTurn = 0.f; // Degrees from the view to the case.
 	float Aim = 0.f;
 	float BaseFov = 90.f;
 	float HitFeedback = 0.f;

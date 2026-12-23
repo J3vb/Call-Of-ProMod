@@ -58,6 +58,7 @@ namespace SearchDestroyHandling
 		case EMode::Prone: return EStance::Prone;
 		case EMode::Crouch: return bMoving ? EStance::CrouchWalk : EStance::Crouch;
 		case EMode::Air: return EStance::Stand;
+		case EMode::Kneel: return EStance::Kneel;
 		case EMode::Mantle: return FieldHitbox::Obstacle(Gait.Edge - Gait.Height, Crossed, Gait.bOver);
 		default: break;
 		}
@@ -654,9 +655,9 @@ double USearchDestroyCombat::ShotDelay(const APawn& Shooter)
 FieldHitbox::FPose USearchDestroyCombat::BuildHitPose(const ACallOfProModCharacter& Character) const
 {
 	FieldHitbox::FPose Result = HitMotion.Get();
-	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character), CrouchLean + UprightLean, ProneLean);
+	FieldHitbox::Bend(Result, SearchDestroyHandling::AimPitch(Character) * (1. - Work), CrouchLean + UprightLean, ProneLean);
 	Result.Feet = Character.GetActorLocation() - FVector(0, 0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	Result.Yaw = Character.GetActorRotation().Yaw;
+	Result.Yaw = Character.GetActorRotation().Yaw + WorkTurn;
 	return Result;
 }
 
@@ -930,7 +931,21 @@ void USearchDestroyCombat::UpdateHandling(ACallOfProModCharacter& Character, flo
 	ProneLean = FMath::FInterpConstantTo(ProneLean, bProne ? Lean : 0.f, Dt, 5.f);
 	using EStance = FieldHitbox::EStance;
 	const bool bBusy = Pose.ActionEnd > 0. || Game->GetServerWorldTimeSeconds() < Pose.ReadyAt;
-	const FFieldGait Gait = FFieldGait::Of(Character);
+	FFieldGait Gait = FFieldGait::Of(Character);
+	FVector Case = FVector::ZeroVector;
+	float Toward = 0.f;
+	if ((Gait.Mode == FFieldGait::EMode::Stand || Gait.Mode == FFieldGait::EMode::Crouch) &&
+		Gait.Velocity.SizeSquared2D() < FMath::Square(FieldStride::StandStill) && Game->FindCaseWork(Character, Case))
+	{
+		Gait.Mode = FFieldGait::EMode::Kneel;
+		const FVector Way = Case - Character.GetActorLocation();
+		if (Way.SizeSquared2D() > FMath::Square(15.)) Toward = float(FRotator::NormalizeAxis(Way.Rotation().Yaw - Character.GetActorRotation().Yaw));
+	}
+	const bool bKneel = Gait.Mode == FFieldGait::EMode::Kneel;
+	Work = FMath::FInterpConstantTo(Work, bKneel ? 1.f : 0.f, Dt, 1.f / .3f);
+	WorkTurn = FRotator3f::NormalizeAxis(WorkTurn + FMath::Clamp(FRotator3f::NormalizeAxis(Toward - WorkTurn), -500.f * Dt, 500.f * Dt));
+	if (bKneel) CrouchLean = FMath::FInterpConstantTo(CrouchLean, 0.f, Dt, 10.f);
+	LastGait = Gait;
 	Crossed = Gait.Mode == FFieldGait::EMode::Mantle && Gait.Edge <= Gait.Height ? Crossed + Gait.Velocity.Size2D() * Dt : 0.;
 	const EStance Stance = SearchDestroyHandling::BodyStance(Character, Gait, Crossed, bBusy);
 	const bool bWaist = Stance == EStance::Stand || Stance == EStance::Walk || Stance == EStance::WalkBack;
@@ -1043,13 +1058,13 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	}
 	const FQuat Turn = Character.GetMesh()->GetRelativeRotation().Quaternion() * Character.GetBaseRotationOffset().Inverse();
 	const float Swing = GetSwing();
-	const FQuat Twist = FRotator(0, -18.f * Swing, 0).Quaternion();
+	const FQuat Twist = FRotator(0, WorkTurn - 18.f * Swing, 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
 	Feet->SetRelativeLocationAndRotation(Smoothing + FVector(18.f * Swing, 0, -HalfHeight), Turn * Twist);
 	if (Driver)
 	{
 		Driver->SetReaction(Stagger, Pose.WoundSide, 0.f);
-		Driver->SetAim(SearchDestroyHandling::AimPitch(Character), CrouchLean, ProneLean);
+		Driver->SetAim(SearchDestroyHandling::AimPitch(Character) * (1.f - Work), CrouchLean, ProneLean);
 		// Someone lying down has no room to turn the chest.
 		Driver->SetStrike(Character.GetClassicMovement()->IsProne() ? Swing * .3f : Swing);
 	}
@@ -1098,7 +1113,6 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	Action.Rounds = Spec.Rounds;
 	Body->SetAction(Action);
 	if (Arms) Arms->SetAction(Action);
-	LastGait = FFieldGait::Of(Character);
 	Body->Move(LastGait);
 	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);
 	if (Arms) Arms->SetMantle(bWatched && !Character.HasAuthority() ? -1.f : Move->GetMantleSeconds());

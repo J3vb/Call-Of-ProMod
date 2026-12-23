@@ -31,6 +31,7 @@ LOOPS.update({"Crouch" + key: 20 for key in COMPASS})
 LOOPS.update({"Crawl" + key: 24 for key in ("F", "L", "B", "R")})
 LOOPS["Dash"] = 16
 LOOPS["Climb"] = 24
+LOOPS["Kneel"] = 60
 FALLS = {"FallBack": 30, "FallFront": 30, "FallLeft": 30, "FallRight": 30, "FallProne": 18}
 # Pulling up onto a ledge and swinging over a thin wall. The first part follows the height that is left to the
 # edge, the second the distance across it.
@@ -351,6 +352,26 @@ def climb(name, t, rest):
     return arms(deltas, rest, gun, {1: (-.5, .9, -1), -1: (-.5, -.9, -1)}, free, fingers=fingers)
 
 
+def kneel(name, t, rest):
+    """On one knee, with both hands at work on the case in front of the feet."""
+    phase = tau * t
+    pelvis = Vector((-14 + .6 * sin(phase), -2, 47.8 + .4 * cos(phase)))
+    deltas = trunk(rest, pelvis, (2, 30, -6), (sin(phase), 54 + 1.2 * cos(phase - .5), -3 + 1.5 * sin(phase - .4)),
+                   (3 * sin(phase - .8), 46 + 3 * cos(phase - .8), 2), reach=(6, 6), lift=(-4, -4))
+    feet = {1: (Vector((17, 15, 9)), (0, 0, 8)), -1: (Vector((-43, -15, 21.7)), (0, 62, -4))}
+    legs(deltas, rest, feet, {1: (1, .22, .3), -1: (1, -.25, -.5)})
+    free, fingers = {}, {}
+    for side in (1, -1):
+        # The right hand works the keypad, the left one steadies the case.
+        tap = sum(pulse(t, start, start + .05, start + .08, start + .14) for start in (.06, .24, .4, .62, .8)) if side < 0 else 0
+        shift = Vector((2.5 * sin(2 * phase), 2.5 * sin(phase), 0)) if side < 0 else Vector()
+        wrist = Vector((34, 12 * side, 21)) + shift - Vector((0, 0, 3 * tap))
+        free[side] = palm(rest, side, wrist, (1, -.3 * side, -.42), (-.25, side, 0))
+        fingers[side] = digits.mix(digits.POSES["flat"], digits.POSES["open"], .5)
+    gun = deltas["spine_03"] @ at((-27, -9, 137), (90, 58, 90), GRIP + Vector((8, 0, 4)))
+    return arms(deltas, rest, gun, {1: (-.5, .9, -.5), -1: (-.5, -.9, -.5)}, free, fingers=fingers)
+
+
 # ---------------------------------------------------------------- obstacles
 
 def track(keys, s):
@@ -574,6 +595,8 @@ def pose(name, t, rest):
         return dash(name, t, rest)
     if name == "Climb":
         return climb(name, t, rest)
+    if name == "Kneel":
+        return kneel(name, t, rest)
     if name in LEDGES:
         return obstacle(name, t, rest)
     for prefix, build in (("Walk", walk), ("Crouch", crouch_walk), ("Crawl", crawl), ("Fall", fall)):
