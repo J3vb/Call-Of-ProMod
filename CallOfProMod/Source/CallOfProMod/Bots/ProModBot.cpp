@@ -169,7 +169,7 @@ void AProModBot::Tick(float DeltaSeconds)
 	if (Life != Body) BeginLife(*Body);
 	const FView V{ *Body, *Gun, *Mode, *State, *Me, GetWorld()->GetTimeSeconds(), DeltaSeconds };
 	const auto Phase = State->Snapshot().Phase;
-	if (Phase != EMatchPhase::Live && Phase != EMatchPhase::Planted)
+	if (!ProMod::IsFighting(Phase))
 	{
 		Rest(V);
 		return;
@@ -518,7 +518,9 @@ AProModBot::FPlan AProModBot::PlanRoam(const FView& V)
 
 AProModBot::FPlan AProModBot::MakePlan(const FView& V)
 {
-	return V.State.Mode == EFieldMode::SearchDestroy ? PlanObjective(V) : PlanRoam(V);
+	// The warm-up has no case and no attackers.
+	const bool bObjective = V.State.Mode == EFieldMode::SearchDestroy && V.State.Snapshot().Phase != EMatchPhase::WarmUp;
+	return bObjective ? PlanObjective(V) : PlanRoam(V);
 }
 
 void AProModBot::StartPlan(const FView& V, const FPlan& Next)

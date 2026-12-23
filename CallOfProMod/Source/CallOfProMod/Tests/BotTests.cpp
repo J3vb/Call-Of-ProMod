@@ -25,7 +25,7 @@ class FSession final : public IAutomationLatentCommand
 	int32 Step = 0;
 	double NextNote = 0.;
 	FVector Origins[10];
-	bool bSpawned[10] = {};
+	TWeakObjectPtr<const APawn> Lives[10];
 	bool bMoved[10] = {};
 	bool bCarried = false;
 	bool bPlanted = false;
@@ -64,10 +64,12 @@ class FSession final : public IAutomationLatentCommand
 			const auto* Player = Cast<ASearchDestroyPlayerState>(Entry);
 			if (!IsValid(Player) || !Player->IsABot() || !Player->Slot || !Player->GetPawn()) continue;
 			const int32 Index = int32(Player->Slot) - 1;
-			const FVector At = Player->GetPawn()->GetActorLocation();
-			if (!bSpawned[Index])
+			const APawn* Pawn = Player->GetPawn();
+			const FVector At = Pawn->GetActorLocation();
+			// A respawn elsewhere is not a walk.
+			if (Lives[Index] != Pawn)
 			{
-				bSpawned[Index] = true;
+				Lives[Index] = Pawn;
 				Origins[Index] = At;
 			}
 			bMoved[Index] |= FVector::Dist2D(At, Origins[Index]) > 800.;
@@ -118,11 +120,13 @@ public:
 			++Step;
 			return false;
 		case 1:
-			// ProMod waits for the player only.
 			if (!IsFull(*State) || !Own->bReadyForSpawn) return false;
 			if (!bDuel)
 			{
-				if (!State->bPaused) return false;
+				Watch(*State);
+				if (!State->bPaused || View.Phase != ProMod::EMatchPhase::WarmUp || !PC->GetPawn() || Moved() < 5) return false;
+				Test.TestFalse(TEXT("The warm-up has no case"), bCarried);
+				// The match waits for the player only.
 				for (const APlayerState* Entry : State->PlayerArray)
 				{
 					const auto* Player = Cast<ASearchDestroyPlayerState>(Entry);
@@ -135,7 +139,11 @@ public:
 			return false;
 		case 2:
 			if (View.Phase != ProMod::EMatchPhase::Live || !PC->GetPawn()) return false;
-			if (!bDuel) PC->GetPawn()->SetCanBeDamaged(false);
+			if (!bDuel)
+			{
+				PC->GetPawn()->SetCanBeDamaged(false);
+				for (bool& bOne : bMoved) bOne = false;
+			}
 			++Step;
 			return false;
 		case 3:

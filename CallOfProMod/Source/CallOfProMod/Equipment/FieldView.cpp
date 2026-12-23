@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "Camera/CameraComponent.h"
 #include "CallOfProMod.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -90,6 +91,8 @@ namespace FieldPose
 			Part->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 			Part->SetVisibleInRayTracing(false);
 			Part->SetCastShadow(false);
+			// The test against the view knows nothing of the wider lens of the first person. Keep a margin.
+			Part->SetBoundsScale(4.f);
 		}
 		else if (bPlayer)
 		{
@@ -136,6 +139,29 @@ namespace FieldPose
 		}
 		return FTransform::Identity;
 	}
+}
+
+FBoxSphereBounds FieldPose::AroundEye(const USceneComponent& Part, const FBoxSphereBounds& Own)
+{
+	// The arms hang on the eye and the weapon hangs on the arms.
+	const USceneComponent* Eye = Part.GetAttachParent();
+	if (const auto* Arms = Cast<UFieldPoseDriver>(Eye)) Eye = Arms->GetAttachParent();
+	if (!Eye) return Own;
+	// Longer than any weapon reaches from the eye.
+	constexpr double Radius = 150.;
+	return Own + FBoxSphereBounds(Eye->GetComponentLocation(), FVector(Radius), Radius);
+}
+
+FBoxSphereBounds UFieldWeaponDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
+}
+
+FBoxSphereBounds UFieldPoseDriver::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Own = Super::CalcBounds(LocalToWorld);
+	return FirstPersonPrimitiveType == EFirstPersonPrimitiveType::FirstPerson ? FieldPose::AroundEye(*this, Own) : Own;
 }
 
 void UFieldWeaponDriver::SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump)
@@ -279,6 +305,13 @@ const TCHAR* UFieldView::Headgear(uint8 Faction, int32 Class)
 {
 	const auto& Heads = FieldFaction::Spec(Faction).Heads;
 	return Class >= 0 && Class < int32(UE_ARRAY_COUNT(Heads)) ? Heads[Class] : TEXT("Helmet");
+}
+
+void UFieldView::Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim)
+{
+	const float Share = FMath::SmoothStep(0.f, 1.f, Aim);
+	Camera.SetFieldOfView(WorldFOV * FMath::Lerp(1.f, Zoom, Share));
+	Camera.FirstPersonFieldOfView = FMath::Lerp(FieldTuning::HipLens, FieldTuning::AimLens(Slot, Zoom), Share);
 }
 
 bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class, bool bWatched)
@@ -684,7 +717,9 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		const double Shared = 1. - FMath::Max(FreeHand, KnifeWeight);
 		// The hands work on a reload where they can be seen.
 		Carry = FMath::FInterpConstantTo(Carry, bWorks && !bCycling ? 0.f : 1.f, Dt, 1.f / .25f);
-		const double Low = FMath::SmoothStep(0.f, 1.f, Carry) * (1. - AimWeight) * Shared;
+		const double Rest = FMath::SmoothStep(0.f, 1.f, Carry);
+		const double Low = Rest * (1. - AimWeight) * Shared;
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FieldTuning::Closer(Mounted, AimWeight, Rest) * Shared));
 		const auto& Row = FieldTuning::Weapon(Rigs[Mounted].Weapon);
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., Row.CarryRight, -Row.CarryDown) * Low));
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * Shared));

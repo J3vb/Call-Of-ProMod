@@ -677,7 +677,6 @@ void AProModHUD::DrawHUD()
 		{
 			const bool bArmed = FieldTuning::IsWeapon(Range->GetEquippedIndex());
 			const auto& Action = Range->GetCombat();
-			const unsigned Accent = Preferences.HighlightColor();
 			ProMod::FHudGear Gear;
 			if (bArmed) Gear.Weapon = FieldTuning::Label(Range->GetEquippedIndex());
 			Gear.Ammo = Action.Ammo;
@@ -690,13 +689,7 @@ void AProModHUD::DrawHUD()
 			Gear.Note = TCHAR_TO_UTF8(*Note);
 			ProMod::AddGrenades(Gear, Shooter->FindComponentByClass<UFieldGrenadeComponent>(), Preferences.Desktop);
 			ProMod::RenderGear(P, W, H, S*Controls.Scale(), Gear);
-			if (bArmed && Action.HitFeedback > 0)
-			{
-				for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
-				{
-					P.Line(W/2+DX*5*S,H/2+DY*5*S,W/2+DX*11*S,H/2+DY*11*S,2.2f*S,Accent);
-				}
-			}
+			if (bArmed) ProMod::RenderHitMarker(P, W/2, H/2, S*Controls.Scale(), Action.HitFeedback, Action.bHitKill);
 		}
 		if (Preferences.Crosshair && (!Range || Range->GetCombat().Aim < .1f))
 		{
@@ -836,6 +829,10 @@ void AProModHUD::DrawFront()
 				Label = TEXT("Choose class");
 				Hint = TEXT("Your class and weapons");
 			}
+			else if (Item.Page == EFrontPage::Leave && GetNetMode() == NM_ListenServer)
+			{
+				Hint = TEXT("You are the host, so this ends the match for everyone");
+			}
 			if (I == 0 && CurrentLevel != INDEX_NONE && CanChooseLevel() && !IsFieldMatch())
 			{
 				Hint = UTF8_TO_TCHAR(ProMod::PracticeLevels[CurrentLevel].Name) + FString(TEXT(", alone against targets"));
@@ -912,6 +909,14 @@ void AProModHUD::DrawFront()
 	}
 
 	Ink.Dim();
+	if (Page == EFrontPage::Leave)
+	{
+		Ink.Title(TEXT("DISCONNECT?"), GetNetMode() == NM_ListenServer ? TEXT("You are the host. The match ends for everyone.") :
+			TEXT("You leave the match and return to the main menu."));
+		for (int32 I = 0; I < Count; ++I) Ink.Item(Layout.Row(Page, I), I + 1, I ? TEXT("Disconnect") : TEXT("Cancel"), Selection == I);
+		Ink.Foot(FString(), FString(bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 or 2.")) + Return);
+		return;
+	}
 	if (Page == EFrontPage::Quit)
 	{
 		Ink.Title(TEXT("QUIT THE GAME?"), FString());

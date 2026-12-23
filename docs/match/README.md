@@ -19,10 +19,12 @@ ProMod defaults to off. Choose one of the six personal presets in **Loadout**. I
 
 In Search & Destroy and Team Deathmatch each player joins a team first. Each side is one faction with its own uniform, the same for every viewer and after the side switch. The host picks the [factions](#factions) and they stay for the whole match. The [Choose Team](../ui/loadouts.md#choose-team) screen opens on joining. To change later, press **M** and select **Server Browser**, then **Change Team**. A change during play costs the current life. A full team refuses it. Uneven teams can play.
 
-- A match starts 20 seconds after both teams have a ready player. A new arrival keeps at least ten seconds on the clock. Ten ready players start at once. Free-for-all needs any two players.
-- In ProMod a player is ready after choosing a class. When only missing choices hold up the start for 30 seconds, the server gives those players an open class.
-- Between rounds the match continues as long as both teams have a player. When one side stays empty for a minute, the match resets and waits for players.
-- Fifteen seconds after the final scoreboard the next match loads. The server picks a random other map with the same mode and player limit. No mode has a second map yet, so the current map restarts with everybody connected.
+- **Warm-up**: whoever joins a team spawns at once, also alone on the server. You walk, shoot and respawn after three seconds. Kills, deaths and scores do not count and there is no case. ProMod asks for a class first.
+- **Ready-up**: press **F** (gamepad **X**) in the warm-up when you want to start, and again to cancel. Once both teams have a player and everybody on a team is ready, a five-second countdown follows and the match starts from zero at the normal starts. A new arrival stops the countdown until that player is ready too. There is no time limit, so the host removes an absent player from **M** and **Server Browser**.
+- Deathmatch has no warm-up. It starts by itself with two players.
+- In ProMod, when only missing class choices hold up the start for 30 seconds, the server gives those players an open class.
+- Between rounds the match continues as long as both teams have a player. When one side stays empty for a minute, the match resets to the warm-up.
+- Fifteen seconds after the final scoreboard the next match loads. The server picks a random other map with the same mode and player limit. No mode has a second map yet, so the current map restarts with everybody connected. Team modes return to the warm-up.
 - The host can remove a player from **M** and **Server Browser**. Press the row twice. The player can rejoin.
 
 | Input | Action |
@@ -43,7 +45,7 @@ Visible teammates carry a green name with a plus and **ALLY**. An opponent shows
 On a host row press **B** or gamepad **Y**, or click the bots row, to choose off, easy, normal or hard. The choice is saved and off is the default. Hosting with bots gives one player a full match. Bots appear after the first player has a seat. They fill both teams up to the limit of the map, or all ten places in Deathmatch.
 
 - A player who joins takes the seat of a bot, and a bot returns when a player leaves. Bots don't count as players in the server browser.
-- Bots walk, look, shoot, reload, pick up the case, plant and defuse. They use the same weapons, ammunition, spread and damage as players. In ProMod they play Assault and are always ready.
+- Bots walk, look, shoot, reload, pick up the case, plant and defuse. They use the same weapons, ammunition, spread and damage as players. In ProMod they play Assault. In the warm-up they walk around and fight, and they are always ready, so the match waits for the players only.
 - They only see what is in front of them and not hidden by cover, smoke or a flash. They hear shots nearby and tell teammates what they see. The level changes reaction, aim and turning speed, never damage.
 - They don't throw grenades, use the knife, climb ladders or jump over walls yet.
 
@@ -93,14 +95,14 @@ A player who is out watches a living teammate in first person: the same aim, wea
 
 With ProMod on, Search & Destroy follows the match flow of [ProMod LIVE 2.20](https://github.com/promod/promod4/tree/d22de10be2625674f252be29448530220db48228). The rules are written from its settings. The project contains none of its code or files.
 
-- **Ready-up**: the match and the second half wait until every player on a team presses **F**. Press again to cancel. A five-second countdown follows. There is no time limit, so the host removes an absent player from **M** and **Server Browser**.
+- **Half time**: the second half waits for the same ready-up as the start, without a warm-up.
 - **Rounds**: all 20 rounds are played and the sides switch after ten. The match can end 10-10.
 - **Strat time**: every round opens with six seconds in place without weapons. A class change in that time applies at once. The clock then starts at 1:45.
 - **Case**: it lies one step in front of the first attacker at the start of each round. Any attacker picks it up with **F**.
 - **Explosion**: the blast reaches 13 m. Damage falls from 200 in the centre to 20 at the edge, and solid cover blocks it. A death counts, the round result does not change.
 - **Timeout**: each team has one per half. Call it from **M** and **Server Browser**. It starts before the next round and lasts five minutes, or less once everybody is ready.
 
-Three things differ. Players wait without a pawn during ready-up instead of moving around. The case needs a key press to pick up. There is no overtime.
+Three things differ. Players wait without a pawn at half time and in a timeout. The case needs a key press to pick up. There is no overtime.
 
 **Solo drill** in the Multiplayer menu starts on Training or Crash with nine labeled test positions. The drill automatically transfers control to a defender after the plant. Release Use and press again to defuse. Test positions have no physical pawns. To observe detonation, let the fuse expire. Use M and **Play Solo** to return to regular practice. On Crash, find A inside the north house and B in the eastern courtyard. Training uses the lanes north and south of center. These are runtime test positions and require no map edits.
 
@@ -116,8 +118,8 @@ The host URL selects `/Script/CallOfProMod.SearchDestroyGameMode`. The match use
 ```
 
 - [GameMode](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyGameMode.cpp) resolves controller ownership, stable slots 1 to 5 and 6 to 10, movement, sight and time. Interaction radii are 220 cm for planting and 180 cm for pickup and defusing, with a 160 cm vertical limit.
-- [LobbyRules](../../CallOfProMod/Source/CallOfProMod/Match/LobbyRules.h) assigns seats and decides when a match starts, stalls or is abandoned. The owner-only `bPickTeam` asks a client for a team. The client answers with `RequestTeam(Team)` on its match PlayerState: 0 for the smaller team, 1 for Blue and 2 for Orange. `RefusedTeam` names a full team. The server owns the seat. GameState replicates `StartsAt` for the countdown.
-- [ReadyUpRules](../../CallOfProMod/Source/CallOfProMod/Match/ReadyUpRules.h) owns the ProMod pauses and timeouts. `FMatchFormat` in the match rules holds the round count, strat time and case start. GameState replicates `bPaused`, `TimeoutEnds`, `TimeoutTeam` and `Timeouts`. PlayerState replicates `bReadyUp` and accepts `RequestTimeout()`. The movement component reads `IsFrozen()` on both sides, so prediction agrees with the server.
+- [LobbyRules](../../CallOfProMod/Source/CallOfProMod/Match/LobbyRules.h) assigns seats and decides whether a match has opponents, waits for a class or is abandoned. The owner-only `bPickTeam` asks a client for a team. The client answers with `RequestTeam(Team)` on its match PlayerState: 0 for the smaller team, 1 for Blue and 2 for Orange. `RefusedTeam` names a full team. The server owns the seat. GameState replicates `StartsAt` for the countdown.
+- [ReadyUpRules](../../CallOfProMod/Source/CallOfProMod/Match/ReadyUpRules.h) owns the ready-up of the warm-up and the ProMod pauses and timeouts. The phase `WarmUp` is round zero. `FRespawnRules::StartWarmUp` runs it without a score or clock in place of the match rules, and the match starts with fresh ones. `FMatchFormat` in the match rules holds the round count, strat time and case start. GameState replicates `bPaused`, `TimeoutEnds`, `TimeoutTeam` and `Timeouts`. PlayerState replicates `bReadyUp` and accepts `RequestTimeout()`. The movement component reads `IsFrozen()` on both sides, so prediction agrees with the server.
 - [MatchRules](../../CallOfProMod/Source/CallOfProMod/Match/MatchRules.h) and [RespawnRules](../../CallOfProMod/Source/CallOfProMod/Match/RespawnRules.h) consume monotonic whole server milliseconds. Only a valid repeated hold at the same site can complete. GameState replicates a public round, alive mask and synchronized deadline. Only the operator receives hold progress. The server checks sight before identifying the carrier or a pending plant to another player. Each rendering client checks sight again before showing the prop. Clients cannot submit deadlines, hit points or scores.
 - [Combat](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyCombat.cpp) validates the equipped magazine, cooldown, reload, sprint, round and team. The server traces from its own eye position along the view sent with the trigger pull, adds the hip spread itself and tests [body shapes](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHitbox.h) that follow each stance. It rewinds the other players by the shooter's ping, at most 200 ms. Cover is never rewound. The owner sees and hears a shot at once, without a hit or an impact until the server reports them. See [shot handling](Combat.md#shot-handling). The [weapon table](Weapons.md) holds all values. [Field tuning](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldTuning.h) maps the hit region and range to final player damage once. [Field health](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHealthComponent.h) checks attribution and cover and owns health and recovery. Each spawn starts with 100 HP. Recovery starts after five seconds, in ten-point steps every 50 ms for HP at or below 55.
 - [Case presentation](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyPresentation.cpp) displays a single [KITE case](Case.md) on rendering clients and the listen host. It uses the ground contact point at the site, the server drop position or the visible carrier's pawn. The local view samples the replicated hold and fuse. The actor never resolves an interaction.
@@ -130,7 +132,7 @@ Run `python tools/check.py` and `python tools/unreal.py` from the repository roo
 
 `CallOfProMod.SearchDestroy.CasePIE` uses a listen host and two clients on Crash. With `-SearchScreens` it captures first-person and observer views in `Saved/SearchDestroy/Case`. The observer moves behind cover during a plant to check that the server withdraws private sight data. After an airborne elimination the second fuse runs at three times normal world speed to exercise expiry. The server still counts 45 game seconds.
 
-`CallOfProMod.SearchDestroy.FiveVsFive` uses a dedicated PIE server and ten clients on Crash. It runs with ProMod on: ready-up, strat time, a scoring round, a disconnected carrier, a timeout, four against five and a team change. Add `-SearchLatency` to simulate 40 ms and 2% packet loss each way after connecting. `Netcode` uses the same rules with two clients and 80 ms each way: a player who holds forward through strat time stays in step with the server, and a throw follows a turn made in the same frame. `CrashTDMPIE` checks all 25 opposing spawn sight lines and ten clients. `CrashFFAPIE` uses three players and waits for the restart after the final scoreboard. `DuelPIE` checks a dedicated server and two clients on Wawa. The other cases check damage, weapon timing, score limits and respawns. The portable suite covers interrupted holds, exact deadline boundaries, all 3,432 paths to seven wins, seat assignment, every start condition, ready-up, timeouts and all 21 final ProMod scores. `python tools/check.py` runs all three programs.
+`CallOfProMod.SearchDestroy.FiveVsFive` uses a dedicated PIE server and ten clients on Crash. It runs with ProMod on: warm-up, ready-up, strat time, a scoring round, a disconnected carrier, a timeout, four against five and a team change. Add `-SearchLatency` to simulate 40 ms and 2% packet loss each way after connecting. `Netcode` uses the same rules with two clients and 80 ms each way: a player who holds forward through strat time stays in step with the server, and a throw follows a turn made in the same frame. `CrashTDMPIE` plays the warm-up with a kill and a respawn, readies up, and checks all 25 opposing spawn sight lines and ten clients. `CrashFFAPIE` uses three players and waits for the restart after the final scoreboard. `DuelPIE` checks a dedicated server and two clients on Wawa. The other cases check damage, weapon timing, score limits and respawns. The portable suite covers interrupted holds, exact deadline boundaries, all 3,432 paths to seven wins, seat assignment, the warm-up, ready-up, timeouts and all 21 final ProMod scores. `python tools/check.py` runs all three programs.
 
 ```sh
 out="$(mktemp -d)/match-tests"
@@ -139,7 +141,7 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
     "$module/Match/MatchRules.cpp" docs/match/MatchRulesTests.cpp -o "$out" &&
 "$out"
 c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
-    "$module/Match/LobbyRules.cpp" "$module/Match/MatchRules.cpp" docs/match/LobbyRulesTests.cpp -o "$out" &&
+    "$module/Match/LobbyRules.cpp" "$module/Match/MatchRules.cpp" "$module/Match/RespawnRules.cpp" docs/match/LobbyRulesTests.cpp -o "$out" &&
 "$out"
 c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$module" \
     "$module/Match/ReadyUpRules.cpp" "$module/Match/MatchRules.cpp" docs/match/ReadyUpRulesTests.cpp -o "$out" &&

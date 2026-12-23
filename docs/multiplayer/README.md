@@ -13,8 +13,9 @@
    remembers the last address. The default is UDP 7777. Use the actual
    port shown in the host's browser. `127.0.0.1:7777` works only on the host PC.
 5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
-   for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
-   ends the match for everyone. There is no host migration.
+   for the roster. **Disconnect** in the menu returns one client to Home. For the
+   host it ends the match for everyone. It asks for confirmation first. The server
+   page has the same choice as **Leave Server** or **Stop Hosting**. There is no host migration.
 6. In Search & Destroy and Team Deathmatch, choose a [team](../match/README.md#teams-start-and-next-match)
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
