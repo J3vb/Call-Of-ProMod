@@ -137,9 +137,9 @@ a known-good state file or start a fresh library. A new library has no local rel
    reports that same value before signing. The packer compares the two text files and
    hashes the executable. It cannot infer an Unreal compile definition from a binary.
    Confirm network refusal with mismatched builds and both launcher switches.
-3. Review rights and the cooked asset list first. [NOTICE.md](../NOTICE.md) keeps the
-   Crash and Wawa studies local pending review. Current project packaging settings can
-   cook them. Exclude restricted maps and captures from any public build until cleared.
+3. Check the cooked asset list first. Releases include the Crash and Wawa maps by decision
+   of the repository owner. Their rights were not reviewed, see [NOTICE.md](../NOTICE.md#local-map-studies).
+   Keep other restricted content out of every public build.
    The packer cannot inspect the contents of cooked containers. Keep all required game,
    engine and third-party notices with distributable builds.
 4. The input folder must contain `CallOfProMod/Binaries/Win64/CallOfProMod-Win64-Shipping.exe`
