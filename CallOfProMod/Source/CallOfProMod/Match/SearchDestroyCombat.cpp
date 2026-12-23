@@ -616,7 +616,11 @@ float USearchDestroyCombat::GetSwing() const
 void USearchDestroyCombat::StartSwing(ACallOfProModCharacter& Attacker)
 {
 	SwingAt = GetWorld()->GetTimeSeconds();
-	FieldMelee::PlaySwing(Attacker);
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		using ProMod::FieldAudio::EProfile;
+		Audio->WorldSound(TEXT("Movement.Melee.Swing"), EProfile::Handling, Attacker.GetPawnViewLocation(), &Attacker);
+	}
 }
 
 float USearchDestroyCombat::GetSpread() const
@@ -789,6 +793,12 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
+	{
+		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
+		Audio->BulletPath(Shooter, ShotSlot, Impact.Surface ? FVector(Impact.Point) :
+			Shooter.GetPawnViewLocation() + Shooter.GetBaseAimRotation().Vector() * 12000.);
+	}
 	if (Shooter.IsLocallyControlled() && !Shooter.HasAuthority())
 	{
 		if (Predicted.Report()) return;

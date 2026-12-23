@@ -172,6 +172,9 @@ public:
 	int32 GetAmmo() const { return Rifle.Ammo[Pose.Slot]; }
 	int32 GetReserve() const { return Rifle.Reserve[Pose.Slot]; }
 	bool IsReloading() const { return Pose.ActionEnd > 0 && !Pose.bCycling; }
+	bool IsEliminated() const { return EliminatedAt >= 0.; }
+	/** Server time of the last wound of this life, or below zero. Everybody sees the reaction to it. */
+	double GetWoundAt() const { return Pose.WoundAt; }
 	bool IsStriking() const;
 	/** The attack as this player sees it, from 0 at rest to 1 at full stretch. */
 	float GetSwing() const;

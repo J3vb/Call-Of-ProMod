@@ -5,6 +5,8 @@
 #include "Audio/CueBank.h"
 #include "Audio/HandlingPlan.h"
 #include "Audio/ShotSounds.h"
+#include "Audio/WorldSounds.h"
+#include "Effects/Impacts/FieldImpactSubsystem.h"
 #include "Equipment/FieldTuning.h"
 #include "Misc/Crc.h"
 #include "Sound/SoundWave.h"
@@ -53,7 +55,7 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 	for (int32 Cycle = 0; Cycle < 3; ++Cycle)
 	{
 		TSet<uint32> Heard;
-		for (int32 I = 0; I < 6; ++I)
+		for (int32 I = 0; I < 8; ++I)
 		{
 			const auto Step = Bank.Draw(TEXT("Movement.Concrete.Sprint"), EProfile::Heavy);
 			if (!TestTrue(TEXT("Spatial sprint"), Step.Wave && Step.bSpatial && !Step.bLoop &&
@@ -63,8 +65,39 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 			Heard.Add(Signature);
 			Previous = Signature;
 		}
-		TestEqual(TEXT("All takes before refill"), Heard.Num(), 6);
+		TestEqual(TEXT("All takes before refill"), Heard.Num(), 8);
 	}
+	auto CheckSpatial = [&](const FString& Family)
+	{
+		const FClip Clip = Bank.Draw(Family, EProfile::Impact);
+		TestTrue(Family, Clip.Wave && Clip.bSpatial && Clip.Wave->NumChannels == 1);
+	};
+	for (const TCHAR* Surface : {TEXT("Concrete"), TEXT("Wood"), TEXT("Metal"), TEXT("Gravel"), TEXT("Sand"), TEXT("Dirt"), TEXT("Snow")})
+	{
+		for (const TCHAR* Action : {TEXT("Walk"), TEXT("Sprint"), TEXT("Soft"), TEXT("Jump"), TEXT("Land")})
+		{
+			CheckSpatial(FString::Printf(TEXT("Movement.%s.%s"), Surface, Action));
+		}
+	}
+	for (const TCHAR* Family : {TEXT("Movement.Ladder.Mount"), TEXT("Movement.Ladder.Rung"),
+		TEXT("Movement.Climb.Grab"), TEXT("Movement.Climb.Over"), TEXT("Movement.Stance.Crouch"),
+		TEXT("Movement.Stance.Prone"), TEXT("Movement.Stance.Rise"), TEXT("Movement.Stance.Crawl"), TEXT("Movement.Gear.Shift"),
+		TEXT("Movement.Body.Hit"), TEXT("Movement.Body.Fall"), TEXT("Movement.Body.HardLand"), TEXT("Movement.Melee.Swing"),
+		TEXT("Environment.Frag.Burst"), TEXT("Environment.Frag.Far"), TEXT("Environment.Flash.Burst"), TEXT("Environment.Flash.Far"),
+		TEXT("Environment.Flash.Ringing"), TEXT("Environment.Smoke.Release"), TEXT("Environment.Grenade.Throw"), TEXT("Environment.Grenade.BounceHard"),
+		TEXT("Environment.Grenade.BounceMetal"), TEXT("Environment.Grenade.BounceWood"), TEXT("Environment.Grenade.BounceSoft"),
+		TEXT("Environment.Bullet.Crack"), TEXT("Environment.Bullet.Whiz"), TEXT("Environment.Bullet.Ricochet"),
+		TEXT("Environment.Training.Vent"), TEXT("Environment.Rooftops.Canvas"), TEXT("Environment.Courtyard.Bird")}) CheckSpatial(Family);
+	using FieldImpacts::EFinish;
+	for (EFinish Finish : {EFinish::Stone, EFinish::Wood, EFinish::Metal, EFinish::Earth}) CheckSpatial(ImpactFamily(TEXT("M_Plain"), Finish));
+	for (const TCHAR* Material : {TEXT("window_glass"), TEXT("blue_tarp"), TEXT("snow_deep")}) CheckSpatial(ImpactFamily(Material, EFinish::Stone));
+	FVector Point;
+	TestTrue(TEXT("A near miss passes at its closest point"),
+		PassesBy({0, 0, 160}, {3000, 0, 160}, {1500, 100, 160}, Point) && Point.Equals({1500, 0, 160}, .1));
+	TestFalse(TEXT("A wide miss is silent"), PassesBy({0, 0, 160}, {3000, 0, 160}, {1500, 900, 160}, Point));
+	TestFalse(TEXT("A bullet that stops short is silent"), PassesBy({0, 0, 160}, {1400, 0, 160}, {1500, 100, 160}, Point));
+	TestFalse(TEXT("The muzzle covers its own bullet"), PassesBy({0, 0, 160}, {3000, 0, 160}, {200, 100, 160}, Point));
+	TestFalse(TEXT("A hit is no miss"), PassesBy({0, 0, 160}, {3000, 0, 160}, {1500, 10, 160}, Point));
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 	{
 		const FShotSounds Shot = ShotSounds(Bank, Slot);

@@ -5,6 +5,7 @@
 #include "Audio/Footsteps.h"
 #include "Audio/HandlingPlan.h"
 #include "Audio/RoundAudio.h"
+#include "Audio/WorldSounds.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "GameAudio.generated.h"
 
@@ -37,8 +38,13 @@ public:
 	void LastShot(APawn& Source, int32 Slot);
 	/** Stop the handling of this pawn, or else of everybody. */
 	void CancelHandling(const APawn* Source = nullptr);
-	void SceneryImpact(FieldImpacts::EFinish Finish, FVector Origin);
-	/** A public sound in the world. The source, if it is the listener's own pawn, hears it in 2D. */
+	/** Glance is zero along the surface and one straight into it. A flat hit on stone or metal can ricochet. */
+	void SceneryImpact(const FString& Material, FieldImpacts::EFinish Finish, FVector Origin, float Glance);
+	/** A bullet of somebody else flew from the eye to this end. Heard only close to its path. */
+	void BulletPath(const APawn& Shooter, int32 Slot, FVector End);
+	/** The burst of a grenade, with another recording far away. */
+	void Blast(bool bFrag, FVector Origin);
+	/** A public sound in the world. The source, if it is the pawn that the listener is or watches, hears it in 2D. */
 	void WorldSound(const FString& Family, ProMod::FieldAudio::EProfile Profile, FVector Origin,
 		const APawn* Source = nullptr);
 	void ConfirmedHit(APawn& Shooter);
@@ -88,6 +94,7 @@ private:
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;
 	TUniquePtr<ProMod::FieldAudio::FCueBank> Bank;
 	ProMod::FieldAudio::FFootsteps Footsteps;
+	ProMod::FieldAudio::FWorldSounds Surrounding;
 	ProMod::FieldAudio::FRoundAudio Rounds;
 	TWeakObjectPtr<APlayerController> Listener;
 	/** The own pawn. After a death the watched teammate. */
