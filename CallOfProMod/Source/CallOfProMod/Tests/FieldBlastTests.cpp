@@ -113,7 +113,12 @@ namespace FieldBlastTests
 					Blast->Present(Time);
 					if (bScreens)
 					{
-						Test.AddInfo(FString::Printf(TEXT("%.2f s after the start: %.2f ms per frame"), Time, Measure(*World)));
+						// Both right after each other: the speed of the PC itself changes during the test.
+						Blast->SetActorHiddenInGame(true);
+						const double Without = Measure(*World);
+						Blast->SetActorHiddenInGame(false);
+						Test.AddInfo(FString::Printf(TEXT("%.2f s after the start: %.2f ms per frame, %.2f ms without the burst"),
+							Time, Measure(*World), Without));
 						Shot.Request(FString::Printf(TEXT("Blast/%d.png"), Moment));
 						Next = World->GetTimeSeconds() + .3;
 					}

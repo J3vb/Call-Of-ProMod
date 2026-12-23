@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Math/RandomStream.h"
+#include "Subsystems/WorldSubsystem.h"
 #include "FieldBlast.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -65,6 +66,9 @@ public:
 	static void ShakeView(const UWorld& World, FMinimalViewInfo& View);
 	virtual void Tick(float DeltaSeconds) override;
 
+protected:
+	virtual void BeginPlay() override;
+
 private:
 	struct FPiece
 	{
@@ -93,4 +97,17 @@ private:
 	TArray<FPiece> Splinters;
 	float Age = -1.f;
 	float Brightness = 0.f;
+};
+
+/** Puts one hidden burst in the world at the start of a map, so the shaders are ready before the first throw. */
+UCLASS()
+class UFieldBlastPreparation final : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+
+protected:
+	virtual bool DoesSupportWorldType(EWorldType::Type Type) const override;
 };

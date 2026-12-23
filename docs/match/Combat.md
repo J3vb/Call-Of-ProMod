@@ -78,11 +78,11 @@ These parts are estimates because the settings do not describe them: the flash f
 ### Frag burst
 
 - Both modes show the same burst: a white flash, a ball of fire that turns into dark smoke, thrown up earth, a ring of dust over the ground, glowing splinters, flying lumps, light on the surroundings and a burnt spot. The smoke thins out quickly and is gone after 2.8 s, so it does not replace a smoke grenade. The burnt spot fades after 14 s. Damage and range have nothing to do with the picture.
-- [FieldBlast](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldBlast.cpp) draws it on each PC, from the replicated burst of the grenade. It is created hidden at the throw, so the burst does not have to create or load anything. The dedicated server never has one. The place decides the random numbers.
+- [FieldBlast](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldBlast.cpp) draws it on each PC, from the replicated burst of the grenade. It is created hidden at the throw, so the burst does not have to create or load anything. The materials load with the game, and one hidden burst at the start of each map lets the engine prepare their shaders before the first throw. The dedicated server never has one. The place decides the random numbers.
 - One cube with the unlit material `M_FieldBlast` marches through the burst for every pixel, up to the scenery. Six directions are measured at the burst: a straight wall, a ceiling or the ground keeps the cloud on its own side. A slanted wall does not. In the air there is no dust, earth or burnt spot. The light follows the strength of the sun in the map.
 - The view of a player within 15 m shakes for less than a second. It rolls by at most 3 degrees and moves by at most 3 cm per axis. It never turns up or sideways, so the crosshair keeps pointing where the shot goes.
 - [field_blast.py](../../tools/art/field_blast.py) authors the four materials as the only packages under `/Game/ProMod/Weapons/Field/Blast`. Run it like the [impact generator](../impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed.
-- `CallOfProMod.Field.Blast` with `-BlastScreens` saves the burst at nine moments under `Saved/Blast` and logs the milliseconds per frame with and without it.
+- `CallOfProMod.Field.Blast` with `-BlastScreens` saves the burst at nine moments under `Saved/Blast` and logs the milliseconds per frame with and without it at each moment.
 
 ### Smoke
 

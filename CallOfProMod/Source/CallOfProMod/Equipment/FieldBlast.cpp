@@ -14,6 +14,7 @@
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -109,10 +110,32 @@ AFieldBlast::AFieldBlast()
 	Light->SetVisibility(false);
 
 	// Hard references on the CDO load the materials with the game and keep them in cooked builds.
+	// The engine prepares the shaders of a mesh for the material it has when it enters the world.
 	CloudMaterial = FieldBlast::FindLook<0>(TEXT("M_FieldBlast"));
+	if (CloudMaterial) Cloud->SetMaterial(0, CloudMaterial);
 	ScorchMaterial = FieldBlast::FindLook<1>(TEXT("M_FieldScorch"));
 	if (UMaterialInterface* Material = FieldBlast::FindLook<2>(TEXT("M_FieldShard"))) Shards->SetMaterial(0, Material);
 	if (UMaterialInterface* Material = FieldBlast::FindLook<3>(TEXT("M_FieldSpark"))) Sparks->SetMaterial(0, Material);
+}
+
+void AFieldBlast::BeginPlay()
+{
+	Super::BeginPlay();
+#if WITH_EDITOR
+	// In PIE an unfinished shader would draw an opaque fallback.
+	if (FApp::CanEverRender())
+	{
+		for (UMaterialInterface* Material : { CloudMaterial.Get(), ScorchMaterial.Get(), Shards->GetMaterial(0), Sparks->GetMaterial(0) })
+		{
+			if (Material) Material->EnsureIsComplete();
+		}
+	}
+#endif
+	TArray<FTransform> Start;
+	Start.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), FieldBlast::ShardCount);
+	Shards->AddInstances(Start, false);
+	Start.SetNum(FieldBlast::SparkCount);
+	Sparks->AddInstances(Start, false);
 }
 
 void AFieldBlast::Ignite(const FVector& At)
@@ -125,13 +148,6 @@ void AFieldBlast::Ignite(const FVector& At)
 		UE_LOG(LogTemp, Error, TEXT("The frag burst cannot be drawn without %s"), FieldBlast::Folder);
 		return;
 	}
-#if WITH_EDITOR
-	// In PIE an unfinished shader would draw an opaque fallback.
-	for (UMaterialInterface* Material : { CloudMaterial.Get(), ScorchMaterial.Get(), Shards->GetMaterial(0), Sparks->GetMaterial(0) })
-	{
-		if (Material) Material->EnsureIsComplete();
-	}
-#endif
 	Look = Cloud->CreateDynamicMaterialInstance(0, CloudMaterial);
 
 	// As bright against the sun of the map as in the drawing of the effect.
@@ -205,11 +221,6 @@ void AFieldBlast::Survey()
 	Splinters.Reset();
 	for (int32 I = 0; I < FieldBlast::ShardCount; ++I) Earth.Add(Launch(FieldBlast::Shard(Random), Random, Query));
 	for (int32 I = 0; I < FieldBlast::SparkCount; ++I) Splinters.Add(Launch(FieldBlast::Spark(Random), Random, Query));
-	TArray<FTransform> Start;
-	Start.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), Earth.Num());
-	Shards->AddInstances(Start, false);
-	Start.SetNum(Splinters.Num());
-	Sparks->AddInstances(Start, false);
 }
 
 AFieldBlast::FPiece AFieldBlast::Launch(const FieldBlast::FFling& Fling, FRandomStream& Random, const FCollisionQueryParams& Query) const
@@ -319,4 +330,20 @@ void AFieldBlast::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Present(Age + DeltaSeconds);
+}
+
+bool UFieldBlastPreparation::DoesSupportWorldType(EWorldType::Type Type) const
+{
+	return Type == EWorldType::Game || Type == EWorldType::PIE;
+}
+
+void UFieldBlastPreparation::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (InWorld.GetNetMode() == NM_DedicatedServer || !FApp::CanEverRender()) return;
+	FActorSpawnParameters Spawn;
+	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// The finished shaders stay behind when it goes.
+	if (auto* Blast = InWorld.SpawnActor<AFieldBlast>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn)) Blast->SetLifeSpan(30.f);
 }
