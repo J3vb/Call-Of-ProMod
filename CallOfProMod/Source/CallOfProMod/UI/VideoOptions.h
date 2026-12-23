@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "Scalability.h"
+#include "UI/PictureOptions.h"
 
 namespace ProMod
 {
@@ -32,6 +33,7 @@ private:
 		FIntPoint Size = FIntPoint::ZeroValue;
 		float Limit = 0.f;
 		bool bVSync = false;
+		FPictureOptions Picture;
 	};
 
 	FState Initial, Draft;
