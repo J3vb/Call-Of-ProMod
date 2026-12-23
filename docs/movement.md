@@ -6,6 +6,7 @@ Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 
 | --- | --- |
 | WASD, mouse | Move relative to facing and look around. Diagonals share the same speed budget. |
 | Hold Left Shift | Sprint forward, including W+A or W+D. Sideways, backward and low movement cannot sprint. In [ProMod matches](#promod-matches) one tap is enough. |
+| Space while moving at an obstacle | [Climb](#climbing) onto it or over it. |
 | Space | Jump once on the ground. From either low stance, request standing first. Press again to jump. |
 | C or X | Toggle crouch or prone. Switch directly with the other key. Airborne changes wait for the ground. A blocked rise retries when clear. |
 | Hold Q or E | Lean left or right while grounded. Lean cancels sprint. Holding both centers the view. |
@@ -33,6 +34,23 @@ Select the Character Movement component of `/Game/FirstPerson/Blueprints/BP_Firs
 
 [ClassicMotion](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMotion.cpp) holds the horizontal equations. Unreal Character Movement owns floor contact, gravity, collision, prediction and server correction. Saved moves carry requests for sprint, low stance and lean. The server resolves the allowed motion and replicates the resulting pose to observers. The upright capsule shrinks for crouch and prone. The visible body is a prototype. Network matches test shots against separate [body shapes](match/Combat.md#shot-handling) that follow the stance, lean and vertical aim.
 
+## Climbing
+
+Hold forward and press **Space** at an obstacle that is too high for a jump. The player pulls up onto it, or swings over it when it is less than half a metre thick. Pressing Space again during a jump works too. Without forward the jump stays a jump. It works the same in standard and ProMod matches.
+
+| Rule | Value |
+| --- | --- |
+| Height of the edge above the ground | From just under a full jump (74 cm standard, 89 cm ProMod) to 145 cm |
+| Distance to the obstacle | Up to 51 cm, at an angle of up to 60° |
+| Duration | About half a second to a second, depending on the height |
+| Weapon | Lowered. No shots, sights, reloads, grenades or knife until the climb ends. |
+
+Call of Duty 4 is the reference. The height limit, reach and angle match names and settings listed for that game. The speeds, the thin wall limit and the choice to leave lower edges to a jump are our own estimates. That game marks climbable places by hand in each map. Here every solid piece of level geometry with a flat top counts, unless it is narrower than 60 cm, such as a lamp post, or the standing body does not fit. Windows that need a crouch are therefore not climbable. Other players are never an obstacle to climb on.
+
+[ClassicMantle](../CallOfProMod/Source/CallOfProMod/Movement/ClassicMantle.cpp) finds the way once and stores it in the saved moves, so the client predicts the climb and a server correction replays it. `verify.py` of the Crash map checks that climbing cannot leave the playable area. Run such a check for a new map as well.
+
+The owner sees the left hand take the edge, see [WeaponClips](art/WeaponClips.md#climbing). Other players see the body climb with the left hand on the edge, see [Body](art/Body.md).
+
 ## ProMod matches
 
 A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOfProMod/Source/CallOfProMod/Movement/MatchMotion.h). Standard matches and solo play do not change.
@@ -47,6 +65,8 @@ A match with ProMod on ignores the preset above and uses [MatchMotion](../CallOf
 | Landing ×0.65 and heavy legs for 1.8 s | Only after a jump. More friction and a lower next jump stop players from hopping around. |
 
 Speed, gravity, the class penalty and the sprint length are ProMod settings or were equal in two setting dumps. The acceleration, the landing slowdown, the recovery of the sprint and the speed behind sights, crouched and prone are estimates. Compare them side by side before tuning anything else on top.
+
+During strat time clients send no movement or jump input. The server goes live a moment before its players see it, and a key held until then would otherwise start the walk there first and cause a correction.
 
 The sprint state travels with the saved moves, so a server correction replays the same sprint. [Falls](match/Combat.md#promod-values) from 3.6 m hurt in these matches.
 

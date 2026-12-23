@@ -36,17 +36,18 @@ const FDesktopAction DesktopActions[] = {
 	{ TEXT("Primary"),    TEXT("KESTREL / CLASS PRIMARY"), EKeys::One },
 	{ TEXT("Secondary"),  TEXT("ALDER / CLASS SIDEARM"), EKeys::Two },
 	{ TEXT("Unarmed"),    TEXT("UNARMED"),       EKeys::Three },
-	{ TEXT("Outfit"),     TEXT("SWITCH OUTFIT"), EKeys::V },
+	{ TEXT("Outfit"),     TEXT("SWITCH OUTFIT"), EKeys::B },
 	{ TEXT("Scoreboard"), TEXT("SCOREBOARD"),    EKeys::Tab },
 	{ TEXT("Menu"),       TEXT("MENU"),          EKeys::M },
 	{ TEXT("UseCase"),    TEXT("USE CASE"),      EKeys::F },
 	{ TEXT("DropCase"),   TEXT("DROP CASE"),     EKeys::G },
 	{ TEXT("Frag"),       TEXT("THROW FRAG"),    EKeys::Four },
-	{ TEXT("Flash"),      TEXT("THROW FLASH"),   EKeys::Five },
+	{ TEXT("Flash"),      TEXT("THROW FLASH / SMOKE"), EKeys::Five },
 	{ TEXT("Harrier"),    TEXT("HARRIER"),       EKeys::Six },
 	{ TEXT("Shrike"),     TEXT("SHRIKE"),        EKeys::Seven },
 	{ TEXT("Osprey"),     TEXT("OSPREY"),        EKeys::Eight },
-	{ TEXT("AlderScope"), TEXT("ALDER WITH SCOPE"), EKeys::Nine }
+	{ TEXT("AlderScope"), TEXT("ALDER WITH SCOPE"), EKeys::Nine },
+	{ TEXT("Melee"),      TEXT("MELEE (PROMOD)"), EKeys::V }
 };
 }
 
@@ -183,6 +184,17 @@ void FDesktopControls::Load(const FString& Ini)
 			return;
 		}
 		Used.Add(Bindings[I]);
+	}
+	// V used to switch the outfit. A profile from before the knife gives it to the more useful action.
+	FString Saved;
+	const int32 Outfit = Find(EKeys::V);
+	if (Outfit != INDEX_NONE && DesktopActions[Outfit].Original == EKeys::B &&
+		!GConfig->GetString(DesktopSection, TEXT("Melee"), Saved, Ini))
+	{
+		for (int32 I = 0; I < Count(); ++I)
+		{
+			if (DesktopActions[I].Original == EKeys::V) Rebind(I, EKeys::V);
+		}
 	}
 	// Profiles saved on AZERTY can hold the symbol of a number key. Input now
 	// reports the digit, so move the binding and give a displaced action a free key.

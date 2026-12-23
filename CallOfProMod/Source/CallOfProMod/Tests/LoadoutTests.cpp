@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Equipment/FieldArsenal.h"
 #include "Equipment/FieldView.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Pawn.h"
@@ -55,7 +56,7 @@ namespace LoadoutTests
 	void CheckSlots(FAutomationTestBase& Test, const FLoadouts& Slots)
 	{
 		const FLoadouts Defaults;
-		const int32 Weapons[] = { 5, 0, 3, 2, 1, 4 };
+		const int32 Weapons[] = { FieldArsenal::Next(0, -1), 0, 3, 2, 1, 4 };
 		for (int32 I = 0; I < Slots.Count; ++I)
 		{
 			const auto& Slot = Slots.Presets[I];
@@ -154,6 +155,9 @@ namespace LoadoutTests
 				{
 					Check(EPage::Loadout, I);
 					Press(EKeys::Gamepad_DPad_Right);
+					Check(EPage::Loadout, L::Weapon);
+					Press(EKeys::Down);
+					Press(EKeys::Down);
 					Check(EPage::Loadout, L::Name);
 					Press(EKeys::Gamepad_FaceButton_Bottom);
 					if (I == 0)
@@ -165,7 +169,8 @@ namespace LoadoutTests
 						Press(EKeys::Enter);
 					}
 					for (FKey Key : { EKeys::K, EKeys::I, EKeys::T, EKeys::SpaceBar, Numbers[I], EKeys::Enter }) Press(Key);
-					Press(EKeys::Down);
+					Press(EKeys::Up);
+					Press(EKeys::Up);
 					Press(I == 2 ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_DPad_Left);
 					if (I == 4)
 					{
@@ -174,15 +179,14 @@ namespace LoadoutTests
 					}
 					if (I == 0)
 					{
-						Test.TestEqual(TEXT("Previous wraps to scope"), int32(Slots.Current().Choice.Weapon), 5);
+						Test.TestEqual(TEXT("Previous wraps to the last model"), int32(Slots.Current().Choice.Weapon), FieldArsenal::Next(0, -1));
 						Press(EKeys::Right);
 						Test.TestEqual(TEXT("Next wraps to Kestrel"), int32(Slots.Current().Choice.Weapon), 0);
 						Press(EKeys::Left);
 					}
 					Press(EKeys::Down);
 					Press(EKeys::Right);
-					Press(EKeys::Up);
-					Press(EKeys::Up);
+					Press(EKeys::Down);
 					Press(EKeys::Left);
 					Check(EPage::Loadout, I);
 					if (I + 1 < Slots.Count) Press(EKeys::Gamepad_DPad_Down);
@@ -232,8 +236,10 @@ namespace LoadoutTests
 				Press(EKeys::M);
 				OpenLoadouts(*PC, true);
 				Check(EPage::Loadout, 4);
-				for (int32 I = 0; I < 3; ++I) Press(EKeys::Up);
-				Press(EKeys::Enter);
+				Press(EKeys::Seven);
+				Check(EPage::Loadout, 4);
+				Press(EKeys::Two);
+				Check(EPage::Loadout, 1);
 				Test.TestEqual(TEXT("Change active while playing"), Slots.Active, 1);
 				Press(EKeys::BackSpace);
 				Press(EKeys::M);
@@ -247,8 +253,7 @@ namespace LoadoutTests
 				Test.TestTrue(TEXT("Flush isolated profile to disk"), GConfig->Flush(true, Ini));
 				GConfig->LoadFile(Ini);
 				Press(EKeys::M);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Check(EPage::Levels, 0);
 				Press(EKeys::Down);
 				Press(EKeys::Enter);
@@ -274,8 +279,7 @@ namespace LoadoutTests
 			case 11:
 				Test.TestEqual(TEXT("Saved Kestrel fires after travel to Crash"), Gear->GetCombat().Ammo, 29);
 				Press(EKeys::M);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Check(EPage::Levels, 1);
 				Press(EKeys::Down);
 				Press(EKeys::Enter);
@@ -287,6 +291,8 @@ namespace LoadoutTests
 				Press(EKeys::M);
 				OpenLoadouts(*PC, true);
 				Press(EKeys::Right);
+				Press(EKeys::Down);
+				Press(EKeys::Down);
 				Press(EKeys::Enter);
 				Press(EKeys::Z);
 				ClassState.Confirmed = 0;
@@ -338,7 +344,32 @@ namespace LoadoutTests
 				ClassState.bRejected = false;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Sidearm);
+				{
+					const auto Sidearms = FClassMenu::Choices(FClassMenu::Sidearm);
+					Press(EKeys::Right);
+					Test.TestEqual(TEXT("Next sidearm"), FClassMenu::Weapon(Slots.Arms, FClassMenu::Sidearm), Sidearms[1 % Sidearms.Num()]);
+					Press(EKeys::Left);
+					Test.TestEqual(TEXT("Previous sidearm"), FClassMenu::Weapon(Slots.Arms, FClassMenu::Sidearm), FieldWeapon::Harrier);
+				}
+				Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Special);
+				Test.TestFalse(TEXT("Flash is the default"), Slots.bSmoke);
 				Press(EKeys::Enter);
+				Test.TestTrue(TEXT("Enter picks smoke without a class request"), Slots.bSmoke &&
+					FLoadoutTestAccess::Pending(*HUD) == INDEX_NONE);
+				Press(EKeys::Left);
+				Test.TestFalse(TEXT("Left returns to flash"), Slots.bSmoke);
+				Press(EKeys::Down);
+				Check(EPage::Classes, 0);
+				Press(EKeys::Gamepad_DPad_Right);
+				Test.TestEqual(TEXT("Assault takes the Kestrel"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Kestrel);
+				Press(EKeys::Left);
+				Test.TestEqual(TEXT("Back to the default"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Falcon);
+				Test.TestEqual(TEXT("A weapon choice requests no class"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				Press(EKeys::Enter);
+				Press(EKeys::Right);
+				Test.TestEqual(TEXT("No change while a request is open"), FClassMenu::Weapon(Slots.Arms, 0), FieldWeapon::Falcon);
 				Press(EKeys::M);
 				Check(EPage::Classes, 0);
 				Test.TestEqual(TEXT("Wait for server"), FLoadoutTestAccess::Pending(*HUD), 0);
@@ -349,8 +380,14 @@ namespace LoadoutTests
 				ClassState.bTeam = false;
 				ClassState.bRejected = false;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
-				Press(EKeys::Gamepad_FaceButton_Bottom);
-				Check(EPage::Classes);
+				Press(EKeys::Nine);
+				Test.TestEqual(TEXT("Other digits request nothing"), FLoadoutTestAccess::Pending(*HUD), INDEX_NONE);
+				Press(EKeys::Down);
+				Press(EKeys::One);
+				Test.TestEqual(TEXT("One digit requests its class"), FLoadoutTestAccess::Pending(*HUD), 0);
+				Press(EKeys::Two);
+				Check(EPage::Classes, 0);
+				Test.TestEqual(TEXT("A second digit waits for the first answer"), FLoadoutTestAccess::Pending(*HUD), 0);
 				ClassState.Confirmed = 0;
 				FLoadoutTestAccess::Present(*HUD, ClassState);
 				Check(EPage::Play);
@@ -401,8 +438,7 @@ namespace LoadoutTests
 				Test.TestEqual(TEXT("A second refusal ends the request"), FLoadoutTestAccess::PendingTeam(*HUD), INDEX_NONE);
 				TeamState.Names[1].SetNum(1);
 				FLoadoutTestAccess::Present(*HUD, TeamState);
-				Press(EKeys::Down);
-				Press(EKeys::Enter);
+				Press(EKeys::Three);
 				Test.TestEqual(TEXT("Request the smallest team"), FLoadoutTestAccess::PendingTeam(*HUD), int32(FTeamMenu::Automatic));
 				TeamState.bPick = false;
 				TeamState.Refused = 0;
@@ -533,8 +569,26 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	{
 		TestFalse(TEXT("Reject unsafe or oversized name"), FLoadouts::IsValidName(Name));
 	}
-	for (uint8 I = 0; I < 6; ++I) TestTrue(TEXT("Valid standard weapon"), FLoadoutChoice{ I, 0 }.IsValid());
-	TestFalse(TEXT("Unarmed is not a starting weapon"), FLoadoutChoice{ 6, 0 }.IsValid());
+	for (uint8 I = 0; I < FieldTuning::WeaponCount; ++I) TestTrue(TEXT("Valid standard weapon"), FLoadoutChoice{ I, 0 }.IsValid());
+	TestFalse(TEXT("Unarmed is not a starting weapon"), FLoadoutChoice{ uint8(FieldTuning::Unarmed), 0 }.IsValid());
+	using Layout = FLoadoutLayout;
+	const FVector2D Assault = Layout::Row(true, 0).Min;
+	const FVector2D Sidearm = Layout::Row(true, FClassMenu::Sidearm).Min;
+	TestTrue(TEXT("Arrows beside a class weapon and the sidearm"),
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassPreviousX, 40)) == -1 &&
+		Layout::ArmsStep(0, Assault + FVector2D(Layout::ClassNextX, 40)) == 1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::SidearmPreviousX, 24)) == -1 &&
+		Layout::ArmsStep(FClassMenu::Sidearm, Sidearm + FVector2D(Layout::SidearmNextX, 24)) == 1);
+	TestTrue(TEXT("The rest of a class row chooses the class"), !Layout::ArmsStep(0, Assault + FVector2D(120, 40)) &&
+		!Layout::ArmsStep(0, Assault + FVector2D(360, 40)) && !Layout::ArmsStep(FClassMenu::Items, FVector2D(110, 580)));
+	const auto Special = Layout::Row(true, FClassMenu::Special);
+	TestTrue(TEXT("The flash and smoke row has no arrows"), !Layout::ArmsStep(FClassMenu::Special, Special.Min + FVector2D(Layout::SidearmPreviousX, 24)));
+	TestTrue(TEXT("Digits follow the order of the classes"), FClassMenu::FromKey(EKeys::One) == 0 &&
+		FClassMenu::FromKey(EKeys::Four) == 3 && FClassMenu::FromKey(EKeys::Five) == INDEX_NONE);
+	for (int32 I = 0; I < FClassMenu::Items; ++I)
+	{
+		TestFalse(TEXT("Class rows stay clear of each other"), Layout::Row(true, I).Intersect(Layout::Row(true, I + 1)));
+	}
 	TestFalse(TEXT("Invalid class cannot index the roster"), FClassMenu::HasWeapon(-1) || FClassMenu::HasWeapon(4));
 	TestFalse(TEXT("Unknown outfit"), FLoadoutChoice{ 1, 255 }.IsValid());
 
@@ -570,6 +624,7 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Preferences.Primary = 1;
 		Preferences.Volume = 71;
 		Preferences.bProModHost = true;
+		Preferences.HostTeams = 2;
 		Preferences.ServerAddress = TEXT("192.168.1.5:7777");
 		Preferences.Save();
 		const TCHAR* Section = TEXT("CallOfProMod.Loadouts");
@@ -578,11 +633,26 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		GConfig->SetString(Section, TEXT("Outfit0"), TEXT("-1"), Ini);
 		GConfig->SetString(Section, TEXT("Name0"), TEXT("BAD=NAME"), Ini);
 		GConfig->SetString(Section, TEXT("Name1"), TEXT("OTHER"), Ini);
+		GConfig->SetString(Section, TEXT("Class0"), TEXT("6"), Ini);
+		GConfig->SetString(Section, TEXT("Class1"), TEXT("9"), Ini);
+		GConfig->SetString(Section, TEXT("Sidearm"), TEXT("3"), Ini);
 		Preferences.Load();
 		const auto& Slots = Preferences.Loadouts;
 		TestTrue(TEXT("Corrupt fields recover independently"), Slots.Active == 0 &&
 			Slots.Current().Name == TEXT("VANGUARD") && Slots.Current().Choice.Weapon == 0 &&
 			Slots.Current().Choice.Outfit == 0 && Slots.Presets[1].Name == TEXT("OTHER"));
+		TestTrue(TEXT("A class keeps to its own weapons"), Slots.Arms.Weapons[0] == FieldWeapon::Falcon &&
+			Slots.Arms.Weapons[1] == FieldWeapon::Swift && Slots.Arms.Sidearm == FieldWeapon::Harrier);
+		FClassArms Arms;
+		Arms.Weapons[0] = FieldWeapon::Kestrel;
+		Arms.Sidearm = FieldWeapon::Wren;
+		Preferences.Loadouts.Arms = Arms;
+		Preferences.Loadouts.bSmoke = true;
+		Preferences.SaveLoadouts();
+		Preferences.Loadouts = {};
+		Preferences.Load();
+		TestTrue(TEXT("Class weapons and sidearm saved"), Preferences.Loadouts.Arms == Arms);
+		TestTrue(TEXT("Smoke is remembered"), Preferences.Loadouts.bSmoke);
 		Preferences.Loadouts = {};
 		Preferences.SaveLoadouts();
 		GConfig->Flush(true, Ini);
@@ -592,7 +662,7 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	Restored.Load();
 	TestTrue(TEXT("Profile, template preview, controls and settings preserved"), Restored.Callsign == TEXT("SCOUT") &&
 		Restored.Primary == 1 && Restored.Desktop.Key(12) == EKeys::T && Restored.Volume == 71 &&
-		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
+		Restored.Desktop.Sensitivity == 147 && Restored.bProModHost && Restored.HostTeams == 2 && Restored.ServerAddress == TEXT("192.168.1.5:7777"));
 	LoadoutTests::StartSession(false);
 	ADD_LATENT_AUTOMATION_COMMAND(LoadoutTests::FSession(*this, Ini, bKeep, bRead));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
