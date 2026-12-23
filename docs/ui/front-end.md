@@ -63,7 +63,7 @@ The page shows the crosshair at its real size on a dark, a middle and a bright b
 | Outline | Off to 2 | 0.75 |
 | Opacity | 10 to 100% | 100% |
 
-Sizes count in pixels on a 720p screen and grow with the resolution, rounded to whole pixels. The HUD scale does not change them. With **Follow spread** on, the lines stand at the edge of the area where the next shot can land in a match, never closer than the gap. Off keeps them still. That changes the picture only: the shots spread just as much. The crosshair disappears while aiming. **Reset crosshair** restores the defaults.
+Sizes count in pixels on a 720p screen and grow with the resolution, rounded to whole pixels. The HUD scale does not change them. With **Follow spread** on, the lines stand at the edge of the area where the next shot can land, in a match and on the practice range, never closer than the gap. Off keeps them still. That changes the picture only: the shots spread just as much. The crosshair disappears while aiming. **Reset crosshair** restores the defaults.
 
 To check input and persistence, run `CallOfProMod.UI.Settings` from the default level or Wawa. Run `CallOfProMod.UI.TrainingSettings` from the default level to check the Training range. For menu captures add `-SettingsScreens` to a rendering editor session. Images appear under `Saved/Options`. The test writes a separate temporary control profile.
 

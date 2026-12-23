@@ -713,7 +713,7 @@ void AProModHUD::DrawHUD()
 			const auto* Weapon = !Match ? nullptr : PC->GetPawn() ?
 				PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : ProMod::WatchedCombat(*PC);
 			ProMod::RenderCrosshair(P, Preferences.Crosshair, W / 2, H / 2, S,
-				Weapon ? ConeOnScreen(*Canvas, *PC, Weapon->GetSpread()) : 0.f);
+				ConeOnScreen(*Canvas, *PC, Weapon ? Weapon->GetSpread() : Range ? Range->GetCombat().Cone : 0.f));
 		}
 		return;
 	}
