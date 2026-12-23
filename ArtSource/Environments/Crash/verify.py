@@ -16,6 +16,8 @@ MODE = Path(__file__).resolve().parents[3] / "CallOfProMod/Source/CallOfProMod/M
 RADIUS, HEIGHT, STEP = .42, 1.92, .21
 # The highest edge a player can pull up to, from a floor and from the top of a wall. See Movement/ClassicMantle.cpp.
 CLIMB, LEDGE_CLIMB = 1.55, 1.45
+# A window takes the body of a crouch over a wall of at most this thickness.
+DUCK, WALL = 1.19, .5
 SCALE = 5  # Cells per metre, finer than each stair tread.
 # Openings of blocks.lantern_house in its 12 x 10 template: floor, x and y of the middle.
 WINDOWS = [(blocks.GROUND, *p) for p in ((2.3, -5), (-3.4, 5), (6, -2.39), (-4, -5), (1.6, 5), (6, 1.7))] + [
@@ -78,6 +80,19 @@ def climbable(kit, cells, seen):
         return all(any(abs(hi-z) <= .45 or lo < z < hi for lo, hi, _ in floors.get((x-n*dx, y-n*dy), ()))
                    for n in (1, 3))
 
+    def through(x, y, z, dx, dy):
+        """The first standing room behind a window in this direction."""
+        sill = z
+        for n in range(1, ceil((WALL+2*RADIUS)*SCALE)+2):
+            cell = x+n*dx, y+n*dy
+            column = cells.get(cell, ())
+            sill = max((hi for _, hi, _ in column if sill < hi <= z+CLIMB), default=sill)
+            if any(lo < sill+DUCK and hi > sill+.01 for lo, hi, _ in column):
+                return None
+            if sill > z+STEP and not any(lo < sill+HEIGHT and hi > sill-.01 for lo, hi, _ in column):
+                return cell, sill
+        return None
+
     near = [(i, j, n) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j for n in (1, 3)]
     queue = deque(seen)
     found = set(seen)
@@ -92,6 +107,14 @@ def climbable(kit, cells, seen):
                 spot = (*cell, round(top, 2))
                 if spot in found or any(lo < top+HEIGHT and hi > top+.01 for lo, hi, _ in column):
                     continue
+                found.add(spot)
+                queue.append(spot)
+        for dx, dy, n in near:
+            if n > 1 or not (beyond := through(x, y, z, dx, dy)):
+                continue
+            cell, sill = beyond
+            top = max((hi for _, hi, _ in cells.get(cell, ()) if hi < sill), default=None)
+            if top is not None and (spot := (*cell, round(top, 2))) not in found:
                 found.add(spot)
                 queue.append(spot)
     return found

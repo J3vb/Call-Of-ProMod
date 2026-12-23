@@ -1037,6 +1037,9 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	const double SwingAge = SwingAt < 0. ? -1. : GetWorld()->GetTimeSeconds() - SwingAt;
 	// Someone lying down has no room to turn the chest.
 	const float Room = Character.GetClassicMovement()->IsProne() ? .3f : 1.f;
+	// The knife stays in hand while the winners pick their side.
+	const bool bKnifeOnly = Game->IsKnifeRound() || IsSideChoice(Game->Snapshot());
+	Body->SetKnifeOnly(bKnifeOnly);
 	Body->SetKnife(SwingAge, Room);
 	const FQuat Twist = FRotator(0, WorkTurn - (Body->ShowsKnife() ? 0.f : 18.f * Swing), 0).Quaternion();
 	// A short step into the attack. The capsule stays where it is.
@@ -1091,6 +1094,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	Action.Rounds = Spec.Rounds;
 	Body->SetAction(Action);
 	if (Arms) Arms->SetAction(Action);
+	if (Arms) Arms->SetKnifeOnly(bKnifeOnly);
 	if (Arms) Arms->SetKnife(SwingAge);
 	Body->Move(LastGait);
 	Body->Update(Dt, Pose.Slot, Aim, Reload, Kick, Motion, Pose.bCycling);

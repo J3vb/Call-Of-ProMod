@@ -361,8 +361,66 @@ bool UFieldView::ShowsKnife()
 	return KnifeClip && HasHands(0.f, false);
 }
 
+void UFieldView::SetKnifeOnly(bool bNow)
+{
+	bNow = bNow && IsValid(Driver) && IsValid(Weapon) && ShowsKnife();
+	if (bKnifeOnly == bNow) return;
+	bKnifeOnly = bNow;
+	ShowWeapon();
+}
+
+void UFieldView::ShowWeapon()
+{
+	Weapon->SetHiddenInGame(bHidden || bKnifeOnly);
+	if (IsValid(Scope)) Scope->SetHiddenInGame(bHidden || bKnifeOnly || bThroughScope);
+	if (bViewArms) return;
+	// A hidden weapon of a player still casts a shadow.
+	Weapon->SetCastShadow(!bKnifeOnly);
+	if (IsValid(Scope)) Scope->SetCastShadow(!bKnifeOnly);
+}
+
+void UFieldView::CarryKnife(FieldHands::FMoment& Moment)
+{
+	// The guard is a moment of the attack, held lower. The right hand waits below the view of the owner.
+	constexpr float Guard = .16f;
+	const FVector Lower(-3, 1, -9), Waiting(-6, 4, -14);
+	const auto& Rig = Driver->GetHandRig();
+	const FTransform Rest = Rig.GripOf(*KnifeClip, 0.f);
+	const auto Sample = [&](float Phase)
+	{
+		FieldHands::FMoment Out;
+		Rig.Sample(*KnifeClip, Phase * KnifeClip->GetPlayLength(), Rest, Out);
+		// Nothing hangs in the right hand, so the left one is placed from the resting grip.
+		Out.Hands[0] = Out.Hands[0] * Out.Gun;
+		Out.Gun = FTransform::Identity;
+		Out.Hands[1] = Moment.Hands[1];
+		Out.Hands[1].AddToTranslation(GripBasis.RotateVector(Waiting));
+		Out.Elbows[1] = Moment.Elbows[1];
+		for (int32 I = 0; I < FieldHands::FingerBones; ++I) Out.Fingers[1][I] = Moment.Fingers[1][I];
+		return Out;
+	};
+	FieldHands::FMoment Ready = Sample(Guard);
+	Ready.Hands[0].AddToTranslation(GripBasis.RotateVector(Lower));
+	if (KnifeAge >= 0.f)
+	{
+		// The hand returns to the guard instead of the weapon.
+		const float Phase = KnifeAge / float(FieldMelee::Seconds);
+		const float Share = FMath::SmoothStep(0.f, .12f, Phase) - FMath::SmoothStep(.5f, .78f, Phase);
+		Moment.Blend(Ready, Sample(Phase), Share);
+	}
+	else Moment = Ready;
+	KnifeWeight = 1.f;
+	// A hand on the edge of a climb or on a ladder is empty.
+	Knife->SetVisibility(Driver->GetVisibleFlag() && FreeHand < .5f);
+}
+
 void UFieldView::Slash(FieldHands::FMoment& Moment)
 {
+	if (bKnifeOnly)
+	{
+		CarryKnife(Moment);
+		return;
+	}
 	if (!KnifeClip || KnifeAge < 0.f) return;
 	const float Phase = KnifeAge / float(FieldMelee::Seconds);
 	// The hand takes the knife as it darts up and puts it away below the view of the owner.
@@ -397,7 +455,7 @@ void UFieldView::UpdateHands(float Dt, float Aim, float Phase, float Kick, bool 
 	const bool bSkip = !bViewArms && State.bActive && ((State.Gait.Mode == EMode::Kneel && Clips.Contains(TEXT("Kneel"))) ||
 		(State.Gait.Mode == EMode::Climb && State.Armed <= 0.f && Phase <= 0.f));
 	KnifeWeight = 0.f;
-	if (Knife && (!bActive || bSkip || KnifeAge < 0.f)) Knife->SetVisibility(false);
+	if (Knife && (!bActive || bSkip || (KnifeAge < 0.f && !bKnifeOnly))) Knife->SetVisibility(false);
 	S.Weight = FMath::FInterpConstantTo(S.Weight, bActive && !bSkip ? 1.f : 0.f, Dt, 1.f / .12f);
 	if (!bActive)
 	{

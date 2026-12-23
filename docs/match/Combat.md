@@ -5,7 +5,7 @@ Use the same compiled version on every machine. Version `0.1.0.2` added replicat
 ## Two-player route
 
 1. In **Multiplayer**, host Wawa Deathmatch with **ProMod** on. Join from the second client and confirm **Assault** on both. For a solo check use **Play Solo** on Training, Crash or Wawa. The solo range replenishes thrown equipment after five seconds. Match spawns grant one of each.
-2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Nearby players facing it get a brief pale wash. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
+2. Throw a **flash** with **5**. Compare looking at it, turning away and standing behind a solid wall. Everybody in range sees only white at first, longest when close and facing it. The thrower can also be flashed. World labels disappear during exposure. Skip this step if sensitive to bright flashes.
 3. Fire a single close Falcon headshot. At 22 HP, the victim should see a pulsing edge, hear breathing locally and see a two-second red arc pointing back to the source as they turn. The centre stays clear. The arc reports the incoming bearing when hit and does not track the shooter. The standard Alder has iron sights. The scoped variant masks the periphery and clips player and dropped-case indicators to the lens.
 4. Stop firing. After five uninterrupted seconds, health above 55 returns to 100. At 55 or less, recovery adds 10 every 50 ms starting at that same deadline. Another hit restarts the delay. Breathing stops at 35 HP, death or loss of the pawn. Death requires a new life.
 5. On the next exchange finish the kill. The shooter sees **+5**. **Tab** shows the lasting score, kills, assists and deaths. Try a **frag** with **4** after respawn. Both throw keys can be reassigned in Controls. **F** and **G** remain available for the case.
@@ -24,8 +24,8 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 
 - [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
 - [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) are a first tuning pass for the standard game. ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
-- World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover, with a maximum duration of 2.2 s, or 6 s in ProMod. The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
-- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. The burst of a flash is an original runtime placeholder. The [frag burst](#frag-burst) and the sounds are not. No hand animation, stun or controller throw binding is included.
+- World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover and is [the same in both modes](#flash-burst). The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
+- [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. No hand animation, stun or controller throw binding is included.
 
 ## Hit marker
 
@@ -74,13 +74,13 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 - **Choice.** Each class keeps to its own weapons, and every class can carry any of the sidearms. See [the classes](../ui/loadouts.md#promod) and [all weapons](Weapons.md).
 - **Reload.** A magazine counts at 1.5 s, or 1.77 s for the Swift, 2.2 s for the Dipper, 1.43 s for the Harrier and 1.2 s for the other sidearms. Switching weapons after that moment keeps it. The shotguns and the sniper rifles load one round at a time after a short opening. Fire stops the loading after the round in hand.
 - **Frag.** Bursts after 3.5 s. Damage runs from 270 to 67.5 over 6.5 m.
-- **Flash.** Bursts after 1.5 s and reaches 20.3 m. Up to 5 m it lasts six seconds when you look at it and three when you look away.
+- **Flash.** Bursts after 1.5 s. Reach and duration are in [flash burst](#flash-burst).
 - **Smoke.** Takes the place of the flash when a player [chooses it](../ui/loadouts.md#promod). It opens after one second, once the canister lies still, and after four seconds at the latest. See [smoke](#smoke).
 - **Melee.** 135 damage, so one attack kills. The next action waits 0.8 s. See [melee](#melee).
 - **Ladder.** Weapons stay down on a ladder: no shots, sights, reloads, weapon switches or knife attacks. Grenades still work. The settings do not describe this. It follows [a description of the game](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/LadderPhysics).
 - **Falls.** Damage starts at a drop of 3.6 m and kills from 8.9 m. The server measures the drop from the highest point of the fall. A deadly fall counts as a death without a score.
 
-These parts are estimates because the settings do not describe them: the flash formula between those limits, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
+These parts are estimates because the settings do not describe them: how a flash fades, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
 
 ### Frag burst
 
@@ -90,6 +90,13 @@ These parts are estimates because the settings do not describe them: the flash f
 - The view of a player within 15 m shakes for less than a second. It rolls by at most 3 degrees and moves by at most 3 cm per axis. It never turns up or sideways, so the crosshair keeps pointing where the shot goes.
 - [field_blast.py](../../tools/art/field_blast.py) authors the four materials as the only packages under `/Game/ProMod/Weapons/Field/Blast`. Run it like the [impact generator](../impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed.
 - `CallOfProMod.Field.Blast` with `-BlastScreens` saves the burst at nine moments under `Saved/Blast` and logs the milliseconds per frame with and without it at each moment.
+
+### Flash burst
+
+- Both modes blind by the ProMod numbers: up to 5 m a flash lasts six seconds when you look at it and three when you look away, and that drops evenly to nothing at 20.3 m. Below a quarter of a second nothing happens. During the first half of that time the view is completely white, then it comes back. A weak flash is shorter, never paler. That half is an estimate.
+- Light needs a free line from the burst, or from 40 cm above it, to the eyes. So a kerb or a low crate beside the grenade does not stop it, and a wall does.
+- The picture is a second kind of [frag burst](#frag-burst) with its own numbers in [FieldBlast](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldBlast.h): a white ball of light with rays, white light on everything within 26 m that casts shadows, white sparks, a small burnt spot and pale smoke that is gone after 2.2 s. The view shakes less than with a frag.
+- [field_flashbang.py](../../tools/art/field_flashbang.py) authors `M_FieldFlashbang` and `M_FieldFlashSpark` as the only packages under `/Game/ProMod/Weapons/Field/Flashbang`, in the same way as the frag. `CallOfProMod.Field.FlashBlast` with `-BlastScreens` saves the pictures.
 
 ### Smoke
 
@@ -101,7 +108,7 @@ These parts are estimates because the settings do not describe them: the flash f
 ### Melee
 
 - **V** or a press on the right stick asks the server for an attack. The server checks the round, the life, the case and the 0.8 s pause. It looks for a body within 1.63 m along five rays, with the same [delay correction](#shot-handling) as a shot, and stops at any cover. There is no lunge.
-- An attack ends a sprint and interrupts a reload or bolt. Friendly fire follows the ProMod rules. Standard matches and the solo range have no melee. In the [knife round](README.md#promod-rules) nothing else works, and the fire button strikes too.
+- An attack ends a sprint and interrupts a reload or bolt. Friendly fire follows the ProMod rules. Standard matches and the solo range have no melee. In the [knife round](README.md#promod-rules) nothing else works, and the fire button strikes too. Everybody holds the knife instead of a weapon there, until round one.
 - The left hand slashes with the Nuthatch knife while the right hand pulls the weapon aside. The owner and other players see the same [clip](../art/WeaponClips.md#knife-attack). The body of the attacker also steps forward, winds its chest up to the left and turns it along with the slash. A weapon without clips of its own shows a plain thrust, see [FieldMelee](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldMelee.cpp).
 
 ## Automated checks
