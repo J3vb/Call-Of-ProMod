@@ -33,7 +33,7 @@ LEFT = {
 }
 
 # Gun: right hold, left hold and optional changes. "at" is the place of the left palm along the barrel. Without it
-# the hand goes to the support bone of the model.
+# the hand goes to the support bone of the model. "along" lays the left thumb beside the weapon, out of the line of sight.
 REACH = 26.5  # Furthest "at" that leaves the left arm a bend. A longer fore-end is held further back.
 SIDEARMS = ("Harrier", "Wren", "Martin", "Dove", "Finch", "Stint", "Puffin")
 ROWS = {
@@ -51,16 +51,16 @@ ROWS = {
     "Alder": ("wrist", "foreend", dict(at=26.8)), "Merlin": ("wrist", "foreend", dict(at=REACH)),
     "Linnet": ("wrist", "foreend"),
     "Jay": ("wrist", "foreend"), "Siskin": ("wrist", "foreend"), "Magpie": ("wrist", "foreend", dict(at=27.2)),
-    "Tern": ("wrist", "foreend", dict(at=28.5)),
-    "Lark": ("wrist", "foreend", dict(at=26.5)), "Plover": ("wrist", "foreend", dict(at=25.5)),
+    "Tern": ("wrist", "foreend", dict(at=28.5, along=True)),
+    "Lark": ("wrist", "foreend", dict(at=26.5, along=True)), "Plover": ("wrist", "foreend", dict(at=25.5, along=True)),
     "Lapwing": ("wrist", "foreend", dict(at=26)),
-    "Goshawk": ("wrist", "foreend", dict(at=29.3)), "Curlew": ("wrist", "foreend", dict(at=28.5)),
+    "Goshawk": ("wrist", "foreend", dict(at=29.3, along=True)), "Curlew": ("wrist", "foreend", dict(at=28.5, along=True)),
     "Bustard": ("wrist", "foreend", dict(at=28.5)),
-    "Gannet": ("wrist", "foreend", dict(at=26.5)), "Bittern": ("wrist", "foreend", dict(at=28.6)),
+    "Gannet": ("wrist", "foreend", dict(at=26.5, along=True)), "Bittern": ("wrist", "foreend", dict(at=28.6, along=True)),
     # Older weapons with a pistol grip
-    "Raven": ("pistol", "foreend", dict(at=28)), "Rook": ("pistol", "foreend", dict(at=27.5)),
+    "Raven": ("pistol", "foreend", dict(at=28)), "Rook": ("pistol", "foreend", dict(at=27.5, along=True)),
     "Sparrow": ("pistol", "foreend", dict(at=22)),
-    "Starling": ("pistol", "foreend", dict(at=34)), "Pipit": ("pistol", "column"), "Dunlin": ("pistol", "column"),
+    "Starling": ("pistol", "foreend", dict(at=34, along=True)), "Pipit": ("pistol", "column"), "Dunlin": ("pistol", "column"),
     "Crane": ("pistol", "foreend", dict(at=28.5)), "Pelican": ("pistol", "foreend"),
     # The hold of the shared clips: a Falcon with the left hand further back, where every stance reaches it
     "Shared": ("pistol", "foreend", dict(at=28, close=True)),
@@ -289,7 +289,7 @@ def fit(gun, fast=False):
     # The left hand of a sidearm hides less of the thumb. Elsewhere only a thumb that found no place needs another.
     if gun.name in SIDEARMS or _stuck(r[1]["thumb"]):
         r[1]["thumb"] = _thumb_along(r[0], gun.body, (1, 0, .05))
-    if gun.name in SIDEARMS or _stuck(l[1]["thumb"]):
+    if gun.name in SIDEARMS or more.get("along") or _stuck(l[1]["thumb"]):
         points, faces = _flesh(r[0], r[1])
         body = grasp.Body(np.concatenate((gun.v, points)), np.concatenate((gun.t, np.array(faces) + len(gun.v))))
         l[1]["thumb"] = _thumb_along(l[0], body, (1, 0, .12 if support == "wrap" else .3))

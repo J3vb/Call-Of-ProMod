@@ -104,7 +104,14 @@ public:
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
+			Test.TestTrue(TEXT("Knife round by default"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestFalse(TEXT("Host can skip the knife round"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("Host can bring it back"), HUD->IsKnifeHostSelected());
 			Tap(PC, EKeys::Left);
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("No knife round to switch without ProMod"), HUD->IsKnifeHostSelected());
 			Test.TestFalse(TEXT("Host can return to normal"), HUD->IsProModHostSelected());
 			Test.TestEqual(TEXT("Marines and OpFor by default"), HUD->GetHostTeams(), 0);
 			Tap(PC, EKeys::T);

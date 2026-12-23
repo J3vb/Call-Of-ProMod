@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from draft import Draft
 
-SIGHT = 8.4
+SIGHT = 8.75
 EYE = -38
 CARRY = (-26, 9, 21)
 BONES = {"sight": (0, 0, SIGHT), "bolt": (-1, 0, 7.5), "magazine": (0, 0, -4), "trigger": (5, 0, 4), "support_l": (3, 0, -2), "muzzle": (17.7, 0, 7),
@@ -20,7 +20,8 @@ def build(g):
     d = Draft(g, 45, 20.5)
     # Barrel, flange and front sight.
     g.add(d.drill(d.turn([(134, 9.8), (139.5, 9.8), (141, 7.9), (175, 7.4), (205, 6.8), (205.5, 7.4), (222, 7.3)], n=40), 222, 4.5), "armory", bevel=.02)
-    g.add(d.plate([(205, 14.5), (206, 12.5, 2), (211, 6.6, 1), (214, 6.2, 1), (218, 9, 2), (219, 14.5)], 4.4), "armory", bevel=.05)
+    g.add(d.plate([(205, 14.5), (206, 12.5, 2), (211, 9, 1), (217, 9, 1), (219, 14.5)], 4.4), "armory", bevel=.05)
+    g.add(d.plate([(207, 12), (211, 3.8, 1), (213, 3, .6), (215, 3, .6), (218, 12)], 2.2), "armory", bevel=.03)
     # Barrel extension: front ring and the two arms that carry the toggle.
     ext = d.plate([(28, 14, 2), (90, 12.5, 2), (97, 9.8, 2), (136.5, 9.6, 1), (136.5, 31), (28, 31)], 22)
     g.meet(ext, d.body([(20, 8, 40, 10.6, 3.6), (140, 8, 40, 10.6, 3.6)], step=200, n=40))
@@ -37,7 +38,7 @@ def build(g):
     g.cut(rear, d.box(34.6, 60, 0, 30, -4.7, 4.7))
     g.add(rear, "armory", "link_rear", bevel=.06)
     notch = d.plate([(5, 8), (6, 3.6, .8), (10, 2.8, .8), (11.5, 8)], 9)
-    g.cut(notch, d.box(0, 20, 0, 5.4, -.9, .9))
+    g.cut(notch, d.box(0, 20, 0, 5.6, -1.3, 1.3))
     g.add(notch, "armory", "link_rear", bevel=.03)
     g.add(d.cross(40, 11.5, -6.2, 6.2, 2.6, 20), "worn", "link_rear", bevel=0)
     for s in (-1, 1):

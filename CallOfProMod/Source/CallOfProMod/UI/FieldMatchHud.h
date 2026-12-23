@@ -8,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/DesktopControls.h"
+#include "Match/MatchRules.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 #include "UI/HudLayout.h"
@@ -103,6 +104,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
 	const auto View = State.Snapshot();
 	const bool bWarmUp = View.Phase == EMatchPhase::WarmUp;
+	const bool bKnife = View.Phase == EMatchPhase::Knife;
 	if (!Model.Announcement.empty())
 	{
 		Banner(Model.Announcement);
@@ -141,7 +143,9 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			Gear.bWarning = true;
 		}
 		AddGrenades(Gear, Thrown, Keys);
-		RenderGear(P, Width, Height, Scale, Gear);
+		// The sidearm in hand has no use, so its rounds stay out of sight.
+		if (bKnife) Ink.Right(W - 28, H - 63, 190, 22, C::Ink, "KNIFE");
+		else RenderGear(P, Width, Height, Scale, Gear);
 	}
 
 	// World-space labels would otherwise track opponents through the flash.
@@ -166,7 +170,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
-	if (bSearch && !bWarmUp)
+	if (bKnife && View.RemainingMs + 6000 > FMatchRules::RoundMs) Banner("KNIVES ONLY   /   WINNERS PICK THEIR SIDE", C::Signal);
+	if (bSearch && !bWarmUp && !bKnife)
 	{
 		const bool bPlanted = View.Phase == EMatchPhase::Planted;
 		// Static site bearings remain available for navigation. The movable

@@ -3,6 +3,7 @@
 #include "Audio/GameAudio.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Impacts/FieldDebris.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Equipment/FieldHealthComponent.h"
@@ -119,6 +120,7 @@ void UFieldImpactSubsystem::Place(const FHitResult& Surface)
 		Audio->SceneryImpact(GetNameSafe(Face), Kind, Point + Surface.ImpactNormal * 2.,
 			float(FMath::Abs(FVector::DotProduct(Path, Surface.ImpactNormal))));
 	}
+	if (auto* Debris = GetWorld()->GetSubsystem<UFieldDebris>()) Debris->Hit(Kind, Point, Surface.ImpactNormal);
 	if (!Material) return;
 	const FVector Axis = -Surface.ImpactNormal;
 

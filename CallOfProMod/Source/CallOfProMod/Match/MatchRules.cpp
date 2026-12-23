@@ -51,13 +51,9 @@ bool FMatchRules::AddPlayer(std::uint32_t Id, ETeam Team)
 	return true;
 }
 
-bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::uint16_t ActiveSlots)
+bool FMatchRules::Muster(std::uint64_t NowMs, std::uint16_t ActiveSlots)
 {
-	if ((State.Phase != EMatchPhase::Waiting && State.Phase != EMatchPhase::RoundOver)
-		|| NextRound != State.Round + 1 || NowMs < LastTimeMs || FindPlayer(0))
-	{
-		return false;
-	}
+	if (NowMs < LastTimeMs || FindPlayer(0)) return false;
 
 	bool Blue = false, Orange = false;
 	for (unsigned Index = 0; Index < State.Players.size(); ++Index)
@@ -70,16 +66,44 @@ bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::
 	if (!Blue || !Orange || (ActiveSlots & ~AllSlots)) return false;
 
 	LastTimeMs = NowMs;
-	State.Phase = Format.StrategyMs ? EMatchPhase::Strategy : EMatchPhase::Live;
-	State.Round = NextRound;
-	State.RemainingMs = Format.StrategyMs ? Format.StrategyMs : RoundMs;
-	State.Attackers = NextRound <= Format.RoundsPerHalf ? ETeam::Blue : ETeam::Orange;
 	State.Winner = ETeam::Unassigned;
 	State.Result = ERoundResult::Pending;
 	for (unsigned Index = 0; Index < State.Players.size(); ++Index)
 	{
-		auto& Player = State.Players[Index];
-		Player.bAlive = (ActiveSlots & (1u << Index)) != 0;
+		State.Players[Index].bAlive = (ActiveSlots & (1u << Index)) != 0;
+	}
+	return true;
+}
+
+bool FMatchRules::StartKnife(std::uint64_t NowMs, std::uint16_t ActiveSlots)
+{
+	if (State.Phase != EMatchPhase::Waiting || !Muster(NowMs, ActiveSlots)) return false;
+	State.Phase = EMatchPhase::Knife;
+	State.RemainingMs = RoundMs;
+	return true;
+}
+
+bool FMatchRules::PickSide(ETeam Team, bool bAttack)
+{
+	if (!IsSideChoice(State) || Team == ETeam::Unassigned || Team != State.Winner) return false;
+	FirstAttackers = (Team == ETeam::Blue) == bAttack ? ETeam::Blue : ETeam::Orange;
+	return true;
+}
+
+bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::uint16_t ActiveSlots)
+{
+	if ((State.Phase != EMatchPhase::Waiting && State.Phase != EMatchPhase::RoundOver)
+		|| NextRound != State.Round + 1 || !Muster(NowMs, ActiveSlots))
+	{
+		return false;
+	}
+	State.Phase = Format.StrategyMs ? EMatchPhase::Strategy : EMatchPhase::Live;
+	State.Round = NextRound;
+	State.RemainingMs = Format.StrategyMs ? Format.StrategyMs : RoundMs;
+	State.Attackers = FirstAttackers;
+	if (NextRound > Format.RoundsPerHalf) State.Attackers = Defenders();
+	for (const auto& Player : State.Players)
+	{
 		if (Format.bLooseCase || State.CarrierId) continue;
 		if (Player.bAlive && Player.Team == State.Attackers) State.CarrierId = Player.Id;
 	}
@@ -89,7 +113,7 @@ bool FMatchRules::StartRound(std::uint32_t NextRound, std::uint64_t NowMs, std::
 bool FMatchRules::AdvanceTo(std::uint64_t NowMs)
 {
 	const bool bRunning = State.Phase == EMatchPhase::Strategy || State.Phase == EMatchPhase::Live
-		|| State.Phase == EMatchPhase::Planted;
+		|| State.Phase == EMatchPhase::Planted || State.Phase == EMatchPhase::Knife;
 	if (NowMs < LastTimeMs || !bRunning)
 	{
 		return false;
@@ -114,9 +138,16 @@ bool FMatchRules::AdvanceTo(std::uint64_t NowMs)
 	}
 	else
 	{
-		FinishRound(Defenders(), ERoundResult::Timeout);
+		const bool bMoreAttackers = State.Phase == EMatchPhase::Knife && CountAlive(State.Attackers) > CountAlive(Defenders());
+		FinishRound(bMoreAttackers ? State.Attackers : Defenders(), ERoundResult::Timeout);
 	}
 	return true;
+}
+
+int FMatchRules::CountAlive(ETeam Team) const
+{
+	return static_cast<int>(std::count_if(State.Players.begin(), State.Players.end(),
+		[Team](const FPlayerSnapshot& Player) { return Player.Team == Team && Player.bAlive; }));
 }
 
 FPlayerSnapshot* FMatchRules::LivingPlayerAt(std::uint32_t Round, std::uint32_t Id, std::uint64_t NowMs)
@@ -212,9 +243,7 @@ bool FMatchRules::Eliminate(std::uint32_t Round, std::uint32_t Id, std::uint64_t
 		return true;
 	}
 
-	const bool bTeamAlive = std::any_of(State.Players.begin(), State.Players.end(),
-		[Player](const FPlayerSnapshot& Other) { return Other.Team == Player->Team && Other.bAlive; });
-	if (!bTeamAlive)
+	if (!CountAlive(Player->Team))
 	{
 		FinishRound(Player->Team == State.Attackers ? Defenders() : State.Attackers, ERoundResult::Elimination);
 	}
@@ -231,7 +260,7 @@ bool FMatchRules::Blast(std::uint32_t Round, std::uint32_t Id)
 
 void FMatchRules::FinishRound(ETeam Winner, ERoundResult Result)
 {
-	const auto Score = ++(Winner == ETeam::Blue ? State.BlueScore : State.OrangeScore);
+	const auto Score = State.Phase == EMatchPhase::Knife ? 0 : ++(Winner == ETeam::Blue ? State.BlueScore : State.OrangeScore);
 	const bool bLast = Format.bAllRounds ? State.Round >= 2 * Format.RoundsPerHalf : Score > Format.RoundsPerHalf;
 	State.Phase = bLast ? EMatchPhase::MatchOver : EMatchPhase::RoundOver;
 	State.Winner = Winner;

@@ -110,6 +110,44 @@ static void Explosion()
 	REQUIRE(Rules.StartRound(2, 61'000) && Rules.Snapshot().Players[0].bAlive && !Rules.Blast(2, 1));
 }
 
+static void Knife()
+{
+	auto Rules = Competitive();
+	REQUIRE(!Rules.PickSide(ETeam::Blue, true) && !Rules.StartKnife(0, 1));
+	REQUIRE(Rules.StartKnife(1'000) && !Rules.StartKnife(1'000) && !Rules.StartRound(1, 1'000));
+	auto View = Rules.Snapshot();
+	REQUIRE(View.Phase == EMatchPhase::Knife && !View.Round && View.RemainingMs == 105'000 && !View.CarrierId && IsFighting(View.Phase));
+	REQUIRE(!Rules.Pickup(0, 1, 2'000) && !Rules.Hold(0, 1, ESite::A, 2'000) && !Rules.Hold(0, 6, ESite::A, 2'000));
+
+	// Equal numbers at expiry go to the defenders, otherwise the larger team wins.
+	auto Equal = Rules, More = Rules;
+	REQUIRE(Equal.AdvanceTo(106'000) && IsSideChoice(Equal.Snapshot()) && Equal.Snapshot().Winner == ETeam::Orange);
+	REQUIRE(More.Eliminate(0, 6, 3'000) && More.AdvanceTo(106'000) && More.Snapshot().Winner == ETeam::Blue);
+
+	for (unsigned Id = 1; Id <= 5; ++Id) REQUIRE(Rules.Eliminate(0, Id, 3'000));
+	View = Rules.Snapshot();
+	REQUIRE(IsSideChoice(View) && View.Winner == ETeam::Orange && View.Result == ERoundResult::Elimination);
+	REQUIRE(!View.BlueScore && !View.OrangeScore && !Rules.IsHalfTime());
+	REQUIRE(!Rules.PickSide(ETeam::Blue, true) && !Rules.PickSide(ETeam::Unassigned, true));
+
+	// Without a choice Blue attacks first. The sides still change at half time.
+	for (int Choice = 0; Choice < 3; ++Choice)
+	{
+		auto Match = Rules;
+		if (Choice) REQUIRE(Match.PickSide(ETeam::Orange, Choice == 1));
+		const ETeam First = Choice == 1 ? ETeam::Orange : ETeam::Blue;
+		std::uint64_t Now = 10'000;
+		for (unsigned Round = 1; Round <= 20; ++Round, Now += 20'000)
+		{
+			REQUIRE(Match.StartRound(Round, Now) && !Match.PickSide(ETeam::Orange, true));
+			REQUIRE((Match.Snapshot().Attackers == First) == (Round <= 10));
+			for (unsigned Id = 1; Id <= 5; ++Id) REQUIRE(Match.Eliminate(Round, Id, Now));
+			REQUIRE(!IsSideChoice(Match.Snapshot()));
+		}
+		REQUIRE(Match.Snapshot().OrangeScore == 20 && Match.Snapshot().Phase == EMatchPhase::MatchOver);
+	}
+}
+
 // Orange wins the first Count rounds, Blue wins the others.
 static FMatchSnapshot Play(unsigned Count)
 {
@@ -145,6 +183,7 @@ int main()
 	Timeouts();
 	Strategy();
 	Explosion();
+	Knife();
 	FullLength();
-	std::cout << "Competitive match flow passed: ready-up, timeouts, strategy time, explosion, all 21 final scores.\n";
+	std::cout << "Competitive match flow passed: ready-up, timeouts, strategy time, explosion, knife round, all 21 final scores.\n";
 }
