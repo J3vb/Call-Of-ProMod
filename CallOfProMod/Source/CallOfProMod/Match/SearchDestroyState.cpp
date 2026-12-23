@@ -2,6 +2,7 @@
 
 #include "Diagnostics/ProModMatchLog.h"
 #include "Effects/MapMood.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Pawn.h"
@@ -12,6 +13,7 @@
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/RespawnRules.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/ProModDemos.h"
 
 using namespace ProMod;
 
@@ -52,6 +54,17 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 void ASearchDestroyGameState::OnRep_Weather()
 {
 	if (auto* Mood = GetWorld()->GetSubsystem<UMapMood>()) Mood->Choose();
+}
+
+double ASearchDestroyGameState::GetServerWorldTimeSeconds() const
+{
+	const UWorld* World = GetWorld();
+	if (World && World->IsPlayingReplay())
+	{
+		const auto* Demos = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UProModDemos>() : nullptr;
+		if (Demos) return Demos->GetServerTime();
+	}
+	return Super::GetServerWorldTimeSeconds();
 }
 
 void ASearchDestroyGameState::AddKill(const ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause)
@@ -256,6 +269,8 @@ bool ASearchDestroyGameState::FindCaseWork(const APawn& Pawn, FVector& Floor) co
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// An account id never belongs in a demo file.
+	ResetReplicatedLifetimeProperty(StaticClass(), APlayerState::StaticClass(), FName(TEXT("UniqueId")), COND_SkipReplay, OutLifetimeProps);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Slot);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bPickTeam, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, RefusedTeam, COND_OwnerOnly);

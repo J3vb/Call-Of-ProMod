@@ -183,7 +183,10 @@ void UMapMood::Choose()
 		FParse::Value(FCommandLine::Get(), TEXT("Mood="), Index);
 		Index = FMath::Clamp(Index, 0, Count() - 1);
 	}
-	if (Index == Current) return;
+	// A jump in a demo removes every actor that was not saved in the map, this one too.
+	const FMapMood& Mood = Get(Index);
+	const bool bLost = !IsValid(Weather) && (Mood.bOwnSky || Mood.bLamps || Mood.bRain);
+	if (Index == Current && !bLost) return;
 	Apply(Index);
 	UE_LOG(LogCallOfProMod, Log, TEXT("Map mood: %s"), GetName());
 }
@@ -203,7 +206,7 @@ bool UMapMood::Apply(int32 Index)
 	const FRotator Turn = Mood.Turn.IsZero() ? Level.Turn : Mood.Turn;
 	Sun->SetActorRotation(Turn);
 
-	if (!Weather && (Mood.bOwnSky || Mood.bLamps || Mood.bRain))
+	if (!IsValid(Weather) && (Mood.bOwnSky || Mood.bLamps || Mood.bRain))
 	{
 		FActorSpawnParameters Spawn;
 		Spawn.ObjectFlags |= RF_Transient;
@@ -214,7 +217,7 @@ bool UMapMood::Apply(int32 Index)
 			UE_LOG(LogCallOfProMod, Warning, TEXT("No rain, lamps or other sky without the materials of tools/art/field_weather.py"));
 		}
 	}
-	if (Weather) Weather->Show(Mood, -Turn.Vector());
+	if (IsValid(Weather)) Weather->Show(Mood, -Turn.Vector());
 
 	auto* Dome = Sky->GetLightComponent();
 	Dome->SetIntensity(Mood.Sky);
