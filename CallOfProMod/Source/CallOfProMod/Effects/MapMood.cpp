@@ -16,7 +16,7 @@
 namespace
 {
 	// 0 is the level file. 1 keeps its cool, dusty look and adds depth. 2 is a warm, low sun.
-	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), 0,
+	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), 2,
 		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm. Read when the map starts."), ECVF_Cheat);
 
 	const FMapMood Moods[] = {

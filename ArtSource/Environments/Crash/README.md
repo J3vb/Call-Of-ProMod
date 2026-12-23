@@ -85,7 +85,7 @@ Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run wi
 
 ## Light and colour
 
-`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. The default stays 0 until a look has been chosen.
+`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. Mood 2 is the default.
 
 The haze and colours are the same on every quality level, and no mood has denser haze than the level. The sun rays need High or Epic shadows. `CallOfProMod.Crash.Mood` checks this. Pictures and frame times are opt-in and go to `CallOfProMod/Saved/CrashMood`. Each view is saved with and without a soldier, to compare how well he stands out.
 
