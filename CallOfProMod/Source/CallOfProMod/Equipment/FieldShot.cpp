@@ -5,8 +5,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldTuning.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Character.h"
@@ -47,13 +49,13 @@ namespace FieldShot
 			!Impact.ImpactPoint.ContainsNaN() && IsValid(Impact.GetComponent());
 	}
 
-	/** Other players as this shooter saw them. Their capsules only block movement. */
+	/** Other players as this shooter saw them, or the targets of the range. Their capsules take no direct hits. */
 	struct FBodies
 	{
 		struct FBody
 		{
-			APawn* Pawn;
-			UCapsuleComponent* Capsule;
+			AActor* Actor;
+			UPrimitiveComponent* Capsule;
 			FieldHitbox::FPose Pose;
 		};
 		TArray<FBody, TInlineAllocator<10>> All;
@@ -72,6 +74,17 @@ namespace FieldShot
 			}
 		}
 
+		FBodies(const UWorld& World, FCollisionQueryParams& Query)
+		{
+			for (TActorIterator<AFieldPracticeTarget> It(&World); It; ++It)
+			{
+				FieldHitbox::FPose Pose;
+				if (!It->GetHitPose(Pose)) continue;
+				Query.AddIgnoredActor(*It);
+				All.Add({ *It, It->FindComponentByClass<UCapsuleComponent>(), Pose });
+			}
+		}
+
 		bool Hit(const FVector& Eye, const FVector& Direction, double Reach, FHitResult& Out) const
 		{
 			const FBody* Nearest = nullptr;
@@ -84,7 +97,7 @@ namespace FieldShot
 				Impact = Next;
 			}
 			if (!Nearest) return false;
-			Out = FHitResult(Nearest->Pawn, Nearest->Capsule, Eye + Direction * Impact.Distance, -Direction);
+			Out = FHitResult(Nearest->Actor, Nearest->Capsule, Eye + Direction * Impact.Distance, -Direction);
 			Out.bBlockingHit = true;
 			Out.Distance = float(Impact.Distance);
 			Out.Time = float(Impact.Distance / Range);
@@ -104,20 +117,17 @@ namespace FieldShot
 		Direction.Normalize();
 
 		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldShot), false, &Shooter);
-		TOptional<FBodies> Bodies;
-		if (const auto* Match = World->GetGameState<ASearchDestroyGameState>()) Bodies.Emplace(*Match, Shooter, Query);
+		const auto* Match = World->GetGameState<ASearchDestroyGameState>();
+		const FBodies Bodies = Match ? FBodies(*Match, Shooter, Query) : FBodies(*World, Query);
 		if (World->LineTraceTestByChannel(Shooter.GetActorLocation(), Eye, ECC_Visibility, Query)) return Result;
 		const FVector End = Eye + Direction * Range;
 		const bool bScenery = World->LineTraceSingleByChannel(Result.Contact, Eye, End, ECC_Visibility, Query);
 		if (bScenery && !ValidImpact(Result.Contact)) return Result;
-		if (Bodies)
+		FHitResult Body;
+		if (Bodies.Hit(Eye, Direction, bScenery ? Result.Contact.Distance : Range, Body))
 		{
-			FHitResult Body;
-			if (Bodies->Hit(Eye, Direction, bScenery ? Result.Contact.Distance : Range, Body))
-			{
-				Result.Contact = Result.Hit = Body;
-				return Result;
-			}
+			Result.Contact = Result.Hit = Body;
+			return Result;
 		}
 		if (!bScenery) return Result;
 		auto* First = Result.Contact.GetComponent();
@@ -135,12 +145,9 @@ namespace FieldShot
 		FHitResult Next;
 		const bool bBehind = World->LineTraceSingleByChannel(Next, Eye, End, ECC_Visibility, Behind);
 		if (bBehind && !ValidImpact(Next)) return Result;
-		if (Bodies)
-		{
-			const double Reach = bBehind ? Next.Distance : Range;
-			if (!Bodies->Hit(Eye, Direction, Reach, Next)) return Result;
-		}
-		else if (!bBehind || !Next.GetComponent()->IsA<UCapsuleComponent>()) return Result;
+		const double Reach = bBehind ? Next.Distance : Range;
+		if (!Bodies.Hit(Eye, Direction, Reach, Next) &&
+			(Match || !bBehind || !Next.GetComponent()->IsA<UCapsuleComponent>())) return Result;
 
 		// Confirm a distinct exit before the receiver. Reject embedded capsules and deep diagonals.
 		Query.AddIgnoredComponent(Next.GetComponent());

@@ -54,6 +54,8 @@ public:
 	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
 	void SetStrike(float Amount) { Strike = Amount; }
 	float GetStrike() const { return Strike; }
+	/** The attack is a slash of the left hand instead of a thrust with the weapon. */
+	void SetSlash(bool bNow) { bSlash = bNow; }
 	/** World body only. Hangs an item on the back, so it follows every stance. Place is where it sits on an
 	 *  operator who stands straight, seen from the feet. */
 	void Wear(USceneComponent& Item, const FTransform& Place);
@@ -62,7 +64,7 @@ public:
 private:
 	void FitArms();
 	/** How far the attack pushes the weapon out, from the grip. */
-	FVector GetThrust() const { return FVector(10., 0., 6.) * Strike; }
+	FVector GetThrust() const { return FVector(10., 0., 6.) * (bSlash ? 0.f : Strike); }
 	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
@@ -79,6 +81,7 @@ private:
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
 	float Strike = 0.f;
+	bool bSlash = false;
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
@@ -130,6 +133,10 @@ public:
 	/** For the motion Mantle in first person. Seconds until the climb ends, so that the clip fits every height.
 		Below zero they are unknown and the clip keeps its own pace. */
 	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
+	/** Seconds since the start of a knife attack, or below zero for none. Call it before Update. */
+	void SetKnife(double Age);
+	/** False while a weapon without clips of its own can only show a plain thrust. */
+	bool ShowsKnife();
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
 	/** Clip for the next fall. Without one the body sits down backwards. */
@@ -154,6 +161,8 @@ private:
 	bool HasHands(float Reload, bool bCycling);
 	const FFieldClips& LoadHands(int32 Slot);
 	void UpdateHands(float Dt, float Aim, float Phase, float Kick, bool bCycling, bool bActive);
+	void AddKnife(AActor* Owner);
+	void Slash(FieldHands::FMoment& Moment);
 	void ShowGunClip(UAnimSequence* Clip, float Time);
 	void TakeInHand();
 	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling, bool bHands);
@@ -170,6 +179,13 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Scope;
+
+	/** In the left hand, only drawn during an attack. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Knife;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> KnifeClip;
 
 	// By table row, together with Weapons, Mechanics and Rigs. Empty until LoadWeapon.
 	UPROPERTY(Transient)
@@ -202,6 +218,8 @@ private:
 	float MantleTime = 0.f;
 	float MantleLeft = 0.f;
 	float FreeHand = 0.f;
+	float KnifeAge = -1.f;
+	float KnifeWeight = 0.f;
 	float Carry = 1.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;

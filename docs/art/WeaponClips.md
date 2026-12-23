@@ -58,6 +58,15 @@ reload. The aimed view never changes.
 keeps the hold of the weapon. [mantle_motion.py](../../tools/art/mantle_motion.py) writes it, `build_body.py` exports it.
 The game stretches it over the climb with `UFieldView::SetMantle`. Without the clip the weapon is only lowered.
 
+## Knife attack
+
+`AS_FieldFP_Melee` also belongs to all weapons and lasts as long as the attack, 0.8 s. The left hand slashes from the
+upper left to the lower right and returns. [knife_motion.py](../../tools/art/knife_motion.py) writes it and
+`build_body.py` exports it. `UFieldView::SetKnife` lays the left hand and the movement of the weapon over its own hold,
+for the owner and for others. The game draws `SM_Nuthatch` in the hand from 6% to 60% of the clip, so it goes away below
+the view. After a change of the grip in `knife_motion.py`, copy the numbers that `build_body.py` prints to `KnifePlace`
+in [FieldView.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldView.cpp). Without the clip the weapon only thrusts.
+
 ## Import
 
 1. Run `tools/art/update_field.py` for the operators. It also renews the reference pose of the skeleton.

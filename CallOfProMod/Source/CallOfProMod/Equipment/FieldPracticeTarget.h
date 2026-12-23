@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldHitbox.h"
 #include "GameFramework/Actor.h"
 #include "FieldPracticeTarget.generated.h"
 
@@ -19,6 +20,9 @@ public:
 	int32 GetWeaponSlot() const { return Slot; }
 	void Update(float DeltaSeconds);
 
+	/** Shapes of the standing operator. False while it cannot be hit. */
+	bool GetHitPose(FieldHitbox::FPose& Out) const;
+
 private:
 	void Wound(FVector Point);
 	void Fall(AActor* Victim, AController* InstigatorController, AActor* Causer);
@@ -29,6 +33,7 @@ private:
 	TObjectPtr<UFieldView> Model;
 
 	int32 Slot = 0;
+	FieldFaction::FCrown Crown;
 	float Stagger = 0.f;
 	float WoundStart = -1.f;
 	float WoundSide = 1.f;
