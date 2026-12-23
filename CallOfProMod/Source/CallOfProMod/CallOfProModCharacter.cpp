@@ -13,6 +13,7 @@
 #include "Equipment/PracticeEquipment.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldWeapons.h"
 #include "Match/SearchDestroyState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputMappingContext.h"
@@ -237,18 +238,22 @@ void ACallOfProModCharacter::MouseLookInput(const FInputActionValue& Value)
 	// Mouse samples are deltas. Only scale them once, independent of frame time and gamepad look.
 	const auto& Settings = Display->GetDesktopControls();
 	// The controller already maps the player's aim binding to the canonical button.
-	const float AdsGain = .01f * Settings.AdsSensitivity;
-	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? AdsGain : 1.f;
-	// Field consumes the button itself and blends the sights over time.
-	if (GetWorld()->GetGameState<ASearchDestroyGameState>())
+	const auto AimGain = [&Settings](int32 Slot, bool bProMod)
 	{
-		Multiplier = FMath::Lerp(1.f, AdsGain, FindComponentByClass<USearchDestroyCombat>()->GetAim());
+		return Settings.AimGain(FieldTuning::HasScope(Slot), FieldTuning::Spec(Slot, bProMod).Zoom);
+	};
+	float Multiplier = Player->IsInputKeyDown(EKeys::RightMouseButton) ? Settings.AimGain(false, 1.f) : 1.f;
+	// Field consumes the button itself and blends the sights over time.
+	if (const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>())
+	{
+		const auto* Combat = FindComponentByClass<USearchDestroyCombat>();
+		Multiplier = FMath::Lerp(1.f, AimGain(Combat->GetWeaponIndex(), Match->bProMod), Combat->GetAim());
 	}
 	else if (Display->IsFieldRange())
 	{
 		if (const auto* Gear = Player->FindComponentByClass<UPracticeEquipment>())
 		{
-			Multiplier = FMath::Lerp(1.f, AdsGain, Gear->GetCombat().Aim);
+			Multiplier = FMath::Lerp(1.f, AimGain(Gear->GetEquippedIndex(), false), Gear->GetCombat().Aim);
 		}
 	}
 	const float Gain = .01f * Settings.Sensitivity * Multiplier;
