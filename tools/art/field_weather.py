@@ -105,7 +105,8 @@ float2 Spot = Place.xy + (float2(Rough, .5f + .4f * sin(Place.x / 19.f + Rough *
 float Roof = Texture2DSampleLevel(Roofs, RoofsSampler, (Spot - Corner.xy) / Size.xy, 0).r;
 float Open = step(Roof - 35.f, Place.z) * step(Place.z, Eye.z);
 float Wet = Open * smoothstep(.45f, .8f, Up) * (.82f + .36f * Rough);
-float Puddle = Open * smoothstep(.985f, .998f, Up) * smoothstep(.58f, .64f, Lump + .05f * Rough);
+// The slope comes from the depth picture, which is rough on the street. A stricter limit left no puddles at all.
+float Puddle = Open * smoothstep(.86f, .93f, Up) * smoothstep(.6f, .66f, Lump + .05f * Rough);
 float2 Slope = float2(0.f, 0.f);
 float Fine = saturate(1.f - max(length(Dx), length(Dy)) / 3.f);
 if (Puddle * Fine > .01f)
