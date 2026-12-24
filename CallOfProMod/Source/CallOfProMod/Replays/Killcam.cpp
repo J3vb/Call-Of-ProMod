@@ -35,8 +35,9 @@ constexpr double KillcamPatience = 1.5;
 constexpr double KillcamLeast = .5;
 constexpr double KillcamGap = 1.5;
 constexpr double KillcamEyeResponse = 20.;
-// The news of the killing shot can arrive just after the last pose of the victim.
-constexpr double KillcamShotSlack = .2;
+// The killing shot comes after the last pose of the victim, by up to one frame. After a stall the world clock takes
+// steps of 0.4 s.
+constexpr double KillcamShotSlack = .45;
 // As long as a weapon kicks after a shot, see USearchDestroyCombat::TickComponent.
 constexpr double KillcamKick = .12;
 
