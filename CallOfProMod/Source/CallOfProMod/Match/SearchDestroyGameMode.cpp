@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Replays/ProModDemoController.h"
 #include "Servers/ProModLanServers.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -47,6 +48,7 @@ ASearchDestroyGameMode::ASearchDestroyGameMode()
 	GameStateClass = ASearchDestroyGameState::StaticClass();
 	PlayerStateClass = ASearchDestroyPlayerState::StaticClass();
 	SpectatorClass = nullptr;
+	ReplaySpectatorPlayerControllerClass = AProModDemoController::StaticClass();
 }
 
 void ASearchDestroyGameMode::InitGame(const FString& MapName, const FString& Options, FString& Error)
@@ -55,6 +57,11 @@ void ASearchDestroyGameMode::InitGame(const FString& MapName, const FString& Opt
 	const FString Mode = UGameplayStatics::ParseOption(Options, TEXT("ProModMode"));
 	const bool bDuel = Mode == TEXT("DM") && MapName.EndsWith(TEXT("Lvl_Wawa"));
 	GameSession->MaxPlayers = bDuel ? 2 : Capacity;
+}
+
+APlayerController* ASearchDestroyGameMode::SpawnPlayerController(ENetRole InRemoteRole, const FString& Options)
+{
+	return SpawnPlayerControllerCommon(InRemoteRole, FVector::ZeroVector, FRotator::ZeroRotator, PlayerControllerClass);
 }
 
 void ASearchDestroyGameMode::InitGameState()
@@ -413,7 +420,7 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 
 void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke)
 {
-	if (!PS || !State()->bProMod) return;
+	if (!PS) return;
 	PS->bNextSmoke = bSmoke;
 	// Same rule as a class: at once during strategy time, otherwise with the next life.
 	const APawn* Pawn = PS->GetPawn();
@@ -640,7 +647,13 @@ void ASearchDestroyGameMode::StartIfReady()
 	bExploded = false;
 	if (bCompetitive) CaseFloor = CaseStart();
 	Publish();
-	for (int32 I = 0; I < Capacity; ++I) SpawnSlot(I, true);
+	Opening = 0;
+	for (int32 I = 0; I < Capacity; ++I)
+	{
+		// Ten bodies in one frame are a visible hitch, so the bots follow in the next ones.
+		if (IsBot(I)) Opening |= 1u << I;
+		else SpawnSlot(I, true);
+	}
 }
 
 void ASearchDestroyGameMode::OpenRules()
@@ -676,6 +689,7 @@ void ASearchDestroyGameMode::ResetMatch()
 	Lobby.Open();
 	CaseFloor = FVector::ZeroVector;
 	NextRoundAt = NextMatchAt = 0.;
+	Opening = 0;
 	for (int32 I = 0; I < Capacity; ++I)
 	{
 		Spawned[I] = false;
@@ -805,15 +819,23 @@ void ASearchDestroyGameMode::Tick(float DeltaSeconds)
 	bool bChanged = Before.Phase != After.Phase || Before.HolderId != After.HolderId;
 	if (IsRoundRunning(After.Phase))
 	{
+		int32 BotsLeft = 2;
 		for (int32 I = 0; I < Capacity; ++I)
 		{
-			if (!After.Players[I].bAlive || !Seats[I].IsValid()) continue;
+			const uint32 Bit = 1u << I;
+			if (!After.Players[I].bAlive || !Seats[I].IsValid())
+			{
+				Opening &= ~Bit;
+				continue;
+			}
 			if (!Seats[I]->GetPawn())
 			{
-				if ((bObjectiveMode && After.Phase != EMatchPhase::WarmUp) || Spawned[I]) RemoveLife(I + 1, nullptr, 0);
-				else
+				const bool bOpens = (Opening & Bit) != 0;
+				if (!bOpens && ((bObjectiveMode && After.Phase != EMatchPhase::WarmUp) || Spawned[I])) RemoveLife(I + 1, nullptr, 0);
+				else if (!IsBot(I) || BotsLeft-- > 0)
 				{
-					SpawnSlot(I);
+					Opening &= ~Bit;
+					SpawnSlot(I, bOpens);
 					bChanged = true;
 				}
 			}

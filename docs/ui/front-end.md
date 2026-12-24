@@ -32,6 +32,7 @@ Number keys act at once, with one exception: on a row with a value they only mov
 - **Loadout** selects a weapon and outfit for [solo practice](../art/FieldPractice.md). Fire with left mouse, hold right mouse to aim and reload with R. Use B to change outfit on Training and Wawa. Crash solo uses a Modern squad and Heritage targets. In multiplayer, the server applies the [match loadout rules](loadouts.md).
 - **Player Profile** sets the callsign shared with other players and the highlight color for your own roster row. Use 1–16 letters, digits, hyphens or underscores. Letters become uppercase. Space enters an underscore.
 - **Settings** includes key bindings, mouse response, graphics, master volume, HUD scale, crosshair and menu rain. Scale affects the scoreboard and competitive HUD. The [crosshair](#crosshair) has its own page. Menu rain controls the animated streaks.
+- **Demos** only appears on the title menu. It lists your recorded online matches and plays them. It also holds the switch for recording. See [demos](../match/demos.md).
 - **Quit to Menu** appears while you play solo. It returns to the title menu at once.
 - **Disconnect** only appears during a network match. It defaults to **Cancel**. Confirming returns to the title menu. When the host confirms, the match ends for everyone.
 - **Quit Game** defaults to **Cancel**. Confirming ends the current play session in the editor and exits a standalone game.

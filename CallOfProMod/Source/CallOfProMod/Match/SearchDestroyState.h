@@ -67,6 +67,8 @@ public:
 	void ApplyCaseCamera(FMinimalViewInfo& View) const;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	/** In a demo, the clock of the recorded match. The engine's average is wrong after a pause or a jump. */
+	virtual double GetServerWorldTimeSeconds() const override;
 	ProMod::FMatchSnapshot Snapshot() const;
 	static constexpr double IntermissionSeconds = 5.;
 	bool HasTeams() const { return Mode == EFieldMode::SearchDestroy || Mode == EFieldMode::TeamDeathmatch; }
@@ -166,7 +168,7 @@ public:
 	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
 	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
 	UFUNCTION(Server, Reliable) void RequestTimeout();
-	// ProMod only. One smoke instead of one flash.
+	// One smoke instead of one flash.
 	UFUNCTION(Server, Reliable) void RequestSpecial(bool bSmoke);
 
 	// Set in team modes until the first seat. Slot stays zero during that time.

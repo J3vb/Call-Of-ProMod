@@ -2,8 +2,14 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Bots/ProModBot.h"
+#include "Components/StaticMeshComponent.h"
 #include "Editor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/SearchDestroyGameMode.h"
@@ -31,6 +37,58 @@ class FSession final : public IAutomationLatentCommand
 	bool bPlanted = false;
 	bool bKnives = false;
 	bool bStabbed = false;
+	TWeakObjectPtr<AStaticMeshActor> Roof;
+	TWeakObjectPtr<const APawn> Climber;
+	double Ground = 0.;
+	double RoofUntil = 0.;
+
+	// The bot stands on a block that its map doesn't know and has to find a way down.
+	bool LeavesRoof(APlayerController& PC, const ASearchDestroyGameState& State)
+	{
+		constexpr double Height = 180.;
+		if (Roof.IsValid())
+		{
+			const double Now = PC.GetWorld()->GetTimeSeconds();
+			if (!Climber.IsValid())
+			{
+				Test.AddError(TEXT("The bot on the unknown roof is gone"));
+				return true;
+			}
+			const bool bDown = Climber->GetActorLocation().Z < Ground + Height - 60.;
+			if (!bDown && Now < RoofUntil) return false;
+			Test.TestTrue(TEXT("A bot leaves a roof that its map does not know"), bDown);
+			Roof->Destroy();
+			return true;
+		}
+		// Nobody to fight, so that it has to plan.
+		auto* Own = Cast<ACharacter>(PC.GetPawn());
+		if (!Own) return false;
+		Own->SetCanBeDamaged(false);
+		Own->GetCharacterMovement()->DisableMovement();
+		Own->SetActorEnableCollision(false);
+		for (const APlayerState* Entry : State.PlayerArray)
+		{
+			auto* Pawn = IsValid(Entry) && Entry->IsABot() ? Cast<ACharacter>(Entry->GetPawn()) : nullptr;
+			const auto* Bot = Pawn ? Cast<AProModBot>(Pawn->GetController()) : nullptr;
+			if (!Bot || !Bot->IsResting() || !Pawn->GetCharacterMovement()->IsMovingOnGround()) continue;
+			const FVector At = Pawn->GetActorLocation();
+			const double Half = Pawn->GetSimpleCollisionHalfHeight();
+			if (!Pawn->TeleportTo(At + FVector(0, 0, Height + 5.), Pawn->GetActorRotation())) return false;
+			auto* Block = PC.GetWorld()->SpawnActor<AStaticMeshActor>(At + FVector(0, 0, .5 * Height - Half), FRotator::ZeroRotator);
+			if (!Block) return false;
+			Block->SetMobility(EComponentMobility::Movable);
+			Block->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Block->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			Block->SetActorScale3D(FVector(3., 3., .01 * Height));
+			Pawn->SetCanBeDamaged(false);
+			Roof = Block;
+			Climber = Pawn;
+			Ground = At.Z;
+			RoofUntil = PC.GetWorld()->GetTimeSeconds() + 20.;
+			return false;
+		}
+		return false;
+	}
 
 	int32 Moved() const
 	{
@@ -152,6 +210,10 @@ public:
 				Test.TestTrue(TEXT("The knife round comes first, without a case"), bKnives && !bCarried);
 				Test.TestTrue(TEXT("A bot kills with its knife"), bStabbed);
 				Test.AddInfo(View.Attackers == ProMod::ETeam::Blue ? TEXT("Blue attacks first") : TEXT("Orange attacks first"));
+				for (const APlayerState* Entry : State->PlayerArray)
+				{
+					Test.TestTrue(TEXT("Everybody has a body when the round goes live"), IsValid(Entry) && Entry->GetPawn());
+				}
 				PC->GetPawn()->SetCanBeDamaged(false);
 				for (bool& bOne : bMoved) bOne = false;
 			}
@@ -164,7 +226,8 @@ public:
 				// The bot has to find a player who stands still and win a point.
 				if (!View.OrangeScore && !View.BlueScore) return false;
 				Test.TestTrue(TEXT("The bot scores, not the player"), View.OrangeScore == 1 || (!Own->IsBlue() && View.BlueScore == 1));
-				return true;
+				++Step;
+				return false;
 			}
 			if (View.Round < 2 && View.Phase != ProMod::EMatchPhase::RoundOver) return false;
 			{
@@ -183,7 +246,7 @@ public:
 			++Step;
 			return false;
 		default:
-			return IsFull(*State);
+			return bDuel ? LeavesRoof(*PC, *State) : IsFull(*State);
 		}
 	}
 };
