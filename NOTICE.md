@@ -40,6 +40,10 @@ The three `Radar*.png` HUD plates in `CallOfProMod/Resources/FrontEnd/` are gene
 
 The [Sluisdorp](ArtSource/Environments/Sluisdorp/README.md) village models and textures are original works, authored procedurally in Blender for this project. They contain no material from other games, photographs or asset libraries. No license for the models has been chosen yet.
 
+## Snow mine set
+
+The [MijnNoord](ArtSource/Environments/MijnNoord/README.md) models and textures are original procedural work made for this project with Claude Code. No outside models, photos or game files are used.
+
 ## Further imports
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.

@@ -61,6 +61,11 @@ The sight height of a model decides how high the owner holds it. `CarryRight` an
 weapon out of the view while it is not aimed, for a magazine that stands beside or above it. It comes back up for a
 reload.
 
+The shared clips `Walk` and `Sprint` hold a weapon too low for this view. `ViewAdjustment` in
+[FieldView.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldView.cpp) raises it: a little below its resting place
+while walking, low and across the body while sprinting. `RunDown` lowers one weapon further, for a part that would stand
+in the middle of the view. Weapons with a scope share one value.
+
 ## Climbing
 
 `AS_FieldFP_Mantle` belongs to all weapons. The left hand takes the edge, pushes down and returns, while the right hand
