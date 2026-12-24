@@ -3,6 +3,7 @@
 #include "Algo/Contains.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -164,6 +165,20 @@ namespace FieldShot
 		return Trace(Shooter, Shooter.GetPawnViewLocation(), Direction);
 	}
 
+	static void Ring(APawn& Shooter, const FVector& Direction, int32 Pellets, TArray<FResult, TInlineAllocator<8>>& Out)
+	{
+		Out.Add(Resolve(Shooter, Direction));
+		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
+		FVector Right, Up;
+		Direction.FindBestAxisVectors(Right, Up);
+		for (int32 I = 1; I < Pellets; ++I)
+		{
+			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
+			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
+			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
+		}
+	}
+
 	void Fire(APawn& Shooter, const FVector& Direction, int32 Slot, TArray<FResult, TInlineAllocator<8>>& Out, float Cone)
 	{
 		const int32 Pellets = FieldTuning::Weapon(Slot).Pellets;
@@ -176,18 +191,10 @@ namespace FieldShot
 			{
 				Out.Add(Resolve(Shooter, FieldTuning::Scatter(Direction, Cone, FMath::FRand(), FMath::FRand())));
 			}
-			return;
 		}
-		Out.Add(Resolve(Shooter, Direction));
-		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
-		FVector Right, Up;
-		Direction.FindBestAxisVectors(Right, Up);
-		for (int32 I = 1; I < Pellets; ++I)
-		{
-			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
-			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
-			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
-		}
+		else Ring(Shooter, Direction, Pellets, Out);
+		// Only a real shot breaks things. Glass never changes where it ends.
+		for (const FResult& Result : Out) AFieldBreakables::Shot(Shooter.GetWorld(), Result.Contact);
 	}
 
 	int32 FResult::Damage(int32 Slot, bool bProMod) const

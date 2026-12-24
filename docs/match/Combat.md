@@ -82,6 +82,10 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 
 These parts are estimates because the settings do not describe them: how a flash fades, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
 
+### Glass and crates
+
+Breakable windows, small crates and cartons work the same in both modes, see [Impacts](../impacts.md#things-that-break). A bullet keeps its path and damage through glass, and a frag first checks its victims before it breaks a crate they hide behind. This is on purpose not a ProMod rule.
+
 ### Frag burst
 
 - Both modes show the same burst: a white flash, a ball of fire that turns into dark smoke, thrown up earth, a ring of dust over the ground, glowing splinters, flying lumps, light on the surroundings and a burnt spot. The smoke thins out quickly and is gone after 2.8 s, so it does not replace a smoke grenade. The burnt spot fades after 14 s. Damage and range have nothing to do with the picture.

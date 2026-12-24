@@ -19,6 +19,19 @@ The world has two instanced meshes with room for 48 puffs and 96 bits. The oldes
 
 [field_debris.py](../tools/art/field_debris.py) makes both materials in `/Game/ProMod/Weapons/Field/Debris`. Run it like the generator below, into an empty folder. Without the materials the game plays without dust.
 
+## Things that break
+
+On Crash the windows, the small produce crates and the cartons break, in both modes. Stacked pallets and the large crates that give cover never do. [FieldBreakables](../CallOfProMod/Source/CallOfProMod/Effects/Breaking/FieldBreakables.h) is one replicated actor with the state of every pane and crate. The host decides, so everybody has the same broken windows, also after joining late. The level file does not change.
+
+- A pane has no collision and never changes a shot, a throw or a step. The host only tests whether a path crosses its rectangle. The first bullet cracks it and the second breaks it. A grenade or a player that goes through breaks it at once. A frag breaks glass within 9 m, a flash within 2.5 m and the bomb within 25 m, unless a wall is in between.
+- A crate falls apart after four hits and a carton after three, or by a frag within 3.2 m. Then it no longer stops players or bullets.
+- All is whole again at the start of every round. In solo practice this happens a minute after the last thing broke.
+- [FieldFragments](../CallOfProMod/Source/CallOfProMod/Effects/Breaking/FieldFragments.h) draws the pieces on each PC by itself. Two short traces find the place where a piece lands. Its path then follows from its age, without a physics body. The pieces have a fixed limit per kind, no shadow and no collision. They lie still for about 25 seconds and nothing updates in that time.
+- A second hit within 20 cm of a mark on a stone or plaster wall bares the bricks there and drops some lumps. The wall keeps its shape and collision. There are at most 24 such spots, for 49 seconds each.
+- There is no recording of breaking glass yet. The game plays the existing sounds of a bullet on glass.
+
+[field_breaking.py](../tools/art/field_breaking.py) makes the four materials in `/Game/ProMod/Weapons/Field/Breaking`, into an empty folder like the generators below. Without them everything still breaks, but the glass and its pieces are not drawn. The places of the windows are in `CrashPanes.inl`, written by [panes.py](../ArtSource/Environments/Crash/panes.py). `CallOfProMod.Crash.Breaking` checks a host and a client. With `-BreakScreens` it instead saves pictures under `CallOfProMod/Saved/Breaking` and logs the milliseconds per frame with and without glass.
+
 ## Muzzle flash
 
 [FieldFlash](../CallOfProMod/Source/CallOfProMod/Equipment/FieldFlash.h) draws the flash in matches and in solo play: a flame along the barrel with a few side jets, different for every shot, for 0.05 seconds. It is smaller for pistols and with raised sights. The material adds light to the picture and is not solid, because Lumen lets a solid glowing object light any wall behind it on the screen. A point light at the muzzle lights only what is within 2.2 m. Close to a wall it moves back towards the eye and gets weaker, because inside the wall it would light only the edges around it. It has no shadow and no bounced light.
