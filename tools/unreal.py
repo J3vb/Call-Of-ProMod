@@ -55,6 +55,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Field.SmokeMelee",
     "CallOfProMod.Match.CombatView",
     "CallOfProMod.Match.FieldScore",
+    "CallOfProMod.Match.BotScorePIE",
     "CallOfProMod.Match.FieldScorePIE",
     "CallOfProMod.Equipment.FieldPractice",
     "CallOfProMod.Equipment.FieldTuning",
