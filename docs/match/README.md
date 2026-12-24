@@ -100,7 +100,7 @@ A player who is out watches a living teammate in first person: the same aim, wea
 After a kill with a gun or the knife, the standard rules first show the last seconds through the eyes of the killer: five seconds in Search and Destroy, just under two in the warm-up and in the modes with a respawn. **Space** or the bottom face button skips it. ProMod, and so the knife round, has no killcam, and neither have grenades and falls.
 
 - `Replays/Killcam` keeps the last seven seconds of every player in memory, 30 times per second. It holds only what this PC already received and showed. It sends nothing and asks the server for nothing.
-- The picture stops at the death. It holds two figures, the arms of the killer and the victim. Live players, grenades, explosions, muzzle flashes with their light, the case, and new bullet holes and dust stay hidden. An effect that shows live events needs the same treatment.
+- The picture stops at the death. It holds two figures, the arms of the killer and the victim. Live players, grenades, explosions, muzzle flashes with their light, the case, and new bullet holes and dust stay hidden. An effect that shows live events needs the same treatment. A smoke cloud is drawn as it was at that moment. For this a standard smoke grenade stays in the match unseen for 7.5 seconds after its cloud is gone.
 - The sound stays that of the live spectator view, so steps near the killer stay unheard. The server also keeps following that view.
 - The view shows what the victim's PC knew. With delay it differs a little from what the killer saw. The shots have no flash and no sound.
 

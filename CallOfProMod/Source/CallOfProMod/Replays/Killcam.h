@@ -47,6 +47,8 @@ struct CALLOFPROMOD_API FKillcamTrack
 {
 	static constexpr double Seconds = 7.;
 	static constexpr double Step = 1. / 30.;
+	/** More than UKillcam::Lag ever is. */
+	static constexpr double LongestLag = 7.5;
 
 	/** A gap or a leap means another life, so everything before it goes. */
 	void Add(const FKillcamMoment& Moment);
@@ -65,7 +67,7 @@ private:
 
 /**
  * Shows a dead player the last seconds through the eyes of the killer. Standard rules only.
- * The picture has two figures, the killer's arms and the victim. It stops at the death. Everything that came
+ * The picture has two figures, the killer's arms and the victim, and the smoke of that moment. It stops at the death. Everything that came
  * into the map during the match stays hidden, so it tells nothing about what happens now. The sound and the
  * view that the server knows stay those of the live spectator.
  */
@@ -81,6 +83,8 @@ public:
 
 	/** The killcam that is on the screen of this world, or null. */
 	static UKillcam* Showing(const UObject* Context);
+	/** How many seconds the picture lags behind the match, or zero without a killcam. */
+	static double Lag(const UObject* Context);
 	/** Where to record this player now, or null. */
 	static ProMod::FKillcamTrack* Recorder(const UObject* Context, uint32 Slot);
 

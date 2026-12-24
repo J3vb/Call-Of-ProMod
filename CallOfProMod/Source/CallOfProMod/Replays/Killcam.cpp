@@ -7,6 +7,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/HUD.h"
@@ -102,6 +103,12 @@ UKillcam* UKillcam::Showing(const UObject* Context)
 	const UWorld* World = Context ? Context->GetWorld() : nullptr;
 	auto* Killcam = World ? World->GetSubsystem<UKillcam>() : nullptr;
 	return Killcam && Killcam->bPlaying ? Killcam : nullptr;
+}
+
+double UKillcam::Lag(const UObject* Context)
+{
+	const auto* Killcam = Showing(Context);
+	return Killcam ? FMath::Max(0., Killcam->GetWorld()->GetTimeSeconds() - FMath::Min(Killcam->Playhead, Killcam->End)) : 0.;
 }
 
 FKillcamTrack* UKillcam::Recorder(const UObject* Context, uint32 Slot)
@@ -263,11 +270,17 @@ void UKillcam::HideLive(APlayerController& PC)
 {
 	// Players, grenades, explosions, the case and whatever a later version adds. The map itself stays, and so does
 	// lasting scenery that a PC made, which carries the mark that also keeps it after a jump in a demo.
+	const double Ago = Lag(this);
 	PC.HiddenActors.Reset();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (*It == Stage || It->IsNetStartupActor() || It->bReplayRewindable || It->IsA<AInfo>() || It->IsA<AController>() ||
 			It->IsA<APlayerCameraManager>() || It->IsA<AHUD>()) continue;
+		// A cloud draws itself as it was then. One that opened later is as live as the rest.
+		FVector Origin;
+		double Age;
+		const auto* Grenade = Cast<AFieldGrenade>(*It);
+		if (Grenade && Grenade->GetCloud(Origin, Age, Ago) && Age > 0.) continue;
 		PC.HiddenActors.Add(*It);
 		// That list leaves lights and decals. Hiding an actor itself takes them along, but on a host it would reach
 		// everybody if the actor is replicated.
