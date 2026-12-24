@@ -298,6 +298,15 @@ void UGameAudio::Weapon(APawn& Source, int32 Slot, EWeapon Action)
 	Held.Start = GetWorld()->GetTimeSeconds();
 }
 
+void UGameAudio::ReplayedShot(int32 Slot, FVector Eye)
+{
+	if (!ResolveListener() || !Bank || !FieldTuning::IsWeapon(Slot)) return;
+	const FShotSounds Sounds = ShotSounds(*Bank, Slot);
+	Play(EStream::LocalShot, Sounds.Local, EProfile::Fire, ERoute::Owner2D);
+	Play(EStream::Tail, Sounds.Tail + (IsIndoor(*GetWorld(), Eye) ? TEXT("Indoor") : TEXT("Outdoor")) + TEXT("Own"),
+		EProfile::Tail, ERoute::Owner2D);
+}
+
 void UGameAudio::Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn)
 {
 	if (!Bank) return;

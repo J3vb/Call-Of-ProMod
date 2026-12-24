@@ -360,6 +360,19 @@ void DrawRadar(FHudPainter& P, const ProMod::FFieldRadar& Projection, UTexture2D
 				P.Label(Site.X, Site.Y, 12*Scale, 14*Scale, 0x121A20, I ? "B" : "A", true, true);
 			}
 		}
+		const double Now = PC.GetWorld()->GetTimeSeconds();
+		for (const APlayerState* Other : Match->PlayerArray)
+		{
+			const auto* Enemy = Cast<ASearchDestroyPlayerState>(Other);
+			if (!IsValid(Enemy) || Local == Enemy || !Enemy->Slot ||
+				(Match->HasTeams() && Local->IsBlue() == Enemy->IsBlue())) continue;
+			const float Alpha = ProMod::ShotDotAlpha(Now - Enemy->ShotSeen);
+			const FVector2D At = Window.At(Enemy->ShotFrom);
+			if (Alpha <= 0.f || !Window.Contains(At, 5.*Scale)) continue;
+			const uint32 Opacity = uint32(FMath::Max(1, FMath::RoundToInt(Alpha * 255.f))) << 24;
+			Dot(Corner + At, 5.2f, Opacity | 0x071014);
+			Dot(Corner + At, 3.8f, Opacity | C::EnemyDot);
+		}
 		if (Match->Mode == EFieldMode::SearchDestroy || Match->Mode == EFieldMode::TeamDeathmatch)
 		{
 			for (const APlayerState* Other : Match->PlayerArray)

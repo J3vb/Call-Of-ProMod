@@ -10,7 +10,7 @@ The HUD draws straight on the world. Text has a shadow, labels over the open wor
 
 | Corner | Content |
 | --- | --- |
-| Top left | Radar around the player, north up, with a compass line above it. A site outside the window waits at its edge |
+| Top left | Radar around the player, north up, with a compass line above it. A site outside the window waits at its edge. An enemy who fires shows as a red dot where the shot was fired, for 2.5 seconds; outside the window there is no dot |
 | Bottom left | The last four kills, the score of both teams with a square per round needed to win, the clock, the round and the role or active site |
 | Bottom right | Players alive, one mark per round in the magazine, ammunition, reserve, weapon and the grenades still carried with their keys |
 

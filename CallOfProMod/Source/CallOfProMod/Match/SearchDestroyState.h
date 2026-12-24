@@ -145,6 +145,7 @@ class ASearchDestroyPlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	ASearchDestroyPlayerState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	bool IsBlue() const { return Slot >= 1 && Slot <= ProMod::PlayersPerTeam; }
 	int32 ScorePopup(float& OutAlpha) const;
@@ -192,6 +193,10 @@ public:
 	double LoadoutDeadline = 0.;
 	double NextTeamChange = 0.;
 	uint8 LifeClass = 255; // The class of the current pawn. SelectedClass can already name the next one.
+
+	// Local, never replicated: the last shot this PC was told about, for the radar.
+	FVector ShotFrom = FVector::ZeroVector;
+	double ShotSeen = -100.;
 
 	UPROPERTY(Replicated) uint32 Slot = 0;
 	UPROPERTY(Replicated) int32 Kills = 0;
