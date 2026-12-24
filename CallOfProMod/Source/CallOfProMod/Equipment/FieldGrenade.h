@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Equipment/FieldGrenadeTuning.h"
+#include "Equipment/FieldSmoke.h"
+#include "Engine/NetSerialization.h"
 #include "GameFramework/Actor.h"
 #include "FieldGrenade.generated.h"
 
@@ -24,6 +26,20 @@ struct FFieldCloud
 	/** Server time, or negative while the canister is closed. */
 	UPROPERTY() double At = -1.;
 	UPROPERTY() FVector Origin = FVector::ZeroVector;
+};
+
+/** One gap in a cloud. The server decides it, and size and duration follow from the kind and the time. */
+USTRUCT()
+struct FFieldGap
+{
+	GENERATED_BODY()
+
+	/** Server time. */
+	UPROPERTY() double At = -1.;
+	UPROPERTY() FVector_NetQuantize From = FVector::ZeroVector;
+	UPROPERTY() FVector_NetQuantize To = FVector::ZeroVector;
+	/** A FieldSmoke::ECut. */
+	UPROPERTY() uint8 Cut = 0;
 };
 
 UENUM()
@@ -52,6 +68,12 @@ public:
 	bool IsSmoke() const { return bSmoke; }
 	/** False without an open smoke cloud. Age is in seconds on the server clock. */
 	bool GetCloud(FVector& Origin, double& Age) const;
+	/** ProMod smoke never changes, as in the original. */
+	bool Reacts() const { return bSmoke && !bProMod; }
+	/** Server only. Opens a gap between two points of the open cloud. */
+	void Cut(const FVector& From, const FVector& To, FieldSmoke::ECut Kind);
+	/** The gaps that are open now. */
+	void GetGaps(FieldSmoke::FGaps& Out) const;
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
 	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
@@ -112,4 +134,7 @@ private:
 	bool bApplying = false;
 	FVector LastLocation = FVector::ZeroVector;
 	FieldGrenadeTuning::FGlide Glide;
+	/** At most FieldSmoke::MaxGaps. Closed ones are used again. */
+	UPROPERTY(Replicated) TArray<FFieldGap> Gaps;
+	int32 DrawnGaps = 0;
 };

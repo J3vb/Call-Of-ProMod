@@ -171,7 +171,7 @@ public:
 	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
 	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
 	UFUNCTION(Server, Reliable) void RequestTimeout();
-	// ProMod only. One smoke instead of one flash.
+	// One smoke instead of one flash.
 	UFUNCTION(Server, Reliable) void RequestSpecial(bool bSmoke);
 
 	// Set in team modes until the first seat. Slot stays zero during that time.
