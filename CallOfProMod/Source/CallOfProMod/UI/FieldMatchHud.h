@@ -96,7 +96,7 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 		const auto* Mate = CastChecked<APawn>(Watched->GetOwner())->GetPlayerState<ASearchDestroyPlayerState>();
 		RenderWatched(P, Width, Height, Scale,
 			IsValid(Mate) ? HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot) : std::string(),
-			FieldTuning::Label(Watched->GetWeaponIndex()));
+			State.IsKnifeRound() ? "KNIFE" : FieldTuning::Label(Watched->GetWeaponIndex()));
 	}
 	// Before the announcement, so that the hit that ends a round shows as well.
 	if (const auto* Own = PC.GetPawn() ? PC.GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
@@ -121,7 +121,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	if (!IsFighting(View.Phase)) return false;
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
-		if (!bWarmUp) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
+		// Someone who watches a demo has no seat.
+		if (IsValid(Local) && !bWarmUp) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
 		return Watched && Watched->GetAim() < .1f;
 	}
 

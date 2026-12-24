@@ -62,6 +62,8 @@ public:
 	ACallOfProModCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 	UClassicMovementComponent* GetClassicMovement() const;
 	void ReleaseMovementKeys();
+	/** Somebody at this machine plays this soldier. A bot on the host counts as local for the engine only. */
+	bool HasLocalPlayer() const;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	virtual FVector GetPawnViewLocation() const override;
 

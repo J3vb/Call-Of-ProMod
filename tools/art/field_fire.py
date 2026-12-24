@@ -46,7 +46,8 @@ float3 SlabB = (Half + float3(0.f, 0.f, Tall) - From) / Safe;
 float3 Enter = min(SlabA, SlabB);
 float3 Leave = max(SlabA, SlabB);
 float Start = max(max(Enter.x, max(Enter.y, Enter.z)), 0.f);
-float End = min(min(Leave.x, min(Leave.y, Leave.z)), Far);
+float Out = min(Leave.x, min(Leave.y, Leave.z));
+float End = min(Out, Far);
 if (End <= Start) return float4(0.f, 0.f, 0.f, 0.f);
 
 float Wide = 32.f * Metre.x;
@@ -54,6 +55,11 @@ float Step = (End - Start) / 22.f;
 float At = Start + Step * frac(sin(dot(Dir, float3(127.1f, 311.7f, 74.7f))) * 43758.5453f);
 float Clear = 1.f;
 float3 Sum = float3(0.f, 0.f, 0.f);
+// Bright flames hide a soldier long before they are opaque. So they only burn bright in front of what cannot be one:
+// the wreck itself, the bare street and the sky. In front of all else they are a faint glow. Floor is the height of the
+// foot above the street, and the wreck ends Room metres behind the cube.
+float Level = From.z + Dir.z * Far + Floor;
+float Faint = smoothstep(Room, Room + .4f, Far - Out) * smoothstep(.12f, .3f, Level) * (1.f - smoothstep(110.f, 125.f, Far));
 // The whole fire swells and sinks, and leans now and then.
 float Swell = .9f + .1f * sin(Time * 2.3f + Seed) + .06f * sin(Time * 5.9f + Seed * 3.f);
 float2 Sway = float2(sin(Time * 1.3f + Seed * 2.f), sin(Time * 1.7f + Seed)) * .16f;
@@ -71,7 +77,8 @@ for (int I = 0; I < 22; ++I)
 	// Broad at the foot and split into tongues above. Hot air pulls the edge inwards.
 	float Body = (1.f - .62f * Up) * smoothstep(-.12f, .1f, Up);
 	float Lick = Body - Away - (1.f - Lump * 2.1f) * (.45f + 1.35f * Up) - .5f * Up * Up;
-	float Hot = saturate(Lick * 2.9f);
+	// Fade out before the top of the cube, which would cut the tongues off straight.
+	float Hot = saturate(Lick * 2.9f) * saturate((1.f - P.z / Tall) * 5.f);
 	if (Hot <= 0.f) continue;
 	float Heat = Hot * (1.f - .45f * Up);
 	float3 Colour = lerp(float3(1.5f, .2f, .015f), float3(3.3f, 1.25f, .16f), saturate(Heat * 2.f));
@@ -82,8 +89,7 @@ for (int I = 0; I < 22; ++I)
 }
 float Opacity = 1.f - Clear;
 Sum /= max(Opacity, .001f);
-// Fire is light and not a wall: whoever stands behind it stays visible through it.
-return float4(Sum, Opacity * .72f);
+return float4(lerp(Sum, float3(1.1f, .3f, .03f), Faint), Opacity * lerp(.72f, .13f, Faint));
 """
 FLAME = FLAME.replace("@Lump@", noise(
     "float3(Flat * 2.5f + Seed, P.z / Wide * 1.15f - Time * 3.6f / sqrt(max(Tall, .3f)))", 3, "Lump"))
@@ -216,7 +222,7 @@ def author():
         return result
 
     # Flames and smoke are drawn in a cube, like the frag burst. See field_smoke.py for the depth and the exposure.
-    for name, code, extra in (("M_WreckFlame", FLAME, {}), ("M_WreckSmoke", SMOKE, {"Wind": "rg", "Roof": 5.})):
+    for name, code, extra in (("M_WreckFlame", FLAME, {"Floor": 0., "Room": 0.}), ("M_WreckSmoke", SMOKE, {"Roof": 5.})):
         mat = made[name]
         mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
         mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
@@ -233,10 +239,11 @@ def author():
             "Metre": mask(mat, size, -700, 100, "rgb"),
             "Seed": node(mat, "ScalarParameter", -900, 300, parameter_name="Seed", default_value=0.),
         }
-        if extra:
+        if name == "M_WreckSmoke":
             wind = node(mat, "VectorParameter", -900, 400, parameter_name="Wind", default_value=ue.LinearColor(0, 0, 0, 0))
-            inputs["Wind"] = mask(mat, wind, -700, 400, extra["Wind"])
-            inputs["Roof"] = node(mat, "ScalarParameter", -900, 600, parameter_name="Roof", default_value=extra["Roof"])
+            inputs["Wind"] = mask(mat, wind, -700, 400, "rg")
+        for i, (key, value) in enumerate(extra.items()):
+            inputs[key] = node(mat, "ScalarParameter", -900, 600 + 100 * i, parameter_name=key, default_value=value)
         drawn = custom(mat, code, inputs, ue.CustomMaterialOutputType.CMOT_FLOAT4, name)
         glow = node(mat, "Divide", 200, -80)
         wire(mask(mat, drawn, -220, -80, "rgb"), glow, "A")
