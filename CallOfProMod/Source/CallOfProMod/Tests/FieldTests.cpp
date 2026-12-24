@@ -888,10 +888,27 @@ namespace FieldPracticeTests
 				Tap(EKeys::LeftMouseButton);
 				Delay = .4f;
 				break;
-			default:
+			case 14:
 				Test.TestEqual(Tag + TEXT(" two shots"), C.ShotCount, ShotsBefore + 2);
 				Test.TestEqual(Tag + TEXT(" two registered"), C.HitCount, HitsBefore + 2);
 				Test.TestEqual(Tag + TEXT(" second torso hit"), FollowUp->GetHealth(), 0.f);
+				if (Start != 0) break;
+				Key(EKeys::W, true);
+				Delay = .4f;
+				break;
+			case 15:
+				if (Start != 0) break;
+				CheckInView(*Kit, *PC, TEXT("Walk"));
+				Key(EKeys::LeftShift, true);
+				Delay = .5f;
+				break;
+			default:
+				if (Start == 0)
+				{
+					CheckInView(*Kit, *PC, TEXT("Sprint"));
+					Key(EKeys::LeftShift, false);
+					Key(EKeys::W, false);
+				}
 				if (++Start == 10) return true;
 				Step = 1;
 				break;
@@ -901,6 +918,24 @@ namespace FieldPracticeTests
 		}
 
 	private:
+		/** The muzzle stays in the picture of the owner, below the crosshair. */
+		void CheckInView(UPracticeEquipment& Kit, const APlayerController& PC, const TCHAR* Motion)
+		{
+			const auto* Pawn = Cast<ACallOfProModCharacter>(PC.GetPawn());
+			const auto* Lens = Pawn ? Pawn->GetFirstPersonCameraComponent() : nullptr;
+			const auto* View = Kit.GetFieldView();
+			const auto* Arms = View ? View->GetDriver() : nullptr;
+			if (!Test.TestTrue(TEXT("Moving view"), Lens && Arms && Arms->GetSingleNodeInstance() && View->GetWeapon())) return;
+			Test.TestEqual(TEXT("Moving arms"), GetFNameSafe(Arms->GetSingleNodeInstance()->GetCurrentAsset()),
+				FName(FString(TEXT("AS_FieldFP_")) + Motion));
+			const FVector Muzzle = Lens->GetComponentTransform().InverseTransformPosition(View->GetWeapon()->GetSocketLocation(TEXT("muzzle")));
+			const double Edge = FMath::Tan(FMath::DegreesToRadians(FieldTuning::HipLens * .5));
+			const double Up = Muzzle.Z / Muzzle.X, Right = Muzzle.Y / Muzzle.X;
+			Test.AddInfo(FString::Printf(TEXT("%s muzzle %.2f right, %.2f up, edge %.2f"), Motion, Right, Up, Edge));
+			Test.TestTrue(FString(Motion) + TEXT(" keeps the weapon in view"), Muzzle.X > 0. && Up < 0. && Up > -.85 * Edge * 9. / 16. &&
+				FMath::Abs(Right) < .85 * Edge);
+		}
+
 		FAutomationTestBase& Test;
 		const FFieldCombat::FSteady Steady;
 		const double Deadline = FPlatformTime::Seconds() + 180.;
