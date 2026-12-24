@@ -47,7 +47,7 @@ static partial class Program
         MainWindow Open(GitHub feed) => new(library, feed, info =>
         {
             VisualCpp.Require(info.WorkingDirectory);
-            info.ArgumentList.Add($"-userdir={folder.Replace('\\', '/')}/");
+            KeepApart(info, folder);
             foreach (var option in new[] { "-RenderOffscreen", "-windowed", "-ResX=1280", "-ResY=720", "-NoSound" })
                 info.ArgumentList.Add(option);
             started = info;
@@ -87,9 +87,10 @@ static partial class Program
         Expect(first.Location == chosen && library.GameFolder(first).StartsWith(chosen), $"{first.Version} is installed in the chosen folder");
         await Play(window, first.Version, chosen, offline: false);
 
-        // What the game writes when a player saves a name, plus one line of our own.
+        // What the game writes when a player saves a name and graphics, plus one line of our own.
+        // Unreal deletes the file at the next start if its version is missing.
         Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
-        File.AppendAllText(ini, $"\r\n[CallOfProMod.LocalPlayer]\r\nCallsign={Name}\r\n{Bind}\r\n");
+        File.AppendAllText(ini, $"\r\n[/Script/Engine.GameUserSettings]\r\nVersion=5\r\n\r\n[CallOfProMod.LocalPlayer]\r\nCallsign={Name}\r\n{Bind}\r\n");
 
         using var nextFeed = new GitHub(key, new LocalFeed(Path.GetFullPath(newer)));
         window = Open(nextFeed);
