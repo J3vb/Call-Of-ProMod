@@ -149,7 +149,7 @@ void AFieldGrenade::BeginPlay()
 	Flight->Velocity = GetActorForwardVector() * (bSmoke && bProMod ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
 		FVector(0, 0, bSmoke && bProMod ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
 	if (!bProMod) Flight->UseSurfaces(bFrag);
-	else Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
+	Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
 	FTimerHandle Fuse;
