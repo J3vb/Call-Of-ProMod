@@ -770,10 +770,24 @@ void UFieldView::SetHidden(bool bHide)
 	if (bHidden == bHide) return;
 	bHidden = bHide;
 	// Never pass it on to children: a case on the back would stay hidden after it drops.
+	for (auto* Part : GetParts()) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
+	if (bKnifeOnly) ShowWeapon();
+}
+
+TArray<USceneComponent*, TInlineAllocator<8>> UFieldView::GetParts() const
+{
 	TArray<USceneComponent*, TInlineAllocator<8>> Parts = { Driver.Get(), Weapon.Get(), Scope.Get(), Knife.Get() };
 	for (const auto& Part : Followers) Parts.Add(Part.Get());
-	for (auto* Part : Parts) if (IsValid(Part)) Part->SetHiddenInGame(bHide);
-	if (bKnifeOnly) ShowWeapon();
+	return Parts;
+}
+
+void UFieldView::Vanish()
+{
+	SetHidden(true);
+	for (auto* Part : GetParts())
+	{
+		if (auto* Shape = Cast<UPrimitiveComponent>(Part); IsValid(Shape)) Shape->SetCastShadow(false);
+	}
 }
 
 void UFieldView::Clear()
