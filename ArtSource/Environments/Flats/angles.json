@@ -1,0 +1,106 @@
+{
+ "Flats_Floor": {
+  "view": [
+   -32,
+   38
+  ]
+ },
+ "Flats_FloorLino": {
+  "view": [
+   140,
+   38
+  ]
+ },
+ "Flats_FloorParquet": {
+  "view": [
+   -32,
+   38
+  ]
+ },
+ "Flats_FloorTile": {
+  "view": [
+   -32,
+   38
+  ]
+ },
+ "Flats_FloorHole": {
+  "view": [
+   -32,
+   38
+  ],
+  "ground": -1.2
+ },
+ "Flats_FloorEdge": {
+  "view": [
+   -32,
+   34
+  ],
+  "ground": -1.2
+ },
+ "Flats_RoofSlab": {
+  "view": [
+   -32,
+   38
+  ]
+ },
+ "Flats_Stairs": {
+  "view": [
+   -50,
+   14
+  ]
+ },
+ "Flats_DoorFallen": {
+  "view": [
+   -32,
+   38
+  ]
+ },
+ "Flats_Bathtub": {
+  "view": [
+   -32,
+   28
+  ]
+ },
+ "Flats_BedFrame": {
+  "view": [
+   -32,
+   26
+  ]
+ },
+ "Flats_HallDoorOpen": {
+  "view": [
+   148,
+   16
+  ]
+ },
+ "Flats_Mattress": {
+  "view": [
+   -32,
+   24
+  ]
+ },
+ "Flats_PoolSlope": {
+  "view": [
+   150,
+   30
+  ]
+ },
+ "Flats_PoolFloor": {
+  "view": [
+   -32,
+   34
+  ]
+ },
+ "Flats_DiveTower": {
+  "view": [
+   -48,
+   10
+  ]
+ },
+ "Flats_Sandbox": {
+  "view": [
+   -32,
+   28
+  ]
+ }
+}
