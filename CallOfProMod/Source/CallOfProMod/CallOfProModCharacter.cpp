@@ -73,6 +73,12 @@ UClassicMovementComponent* ACallOfProModCharacter::GetClassicMovement() const
 	return CastChecked<UClassicMovementComponent>(GetCharacterMovement());
 }
 
+bool ACallOfProModCharacter::HasLocalPlayer() const
+{
+	const auto* Player = Cast<APlayerController>(Controller);
+	return Player && Player->IsLocalController();
+}
+
 void ACallOfProModCharacter::UseTemplateMovement()
 {
 	GetClassicMovement()->ConfigureClassicMovement(false);
@@ -363,10 +369,10 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	// A watching teammate looks through these eyes. The camera component only follows a local controller.
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bStillWatched = WatchedAt >= 0. && Now - WatchedAt < .25;
-	const bool bWatched = !IsLocallyControlled() && (IsPlayerControlled() || bStillWatched);
+	const bool bWatched = !HasLocalPlayer() && (GetPlayerState() || bStillWatched);
 	if (bWatched)
 	{
-		if (IsPlayerControlled())
+		if (GetPlayerState())
 		{
 			const FRotator Aim = GetBaseAimRotation().GetNormalized();
 			const FRotator Wanted(FMath::Clamp(Aim.Pitch, -89., 89.), Aim.Yaw, 0.);
@@ -387,8 +393,9 @@ void ACallOfProModCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
 	OutResult.Rotation.Roll = AllowedLean * LeanRoll;
 	// The engine smooths remote pawns by moving their mesh inside the capsule.
 	if (bWatched) OutResult.Location += GetActorQuat().RotateVector(GetMesh()->GetRelativeLocation() - GetBaseTranslationOffset());
-	if (IsLocallyControlled() || bWatched) AFieldBlast::ShakeView(*GetWorld(), OutResult);
-	if (IsLocallyControlled())
+	const bool bOwnView = HasLocalPlayer();
+	if (bOwnView || bWatched) AFieldBlast::ShakeView(*GetWorld(), OutResult);
+	if (bOwnView)
 	{
 		if (const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->ApplyCaseCamera(OutResult);
 	}

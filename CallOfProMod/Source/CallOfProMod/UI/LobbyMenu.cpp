@@ -35,7 +35,8 @@ TArray<ASearchDestroyPlayerState*> RemovablePlayers(const AHUD& Hud)
 	for (APlayerState* Player : State->PlayerArray)
 	{
 		auto* Other = Cast<ASearchDestroyPlayerState>(Player);
-		if (IsValid(Other) && Other != Hud.GetOwningPlayerController()->PlayerState.Get()) Players.Add(Other);
+		// A bot makes room by itself. The host turns them off in the menu.
+		if (IsValid(Other) && !Other->IsABot() && Other != Hud.GetOwningPlayerController()->PlayerState.Get()) Players.Add(Other);
 	}
 	return Players;
 }

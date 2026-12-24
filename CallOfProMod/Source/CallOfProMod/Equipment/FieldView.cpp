@@ -326,7 +326,7 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	bViewArms = bFirstPerson;
 	bSpectated = bWatched;
 	const auto* Pawn = Cast<APawn>(Owner);
-	bPlayerOwner = Pawn && Pawn->IsPlayerControlled();
+	bPlayerOwner = Pawn && Pawn->GetPlayerState();
 	const FString Outfit = FString::Printf(TEXT("SKM_%s_"), FieldFaction::Spec(Faction).Outfit);
 	auto* Mesh = Asset<USkeletalMesh>(TEXT("Characters"), Outfit + (bViewArms ? TEXT("Arms") : TEXT("Body")));
 	if (!Mesh || Mesh->GetRefSkeleton().FindBoneIndex(Grip) == INDEX_NONE)
@@ -400,8 +400,9 @@ bool UFieldView::Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson
 	Prepare(Weapon, Weapons[Slot], bViewArms, bPlayerOwner, bSpectated);
 	Mount(Slot);
 	Requested = Slot;
-	ActiveClip = Equip;
-	TakeInHand();
+	// A viewer who joins these eyes finds the weapon already raised.
+	ActiveClip = bSpectated ? Idle : Equip;
+	if (!bSpectated) TakeInHand();
 	HandState.Weight = HasHands(0.f, false) ? 1.f : 0.f;
 	Update(0.f, Slot, 0.f, 0.f, 0.f, Idle);
 	return true;

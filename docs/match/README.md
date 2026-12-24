@@ -40,6 +40,21 @@ In Search & Destroy and Team Deathmatch each player joins a team first. Each sid
 
 Visible teammates carry a green name with a plus and **ALLY**. An opponent shows a red name with a cross and **FOE** only while your crosshair is on them. Both labels require unobstructed head and torso traces. A flash suppresses world markers. Static site bearings help with navigation. The dropped case label needs a clear line of sight. See [Combat](Combat.md) for scores, cover, injury feedback and a two-player test.
 
+## Bots
+
+On a host row press **B** or gamepad **Y**, or click the bots row, to choose off, easy, normal or hard. The choice is saved and off is the default. Hosting with bots gives one player a full match. Bots appear after the first player has a seat. They fill both teams up to the limit of the map, or all ten places in Deathmatch.
+
+- A player who joins takes the seat of a bot, and a bot returns when a player leaves. Bots don't count as players in the server browser.
+- Bots walk, look, shoot, reload, pick up the case, plant and defuse. They use the same weapons, ammunition, spread and damage as players. In ProMod they play Assault. In the warm-up they walk around and fight, and they are always ready, so the match waits for the players only.
+- They only see what is in front of them and not hidden by cover, smoke or a flash. They hear shots nearby and tell teammates what they see. The level changes reaction, aim and turning speed, never damage.
+- They keep to the right of teammates. In a narrow passage one goes back, for a player always the bot. Nobody waits in a doorway.
+- Attackers of a site beside the start of the defenders wait up to seven seconds for each other before the last stretch. Defenders do the same after a plant while there is time. When it is too late to defuse, they stay away. Bots who are two or more short and have no living player on their team also do that in about half of the rounds.
+- After a plant, attackers watch the case from their posts and move in when somebody defuses it nearby.
+- In the knife round they run at the enemy and strike. A team of bots alone picks its side after three seconds. With a player on the team the choice is for that player.
+- They don't throw grenades, use the knife outside the knife round, climb ladders or jump over walls yet.
+
+A map needs no preparation. The server finds the walkable places by itself in short steps during the first seconds of a match, see [BotPaths.h](../../CallOfProMod/Source/CallOfProMod/Bots/BotPaths.h). Until it knows a place, bots don't walk there. `python tools/test_bot_paths.py` checks this on the collision of Crash.
+
 ## Factions
 
 On a host row press **T** or gamepad **X**, or click the team names, to change the factions. The choice is saved and the next map keeps it.
@@ -113,7 +128,7 @@ The host URL selects `/Script/CallOfProMod.SearchDestroyGameMode`. The match use
 - [MatchRules](../../CallOfProMod/Source/CallOfProMod/Match/MatchRules.h) and [RespawnRules](../../CallOfProMod/Source/CallOfProMod/Match/RespawnRules.h) consume monotonic whole server milliseconds. Only a valid repeated hold at the same site can complete. GameState replicates a public round, alive mask and synchronized deadline. Only the operator receives hold progress. The server checks sight before identifying the carrier or a pending plant to another player. Each rendering client checks sight again before showing the prop. `StartKnife` and `PickSide` run the knife round, which only starts with the host option `ProModKnife=1`. Clients cannot submit deadlines, hit points or scores.
 - [Combat](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyCombat.cpp) validates the equipped magazine, cooldown, reload, sprint, round and team. The server traces from its own eye position along the view sent with the trigger pull, adds the hip spread itself and tests [body shapes](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHitbox.h) that follow each stance. It rewinds the other players by the shooter's ping, at most 200 ms. Cover is never rewound. The owner sees and hears a shot at once, without a hit or an impact until the server reports them. See [shot handling](Combat.md#shot-handling). The [weapon table](Weapons.md) holds all values. [Field tuning](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldTuning.h) maps the hit region and range to final player damage once. [Field health](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldHealthComponent.h) checks attribution and cover and owns health and recovery. Each spawn starts with 100 HP. Recovery starts after five seconds, in ten-point steps every 50 ms for HP at or below 55.
 - [Case presentation](../../CallOfProMod/Source/CallOfProMod/Match/SearchDestroyPresentation.cpp) displays a single [KITE case](Case.md) on rendering clients and the listen host. It uses the ground contact point at the site, the server drop position or the visible carrier's pawn. The local view samples the replicated hold and fuse. The actor never resolves an interaction.
-- [LAN hosting](../multiplayer/README.md) uses `UProModLanServers::Host(Map, Mode, bProMod, Pairing, bKnife)`. Login keeps the server session's exact build check. Profile and mode come from the host URL. Clients cannot opt out at login.
+- [LAN hosting](../multiplayer/README.md) uses `UProModLanServers::Host(Map, Mode, bProMod, Pairing, bKnife, Bots)`. Login keeps the server session's exact build check. Profile and mode come from the host URL. Clients cannot opt out at login.
 - The [loadout menu](../ui/loadouts.md) calls `RequestClass(Id)` on the local match PlayerState and waits for `SelectedClass` or `bClassRejected`. `RequestArms(Id, Weapon, Sidearm)` sets the weapon of one class and the sidearm. The server ignores a weapon of another class. In standard games it calls `RequestLoadout(Weapon, Outfit)` after slot assignment and on changes. Weapon IDs are the slots of the weapon table and outfit IDs are 0–1. The server applies these values only on spawn. If no first preset arrives in three seconds it uses Kestrel. Team modes ignore the requested outfit and use the team kit.
 
 ## Verify

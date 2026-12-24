@@ -12,7 +12,7 @@
 
 namespace ProMod
 {
-enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Leave, Quit, Classes, Team, Crosshair };
+enum class EFrontPage : uint8 { Play, Home, Levels, SearchDestroy, Servers, Loadout, Profile, Settings, Controls, Mouse, Video, ConfirmVideo, ResetBindings, Demos, Leave, Quit, Classes, Team, Crosshair };
 }
 
 /** Local front end and match display. Never advances game state. */
@@ -47,6 +47,7 @@ public:
 	bool IsProModHostSelected() const { return Preferences.bProModHost; }
 	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
+	int32 GetHostBots() const { return Preferences.HostBots; }
 
 	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
 	static FString WeaponArtFile(int32 Weapon);
@@ -117,6 +118,8 @@ private:
 	void EditInput(FKey Key);
 	void PasteDraft(int32 Limit);
 	class UProModLanServers* Servers() const;
+	class UProModDemos* Demos() const;
+	void ActivateDemo();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Background;
