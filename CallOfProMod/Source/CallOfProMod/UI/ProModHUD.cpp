@@ -32,6 +32,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Match/SearchDestroyState.h"
 #include "Misc/PackageName.h"
+#include "Replays/ProModDemos.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 #if WITH_EDITOR
@@ -56,6 +57,7 @@ void AProModHUD::BeginPlay()
 	}
 	Preferences.Load();
 	ProMod::FPictureOptions::Restore();
+	ProMod::FDlss::Restore();
 	// Another build can offer fewer teams.
 	if (!FieldFaction::IsInstalled(Preferences.HostTeams)) Preferences.HostTeams = 0;
 	ApplyVolume();
@@ -64,7 +66,8 @@ void AProModHUD::BeginPlay()
 	if (bFieldRange) PC->OnPossessedPawnChanged.AddDynamic(this, &AProModHUD::OnLoadoutPawnChanged);
 	Controls.ScaleIndex = Preferences.ScaleIndex;
 	Controls.Highlight = Preferences.HighlightColor();
-	if (!Preferences.Callsign.IsEmpty()) PC->SetName(Preferences.Callsign);
+	const bool bDemo = GetWorld()->IsPlayingReplay();
+	if (!Preferences.Callsign.IsEmpty() && !bDemo) PC->SetName(Preferences.Callsign);
 	const FString Level = UGameplayStatics::GetCurrentLevelName(this, true);
 	for (int32 I = 0; I < ProMod::PracticeLevelCount; ++I)
 	{
@@ -81,6 +84,12 @@ void AProModHUD::BeginPlay()
 	if (FApp::CanEverRender())
 	{
 		WeaponMarks = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir() / TEXT("Resources/FrontEnd/WeaponMarks.png"));
+	}
+	if (bDemo)
+	{
+		// A viewer has no seat, so no team, class or weapon to ask for.
+		bEnteredPlay = true;
+		return;
 	}
 	// A direct launch shows Home. A menu selection already confirmed Play.
 	bEnteredPlay = IsFieldMatch() || !CanChooseLevel() || GetWorld()->URL.HasOption(PracticeOption);
@@ -279,7 +288,7 @@ void AProModHUD::RefreshMatch(const ASearchDestroyGameState& State)
 	else if (State.IsFrozen())
 	{
 		const bool bAttacking = Local && Local->IsBlue() == (View.Attackers == ETeam::Blue);
-		Model.Announcement = std::string(bAttacking ? "ATTACK" : "DEFEND") + "    /    STRAT TIME  " +
+		Model.Announcement = std::string(!Local ? "" : bAttacking ? "ATTACK    /    " : "DEFEND    /    ") + "STRAT TIME  " +
 			std::to_string((View.RemainingMs + 999) / 1000);
 	}
 	else if (IsSideChoice(View)) Model.Announcement = SideText(State);
@@ -362,6 +371,30 @@ UProModLanServers* AProModHUD::Servers() const
 	return GetGameInstance()->GetSubsystem<UProModLanServers>();
 }
 
+UProModDemos* AProModHUD::Demos() const
+{
+	return GetGameInstance()->GetSubsystem<UProModDemos>();
+}
+
+void AProModHUD::ActivateDemo()
+{
+	if (Selection == BackItem())
+	{
+		Back();
+		return;
+	}
+	if (Selection == 0)
+	{
+		Preferences.bRecordDemos = !Preferences.bRecordDemos;
+		SavePreferences();
+		return;
+	}
+	auto* List = CanChooseLevel() ? Demos() : nullptr;
+	if (!List || (Servers() && Servers()->IsBusy())) return;
+	FString Error;
+	if (!List->Play(Selection - (BackItem() + 1), Error)) SetNotice(Error);
+}
+
 void AProModHUD::Equip(int32 WeaponIndex)
 {
 	if (IsFieldMatch()) return;
@@ -399,6 +432,7 @@ int32 AProModHUD::ItemCount() const
 	case EFrontPage::Servers:
 		if (GetNetMode() != NM_Standalone) return 2 + LobbyItems();
 		return 4 + (Servers() ? Servers()->NumServers() : 0);
+	case EFrontPage::Demos: return 2 + (Demos() ? Demos()->GetEntries().Num() : 0);
 	case EFrontPage::Loadout: return ProMod::FLoadoutLayout::Count;
 	case EFrontPage::Classes: return ProMod::FClassMenu::Items + (IsFieldMatch() || ClassMenu.Confirmed != INDEX_NONE ? 1 : 0);
 	case EFrontPage::Team: return ProMod::FTeamMenu::Count;
@@ -428,8 +462,8 @@ int32 AProModHUD::DigitItem(const FKey& Key) const
 	// The class page has its own keys. The two long lists have no numbers.
 	if (Digit == INDEX_NONE || Page == EFrontPage::Classes || Page == EFrontPage::Controls || Page == EFrontPage::Video) return INDEX_NONE;
 	if (Page == EFrontPage::Loadout) return Digit < ProMod::FLoadouts::Count ? Digit : INDEX_NONE;
-	// Back has no number either. Found servers and lobby rows follow it.
-	const int32 Item = Page == EFrontPage::Servers && Digit >= BackItem() ? Digit + 1 : Digit;
+	// Back has no number either. Found servers, lobby rows and demos follow it.
+	const int32 Item = (Page == EFrontPage::Servers || Page == EFrontPage::Demos) && Digit >= BackItem() ? Digit + 1 : Digit;
 	const bool bBack = Item == BackItem() && Page != EFrontPage::Quit && Page != EFrontPage::Leave;
 	return Item < ItemCount() && !bBack ? Item : INDEX_NONE;
 }
@@ -440,6 +474,7 @@ int32 AProModHUD::BackItem() const
 	// Discovery may complete between hover and click. Always append results
 	// below the fixed action rows so Back can never turn into Join.
 	if (Page == EFrontPage::Servers) return GetNetMode() == NM_Standalone ? 3 : 1;
+	if (Page == EFrontPage::Demos) return 1; // The list arrives later, in the same way.
 	if (Page == EFrontPage::Quit || Page == EFrontPage::Leave) return 0;
 	if (Page == EFrontPage::Home) return INDEX_NONE;
 	return ItemCount() - 1;
@@ -575,7 +610,7 @@ void AProModHUD::HostMatch(int32 Route)
 	}
 	const auto& Match = ProMod::MatchDestinations[Route];
 	const FString Map = Match.Level == 2 ? TEXT("Wawa") : TEXT("Crash");
-	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost);
+	Browser->Host(Map, Match.HostMode, Preferences.bProModHost, Preferences.HostTeams, Preferences.bKnifeHost, Preferences.HostBots);
 	if (!Browser->IsBusy()) SetNotice(Browser->GetStatus());
 }
 
@@ -764,6 +799,7 @@ void AProModHUD::Activate(int32 Direction)
 			if (bClassRules) OpenClasses();
 			else Selection = Preferences.Loadouts.Active;
 		}
+		if (Page == EFrontPage::Demos && Demos()) Demos()->Refresh();
 	}
 	else if (Page == EFrontPage::Levels || Page == EFrontPage::SearchDestroy)
 	{
@@ -772,6 +808,10 @@ void AProModHUD::Activate(int32 Direction)
 	else if (Page == EFrontPage::Servers)
 	{
 		ActivateServer();
+	}
+	else if (Page == EFrontPage::Demos)
+	{
+		ActivateDemo();
 	}
 	else if (Page == EFrontPage::Loadout)
 	{
@@ -921,9 +961,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	auto* Browser = bCheck && Before == EFrontPage::Servers ? Servers() : nullptr;
 	const bool bBusy = Browser && Browser->IsBusy();
 	const bool bRule = Preferences.bProModHost;
+	const bool bRecord = Preferences.bRecordDemos;
 	const int32 TeamAsked = PendingTeam, ClassAsked = PendingClass;
 	const FString Told = Notice;
 	const int32 Teams = Preferences.HostTeams;
+	const int32 Bots = Preferences.HostBots;
 	const bool bKnife = Preferences.bKnifeHost;
 	ON_SCOPE_EXIT
 	{
@@ -942,8 +984,9 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		else if ((bEdit && !bEditing) || (bCapture && !bBinding)) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Confirm);
 		else if (Before != Page) Audio->Menu(bBack ? EMenu::Cancel : EMenu::Select);
 		else if (bReleaseSlider || Set != Settings()) Audio->Menu(EMenu::Confirm);
-		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || Teams != Preferences.HostTeams ||
-			bKnife != Preferences.bKnifeHost || bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
+		else if (bSmoke != Preferences.Loadouts.bSmoke || bRule != Preferences.bProModHost || bRecord != Preferences.bRecordDemos ||
+			Teams != Preferences.HostTeams || Bots != Preferences.HostBots || bKnife != Preferences.bKnifeHost ||
+			bEditing != bEdit || bBinding != bCapture || Preset != Preferences.Loadouts.Active ||
 			Choice.Weapon != GetActiveLoadout().Weapon || Choice.Outfit != GetActiveLoadout().Outfit ||
 			!(Arms == Preferences.Loadouts.Arms)) Audio->Menu(EMenu::Select);
 		else if (Row != Selection) Audio->Menu(EMenu::Navigate);
@@ -965,6 +1008,11 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, 1);
 		if (Teams == Preferences.HostTeams) SetNotice(TEXT("This build has no other teams yet."));
 		else SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && (Click == ProMod::BotsShortcut || Key == EKeys::B || Key == EKeys::Gamepad_FaceButton_Top))
+	{
+		Preferences.HostBots = (Preferences.HostBots + 1) % (ProMod::FPlayerPreferences::BotLevels + 1);
+		SavePreferences();
 	}
 	else if (bHostRow && !bMenuKey && OffersKnife() &&
 		(Click == ProMod::KnifeShortcut || Key == EKeys::K || Key == EKeys::Gamepad_RightShoulder))
@@ -1049,6 +1097,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	{
 		if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Activate(-1);
 		if (Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right) Activate();
+	}
+	else if (Page == EFrontPage::Demos && Selection == 0)
+	{
+		if (bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Activate();
 	}
 	return true;
 }

@@ -104,7 +104,11 @@ namespace FieldGrenadeTests
 				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 				if (PS && (PS->Slot == 1 || PS->Slot == 6)) Clients[PS->Slot == 1 ? 0 : 1] = PC;
 			}
-			if (!Server || !Clients[0] || !Clients[1] || Server->GetTimeSeconds() < Next) return false;
+			if (!Server || !Clients[0] || !Clients[1]) return false;
+			// The marker fades within half a second, so look at every frame, also while a step waits.
+			if (const auto* Combat = Clients[1]->GetPawn() ? Clients[1]->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+				bKillMarked |= Combat->GetHitFeedback() > 0.f && Combat->IsHitKill();
+			if (Server->GetTimeSeconds() < Next) return false;
 			for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
 			{
 				auto* PC = It->Get();
@@ -115,9 +119,6 @@ namespace FieldGrenadeTests
 			const auto* State = Server->GetGameState<ASearchDestroyGameState>();
 			if (!State || !Owners[0] || !Owners[1] || !Gear(Owners[1]) || !Gear(Clients[1])) return false;
 			if (Step < 6 && (!Gear(Owners[0]) || !Gear(Clients[0]))) return false;
-			// The marker fades within half a second, so look at every frame.
-			if (const auto* Combat = Clients[1]->GetPawn() ? Clients[1]->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
-				bKillMarked |= Combat->GetHitFeedback() > 0.f && Combat->IsHitKill();
 			switch (Step)
 			{
 			case 0:

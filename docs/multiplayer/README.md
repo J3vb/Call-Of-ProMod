@@ -36,7 +36,9 @@ of the host and of the player with the problem.
 Use `ON` or `OFF` with any row. ProMod defaults to off. A number from 1 to 5
 after it selects the [factions](../match/README.md#factions), such as
 `ProMod.Host Crash SD ON 3`. Add `KNIFE` after that number for a
-[knife round](../match/README.md#promod-rules). `ON` and `OFF` select
+[knife round](../match/README.md#promod-rules). A last number from 1 to 3 adds
+[bots](../match/README.md#bots), such as `ProMod.Host Crash SD ON 1 KNIFE 2`
+or, without a knife round, `ProMod.Host Crash SD ON 1 2`. `ON` and `OFF` select
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 
@@ -67,7 +69,8 @@ for Crash Search & Destroy with ProMod enabled. It selects the native
 `/Script/CallOfProMod.SearchDestroyGameMode` when integrated. In the base
 checkout, the map's original game mode runs and only the networking layer
 is present. Read `ProModMode` and `ProModRules` from the server's
-`InitGame` options. Never take the mode from a joining player. Training stays
+`InitGame` options. Never take the mode from a joining player.
+`ProModBots` from 1 to 3 adds [bots](../match/README.md#bots). Training stays
 offline. The match code owns teams, spawns, round start, scoring and damage.
 
 `Refresh()` discovers hosts. When `IsBusy()` clears, use `NumServers()` and
