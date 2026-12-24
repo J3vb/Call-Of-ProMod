@@ -66,8 +66,26 @@ if (Stage > .5f)
 }
 // Dirt gathers along the frame.
 float Dirt = .1f * (1.f - smoothstep(0.f, .09f, min(Rim.x, Rim.y)));
-float Sheen = .055f + .3f * pow(1.f - saturate(Facing), 4.f);
-return float2(max(Line, Dirt), (1.f - Hole) * max(max(Line * .9f, Shade * .75f), Sheen + Dirt * .5f));
+// Without its reflection a pane cannot be seen. It moves as you walk, and stays thin enough to see who is behind it.
+float Band = frac((P.x * .7f + P.y * .7f) * 1.f + Facing * 1.3f + Seed * .37f);
+float Streak = smoothstep(0.f, .05f, Band) * (1.f - smoothstep(.14f, .3f, Band))
+	+ .7f * smoothstep(.36f, .38f, Band) * (1.f - smoothstep(.41f, .43f, Band));
+// Dust in the corners and along the bottom, in soft patches.
+float2 G = P * 11.f;
+float2 C = floor(G);
+float2 F = frac(G);
+F = F * F * (3.f - 2.f * F);
+float Noise = lerp(lerp(HASH(C.x + C.y * 57.f), HASH(C.x + 1.f + C.y * 57.f), F.x),
+	lerp(HASH(C.x + C.y * 57.f + 57.f), HASH(C.x + 58.f + C.y * 57.f), F.x), F.y);
+float Corner = 1.f - smoothstep(.03f, .55f, length(Rim));
+float Bottom = 1.f - smoothstep(0.f, .22f, P.y + Half.y);
+float Grime = saturate(Corner + .7f * Bottom) * (.35f + .65f * Noise);
+// The edge of the glass catches the light in its frame.
+float Frame = 1.f - smoothstep(.007f, .007f + Pixel, min(Rim.x, Rim.y));
+float Sheen = .08f + .3f * pow(1.f - saturate(Facing), 3.f);
+float Glass = saturate(Sheen + .16f * Streak + .3f * Grime + Dirt * .5f + .35f * Frame);
+float White = max(max(.3f + .6f * Streak, .45f * Grime), Frame);
+return float2(max(Line, White * (1.f - Shade)), (1.f - Hole) * max(max(Line * .9f, Shade * .75f), Glass));
 """
 
 # Cuts a rectangle down to a piece with four to six straight sides.
