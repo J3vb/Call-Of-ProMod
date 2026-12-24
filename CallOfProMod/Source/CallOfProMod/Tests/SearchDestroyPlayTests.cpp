@@ -120,6 +120,12 @@ public:
 			Test.TestEqual(TEXT("Host can choose other teams"), HUD->GetHostTeams(), FieldFaction::Next(0, 1));
 			for (int32 I = 0; I < FieldFaction::PairingCount && HUD->GetHostTeams(); ++I) Tap(PC, EKeys::T);
 			Test.TestEqual(TEXT("The teams wrap around"), HUD->GetHostTeams(), 0);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Test.TestEqual(TEXT("Bots off, easy, normal and hard"), HUD->GetHostBots(), I);
+				Tap(PC, EKeys::B);
+			}
+			Test.TestEqual(TEXT("The bots wrap around"), HUD->GetHostBots(), 0);
 			for (int32 I = 0; I < (bCrash ? 5 : 4); ++I) Tap(PC, EKeys::Down);
 			Shot(TEXT("Routes"));
 			++Step;

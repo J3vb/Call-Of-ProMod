@@ -8,7 +8,7 @@ Open [CallOfProMod.uproject](../CallOfProMod/CallOfProMod.uproject) with UE 5.9 
 | Hold Left Shift | Sprint forward, including W+A or W+D. Sideways, backward and low movement cannot sprint. In [ProMod matches](#promod-matches) one tap is enough. |
 | Space while moving at an obstacle | [Climb](#climbing) onto it or over it. |
 | Space | Jump once on the ground. From either low stance, request standing first. Press again to jump. |
-| C or X | Toggle crouch or prone. Switch directly with the other key. Airborne changes wait for the ground. A blocked rise retries when clear. |
+| C or X | Toggle crouch or prone. Switch directly with the other key. Airborne changes wait for the ground. A blocked rise retries when clear. A wall that only touches the body does not block it: the player moves half a centimetre away. |
 | Hold Q or E | Lean left or right while grounded. Lean cancels sprint. Holding both centers the view. |
 | Esc | Stop Play in Editor. |
 

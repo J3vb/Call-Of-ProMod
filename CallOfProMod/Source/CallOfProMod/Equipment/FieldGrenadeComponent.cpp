@@ -33,7 +33,7 @@ void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
 	if (!bGrenades) bHasFrag = bHasFlash = false;
-	bSmoke = bTakeSmoke && IsProMod();
+	bSmoke = bTakeSmoke;
 	GetOwner()->ForceNetUpdate();
 }
 
@@ -59,7 +59,7 @@ bool UFieldGrenadeComponent::CanFight(uint32 Round) const
 {
 	auto* Pawn = Cast<ACallOfProModCharacter>(GetOwner());
 	if (!IsValid(Pawn) || !Pawn->HasAuthority() || GetNetMode() == NM_Client) return false;
-	const auto* PC = Cast<APlayerController>(Pawn->GetController());
+	const AController* PC = Pawn->GetController();
 	const auto* Health = Pawn->FindComponentByClass<UFieldHealthComponent>();
 	if (!PC || PC->GetPawn() != Pawn || !Health || !Health->IsAlive()) return false;
 	if (auto* Mode = GetWorld()->GetAuthGameMode<ASearchDestroyGameMode>())
@@ -117,7 +117,7 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 
 	(bFrag ? bHasFrag : bHasFlash) = false;
 	const auto& Throw = FieldGrenadeTuning::Rules(IsProMod());
-	NextThrow = Now + (bThrowSmoke ? SmokeWait : bFrag ? Throw.FragWait : Throw.FlashWait);
+	NextThrow = Now + (bThrowSmoke && IsProMod() ? SmokeWait : bFrag ? Throw.FragWait : Throw.FlashWait);
 	Pawn->ForceNetUpdate();
 	// Practice targets return, so let solo players repeat the drill. A match
 	// always spawns a fresh pawn on the next life, even when hosted offline.
