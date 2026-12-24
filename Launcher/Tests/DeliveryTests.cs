@@ -61,6 +61,8 @@ static partial class Program
         library.Restore(default);
         Expect(library.Current()!.Active == second.Active, "The kept previous build can be restored");
 
+        await LocationSuite(home, key, signer, transport, feed);
+
         string system = Path.Combine(home, "system");
         string binaries = Path.Combine(home, "binaries");
         Directory.CreateDirectory(system);
@@ -75,6 +77,86 @@ static partial class Program
         Expect(true, "A runtime supplied with the game is accepted");
 
         SigningSuite(home);
+    }
+
+    static async Task LocationSuite(string home, byte[] key, ECDsa signer, FakeGitHub transport, GitHub feed)
+    {
+        string library = Path.Combine(home, "located"), games = Path.Combine(home, "Games");
+        string other = Path.Combine(home, "Other"), occupied = Path.Combine(home, "Occupied");
+        string saved = Path.Combine(home, "LocatedSaved");
+        Directory.CreateDirectory(Path.Combine(occupied, "CallOfProMod"));
+        File.WriteAllText(Path.Combine(occupied, "CallOfProMod", "notes.txt"), "keep");
+        var games1 = new GameLibrary(library, key, saved, TestLog(saved));
+        foreach (var bad in new[] { "Games", @"\\server\share", Path.Combine(home, new string('x', 120)), Path.Combine(library, "sub"), occupied })
+            Reject(() => games1.Destination(bad), "Unsuitable game folder refused");
+
+        string? answer = null;
+        var starts = new List<System.Diagnostics.ProcessStartInfo>();
+        transport.Current = Fixture.Create(home, "0.3.0.4", signer);
+        var window = new MainWindow(games1, feed, starts.Add, chooseFolder: () => answer);
+        await window.Check(true);
+        var text = Find<System.Windows.Controls.TextBlock>(window, "FolderText");
+        Expect(Find<System.Windows.FrameworkElement>(window, "FolderChoice").Visibility == System.Windows.Visibility.Visible &&
+            text.Text.Contains(library), "The first installation shows where the game goes");
+        await Click(window, "ChangeFolderButton");
+        Expect(text.Text.Contains(library), "Cancelling the folder dialog keeps the default");
+        answer = occupied;
+        await Click(window, "ChangeFolderButton");
+        Expect(text.Text.Contains(library) && Label(window) == "INSTALL" &&
+            Find<System.Windows.Controls.TextBlock>(window, "DetailText").Text.Contains("already has"), "A refused folder is explained");
+        Capture(window, "folder-refused");
+        answer = games;
+        await Click(window, "ChangeFolderButton");
+        await window.Check(false);
+        string chosen = Path.Combine(games, "CallOfProMod");
+        Expect(text.Text.Contains(chosen), "The chosen folder is shown");
+        Capture(window, "folder");
+        await Click(window, "PrimaryButton");
+        var first = games1.Current()!.Active;
+        Expect(first.Location == chosen && games1.GameFolder(first).StartsWith(chosen) &&
+            !Directory.EnumerateDirectories(library).Any() && Label(window) == "PLAY", "The game installs in the chosen folder");
+
+        transport.Current = Fixture.Create(home, "0.3.0.5", signer);
+        await window.Check(true);
+        var state = games1.Current()!;
+        Expect(state.Active.Location == chosen && state.Previous == first, "An update stays in the chosen folder");
+
+        await Click(window, "SettingsButton");
+        Capture(window, "settings-move");
+        answer = occupied;
+        await Click(window, "MoveButton");
+        Expect(games1.Current() == state && File.Exists(Path.Combine(occupied, "CallOfProMod", "notes.txt")), "A refused move changes nothing");
+        var exe = Path.GetFullPath(Package.Entry, games1.GameFolder(state.Active));
+        using (File.OpenRead(exe))
+            Reject(() => games1.Move(other, default), "A running game is not moved");
+        using (var cancelled = new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            try { games1.Move(other, cancelled.Token); throw new Exception("Accepted a cancelled move"); }
+            catch (OperationCanceledException) { }
+        }
+        string moved = Path.Combine(other, "CallOfProMod");
+        Expect(games1.Current() == state && File.Exists(exe) && (!Directory.Exists(moved) || !Directory.EnumerateFileSystemEntries(moved).Any()),
+            "A cancelled move leaves the game where it was");
+        await window.Check(false);
+        await Click(window, "SettingsButton");
+        answer = other;
+        await Click(window, "MoveButton");
+        state = games1.Current()!;
+        Expect(state.Active.Location == moved && state.Previous!.Location == moved && !Directory.Exists(chosen) &&
+            Directory.Exists(games) && Label(window) == "PLAY", "Moving takes both builds along and removes the old folder");
+        Capture(window, "moved");
+        int count = starts.Count;
+        await Click(window, "PrimaryButton");
+        Expect(starts.Count == count + 1 && starts[^1].FileName.StartsWith(moved), "The moved game starts");
+        games1.Restore(default);
+        Expect(games1.Current()!.Active.Id == first.Id, "The previous build still works after moving");
+
+        // A removed drive: the record survives, the files do not.
+        Directory.Delete(other, recursive: true);
+        Expect(!games1.Move(games, default) && games1.Location == chosen && games1.Current()!.Previous == null, "A lost game can go to another folder");
+        await games1.Install(feed, (await feed.Latest(default))!, true, null, default);
+        Expect(games1.GameFolder(games1.Current()!.Active).StartsWith(chosen), "The repair downloads to the new folder");
     }
 
     static void SigningSuite(string home)

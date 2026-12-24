@@ -16,6 +16,7 @@
 #include "Equipment/PracticeEquipment.h"
 #include "Engine/World.h"
 #include "Match/SearchDestroyState.h"
+#include "Replays/Killcam.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Servers/ProModLanServers.h"
@@ -48,6 +49,12 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		{
 			return true;
 		}
+	}
+	if (auto* Killcam = UKillcam::Showing(this);
+		Killcam && Routed.Event == IE_Pressed && (Routed.Key == EKeys::SpaceBar || Routed.Key == EKeys::Gamepad_FaceButton_Bottom))
+	{
+		Killcam->Skip();
+		return true;
 	}
 	if (APawn* Controlled = GetPawn(); Controlled && (Routed.Key == EKeys::Four || Routed.Key == EKeys::Five))
 	{
