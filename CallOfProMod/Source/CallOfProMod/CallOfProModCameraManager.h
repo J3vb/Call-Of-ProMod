@@ -26,4 +26,10 @@ protected:
 	// The server keeps following the live view during a killcam.
 	virtual void GetCameraCacheLocationAndRotationForServer(FVector& OutLocation, FRotator& OutRotation) const override;
 	virtual void GetLastFrameCameraCacheLocationAndRotationForServer(FVector& OutLocation, FRotator& OutRotation) const override;
+
+private:
+	/** The live view, to go back to after a killcam. */
+	FVector HomeLocation = FVector::ZeroVector;
+	FRotator HomeRotation = FRotator::ZeroRotator;
+	bool bAway = false;
 };

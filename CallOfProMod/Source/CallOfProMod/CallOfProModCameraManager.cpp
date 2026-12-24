@@ -4,6 +4,7 @@
 
 #include "CallOfProModCameraManager.h"
 
+#include "GameFramework/Pawn.h"
 #include "Replays/Killcam.h"
 
 ACallOfProModCameraManager::ACallOfProModCameraManager()
@@ -16,7 +17,20 @@ ACallOfProModCameraManager::ACallOfProModCameraManager()
 void ACallOfProModCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
 {
 	Super::UpdateViewTarget(OutVT, DeltaTime);
-	if (auto* Killcam = UKillcam::Showing(this)) Killcam->ApplyCamera(OutVT.POV);
+	auto* Killcam = UKillcam::Showing(this);
+	if (!Killcam && !bAway) return;
+	// Without a pawn to watch, the view is that of the last frame, which was the killer's.
+	if (bAway && !Cast<APawn>(OutVT.Target))
+	{
+		OutVT.POV.Location = HomeLocation;
+		OutVT.POV.Rotation = HomeRotation;
+	}
+	bAway = Killcam != nullptr;
+	HomeLocation = OutVT.POV.Location;
+	HomeRotation = OutVT.POV.Rotation;
+	if (Killcam) Killcam->ApplyCamera(OutVT.POV);
+	// The first-person arms hang on this actor, and Super has put it at the live view.
+	SetActorLocationAndRotation(OutVT.POV.Location, OutVT.POV.Rotation);
 }
 
 void ACallOfProModCameraManager::GetCameraCacheLocationAndRotationForServer(FVector& OutLocation, FRotator& OutRotation) const
