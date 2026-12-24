@@ -40,6 +40,10 @@ The three `Radar*.png` HUD plates in `CallOfProMod/Resources/FrontEnd/` are gene
 
 The [Farmland](ArtSource/Environments/Farmland/README.md) models and textures are original procedural work made for this project with Claude Code. No outside models, photos or game files are used. The [MIT license](LICENSE) covers them.
 
+## Kalkberg model set
+
+The [Kalkberg](ArtSource/Environments/Kalkberg/README.md) models and textures, and the Unreal packages converted from them, are original procedural work made for this project with Claude Code. No outside models, photos, unit or maker marks, or files from other games are used. Epic terms still apply to the engine.
+
 ## Snow mine set
 
 The [MijnNoord](ArtSource/Environments/MijnNoord/README.md) models and textures are original procedural work made for this project with Claude Code. No outside models, photos or game files are used.
