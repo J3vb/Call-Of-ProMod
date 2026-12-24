@@ -19,6 +19,8 @@
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldShot.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Effects/Physics/FieldCorpse.h"
+#include "Effects/Physics/FieldPhysics.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -789,6 +791,7 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	// A killcam shows the past, so new holes in the walls stay out of it.
 	if (!UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Physics = UFieldPhysics::Find(this); Physics && Impact.Surface) Physics->Shot(Shooter.GetPawnViewLocation(), Impact.Point);
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
 		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
@@ -1027,6 +1030,22 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
 		Feet->SetRelativeLocation(Smoothing + Behind + FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
+		if (!bLimpTried && Down >= FieldCorpse::TakeOver)
+		{
+			bLimpTried = true;
+			// Automation tests look at the clip. Someone who sees the death late gets the clip as well.
+			auto* Physics = GIsAutomationTesting || Down > .6f ? nullptr : UFieldPhysics::Find(this);
+			if (Physics && Driver)
+			{
+				FFieldDeath Death;
+				Death.Speed = LastGait.Velocity.GetClampedToMaxSize(700.);
+				Death.Away = -FRotator(0., Character.GetActorRotation().Yaw + Pose.WoundYaw, 0.).Vector();
+				Death.bOwn = bOwnFall;
+				bLimp = Physics->Drop(*Body, Death);
+				if (bLimp) Body->Vanish();
+			}
+		}
+		if (bLimp) return;
 		// Without a pawn the own view stays where the eyes were, inside the falling head. A watcher also
 		// stays there until the server picks the next teammate. The shadow remains.
 		const auto* Viewer = GetWorld()->GetFirstPlayerController();

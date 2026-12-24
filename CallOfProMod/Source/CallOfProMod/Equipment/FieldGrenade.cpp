@@ -5,6 +5,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Breaking/FieldBreakables.h"
+#include "Effects/Physics/FieldPhysics.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -368,6 +369,7 @@ void AFieldGrenade::OnRep_Burst()
 	if (GetNetMode() == NM_DedicatedServer || !bBurst) return;
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->Blast(bFrag, GetActorLocation());
 	if (!FApp::CanEverRender()) return;
+	if (auto* Physics = bFrag ? UFieldPhysics::Find(this) : nullptr) Physics->Blast(GetActorLocation());
 	Body->SetVisibility(false);
 	Band->SetVisibility(false);
 	SetActorTickEnabled(false);
