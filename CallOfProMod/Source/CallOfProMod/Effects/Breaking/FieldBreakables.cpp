@@ -20,13 +20,13 @@
 #include "Misc/App.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/Killcam.h"
 #include "TimerManager.h"
 
 namespace FieldBreaking
 {
 	static const FPane Crash[] = {
 #include "Effects/Breaking/CrashPanes.inl"
-#include "Replays/Killcam.h"
 	};
 	static const FProp PropList[] = {
 		{TEXT("SM_ProduceCrates"), 4, true},
