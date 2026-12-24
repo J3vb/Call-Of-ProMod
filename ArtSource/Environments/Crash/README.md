@@ -95,7 +95,7 @@ The haze and colours are the same on every quality level, and no mood has denser
 
 ## Weather
 
-The host picks day, sunrise, night or rain for Crash, see [Match/Weather.h](../../../CallOfProMod/Source/CallOfProMod/Match/Weather.h). The game state sends the choice to everybody, and each PC sets the light by itself. ProMod always plays by day. The level file does not change.
+The host picks midday, sunrise, night or rain for Crash. Midday is mood 2, the look the map already had. See [Match/Weather.h](../../../CallOfProMod/Source/CallOfProMod/Match/Weather.h). The game state sends the choice to everybody, and each PC sets the light by itself. ProMod always plays by day. The level file does not change.
 
 - `Effects/MapWeather.cpp` adds what the lights of the level cannot do: another sky on the `Sky` mesh, lamps at night, and rain. It has no collision and is the same on every quality level.
 - **Night** lights the nine street lamps and hangs a bulb in every room that players can enter. The rooms are a list in the code. Add a room there when the map gets one, or it stays black.

@@ -15,7 +15,7 @@ inline int32 Clean(int32 Value) { return Value > 0 && Value < Count ? Value : Da
 
 inline const TCHAR* Label(int32 Value)
 {
-	static const TCHAR* const Labels[Count] = { TEXT("DAY"), TEXT("SUNRISE"), TEXT("NIGHT"), TEXT("RAIN") };
+	static const TCHAR* const Labels[Count] = { TEXT("MIDDAY"), TEXT("SUNRISE"), TEXT("NIGHT"), TEXT("RAIN") };
 	return Labels[Clean(Value)];
 }
 }
