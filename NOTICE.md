@@ -22,6 +22,12 @@ The initial project was generated from **Games → First Person → C++**, UE 5.
 
 These 542 binary files matched the installed template sources by SHA-256 at import. Some contain Epic's original source import paths. No engine distribution is included.
 
+Call Of ProMod uses Unreal(R) Engine. Unreal(R) is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+
+### Terms for players
+
+You may use the Unreal Engine technology in this game only as needed to play it. It comes without any representation, warranty or condition, express or implied. To the extent the law allows, neither the makers of this project nor Epic Games accept any liability for it.
+
 ## Front end
 
 The project team created the two original illustrations in `CallOfProMod/Resources/FrontEnd/` for this game using OpenAI ImageGen. [The art brief](docs/ui/artwork.md) records the prompts. The original PNGs are used unchanged. The game draws its controls, typography, score data and rain separately. The launcher icon repeats the launcher's own three-stripe mark. No third-party game screenshots, emblems or fonts are embedded in these files. The project makes these two images available under the [MIT license](LICENSE) to the extent it holds rights in them. Keep that notice with redistributed copies. The license grants no trademark rights. Runtime fonts come from Unreal and remain subject to the applicable engine notices.
