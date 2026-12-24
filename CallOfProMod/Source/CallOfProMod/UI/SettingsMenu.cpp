@@ -45,7 +45,7 @@ void AProModHUD::CancelSettingInput()
 {
 	Support.Close();
 	if (bDragging) SavePreferences();
-	bBinding = bDragging = false;
+	bBinding = bDragging = bReverse = false;
 }
 
 void AProModHUD::SetNotice(const FString& Text)

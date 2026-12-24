@@ -890,6 +890,10 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 		bSteps && Page == ClickPage && !bEditing;
 	const bool bPress = Input.Event == IE_Pressed || bSecondClick;
 	if (bPress && Key == EKeys::LeftMouseButton) ClickPage = Page;
+	if (Key == EKeys::LeftShift || Key == EKeys::RightShift || Key == EKeys::Gamepad_LeftTrigger)
+	{
+		bReverse = Input.Event != IE_Released;
+	}
 	// InputKey translates gameplay keys only. Keep physical menu navigation available after a swap.
 	const bool bNavigation = Key == EKeys::Up || Key == EKeys::Down || Key == EKeys::Left || Key == EKeys::Right;
 	const bool bMenuKey = Key == EKeys::Gamepad_Special_Right || Key == EKeys::Escape ||
@@ -1012,16 +1016,19 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	int32 Direction = 1;
 	const int32 Click = Key == EKeys::LeftMouseButton ? PointerItem(&Direction) : INDEX_NONE;
 	const bool bRight = Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right;
+	// A host setting goes back on its left arrow, or with its key while Shift or the left trigger is held.
+	const int32 Way = bReverse ? -1 : Direction;
 	const bool bHostRow = Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode;
 	if (bHostRow && !bMenuKey && (Click == ProMod::TeamsShortcut || Key == EKeys::T || Key == EKeys::Gamepad_FaceButton_Left))
 	{
-		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, 1);
+		Preferences.HostTeams = FieldFaction::Next(Preferences.HostTeams, Way);
 		if (Teams == Preferences.HostTeams) SetNotice(TEXT("This build has no other teams yet."));
 		else SavePreferences();
 	}
 	else if (bHostRow && !bMenuKey && (Click == ProMod::BotsShortcut || Key == EKeys::B || Key == EKeys::Gamepad_FaceButton_Top))
 	{
-		Preferences.HostBots = (Preferences.HostBots + 1) % (ProMod::FPlayerPreferences::BotLevels + 1);
+		constexpr int32 Levels = ProMod::FPlayerPreferences::BotLevels + 1;
+		Preferences.HostBots = (Preferences.HostBots + Way + Levels) % Levels;
 		SavePreferences();
 	}
 	else if (bHostRow && !bMenuKey && OffersKnife() &&
@@ -1033,7 +1040,13 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (bHostRow && !bMenuKey && OffersWeather() &&
 		(Click == ProMod::WeatherShortcut || Key == EKeys::W || Key == EKeys::Gamepad_RightShoulder))
 	{
-		Preferences.HostWeather = (Preferences.HostWeather + 1) % FieldWeather::Count;
+		Preferences.HostWeather = FieldWeather::NextTime(Preferences.HostWeather, Way);
+		SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && OffersWeather() &&
+		(Click == ProMod::RainShortcut || Key == EKeys::R || Key == EKeys::Gamepad_LeftShoulder))
+	{
+		Preferences.HostWeather = FieldWeather::SwitchRain(Preferences.HostWeather);
 		SavePreferences();
 	}
 	else if (bHostRow && (Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))

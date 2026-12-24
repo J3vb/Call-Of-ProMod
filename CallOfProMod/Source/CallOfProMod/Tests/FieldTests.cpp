@@ -593,7 +593,7 @@ namespace FieldPracticeTests
 			Wall->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 			const FRotator Facing(0, (AimPoint - Eye).Rotation().Yaw, 0);
 			const FVector Midpoint = (Eye + AimPoint) * .5;
-			Wall->SetWorldTransform(FTransform(Facing, Midpoint, FVector(.25, 1.4, 2.2)));
+			Wall->SetWorldTransform(FTransform(Facing, Midpoint, FVector(1., 1.4, 2.2)));
 			Wall->RegisterComponent();
 			return Actor;
 		}

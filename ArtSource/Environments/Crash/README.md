@@ -85,7 +85,7 @@ Check for `CRASH DETAIL READY materials=19 textures=8 saved=27`. A second run wi
 
 ## Light and colour
 
-`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. Mood 2 is the default. Moods 3 to 5 are the [weather](#weather). In an online match only the choice of the host counts.
+`Effects/MapMood.cpp` changes the sun, sky light, haze and colours when Crash starts. The level file keeps its own values, which are mood 0. Mood 1 is clear and cool, mood 2 is warm. `promod.Mood` picks one before the map starts, and so does `-Mood=2` on the command line. Mood 2 is the default. Moods 3 to 7 are the [weather](#weather). In an online match only the choice of the host counts.
 
 The haze and colours are the same on every quality level, and no mood has denser haze than the level. The sun rays need **Fog and Light Rays** in Graphics, which is on from High. `CallOfProMod.Crash.Mood` checks this. Pictures and frame times are opt-in and go to `CallOfProMod/Saved/CrashMood`. Each view is saved with and without a soldier, to compare how well he stands out.
 
@@ -95,7 +95,7 @@ The haze and colours are the same on every quality level, and no mood has denser
 
 ## Weather
 
-The host picks midday, sunrise, night or rain for Crash. Midday is mood 2, the look the map already had. See [Match/Weather.h](../../../CallOfProMod/Source/CallOfProMod/Match/Weather.h). The game state sends the choice to everybody, and each PC sets the light by itself. ProMod always plays by day. The level file does not change.
+The host picks the time of day of Crash (midday, sunrise or night) and whether it rains. Midday without rain is mood 2, the look the map already had. Rain at sunrise and rain at night have moods of their own, 6 and 7. See [Match/Weather.h](../../../CallOfProMod/Source/CallOfProMod/Match/Weather.h). The game state sends the choice to everybody, and each PC sets the light by itself. ProMod always plays by day. The level file does not change.
 
 - `Effects/MapWeather.cpp` adds what the lights of the level cannot do: another sky on the `Sky` mesh, lamps at night, and rain. It has no collision and is the same on every quality level.
 - **Night** lights the nine street lamps and hangs a bulb in every room that players can enter. The rooms are a list in the code. Add a room there when the map gets one, or it stays black.

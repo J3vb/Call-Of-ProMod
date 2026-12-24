@@ -69,7 +69,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HostCommand(TEXT("ProMod.Host"),
-		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF] [teams 1-5] [KNIFE] [bots 0-3] [weather 0-3]"),
+		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF] [teams 1-5] [KNIFE] [bots 0-3] [weather 0-5]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 7) return;
