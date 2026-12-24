@@ -8,6 +8,7 @@
 #include "Components/BoxComponent.h"
 #include "Editor.h"
 #include "Engine/World.h"
+#include "AssetCompilingManager.h"
 #include "FileHelpers.h"
 #include "GameMapsSettings.h"
 #include "Tests/AutomationCommon.h"
@@ -56,6 +57,14 @@ namespace AudioRoomTests
 		Expect(TEXT("One wall"), ECover::Wall, ECover::Wall);
 		auto* Second = Box({800, 0, 200}, {10, 2000, 400});
 		Expect(TEXT("A room in between"), ECover::Deep, ECover::Wall);
+		FCoverMemory Memory;
+		auto Heard = [&](double Now, FVector From, bool bDetailed) { return int32(Memory.Find(World, Now, From, Ear, nullptr, bDetailed)); };
+		Test.TestEqual(TEXT("First bullet"), Heard(1., Feet, true), int32(ECover::Deep));
+		Test.TestTrue(TEXT("The next bullet asks nothing new"), Heard(1.1, Feet + FVector(0, 30, 0), true) == int32(ECover::Deep) && Memory.GetLooks() == 0);
+		for (int32 I = 1; I <= 8; ++I) Heard(2., Feet + FVector(100 * I, 0, 0), true);
+		Test.TestEqual(TEXT("A frame has a limit"), Memory.GetLooks(), FCoverMemory::FrameLimit);
+		Test.TestEqual(TEXT("Past the limit there is still a wall"), Heard(2., Feet + FVector(900, 0, 0), true), int32(ECover::Wall));
+		Test.TestEqual(TEXT("ProMod never hears the thick wall"), Heard(2., Feet, false), int32(ECover::Wall));
 		First->DestroyComponent();
 		Second->DestroyComponent();
 
@@ -121,7 +130,6 @@ namespace AudioRoomTests
 	void Cost(FAutomationTestBase& Test, const UWorld& World)
 	{
 		constexpr int32 Count = 2000;
-		constexpr double Steps = 10 * 3.75, Shots = 10 * 12.;
 		FRandomStream Random(7);
 		TArray<TPair<FVector, FVector>> Ways;
 		while (Ways.Num() < Count)
@@ -147,12 +155,44 @@ namespace AudioRoomTests
 			Count, Kinds[0], Kinds[1], Kinds[2], Kinds[3], Rooms));
 		Test.AddInfo(FString::Printf(TEXT("Microseconds each: plain cover %.1f, detailed cover %.1f, room %.1f"),
 			Plain * 1000., Detailed * 1000., Room * 1000.));
-		const double Before = (Steps + Shots * 3.) * Plain;
-		const double After = (Steps + Shots) * Detailed + Steps * Room;
-		Test.AddInfo(FString::Printf(TEXT("Ten players walking and shooting, traces per second of play: %.2f ms before, %.2f ms now"),
-			Before, After));
+
+		// Ten seconds of ten players that fire on, half of them on the move, heard by one listener that walks as well.
+		struct FPlayer { FVector At; double Shot; double Step; };
+		TArray<FPlayer> Players;
+		for (int32 I = 0; I < 10; ++I) Players.Add({Ways[I].Key, Random.FRandRange(0., .08), Random.FRandRange(0., .27)});
+		FVector Ear = Ways[0].Value;
+		double Total = 0., Worst = 0.;
+		constexpr int32 Frames = 600;
+		FCoverMemory Memory;
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			const double Now = Frame / 60.;
+			Ear.X += 490. / 60. * (Frame / 120 % 2 ? 1. : -1.);
+			const double Start = FPlatformTime::Seconds();
+			for (int32 I = 0; I < Players.Num(); ++I)
+			{
+				FPlayer& Player = Players[I];
+				if (I % 2) Player.At.Y += 490. / 60. * (Frame / 120 % 2 ? 1. : -1.);
+				if (Now >= Player.Shot)
+				{
+					Player.Shot += 1. / 12.;
+					for (int32 Layer = 0; Layer < 3; ++Layer) Sink += int32(Memory.Find(World, Now, Player.At, Ear, nullptr, true));
+				}
+				if (I % 2 && Now >= Player.Step)
+				{
+					Player.Step += 1. / 3.75;
+					Sink += int32(Memory.Find(World, Now, Player.At - FVector(0, 0, 100), Ear, nullptr, true));
+					Sink += RoomWidth(World, Player.At) > 0.f;
+				}
+			}
+			const double Spent = (FPlatformTime::Seconds() - Start) * 1000.;
+			Total += Spent;
+			Worst = FMath::Max(Worst, Spent);
+		}
+		Test.AddInfo(FString::Printf(TEXT("Ten players, 600 frames: %.3f ms per frame on average, %.3f ms in the worst frame"),
+			Total / Frames, Worst));
 		Test.TestTrue(TEXT("Every kind of place was met"), Kinds[0] && Kinds[1] && Kinds[3] && Rooms && Sink);
-		Test.TestTrue(TEXT("Less than half a millisecond per frame at 60 frames"), After < 30.);
+		Test.TestTrue(TEXT("A small part of a frame"), Total / Frames < .2);
 	}
 }
 
@@ -168,6 +208,8 @@ bool FAudioRoomTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Save edits and open the default map first"), !GEditor->PlayWorld && Dirty.IsEmpty() && World &&
 		World->GetPackage()->GetName() == DefaultMap)) return false;
 	World = UEditorLoadingAndSavingUtils::LoadMap(TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"));
+	// The traces need the collision of every mesh, and a map that just loaded still builds it.
+	FAssetCompilingManager::Get().FinishAllCompilation();
 	if (TestNotNull(TEXT("Crash loads"), World)) AudioRoomTests::Cost(*this, *World);
 	UEditorLoadingAndSavingUtils::LoadMap(DefaultMap);
 	return !HasAnyErrors();

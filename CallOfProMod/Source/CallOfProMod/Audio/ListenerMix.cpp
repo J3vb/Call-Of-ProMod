@@ -1,5 +1,4 @@
 #include "Audio/ListenerMix.h"
-#include "Audio/Surroundings.h"
 
 #include "Components/AudioComponent.h"
 #include "Engine/Engine.h"
@@ -34,6 +33,7 @@ void FListenerMix::StopAll()
 bool FListenerMix::Reset(std::uint64_t NextEpoch)
 {
 	if (!Gate.Reset(NextEpoch)) return false;
+	Heard.Reset();
 	StopAll();
 	return true;
 }
@@ -42,17 +42,6 @@ float FListenerMix::VoiceGain(EBus Bus, float Count) const
 {
 	const auto Budget = Buses[int(Bus)];
 	return Budget.Gain * Levels[int(Bus)] * Budget.Voices / FMath::Max(Count, float(Budget.Voices));
-}
-
-ECover FListenerMix::CoverAt(const APlayerController& PC, FVector Origin, FVector Ear)
-{
-	if (CoverFrame == GFrameCounter && CoverOrigin == Origin) return LastCover;
-	const AActor* Head = PC.GetPawn();
-	if (!Head) Head = PC.GetViewTarget();
-	CoverFrame = GFrameCounter;
-	CoverOrigin = Origin;
-	LastCover = CoverBetween(*PC.GetWorld(), Origin, Ear, Head, bDetailedCover);
-	return LastCover;
 }
 
 void FListenerMix::SetLevel(EBus Bus, float Level)
@@ -118,7 +107,9 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		FVector Ear, Front, Right;
 		if (!PC->GetAudioListenerAttenuationOverridePosition(Ear)) PC->GetAudioListenerPosition(Ear, Front, Right);
 		if (FVector::DistSquared(Ear, Origin) >= FMath::Square(Profile.OuterCm)) return false;
-		const FCover& Cover = Covers[int(CoverAt(*PC, Origin, Ear))];
+		const AActor* Head = PC->GetPawn();
+		if (!Head) Head = PC->GetViewTarget();
+		const FCover& Cover = Covers[int(Heard.Find(*PC->GetWorld(), PC->GetWorld()->GetTimeSeconds(), Origin, Ear, Head, bDetailedCover))];
 		Transmission *= Cover.Gain;
 		Muffle = Cover.Hz;
 	}

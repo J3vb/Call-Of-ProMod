@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Audio/MixPolicy.h"
+#include "Audio/Surroundings.h"
 
 class APlayerController;
 class UAudioComponent;
@@ -51,16 +51,12 @@ private:
 	};
 	void StopAll();
 	float VoiceGain(EBus Bus, float Count) const;
-	ECover CoverAt(const APlayerController& PC, FVector Origin, FVector Ear);
 
 	TWeakObjectPtr<APlayerController> Listener;
 	TArray<FVoice> Voices;
 	FPlaybackGate Gate;
 	std::array<float, Buses.size()> Levels;
 	bool bDetailedCover = false;
-	// The layers of one shot share their cover.
-	uint64 CoverFrame = 0;
-	FVector CoverOrigin = FVector::ZeroVector;
-	ECover LastCover = ECover::Open;
+	FCoverMemory Heard;
 };
 }

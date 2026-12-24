@@ -100,7 +100,7 @@ Outside ProMod matches the cover has [four kinds](../../CallOfProMod/Source/Call
 | Wall | Anything else up to 60 cm thick | 0.38 | 1600 Hz |
 | Deep | A thicker wall, or a second wall behind it | 0.38 | 900 Hz |
 
-Steps, body falls, grenade bounces and the reloads of others also [echo](../../CallOfProMod/Source/CallOfProMod/Audio/RoomEcho.h) when they sound in a room, outside ProMod matches. The room is where the sound is, not where the listener is, and its width sets the length of the echo. Shots already bring a recorded room. A voice of which only the echo is left counts for a fifth of a voice, so a room does not make other steps softer than they need to be. `ProMod.Audio.Rooms 0` in the console turns all of this off for comparison.
+Steps, body falls, grenade bounces and the reloads of others also [echo](../../CallOfProMod/Source/CallOfProMod/Audio/RoomEcho.h) when they sound in a room, outside ProMod matches. The room is where the sound is, not where the listener is, and its width sets the length of the echo. Shots already bring a recorded room. A voice of which only the echo is left counts for a fifth of a voice, so a room does not make other steps softer than they need to be. To keep bursts cheap the mixer remembers cover for a quarter of a second while shooter and listener stay within 75 cm, and looks for detail at most four times per frame. Any more sounds in that frame get the plain wall. `ProMod.Audio.Rooms 0` in the console turns all of this off for comparison.
 
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
