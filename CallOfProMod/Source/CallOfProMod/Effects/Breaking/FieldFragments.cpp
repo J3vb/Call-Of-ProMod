@@ -9,6 +9,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "Misc/PackageName.h"
+#include "Replays/Killcam.h"
 
 namespace FieldFragments
 {
@@ -247,7 +248,7 @@ int32 UFieldFragments::CountScars() const
 
 void UFieldFragments::Chip(UStaticMeshComponent& Wall, const FVector& Point, const FVector& Normal)
 {
-	if (!Holder || !ScarMaterial) return;
+	if (!Holder || !ScarMaterial || UKillcam::Showing(this)) return;
 	Scars.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
 	for (const auto& Entry : Scars)
 	{

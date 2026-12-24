@@ -11,7 +11,7 @@ Choose **Select Map** and then **Crash** in solo practice. To start from the edi
 
 ## References and limits
 
-The user supplied nine views of [Crash from Call of Duty 4](https://callofdutymaps.com/cod-4-modern-warfare/crash/) and a 675 × 675 overview. The geometry and surfaces were authored locally with Codex. The project includes no extracted game files, original models or screenshot textures. Rights to redistribute the referenced design and images have not been established. Keep the study local pending rights and credit review. This document grants no license for the level or art.
+The user supplied nine views of [Crash from Call of Duty 4](https://callofdutymaps.com/cod-4-modern-warfare/crash/) and a 675 × 675 overview. The geometry and surfaces were authored locally with Codex. The project includes no extracted game files, original models or screenshot textures. Rights to redistribute the referenced design and images have not been established. The repository owner decided to include it in public game releases without a rights review. See [NOTICE](../../../NOTICE.md#local-map-studies). This document grants no license for the level or art.
 
 The outer walls, building positions, vehicles and wreck follow the plan. The calibration is approximately 4.5 pixels per metre, giving the playable perimeter an extent of about 132 × 70 m. Pixel (300, 308) maps to the gap between the two halves. East and north are positive X and Y in Blender. Dimensions, angles, building interiors, obstructed areas, signs, street detail and lighting are inferred. Some footprint edges are simplified. Camera views are approximations, and routes and sight lines may differ from the source game.
 
