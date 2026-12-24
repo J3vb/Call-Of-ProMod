@@ -17,7 +17,7 @@ namespace
 constexpr TCHAR SettingsFile[] = TEXT("CallOfProMod/Saved/Config/Windows/GameUserSettings.ini");
 constexpr TCHAR OwnSection[] = TEXT("[CallOfProMod.");
 constexpr TCHAR EngineSection[] = TEXT("[/Script/Engine.GameUserSettings]");
-// UE_GAMEUSERSETTINGS_FILE_VERSION of Unreal 5.9, which is private to the engine.
+// UE_GAMEUSERSETTINGS_VERSION of Unreal 5.9, which is private to the engine.
 constexpr TCHAR EngineVersion[] = TEXT("Version=5");
 
 TArray<FString> GameFolders(const FString& Folder)
