@@ -5,6 +5,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameInstance.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldGrenade.h"
@@ -281,6 +282,8 @@ void UKillcam::HideLive(APlayerController& PC)
 		double Age;
 		const auto* Grenade = Cast<AFieldGrenade>(*It);
 		if (Grenade && Grenade->GetCloud(Origin, Age, Ago) && Age > 0.) continue;
+		// The windows wait with every change until the end.
+		if (It->IsA<AFieldBreakables>()) continue;
 		PC.HiddenActors.Add(*It);
 		// That list leaves lights and decals. Hiding an actor itself takes them along, but on a host it would reach
 		// everybody if the actor is replicated.
@@ -341,5 +344,6 @@ void UKillcam::Stop()
 		Viewer->ClearAudioListenerOverride();
 		if (Viewer->PlayerCameraManager) Viewer->PlayerCameraManager->SetGameCameraCutThisFrame();
 	}
+	if (bWasPlaying && !GetWorld()->bIsTearingDown) AFieldBreakables::CatchUp(GetWorld());
 	Viewer.Reset();
 }
