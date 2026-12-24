@@ -944,7 +944,7 @@ void AProModHUD::DrawFront()
 			TEXT(" Left and right switch ProMod. T changes the teams, B the bots");
 		if (OffersKnife()) Help += bGamepad ? TEXT(", RB the knife round") : TEXT(", K the knife round");
 		if (OffersWeather()) Help += bGamepad ? TEXT(", RB the weather") : TEXT(", W the weather");
-		if (bHost) Help += bGamepad ? TEXT(". Hold LT to go back.") : TEXT(". Shift goes back.");
+		if (bHost) Help += bGamepad ? TEXT(". With LT they go the other way.") : TEXT(". With Shift they go the other way.");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;
 	}
