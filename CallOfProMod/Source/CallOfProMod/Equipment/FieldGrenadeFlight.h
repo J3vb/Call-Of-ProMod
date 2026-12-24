@@ -34,7 +34,8 @@ namespace FieldGrenadePhysics
 	{
 		switch (Kind)
 		{
-		case EFieldBounce::Metal: return { .46, .6, .34 };
+		// Up like steel, but no further along than on stone. Otherwise every car roof makes a throw unpredictable.
+		case EFieldBounce::Metal: return { .42, .9, .6 };
 		case EFieldBounce::Wood: return { .33, .7, .48 };
 		case EFieldBounce::Loose: return { .15, 1.1, .8 };
 		default: return { .4, .75, .42 };

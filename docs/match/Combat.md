@@ -85,7 +85,7 @@ These parts are estimates because the settings do not describe them: how a flash
 ### Bounce and roll
 
 - [FieldGrenadeFlight](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeFlight.h) runs on the server only, so everybody gets the same landing place. It uses no chance: the same throw always lands the same way.
-- **Standard and range.** Steel throws a grenade back most, then stone, wood and loose ground such as sand. After a few bounces it rolls until it lies still, longest on steel. It keeps rolling down a steep slope. The round frag rolls further than the flash. On flat stone a frag ends up to about two metres further than before. These numbers are a first tuning pass.
+- **Standard and range.** Steel throws a grenade back most, then stone, wood and loose ground such as sand. After a few bounces it rolls until it lies still. Flat steel carries it no further than stone, so that car roofs and containers stay predictable, but it can still roll off their edge. It keeps rolling down a steep slope. The round frag rolls further than the flash. On flat stone a frag ends up to about two metres further than before. These numbers are a first tuning pass.
 - **ProMod.** Bounces the same on every surface, as before. The settings do not describe it.
 - **Picture, both modes.** Each PC turns the model itself: head over heels in the air, on its side while rolling. This never moves the grenade.
 - Test `CallOfProMod.Field.GrenadeFlight` covers all of this except how it looks.

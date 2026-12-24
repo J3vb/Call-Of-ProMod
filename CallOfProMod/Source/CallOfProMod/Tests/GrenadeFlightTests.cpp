@@ -71,6 +71,8 @@ bool FGrenadeFlightTest::RunTest(const FString& Parameters)
 	const FVector OffSand = Rebound(Falling, Up, SurfaceOf(EFieldBounce::Loose), BallGrip);
 	TestTrue(TEXT("Steel throws a grenade up most, then stone, wood and loose ground"),
 		OffSteel.Z > OffStone.Z && OffStone.Z > OffWood.Z && OffWood.Z > OffSand.Z && OffSand.Z > 0.);
+	TestTrue(TEXT("Steel carries a grenade no further than stone"), OffSteel.X <= OffStone.X &&
+		SurfaceOf(EFieldBounce::Metal).Roll >= SurfaceOf(EFieldBounce::Hard).Roll);
 	for (const FVector& Out : { OffStone, OffSteel, OffWood, OffSand })
 		TestTrue(TEXT("A hit takes speed and never turns the grenade back"), Out.X > 0. && Out.Size() < Falling.Size());
 	TestEqual(TEXT("A slow hit rolls on"), Rebound(FVector(200., 0., -30.), Up, SurfaceOf(EFieldBounce::Hard), BallGrip), FVector(200., 0., 0.));
