@@ -47,6 +47,8 @@ Builds up to 0.1.0.11 kept the file inside their own folder. When the shared fil
 
 When you add, rename or remove a setting, keep reading what players already have: never give an existing key another meaning, and check every value when loading. `CallOfProMod.UI.SettingsHome` covers the copy.
 
+Unreal deletes the whole file at startup when `Version` is missing from `[/Script/Engine.GameUserSettings]` or differs from its own. It only writes that line with the graphics settings. So before the engine reads the file, the game adds the line to a file that has a profile but no version. The number belongs to Unreal 5.9. When you move to another Unreal version, compare it with `UE_GAMEUSERSETTINGS_FILE_VERSION` in `GameUserSettings.cpp`, and make sure existing files survive a change.
+
 ## Personal settings
 
 The keys above are defaults. Select **Settings** on the title screen or open the menu during play. Use Up and Down or the mouse wheel to select a row. Change values with Left and Right or the on-screen arrows. Backspace and right click go back. Menu navigation and controller buttons stay fixed.
