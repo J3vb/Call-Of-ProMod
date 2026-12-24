@@ -62,8 +62,8 @@ namespace
 		{
 			// Bright for a night. A soldier in the shade has to stand out without a lamp.
 			.Name = TEXT("Night"),
-			.Sun = 1.1f, .SunColor = FLinearColor(.56f, .74f, 1.f), .SunSize = 1.f,
-			.Sky = 3.f, .SkyColor = FLinearColor(.78f, .9f, 1.f),
+			.Sun = 2.f, .SunColor = FLinearColor(.56f, .74f, 1.f), .SunSize = 1.f,
+			.Sky = 5.f, .SkyColor = FLinearColor(.95f, .97f, 1.f),
 			.Haze = .03f, .HazeColor = FLinearColor(.06f, .085f, .14f),
 			.bRays = true, .RayLight = 1.f,
 			.Contrast = 1.f, .Saturation = .85f,

@@ -104,11 +104,11 @@ UStaticMeshComponent* AMapWeather::AddShape(const TCHAR* Shape, UMaterialInterfa
 	return Part;
 }
 
-void AMapWeather::AddLamp(ULocalLightComponent* Light, const FVector& Place, float Candela, float Reach)
+void AMapWeather::AddLamp(ULocalLightComponent* Light, const FVector& Place, float Strength, float Reach)
 {
 	Light->SetupAttachment(GetRootComponent());
 	Light->SetMobility(EComponentMobility::Movable);
-	Light->SetIntensity(Candela);
+	Light->SetIntensity(Strength);
 	Light->SetAttenuationRadius(Reach);
 	// With shadows, so that no lamp shines through a wall. Nothing moves, so the shadows of the map are drawn once.
 	Light->SetCastShadows(true);
@@ -129,13 +129,16 @@ void AMapWeather::HangLamps()
 		// The head hangs 1.52 m beside the pole. See Lamp in ArtSource/Environments/Crash/district.py.
 		const FVector Head = It->GetActorTransform().TransformPosition(FVector(-152, 0, 590));
 		auto* Spot = NewObject<USpotLightComponent>(this, NAME_None, RF_Transient);
-		Spot->SetIntensityUnits(ELightUnits::Candelas);
+		// Without the inverse square a pole right beside the lamp gets no more light than the street below it.
+		Spot->SetIntensityUnits(ELightUnits::Unitless);
+		Spot->bUseInverseSquaredFalloff = false;
+		Spot->LightFalloffExponent = 2.f;
 		Spot->SetLightColor(MapWeather::StreetLight);
 		Spot->SetInnerConeAngle(30.f);
 		Spot->SetOuterConeAngle(68.f);
 		Spot->SetSourceRadius(12.f);
 		Spot->SetWorldRotation(FRotator(-90, 0, 0));
-		AddLamp(Spot, Head, 42.f, 1300.f);
+		AddLamp(Spot, Head, 5.f, 1300.f);
 		UStaticMeshComponent* Post = It->GetStaticMeshComponent();
 		if (const int32 Glass = Post->GetMaterialIndex(TEXT("cream")); Glass != INDEX_NONE)
 		{

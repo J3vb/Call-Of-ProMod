@@ -90,6 +90,7 @@ return saturate(Sum) * .4f * smoothstep(.1f, .3f, Flat);
 """
 
 # Slope of the ripples in xy, opacity in z and puddle in w. The opacity darkens the ground and makes it shine.
+# The decal also reaches the ceilings under a roof. Those are the only flat parts above the eye.
 # Slack is the same number as in Effects/MapWeather.cpp.
 WET = """
 float3 Dx = ddx(Place);
@@ -102,9 +103,9 @@ float Rough = 0.f;
 // Uneven, because the cells of the map from above are 25 cm.
 float2 Spot = Place.xy + (float2(Rough, frac(Rough * 7.f)) - .5f) * 34.f;
 float Roof = Texture2DSampleLevel(Roofs, RoofsSampler, (Spot - Corner.xy) / Size.xy, 0).r;
-float Open = step(Roof - 35.f, Place.z);
+float Open = step(Roof - 35.f, Place.z) * step(Place.z, Eye.z);
 float Wet = Open * smoothstep(.45f, .8f, Up) * (.82f + .36f * Rough);
-float Puddle = Open * smoothstep(.985f, .998f, Up) * smoothstep(.61f, .67f, Lump + .05f * Rough);
+float Puddle = Open * smoothstep(.985f, .998f, Up) * smoothstep(.58f, .64f, Lump + .05f * Rough);
 float2 Slope = float2(0.f, 0.f);
 float Fine = saturate(1.f - max(length(Dx), length(Dy)) / 3.f);
 if (Puddle * Fine > .01f)
@@ -122,7 +123,7 @@ if (Puddle * Fine > .01f)
 		Slope += Way / max(length(Way), .01f) * sin(Off * 60.f) * exp(-abs(Off) * 26.f) * (1.f - Age) * .4f;
 	}
 }
-return float4(Slope * Fine * Puddle, lerp(saturate(Wet * .48f), .86f, Puddle), Puddle);
+return float4(Slope * Fine * Puddle, lerp(saturate(Wet * .7f), .88f, Puddle), Puddle);
 """.replace("@Lump@", noise("Place.xy / 330.f", 3, "Lump")).replace("@Rough@", noise("Place.xy / 31.f", 2, "Rough"))
 
 
@@ -235,12 +236,16 @@ def author():
     mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("material_domain", ue.MaterialDomain.MD_DEFERRED_DECAL)
     ground = custom(mat, WET, {"Place": near(mat, node(mat, "WorldPosition", -1300, -400), -400),
+                               "Eye": near(mat, node(mat, "CameraPositionWS", -1300, -250), -250),
                                "Time": clock(mat, 150), **roofs(mat)}, float4, "Wet")
     normal = node(mat, "AppendVector", 0, 200)
     wire(mask(mat, ground, -150, 200, "rg"), normal, "A")
     wire(node(mat, "Constant", -150, 320, r=1.), normal, "B")
     finish(node(mat, "Constant3Vector", 0, -200, constant=ue.LinearColor(.018, .018, .017, 1)), prop.MP_BASE_COLOR)
-    finish(node(mat, "Constant", 0, 0, r=.04), prop.MP_ROUGHNESS)
+    # Mirror-smooth in a puddle only. Elsewhere the ground stays above .4, where Lumen would start to trace reflections.
+    smooth = node(mat, "LinearInterpolate", 0, 0, const_a=.35, const_b=.04)
+    wire(mask(mat, ground, -150, 0, "a"), smooth, "Alpha")
+    finish(smooth, prop.MP_ROUGHNESS)
     finish(normal, prop.MP_NORMAL)
     finish(mask(mat, ground, -150, 100, "b"), prop.MP_OPACITY)
 

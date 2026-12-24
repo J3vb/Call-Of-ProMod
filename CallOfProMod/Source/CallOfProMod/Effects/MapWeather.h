@@ -35,7 +35,7 @@ public:
 private:
 	void FindRoofs();
 	void HangLamps();
-	void AddLamp(ULocalLightComponent* Light, const FVector& Place, float Candela, float Reach);
+	void AddLamp(ULocalLightComponent* Light, const FVector& Place, float Strength, float Reach);
 	UStaticMeshComponent* AddShape(const TCHAR* Shape, UMaterialInterface* Material, const FVector& Place, const FVector& Scale);
 
 	UPROPERTY() TObjectPtr<UMaterialInterface> SkyMaterial;
