@@ -30,6 +30,10 @@ Sample progress each visual frame during the local hold. Repeated samples hold t
 
 Only send the interactive samples to the operator. Other viewers can use the resting, active and safe rows. The caller owns camera transitions, hiding normal first-person equipment, preventing overlapping hands and restoring the controls on cancellation. For the demo framing, look from local (-54, -11, 53) at (1, 0, 12) with 60 degrees horizontal FOV at 3:2. Frame wider for other aspect ratios to keep the lid and handle visible.
 
+## On the back of the carrier
+
+Other players see the case on the back of the carrier. It hangs on the chest bone, so it follows walking, crouching and crawling. The backs of the outfits differ by up to 15 cm, so every row of [FieldFaction.cpp](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFaction.cpp) has its own place: height above the feet, depth behind the body and how far the top leans forward. After changing an outfit, run `python tools/art/case_fit.py` in Blender or with the bpy package. It moves the soldiers through their clips and fails when the case sinks in or floats by more than 1.6 cm.
+
 ## PIE verification
 
 Run `python tools/check.py` and `python tools/unreal.py` from the repository root. Check for `PASS CallOfProMod.Objective.Case` in the output. The suite discovers the test by prefix. The following PowerShell command captures 13 checkpoints in an isolated standalone PIE session on Training. Set `UE_ROOT` to the UE 5.9 installation for this shell and close this checkout's editor first.

@@ -11,6 +11,10 @@
 /CallOfProMod/Build/*/FileOpenOrder/
 /CallOfProMod/Build/Receipts/
 /CallOfProMod/Config/User*.ini
+# NVIDIA's plugins have their own licence and stay out of this public repository.
+/CallOfProMod/Plugins/DLSS*/
+/CallOfProMod/Plugins/NIS*/
+/CallOfProMod/Plugins/Streamline*/
 *.pdb
 *.dmp
 *.log

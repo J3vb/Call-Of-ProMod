@@ -56,15 +56,15 @@ def build(g):
         g.cut(frame, d.plate([(86, 42), (130, 42), (130, 80), (86, 80)], 10, 9.2 * s))
     g.cut(frame, d.plate([(4, 20), (25, 20), (25, 34), (8, 40, 4)], 9))
     g.add(frame, "olivesteel", bevel=.1, segments=3)
-    # Hammer unit: walls inside the slide, ring hammer with cut edge.
+    # Hammer unit: walls inside the slide, cocked ring hammer with cut edge, below the line of sight.
     g.add(d.plate([(7, 44, 2), (4, 34, 3), (6, 26, 4), (14, 16.6, 4), (25, 14, 1), (25, 44)], 8.8), "olivesteel", bevel=.07)
-    g.add(d.plate([(8, 30), (10, 17, 3), (14, 8, 4), (20, 9, 3), (22, 14, 2), (20, 30)], 5.2), "worn", "bolt", bevel=.08)
-    ring = d.gear(15.8, 11.4, -2.9, 2.9, 6, 22, .7)
-    g.cut(ring, d.cross(15.4, 10.8, -9, 9, 1.9, 20))
+    g.add(d.plate([(8, 30), (7, 20, 3), (10, 13, 4), (17, 13, 3), (22, 18, 2), (20, 30)], 5.2), "worn", "bolt", bevel=.08)
+    ring = d.gear(11.8, 15.4, -2.9, 2.9, 6, 22, .7)
+    g.cut(ring, d.cross(11.4, 14.8, -9, 9, 1.9, 20))
     g.add(ring, "worn", "bolt", bevel=.02, segments=1)
     # Sights.
     rs = d.plate([(23.6, 12), (24, 8.6, 1), (25.6, 5.0, .6), (28, 4.8, .6), (29.2, 9, 1), (30, 12)], 13)
-    g.cut(rs, d.box(20, 34, 2, 7.6, -1.2, 1.2))
+    g.cut(rs, d.box(20, 34, 2, 8.4, -1.4, 1.4))
     g.add(rs, "olivesteel", "bolt", bevel=.04)
     g.add(d.plate([(182.6, 11), (183.6, 7.0, 1), (187, 6.0, .6), (190, 6.6, .6), (190.4, 11)], 2.4), "olivesteel", "bolt", bevel=.04)
     # Slide stop pins with the spring clip on the right, lever on the left.

@@ -6,7 +6,8 @@
 namespace ProMod::FieldAudio
 {
 enum class EBus { Weapons, Movement, Match, Environment, Interface, Impacts, Tails, Count };
-enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Menu, Impact, Tail, Count };
+enum class EProfile { Fire, Handling, Step, Heavy, Soft, Objective, Ambience, Menu, Impact, Tail,
+	PassBy, Bounce, Body, Blaze, Count };
 
 struct FBusSettings
 {
@@ -21,8 +22,8 @@ struct FBusSettings
 // Reserve independent voice budgets so a burst cannot evict a step or objective.
 // Weapons hold several overlapping shots, because each own shot plays two layers.
 inline constexpr std::array<FBusSettings, int(EBus::Count)> Buses{{
-	{.115f, 8, 14, 3.f, .57f}, {.060f, 4, 10, 4.f, .50f}, {.070f, 2, 4, 5.f, .57f}, {.026f, 2, 2, 1.f, .40f},
-	{.036f, 2, 2, 2.f, .57f}, {.026f, 3, 6, 1.5f, .50f}, {.050f, 4, 6, 2.5f, .50f}
+	{.115f, 8, 14, 3.f, .57f}, {.060f, 4, 10, 4.f, .50f}, {.070f, 2, 4, 5.f, .57f}, {.026f, 3, 3, 1.f, .26f},
+	{.036f, 2, 3, 2.f, .57f}, {.055f, 4, 10, 3.5f, .50f}, {.050f, 4, 6, 2.5f, .50f}
 }};
 
 struct FProfile
@@ -36,13 +37,34 @@ inline constexpr std::array<FProfile, int(EProfile::Count)> Profiles{{
 	{EBus::Weapons, 300, 12000}, {EBus::Weapons, 100, 1200},
 	{EBus::Movement, 100, 2200}, {EBus::Movement, 100, 3200}, {EBus::Movement, 100, 600},
 	{EBus::Match, 100, 2500}, {EBus::Environment, 200, 4000}, {EBus::Interface, 0, 0},
-	{EBus::Impacts, 200, 4000}, {EBus::Tails, 600, 12000}
+	{EBus::Impacts, 200, 4000}, {EBus::Tails, 600, 12000},
+	{EBus::Impacts, 50, 700}, {EBus::Impacts, 100, 2500}, {EBus::Impacts, 100, 2000},
+	{EBus::Environment, 200, 1800}
 }};
 
 inline constexpr float OmniCm = 20.f;
 inline constexpr float DirectionalCm = 80.f;
 inline constexpr float OccludedGain = .38f;
 inline constexpr float OccludedHz = 1600.f;
+
+// What stands between a sound and the ear. ProMod matches know only Open and Wall.
+enum class ECover { Open, Edge, Wall, Deep, Count };
+
+struct FCover
+{
+	float Gain;
+	float Hz; // Zero leaves the sound as bright as it is.
+};
+
+// Edge is a corner, a crate or a door post that the sound bends around. Deep is a thick wall or a second one.
+// Deep takes away highs and no level, so nobody can hide better than behind a plain wall.
+inline constexpr std::array<FCover, int(ECover::Count)> Covers{{
+	{1.f, 0.f}, {.72f, 4500.f}, {OccludedGain, OccludedHz}, {OccludedGain, 900.f}
+}};
+
+// A voice of which only the ring of the room is left counts for this part of a voice.
+inline constexpr float RingShare = .2f;
+inline constexpr int RingLimit = 8;
 
 // Supplied only after the authority has selected eligible recipients.
 enum class ERecipient { Denied, Owner, Other };

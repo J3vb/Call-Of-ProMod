@@ -130,12 +130,13 @@ One click on the Heron fires three rounds 65 ms apart, also when the button come
 2. Add an ID at the end of `FieldWeapon` and a row at the end of the table. Never renumber: saved loadouts and network messages use these IDs.
 3. Choose `Action` for the way the hands work it, a stand-in from the first six and the underside of the magazine in centimetres from the grip. Set `Feed` when the magazine sits above or on the left, or to `Fixed` for a revolver.
 4. Enlarge both arrays in `FSearchDestroyRifle`. The build fails until they match the table.
-5. For a ProMod weapon fill in `.Match` and add the ID to `ClassWeapons` or `ClassSidearms`.
-6. Extend the capacities in `SearchDestroyCombatTests.cpp` and run the checks. `CallOfProMod.Equipment.FieldWeapons` tests every row, class and imported model.
+5. Give the standard rules a `Kick`, unless the one of ProMod fits. With a held trigger the view may not be back before the next shot, so compare five times the highest speed divided by the brake with the fire interval.
+6. For a ProMod weapon fill in `.Match` and add the ID to `ClassWeapons` or `ClassSidearms`.
+7. Extend the capacities in `SearchDestroyCombatTests.cpp` and run the checks. `CallOfProMod.Equipment.FieldWeapons` tests every row, class and imported model.
 
 ## Still open
 
 - ProMod also allows silencers. They are not in the game yet.
 - The RPG-7, Panzerschreck, C4, Claymore and grenade launchers need rules of their own and are not in the table.
 - The magazine positions are measured on the models. Every weapon in the table has [clips of its own](../art/WeaponClips.md). Hands, aim and reload still need a look in Unreal, first of all the Petrel, the Crane and the Starling.
-- The first player model loads the meshes of all imported weapons at once. Measure the load time and memory when every model is in.
+- A weapon model loads when an operator first takes it in hand. `Field view: ... took` in the log names each body, pair of arms or weapon switch above 10 ms.

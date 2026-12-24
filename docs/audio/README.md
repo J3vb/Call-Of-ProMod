@@ -21,13 +21,14 @@ Find private results in `CallOfProMod/Saved/AudioMix/`. Start playback manually 
 | --- | --- |
 | `Probe.wav` | Synthetic click. At 0.5 s and then every second listen for left, right, center, far, occluded and center again. |
 | `Distance.wav` | Same order for a concrete step at 2 m and 15 m, then a Kestrel shot starting at 6.5 s at 5 m and 80 m. |
+| `Rooms.wav` | Written by `--rooms`. From 0.3 s a walker in the open, around a corner, behind a wall and behind a second wall, then a burst from the same places, all as a ProMod match plays them. From 17 s the same with corners, thick walls and rooms. |
 | `Courtyard.wav` | Menu selection, courtyard air and an approaching walker. The planted case ticks from 3.2 s. A three-shot burst overlaps the 4.2 s tick. Compare the blocked shot at 6.7 s with the clear shot at 8.2 s. |
 
 The stereo renderer uses the tested C++ profile constants, equal-power panning, a one-pole filter and scripted obstruction. It refuses silent exports and peaks above 0.25 full scale. These comparisons cannot establish Unreal spatialization, actual collision, device headroom or network behavior.
 
 ## Provenance
 
-The Call Of ProMod audio teams created most of these WAV sets through synthesis. The shots and reloads are built from free recordings of real guns, listed with their licence in their source records. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
+The Call Of ProMod audio teams made these WAV sets. The shots and reloads are built from free recordings of real guns. The movement, environment, match and interface sounds are layered from recordings that their source library lists as CC0. Their source records list each one with its licence and link. Each bank travels separately. Check the record alongside its manifest for authorship, generator, edits, rights and attribution before importing or sharing any installed bank.
 
 | Bank | Source record when installed |
 | --- | --- |
@@ -90,13 +91,24 @@ The replacement plays [the contacts of a reload or bolt](Weapons/README.md) at t
 
 Initial [mix policy](../../CallOfProMod/Source/CallOfProMod/Audio/MixPolicy.h) values are for listening tests. Spatial profiles fall linearly from the inner distance to silence at the outer distance. Sources blend from centered within 20 cm to directional at 80 cm. Each spatial one-shot samples simple visibility at its onset, ignoring pawn capsules. Cover applies 0.38 gain and a 1600 Hz low-pass filter.
 
+Outside ProMod matches the cover has [four kinds](../../CallOfProMod/Source/CallOfProMod/Audio/Surroundings.cpp). A ProMod match knows only the first and the third, as before.
+
+| Kind | Found by | Gain | Low-pass |
+| --- | --- | ---: | ---: |
+| Open | A free straight line | 1 | none |
+| Edge | A free way with one step of 1.2 m aside or up at either end, such as a corner, crate or door post | 0.72 | 4500 Hz |
+| Wall | Anything else up to 60 cm thick | 0.38 | 1600 Hz |
+| Deep | A thicker wall, or a second wall behind it | 0.38 | 900 Hz |
+
+Steps, body falls, grenade bounces and the reloads of others also [echo](../../CallOfProMod/Source/CallOfProMod/Audio/RoomEcho.h) when they sound in a room, outside ProMod matches. The room is where the sound is, not where the listener is, and its width sets the length of the echo. Shots already bring a recorded room. A voice of which only the echo is left counts for a fifth of a voice, so a room does not make other steps softer than they need to be. To keep bursts cheap the mixer remembers cover for a quarter of a second while shooter and listener stay within 75 cm, and looks for detail at most four times per frame. Any more sounds in that frame get the plain wall. `ProMod.Audio.Rooms 0` in the console turns all of this off for comparison.
+
 | Bus | Full to silent, metres | Voice limit | Gain | UE priority |
 | --- | --- | ---: | ---: | ---: |
 | Weapons | Fire 3–120, handling 1–12 | 14 sharing 8 gains | 0.115 through eight | 3 |
 | Movement | Step 1–22, sprint/land 1–32, soft/gear/stance 1–6 | 10 sharing 4 gains | 0.060 through four | 4 |
 | Match | Objective 1–25 | 4 sharing 2 gains | 0.070 through two | 5 |
-| Environment | Spatial source 2–40 | 2 | 0.026 | 1 |
-| Interface | Local 2D | 2 | 0.036 | 2 |
+| Environment | Spatial source 2–40, burning wreck 2–18 | 3 | 0.026 | 1 |
+| Interface | Local 2D | 3 sharing 2 gains | 0.036 through two | 2 |
 | Impacts | Bullet on scenery 2–40 | 6 sharing 3 gains | 0.026 through three | 1.5 |
 | Tails | Street or room after a shot 6–120 | 6 sharing 4 gains | 0.050 through four | 2.5 |
 

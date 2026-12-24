@@ -15,18 +15,15 @@ int CountSeats(unsigned Mask)
 }
 }
 
-void FLobbyRules::Configure(bool bInTeams, int InPerTeam, bool bInCountdown)
+void FLobbyRules::Configure(bool bInTeams, int InPerTeam)
 {
 	bTeams = bInTeams;
 	PerTeam = std::clamp(InPerTeam, 1, PlayersPerTeam);
-	bCountdown = bInCountdown;
 }
 
-void FLobbyRules::Open(bool bInRematch)
+void FLobbyRules::Open()
 {
-	bRematch = bInRematch;
 	Undecided = 0;
-	StartMs.reset();
 	AloneSinceMs.reset();
 }
 
@@ -50,21 +47,6 @@ int FLobbyRules::FreeSeat(Seats Taken) const
 bool FLobbyRules::HasOpponents(Seats Players) const
 {
 	return bTeams ? (Players & BlueSeats) && (Players & ~BlueSeats) : CountSeats(Players) >= 2;
-}
-
-bool FLobbyRules::CanStart(Seats Taken, Seats Ready, std::uint64_t NowMs)
-{
-	const bool bArrival = (Taken & ~Known) != 0;
-	Known = Taken;
-	if (!HasOpponents(Ready))
-	{
-		StartMs.reset();
-		return false;
-	}
-	if (!StartMs) StartMs = NowMs + (bCountdown ? CountdownMs : 0);
-	else if (bArrival) StartMs = (std::max)(*StartMs, NowMs + ArrivalMs);
-	if (Ready == Taken && (bRematch || CountSeats(Ready) == 2 * PerTeam)) return true;
-	return NowMs >= *StartMs;
 }
 
 bool FLobbyRules::MustPick(Seats Taken, Seats Ready, std::uint64_t NowMs)

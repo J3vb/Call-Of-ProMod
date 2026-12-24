@@ -14,6 +14,9 @@ struct FClassicMantle
 	uint8 Leg = Legs;
 	double Edge = 0.;
 	bool bOver = false;
+	// Through a window: over the sill with the body of a crouch.
+	bool bDuck = false;
+	bool bLow = false;
 };
 
 /** Custom inputs travel in the same predicted moves as acceleration, jump and crouch. */
@@ -60,6 +63,8 @@ public:
 	/** For display while mantling, on every machine: the world height of the edge and whether the wall is thin. */
 	double GetMantleEdge() const;
 	bool IsMantlingOver() const;
+	/** Owner and server only. The running climb goes through a window. */
+	bool IsDucking() const;
 	/** Seconds until the running climb ends. */
 	float GetMantleSeconds() const;
 	int8 GetLeanDirection() const;
@@ -73,6 +78,7 @@ public:
 	virtual void UpdateCharacterStateAfterMovement(float DeltaSeconds) override;
 	virtual void Crouch(bool bClientSimulation = false) override;
 	virtual void UnCrouch(bool bClientSimulation = false) override;
+	virtual bool CanCrouchInCurrentState() const override;
 
 	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
@@ -94,6 +100,9 @@ private:
 	void TryMountLadder();
 	bool TryMantle();
 	void PhysMantle(float DeltaTime, int32 Iterations);
+	bool SetDuck(bool bLow, bool bKeepFeet);
+	bool StepAside(float HalfHeight);
+	void RestoreMantle(const FClassicMantle& Saved);
 	MatchMotion::EStance MatchStance() const;
 	uint8 RequestFlags = 0;
 	MatchMotion::FStamina Stamina;

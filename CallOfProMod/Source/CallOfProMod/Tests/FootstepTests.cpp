@@ -47,12 +47,12 @@ bool FAudioFootstepTest::RunTest(const FString& Parameters)
 		if (Asset->GetFName() == TEXT("SM_Court"))
 		{
 			Hit.ImpactNormal = FVector::ForwardVector;
-			TestEqual(TEXT("Court wall is not loose gravel"), FString(StepSurface(Hit)), FString(TEXT("Concrete")));
+			TestEqual(TEXT("Court wall is not loose sand"), FString(StepSurface(Hit)), FString(TEXT("Concrete")));
 		}
 	};
 	Surface(TEXT("Crash"), TEXT("SM_Roads"), TEXT("Concrete"));
 	Surface(TEXT("Crash"), TEXT("SM_Tail"), TEXT("Metal"));
-	Surface(TEXT("Wawa"), TEXT("SM_Court"), TEXT("Gravel"));
+	Surface(TEXT("Wawa"), TEXT("SM_Court"), TEXT("Sand"));
 	Surface(TEXT("Wawa"), TEXT("SM_PineStep"), TEXT("Wood"));
 	Surface(TEXT("Wawa"), TEXT("SM_PineCrate"), TEXT("Wood"));
 	Surface(TEXT("Crash"), TEXT("SM_Pallets"), TEXT("Wood"));
@@ -68,10 +68,11 @@ bool FAudioFootstepTest::RunTest(const FString& Parameters)
 
 	FFootsteps Listener;
 	TArray<FString> Calls;
+	double Highest = 15.;
 	auto Receive = [&](ACallOfProModCharacter& Source, const FString& Cue, EProfile Profile, FVector Origin)
 	{
 		TestTrue(TEXT("One source at the player's feet"), &Source == Pawn &&
-			FVector::Dist2D(Origin, Pawn->GetActorLocation()) < 1. && FMath::Abs(Origin.Z) < 15.);
+			FVector::Dist2D(Origin, Pawn->GetActorLocation()) < 1. && Origin.Z > -15. && Origin.Z < Highest);
 		const EProfile Expected = Cue.EndsWith(TEXT("Soft")) || Cue.EndsWith(TEXT("Crawl")) ? EProfile::Soft :
 			Cue.EndsWith(TEXT("Sprint")) || Cue.EndsWith(TEXT("Land")) ? EProfile::Heavy : EProfile::Step;
 		TestTrue(TEXT("Contact uses the intended distance profile"), Profile == Expected);
@@ -127,6 +128,30 @@ bool FAudioFootstepTest::RunTest(const FString& Parameters)
 	Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(650,0,0), false, nullptr, ETeleportType::TeleportPhysics);
 	for (int32 Frame = 0; Frame < 20; ++Frame) Listener.Update(*World, Dt, Receive);
 	TestTrue(TEXT("Teleport and stale velocity produce no contacts"), Calls.IsEmpty());
+
+	// Only level geometry can be climbed.
+	Floor->SetCollisionObjectType(ECC_WorldStatic);
+	auto* Block = NewObject<UBoxComponent>(Ground);
+	Block->InitBoxExtent(FVector(150,150,60));
+	Block->SetWorldLocation(FVector(-750,0,60));
+	Block->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Block->SetCollisionObjectType(ECC_WorldStatic);
+	Block->SetCollisionResponseToAllChannels(ECR_Block);
+	Block->RegisterComponent();
+	Move->StopMovementImmediately();
+	Pawn->SetActorLocation(FVector(-954,0,98.2), false, nullptr, ETeleportType::TeleportPhysics);
+	Listener.Reset();
+	Run(30);
+	Calls.Reset();
+	Highest = 140.;
+	Pawn->Jump();
+	Run(1, true);
+	Pawn->StopJumping();
+	TestTrue(TEXT("Climbs the block"), Move->IsMantling());
+	for (int32 Frame = 0; Frame < 90; ++Frame) Run(1, Move->IsMantling());
+	TestTrue(TEXT("Stands on the block"), Move->IsMovingOnGround() && Pawn->GetActorLocation().Z > 200.);
+	TestEqual(TEXT("Climb contacts"), FString::Join(Calls, TEXT(" ")),
+		FString(TEXT("Movement.Climb.Grab Movement.Climb.Over Movement.Concrete.Land")));
 	return !HasAnyErrors();
 }
 #endif

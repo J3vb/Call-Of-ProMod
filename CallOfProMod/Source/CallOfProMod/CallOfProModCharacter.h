@@ -62,6 +62,8 @@ public:
 	ACallOfProModCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 	UClassicMovementComponent* GetClassicMovement() const;
 	void ReleaseMovementKeys();
+	/** Somebody at this machine plays this soldier. A bot on the host counts as local for the engine only. */
+	bool HasLocalPlayer() const;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	virtual FVector GetPawnViewLocation() const override;
 
@@ -98,6 +100,9 @@ private:
 
 	float CurrentEyeHeight = 0.f;
 	float CurrentLean = 0.f;
+	// The aim of a teammate as a dead player watches it, smoothed between network updates.
+	FRotator WatchedView = FRotator::ZeroRotator;
+	double WatchedAt = -1.;
 	float TargetEyeHeight() const;
 	FVector ResolveView(float Height, float Lean, float& AllowedLean) const;
 
