@@ -12,8 +12,8 @@ struct FSettingsHome
 	static FString FindEarlier(const FString& GameFolder);
 	// Copies those settings, but never over settings that are already there.
 	static bool TakeOver(const FString& GameFolder, const FString& Ini);
-	// The engine deletes the whole file at startup when its own version line is missing, and only
-	// writes that line with the graphics settings. Adds it, so a profile saved first survives.
+	// The engine deletes the whole file at startup when its own version line is missing. A first
+	// session that ends in a crash leaves a profile without it. Adds the line, so that survives.
 	static bool KeepProfile(const FString& Ini);
 };
 }
