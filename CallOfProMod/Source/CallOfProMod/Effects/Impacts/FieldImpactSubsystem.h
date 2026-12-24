@@ -39,6 +39,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Material;
 
+	/** The muzzle flash, see UFieldFlash. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Flame;
+
 	TArray<TWeakObjectPtr<UDecalComponent>> Marks;
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> Facades;
 	bool bFacadesListed = false;

@@ -8,10 +8,12 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Equipment/FieldFlash.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/Material.h"
+#include "Misc/PackageName.h"
 
 namespace FieldImpacts
 {
@@ -67,6 +69,14 @@ void UFieldImpactSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 #endif
 			Material->SetForceMipLevelsToBeResident(false, false, 15.f);
 		}
+		// Loading this at the first shot stalls that frame. Holding it also keeps it through a garbage collection.
+		if (FApp::CanEverRender() && FPackageName::DoesPackageExist(UFieldFlash::MaterialPackage))
+		{
+			Flame = LoadObject<UMaterialInterface>(nullptr, UFieldFlash::MaterialPackage);
+#if WITH_EDITOR
+			if (Flame) Flame->EnsureIsComplete();
+#endif
+		}
 	}
 }
 
@@ -79,6 +89,7 @@ void UFieldImpactSubsystem::Deinitialize()
 	Marks.Reset();
 	Facades.Reset();
 	Material = nullptr;
+	Flame = nullptr;
 	Super::Deinitialize();
 }
 

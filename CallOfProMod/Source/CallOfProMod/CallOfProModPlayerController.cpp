@@ -125,7 +125,7 @@ void ACallOfProModPlayerController::AutoManageActiveCameraTarget(AActor* Suggest
 {
 	// After a death the lost pawn can arrive later than the teammate to watch. It must not take that view away.
 	const auto* Watched = Cast<APawn>(GetViewTarget());
-	if (GetNetMode() == NM_Client && SuggestedTarget == this && Watched && Watched->GetPlayerState() &&
+	if (SuggestedTarget == this && Watched && Watched->GetPlayerState() &&
 		Watched->GetPlayerState() != PlayerState && GetWorld()->GetGameState<ASearchDestroyGameState>()) return;
 	Super::AutoManageActiveCameraTarget(SuggestedTarget);
 }
