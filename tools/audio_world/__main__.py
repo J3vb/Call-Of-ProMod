@@ -40,7 +40,7 @@ def read(path):
 def families():
     for bank, cues in RECIPES.items():
         if bank == "Environment":
-            yield from ((bank, name, 0) for name in environment.BEDS)
+            yield from ((bank, name, 0) for name in (*environment.BEDS, *environment.FIRES))
         yield from ((bank, name, count) for name, (count, _) in cues.items())
 
 
@@ -82,7 +82,7 @@ def build(folder, again):
             if owner == bank:
                 for file in files(name, count):
                     listed.add(BANKS / bank / file)
-                    cues.append(dict(id=f"{bank}.{file[:-4].replace('/', '.')}", file=file, spatial=count > 0, loop=not count))
+                    cues.append(dict(id=f"{bank}.{file[:-4].replace('/', '.')}", file=file, spatial=count > 0 or name in environment.FIRES, loop=not count))
         for old in set((BANKS / bank).rglob("*.wav")) - listed:
             old.unlink()
         users = {}

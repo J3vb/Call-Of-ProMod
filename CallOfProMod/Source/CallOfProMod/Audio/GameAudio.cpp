@@ -7,6 +7,7 @@
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Effects/WreckFire.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -58,6 +59,8 @@ void UGameAudio::ResetVoices()
 	Hands.Reset();
 	Music.bPlaying = false;
 	Music.NextAttempt = 0.;
+	Blaze.bPlaying = false;
+	Blaze.NextAttempt = 0.;
 	Footsteps.Reset();
 	Surrounding.Reset();
 	Health = 0.f;
@@ -173,7 +176,18 @@ bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ER
 	return bStarted;
 }
 
-void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile)
+bool UGameAudio::NearFire(FVector& Origin) const
+{
+	const auto* Starter = GetWorld()->GetSubsystem<UWreckFireStarter>();
+	const AWreckFire* Fire = Starter ? Starter->GetFire() : nullptr;
+	if (!Fire || !Hearing.IsValid()) return false;
+	Origin = Fire->GetHeart();
+	// Stop just before the sound is silent: the engine may drop a silent loop, and then it would not come back.
+	const float Reach = Profiles[int(EProfile::Blaze)].OuterCm - (Blaze.bPlaying ? 50.f : 100.f);
+	return FVector::DistSquared(Origin, Hearing->GetPawnViewLocation()) < FMath::Square(Reach);
+}
+
+void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile, ERoute Route, FVector Origin)
 {
 	if (!bActive && Loop.bPlaying)
 	{
@@ -183,7 +197,7 @@ void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile)
 	else if (bActive && !Loop.bPlaying && !Loop.Family.IsEmpty() && Bank &&
 		GetWorld()->GetTimeSeconds() >= Loop.NextAttempt)
 	{
-		Loop.bPlaying = Play(Loop.Layer, Loop.Family, Profile, ERoute::Public2D);
+		Loop.bPlaying = Play(Loop.Layer, Loop.Family, Profile, Route, Origin);
 		if (!Loop.bPlaying) Loop.NextAttempt = GetWorld()->GetTimeSeconds() + 1.;
 	}
 }
@@ -207,6 +221,9 @@ void UGameAudio::Tick(float DeltaSeconds)
 #endif
 	UpdateLoop(Bed, bAmbience, EProfile::Ambience);
 	UpdateLoop(Music, bMusic, EProfile::Menu);
+	FVector Hearth = FVector::ZeroVector;
+	const bool bFire = bAmbience && NearFire(Hearth);
+	UpdateLoop(Blaze, bFire, EProfile::Blaze, ERoute::Public3D, Hearth);
 	if (!bPlaying)
 	{
 		Footsteps.Reset();
