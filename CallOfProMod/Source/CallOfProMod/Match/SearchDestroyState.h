@@ -75,6 +75,7 @@ public:
 	bool IsBetweenRounds() const;
 	// Nobody moves or shoots before a competitive round goes live.
 	bool IsFrozen() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Strategy; }
+	int32 GetRound() const { return Status.Round; }
 	int32 TimeoutSeconds() const;
 	// Only the knife works. Play before round one of a competitive match, without a score.
 	bool IsKnifeRound() const { return ProMod::EMatchPhase(Status.Phase) == ProMod::EMatchPhase::Knife; }

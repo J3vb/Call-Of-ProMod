@@ -10,9 +10,12 @@ import unreal as ue
 
 ROOT = "/Game/ProMod/Maps/Crash"
 LEVEL = ROOT+"/Lvl_Crash"
-GROUPS = ("Furniture", "Litter")
+GROUPS = ("Furniture", "Litter", "Loose")
 # Litter is a few centimetres high. Further away it is less than a pixel.
 LITTER_RANGE = 6000.
+LOOSE_RANGE = 4500.
+# UFieldPhysics lets actors with this tag fly away.
+LOOSE_TAG = "FieldLoose"
 SOURCE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir()))/"Crash/Export"
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
@@ -82,6 +85,10 @@ def mesh(name, spec):
         require(all(abs(a*100-b) < .35 for a, b in zip(expected, value)), f"{name} axis or scale {bounds}")
     boxes = new.get_editor_property("body_setup").get_editor_property("agg_geom").get_editor_property("box_elems")
     require(len(boxes) == len(spec["boxes"]), f"{name} has {len(boxes)} hulls, expected {len(spec['boxes'])}")
+    if spec["group"] == "Loose":
+        # An upright prism with eight sides, so that a can rolls.
+        MESHES.add_simple_collisions(new, ue.ScriptCollisionShapeType.NDOP10_Z)
+        require(MESHES.get_convex_collision_count(new) == 1, f"{name} has no shape to fall with")
     return new
 
 
@@ -93,11 +100,15 @@ def place(index, name, spec, position, yaw, model):
     actor.set_folder_path(spec["group"])
     component = actor.static_mesh_component
     component.set_static_mesh(model)
-    component.set_mobility(ue.ComponentMobility.STATIC)
+    component.set_mobility(ue.ComponentMobility.MOVABLE if spec["group"] == "Loose" else ue.ComponentMobility.STATIC)
     component.set_collision_profile_name("BlockAll" if spec["boxes"] else "NoCollision")
     if spec["group"] == "Litter":
         component.set_editor_property("affect_distance_field_lighting", False)
         component.set_cull_distance(LITTER_RANGE)
+    if spec["group"] == "Loose":
+        actor.tags = [LOOSE_TAG]
+        component.set_editor_property("affect_distance_field_lighting", False)
+        component.set_cull_distance(LOOSE_RANGE)
 
 
 def dress():
