@@ -11,7 +11,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[2]
 RATE = 48000
 PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu", "impact", "tail",
-            "passby", "bounce", "body")
+            "passby", "bounce", "body", "blaze")
 
 
 COVERS = ("open", "edge", "wall", "deep")

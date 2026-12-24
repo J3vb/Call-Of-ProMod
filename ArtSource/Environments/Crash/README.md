@@ -99,7 +99,7 @@ The open windows of the houses hold glass that can break. The houses are single 
 
 ## Fire at the wreck
 
-[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds nine fires, two smoke columns with sparks and five flickering lights around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
+[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds nine fires, two smoke columns with sparks, five flickering lights and one sound around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
 
 - The fire is a picture only. It has no collision, does no damage and is the same on every quality level.
 - It may not take away a view. Fires in reach of players stay under 1.4 m, and the tall ones stand on top of the wreck or in the closed nose. A bright flame hides a soldier long before it is opaque. So the flames on top hug the mast and the fin, and every flame is a faint glow in front of anything but the wreck, the bare street (low fires only) and the sky. Judge this on pictures with a soldier behind the flames, not on the opacity. Smoke starts above the wreck and covers at most 55% up to 9.4 m, where the upper floors look across the map. It gets thick above that.

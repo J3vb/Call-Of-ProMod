@@ -25,7 +25,8 @@ class WorldTests(unittest.TestCase):
             self.assertCountEqual([BANKS / bank / cue["file"] for cue in cues], (BANKS / bank).rglob("*.wav"), AGAIN)
             for cue in cues:
                 self.assertEqual(cue["id"], f"{bank}.{cue['file'][:-4].replace('/', '.')}")
-                self.assertNotEqual(cue["spatial"], cue["loop"])
+                # Only the fire is a loop with a place in the map.
+                self.assertEqual(cue["spatial"], not cue["loop"] or cue["id"] == "Environment.Wreck.Fire")
 
     def test_surfaces_and_materials_are_complete(self):
         found = {cue["id"].rstrip("0123456789") for bank in ("Movement", "Environment")
