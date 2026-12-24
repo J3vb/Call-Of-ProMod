@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Objective/ObjectiveCase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -275,8 +276,10 @@ public:
 				FVector::Dist2D(Victim->GetActorLocation(), Killer->GetActorLocation()) > 800.);
 			Test.TestEqual(TEXT("Next spawn honors the last valid preset"),
 				Victim->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex(), NextWeapon);
-			// The next life uses a class.
-			Clients[1]->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>()->RequestClass(1);
+			// The next life uses a class with a smoke.
+			auto* Player = Clients[1]->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+			Player->RequestClass(1);
+			Player->RequestSpecial(true);
 			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
@@ -294,6 +297,8 @@ public:
 			const auto* Kit = Victim->FindComponentByClass<USearchDestroyCombat>();
 			Test.TestTrue(TEXT("A class chosen in a standard match gives its weapon on the next life"),
 				Kit->GetClassId() == 1 && FieldTuning::IsClassWeapon(1, Kit->GetWeaponIndex()));
+			Test.TestTrue(TEXT("The smoke chosen with it is there too"),
+				Victim->FindComponentByClass<UFieldGrenadeComponent>()->CarriesSmoke());
 			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
 			++Step;
 			return Test.HasAnyErrors();

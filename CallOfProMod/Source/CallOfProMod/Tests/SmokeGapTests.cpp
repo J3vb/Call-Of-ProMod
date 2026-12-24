@@ -21,6 +21,7 @@
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "UI/ProModHUD.h"
 #include "UnrealClient.h"
 
@@ -175,7 +176,9 @@ public:
 			if (World->GetNetMode() != NM_Client) continue;
 			auto* PC = World->GetFirstPlayerController();
 			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
-			if (PS && (PS->Slot == 1 || PS->Slot == 6)) Client[PS->Slot == 1 ? 0 : 1] = PC;
+			if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
+			ChooseOwnLoadout(*PC);
+			Client[PS->Slot == 1 ? 0 : 1] = PC;
 		}
 		if (!Server || !Client[0] || !Client[1] || Server->GetTimeSeconds() < Next) return false;
 		for (auto It = Server->GetPlayerControllerIterator(); It; ++It)
