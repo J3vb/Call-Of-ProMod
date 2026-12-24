@@ -31,6 +31,8 @@ public:
 
 	void Menu(ProMod::FieldAudio::EMenu Action);
 	void Weapon(APawn& Source, int32 Slot, ProMod::FieldAudio::EWeapon Action);
+	/** A shot of the killcam, heard as the own shot of whoever fired it from this eye. */
+	void ReplayedShot(int32 Slot, FVector Eye);
 	/** Play the contacts of a reload or a bolt stroke. Players close by hear those of others as well.
 	 *  An action that only got another length keeps what already sounds. */
 	void Handle(APawn& Source, const ProMod::FieldAudio::FHandling& Action, bool bNewLength = false);

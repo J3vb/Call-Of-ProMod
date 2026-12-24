@@ -17,6 +17,7 @@ inline constexpr unsigned Ink = 0xF6F5EE;
 inline constexpr unsigned Muted = 0xBDC9D1;
 inline constexpr unsigned Blue = 0x91D8FF;
 inline constexpr unsigned Orange = 0xFFA566;
+inline constexpr unsigned EnemyDot = 0xFF2A2A; // Deeper than the red text, to stand apart from Orange.
 inline constexpr unsigned Accent = 0xFFB662;
 inline constexpr unsigned Warning = 0xFF9280;
 inline constexpr unsigned Friend = 0x7BE58E;

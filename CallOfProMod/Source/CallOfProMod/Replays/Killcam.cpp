@@ -1,13 +1,16 @@
 #include "Replays/Killcam.h"
 
 #include "Algo/BinarySearch.h"
+#include "Audio/GameAudio.h"
 #include "CallOfProModCharacter.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldFlash.h"
 #include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldView.h"
@@ -32,6 +35,10 @@ constexpr double KillcamPatience = 1.5;
 constexpr double KillcamLeast = .5;
 constexpr double KillcamGap = 1.5;
 constexpr double KillcamEyeResponse = 20.;
+// The news of the killing shot can arrive just after the last pose of the victim.
+constexpr double KillcamShotSlack = .2;
+// As long as a weapon kicks after a shot, see USearchDestroyCombat::TickComponent.
+constexpr double KillcamKick = .12;
 
 // One life per round. The warm-up of the same mode has respawns.
 bool HasTime(const ASearchDestroyGameState& State)
@@ -46,12 +53,26 @@ void FKillcamTrack::Add(const FKillcamMoment& Moment)
 	{
 		const FKillcamMoment& Previous = Moments.Last();
 		const double Passed = Moment.Time - Previous.Time;
-		if (Moment.Life != Previous.Life || Passed <= 0. || Passed > KillcamGap) Moments.Reset();
+		if (Moment.Life != Previous.Life || Passed <= 0. || Passed > KillcamGap)
+		{
+			Moments.Reset();
+			Shots.Reset();
+		}
 	}
 	Moments.Add(Moment);
 	int32 Old = 0;
 	while (Moments[Old].Time < Moment.Time - Seconds) ++Old;
 	if (Old) Moments.RemoveAt(0, Old, EAllowShrinking::No);
+	Shots.RemoveAll([Oldest = Moment.Time - Seconds](double Shot) { return Shot < Oldest; });
+}
+
+double FKillcamTrack::LastShot(double Until) const
+{
+	for (int32 I = Shots.Num() - 1; I >= 0; --I)
+	{
+		if (Shots[I] <= Until) return Shots[I];
+	}
+	return -1.;
 }
 
 bool FKillcamTrack::Read(double Time, FKillcamMoment& Out) const
@@ -110,7 +131,7 @@ double UKillcam::Lag(const UObject* Context)
 	return Killcam ? FMath::Max(0., Killcam->GetWorld()->GetTimeSeconds() - FMath::Min(Killcam->Playhead, Killcam->End)) : 0.;
 }
 
-FKillcamTrack* UKillcam::Recorder(const UObject* Context, uint32 Slot)
+FKillcamTrack* UKillcam::Track(const UObject* Context, uint32 Slot)
 {
 	const UWorld* World = Context ? Context->GetWorld() : nullptr;
 	// The tests of a match judge the live view of a dead player.
@@ -118,8 +139,13 @@ FKillcamTrack* UKillcam::Recorder(const UObject* Context, uint32 Slot)
 	const auto* State = World->GetGameState<ASearchDestroyGameState>();
 	auto* Killcam = World->GetSubsystem<UKillcam>();
 	if (!State || State->bProMod || !Killcam || !Slot || Slot > UE_ARRAY_COUNT(Killcam->Tracks)) return nullptr;
-	auto& Track = Killcam->Tracks[Slot - 1];
-	return Track.IsDue(World->GetTimeSeconds()) ? &Track : nullptr;
+	return &Killcam->Tracks[Slot - 1];
+}
+
+FKillcamTrack* UKillcam::Recorder(const UObject* Context, uint32 Slot)
+{
+	FKillcamTrack* Found = Track(Context, Slot);
+	return Found && Found->IsDue(Context->GetWorld()->GetTimeSeconds()) ? Found : nullptr;
 }
 
 void UKillcam::Tick(float DeltaSeconds)
@@ -213,6 +239,7 @@ bool UKillcam::Begin(const ASearchDestroyGameState& State, APlayerController& PC
 	PC.PlayerCameraManager->GetCameraViewPoint(LiveLocation, LiveRotation);
 	PC.PlayerCameraManager->SetGameCameraCutThisFrame();
 	bFell = false;
+	ShownShot = FMath::Max(0., KillerTrack.LastShot(Playhead));
 	bPlaying = true;
 	return true;
 }
@@ -233,11 +260,21 @@ void UKillcam::Advance(APlayerController& PC, float DeltaSeconds)
 	const double Lift = Shown.Eye.Z - Shown.Feet.GetLocation().Z;
 	EyeLift = FMath::Lerp(EyeLift, Lift, 1. - FMath::Exp(-KillcamEyeResponse * DeltaSeconds));
 
+	// A shot that arrived after the start of the killcam is only in the running record.
+	const double Heard = FMath::Min(Playhead, End + KillcamShotSlack);
+	const double Shot = FMath::Max(KillerTrack.LastShot(Heard), Tracks[KillerSlot - 1].LastShot(Heard));
+	const bool bShot = Shot > ShownShot;
+	if (bShot) ShownShot = Shot;
+	const float Kick = float(FMath::Clamp(1. - (Playhead - ShownShot) / KillcamKick, 0., 1.));
+	Shown.ViewKick = FMath::Max(Shown.ViewKick,
+		Kick * FieldTuning::Spec(Shown.Weapon).Rise * (1.f - Shown.Aim * .45f));
+
 	Arms->SetAction(Shown.Action);
 	Arms->SetKnife(Shown.Knife);
 	Arms->SetMantle(-1.f);
 	Arms->Update(DeltaSeconds, Shown.Weapon, Shown.Aim, Shown.Reload, Shown.ViewKick, Shown.Motion, Shown.bCycling);
 	if (Arms->GetDriver() && !Arms->ShowsKnife()) FieldMelee::PoseArms(*Arms->GetDriver(), Shown.Swing);
+	if (bShot) Shoot();
 
 	Stage->GetRootComponent()->SetWorldTransform(Prey.Feet);
 	auto* Driver = Victim->GetDriver();
@@ -263,6 +300,19 @@ void UKillcam::Advance(APlayerController& PC, float DeltaSeconds)
 		Victim->UpdateTarget(DeltaSeconds, Prey.Weapon, 0.f, 1.f, FMath::Max(.001f, float(Playhead - End)));
 	}
 	HideLive(PC);
+}
+
+void UKillcam::Shoot()
+{
+	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>()) Audio->ReplayedShot(Shown.Weapon, Shown.Eye);
+	USkeletalMeshComponent* Gun = Arms->GetWeapon();
+	if (!Flash.IsValid() || Flash->GetAttachParent() != Gun)
+	{
+		if (Flash.IsValid()) Flash->DestroyComponent();
+		// Nobody owns the stage, so the flame must not be for its owner only.
+		Flash = UFieldFlash::Build(Gun, true, false);
+	}
+	if (Flash.IsValid()) Flash->Fire(Shown.Weapon, Shown.Aim);
 }
 
 void UKillcam::HideLive(APlayerController& PC)
