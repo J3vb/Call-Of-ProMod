@@ -5,6 +5,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Breaking/FieldBreakables.h"
+#include "Effects/MapMood.h"
 #include "Effects/Physics/FieldPhysics.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -522,6 +523,7 @@ void AFieldGrenade::UpdateCloud()
 		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
 		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
 		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
+		if (const auto* Mood = GetWorld()->GetSubsystem<UMapMood>()) HazeLook->SetScalarParameterValue(TEXT("Daylight"), Mood->GetDaylight());
 		FieldSmoke::FGaps Open;
 		GetGaps(Open, Ago);
 		const double Scale = FieldSmoke::CubeScale * Size;

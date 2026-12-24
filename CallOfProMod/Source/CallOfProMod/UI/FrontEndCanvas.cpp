@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Match/MatchRules.h"
+#include "Match/Weather.h"
 #include "Replays/Killcam.h"
 #include "Replays/ProModDemoController.h"
 #include "Replays/ProModDemos.h"
@@ -419,7 +420,7 @@ struct FFrontLayout : ProMod::FMenuLayout
 			if (I == ProMod::RulesShortcut) return Box(620, 161, 460, 38);
 			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
 			if (I == ProMod::BotsShortcut) return Box(620, 245, 460, 38);
-			if (I == ProMod::KnifeShortcut) return Box(620, 287, 460, 38);
+			if (I == ProMod::KnifeShortcut || I == ProMod::WeatherShortcut) return Box(620, 287, 460, 38);
 			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
 		case EFrontPage::Servers:
 		{
@@ -559,6 +560,13 @@ bool AProModHUD::OffersKnife() const
 	return Mode && !FCString::Strcmp(Mode, TEXT("SD"));
 }
 
+bool AProModHUD::OffersWeather() const
+{
+	if (Page != EFrontPage::SearchDestroy || Selection < 0 || Selection >= BackItem() || Preferences.bProModHost) return false;
+	const auto& Match = ProMod::MatchDestinations[Selection];
+	return Match.HostMode && Match.Level == 1;
+}
+
 int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 {
 	const auto* PC = GetOwningPlayerController();
@@ -612,6 +620,7 @@ int32 AProModHUD::PointerItem(int32* LoadoutDirection) const
 			if (Layout.Row(Page, Shortcut).IsInside(Local)) return Shortcut;
 		}
 		if (OffersKnife() && Layout.Row(Page, ProMod::KnifeShortcut).IsInside(Local)) return ProMod::KnifeShortcut;
+		if (OffersWeather() && Layout.Row(Page, ProMod::WeatherShortcut).IsInside(Local)) return ProMod::WeatherShortcut;
 	}
 	for (int32 I = 0; I < ItemCount(); ++I)
 	{
@@ -915,11 +924,18 @@ void AProModHUD::DrawFront()
 				Ink.Text(Knife.Min.X, Knife.GetCenter().Y, 130, 20, C::Muted, TEXT("Knife round"));
 				Ink.Choice(Knife, 150, 440, Preferences.bKnifeHost ? TEXT("ON") : TEXT("OFF"), Pointer == ProMod::KnifeShortcut, false);
 			}
+			if (OffersWeather())
+			{
+				const auto Weather = Layout.Row(Page, ProMod::WeatherShortcut);
+				Ink.Text(Weather.Min.X, Weather.GetCenter().Y, 130, 20, C::Muted, TEXT("Weather"));
+				Ink.Choice(Weather, 150, 440, FieldWeather::Label(Preferences.HostWeather), Pointer == ProMod::WeatherShortcut, false);
+			}
 		}
 		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
 		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams, Y the bots") :
 			TEXT(" Left and right switch ProMod. T changes the teams, B the bots");
 		if (OffersKnife()) Help += bGamepad ? TEXT(", RB the knife round") : TEXT(", K the knife round");
+		if (OffersWeather()) Help += bGamepad ? TEXT(", RB the weather") : TEXT(", W the weather");
 		if (bHost) Help += TEXT(".");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;

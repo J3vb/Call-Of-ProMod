@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Match/Weather.h"
 #include "Replays/ProModDemoController.h"
 #include "Servers/ProModLanServers.h"
 #include "UObject/ConstructorHelpers.h"
@@ -77,6 +78,9 @@ void ASearchDestroyGameMode::InitGameState()
 	GS->bProMod = UGameplayStatics::ParseOption(OptionsString, TEXT("ProModRules")) == TEXT("1");
 	const int32 Pairing = UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModTeams"), 0);
 	GS->Pairing = uint8(FieldFaction::IsInstalled(Pairing) ? Pairing : 0);
+	// Other light changes what you see, so ProMod keeps the day.
+	GS->Weather = uint8(GS->bProMod ? FieldWeather::Day :
+		FieldWeather::Clean(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModWeather"), FieldWeather::Day)));
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	BotLevel = GS->bPractice ? 0 : FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModBots"), 0), 0, AProModBot::Levels);
