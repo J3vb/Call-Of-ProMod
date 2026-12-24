@@ -48,6 +48,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Field.Blast",
     "CallOfProMod.Field.FlashBlast",
     "CallOfProMod.Field.Grenades",
+    "CallOfProMod.Field.SmokeGaps",
     "CallOfProMod.Field.SmokeMelee",
     "CallOfProMod.Match.CombatView",
     "CallOfProMod.Match.FieldScore",

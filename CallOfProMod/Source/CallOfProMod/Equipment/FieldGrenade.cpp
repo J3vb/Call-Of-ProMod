@@ -122,6 +122,7 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AFieldGrenade, Bounce);
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bSmoke, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, Cloud);
+	DOREPLIFETIME(AFieldGrenade, Gaps);
 }
 
 void AFieldGrenade::BeginPlay()
@@ -143,8 +144,8 @@ void AFieldGrenade::BeginPlay()
 		return;
 	}
 	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
-	Flight->Velocity = GetActorForwardVector() * (bSmoke ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
-		FVector(0, 0, bSmoke ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
+	Flight->Velocity = GetActorForwardVector() * (bSmoke && bProMod ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
+		FVector(0, 0, bSmoke && bProMod ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
 	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
@@ -259,6 +260,7 @@ void AFieldGrenade::Detonate()
 	}
 	else Affect(*Shooter, Report);
 	bApplying = false;
+	if (bFrag) FieldSmoke::Blow(*GetWorld(), GetActorLocation());
 	// One marker for the whole blast, after every victim. A thrower who is out gets none.
 	if (IsValid(Shooter) && Shooter->GetController())
 	{
@@ -398,6 +400,45 @@ bool AFieldGrenade::GetCloud(FVector& Origin, double& Age) const
 	return Age < FieldSmoke::Seconds;
 }
 
+void AFieldGrenade::Cut(const FVector& From, const FVector& To, FieldSmoke::ECut Kind)
+{
+	FVector Origin;
+	double Age;
+	if (!HasAuthority() || !Reacts() || !GetCloud(Origin, Age)) return;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const auto Left = [Now](const FFieldGap& Gap) { return Gap.At + FieldSmoke::GapSeconds(FieldSmoke::ECut(Gap.Cut)) - Now; };
+	// A shot along a tunnel that is still open keeps it open, so a burst does not use up every place.
+	for (FFieldGap& Gap : Gaps)
+	{
+		const double Same = FMath::Square(FieldSmoke::GapRadius(Kind, FieldSmoke::OpenSeconds(Kind)) * .5);
+		if (Gap.Cut != uint8(Kind) || Left(Gap) <= 0. || FVector::DistSquared(Gap.From, From) > Same ||
+			FVector::DistSquared(Gap.To, To) > Same) continue;
+		Gap.At = FMath::Max(Gap.At, Now - FieldSmoke::OpenSeconds(Kind));
+		ForceNetUpdate();
+		return;
+	}
+	FFieldGap* Place = nullptr;
+	if (Gaps.Num() < FieldSmoke::MaxGaps) Place = &Gaps.AddDefaulted_GetRef();
+	else for (FFieldGap& Gap : Gaps) if (!Place || Left(Gap) < Left(*Place)) Place = &Gap;
+	Place->At = Now;
+	Place->From = From;
+	Place->To = To;
+	Place->Cut = uint8(Kind);
+	ForceNetUpdate();
+}
+
+void AFieldGrenade::GetGaps(FieldSmoke::FGaps& Out) const
+{
+	const auto* State = GetWorld()->GetGameState();
+	if (!State || Gaps.IsEmpty()) return;
+	const double Now = State->GetServerWorldTimeSeconds();
+	for (const FFieldGap& Gap : Gaps)
+	{
+		const double Radius = FieldSmoke::GapRadius(FieldSmoke::ECut(Gap.Cut), Now - Gap.At);
+		if (Radius > 0. && Out.Num() < FieldSmoke::MaxGaps) Out.Add({ Gap.From, Gap.To, Radius });
+	}
+}
+
 void AFieldGrenade::OnRep_Cloud()
 {
 	if (Cloud.At < 0.) return;
@@ -440,6 +481,7 @@ void AFieldGrenade::OnRep_Cloud()
 			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
 	}
 	HazeLook->SetScalarParameterValue(TEXT("Swell"), FieldSmoke::Swell);
+	HazeLook->SetScalarParameterValue(TEXT("Ragged"), FieldSmoke::Ragged);
 	Haze->RegisterComponent();
 	UpdateCloud();
 }
@@ -470,6 +512,18 @@ void AFieldGrenade::UpdateCloud()
 		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
 		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
 		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
+		FieldSmoke::FGaps Open;
+		GetGaps(Open);
+		const double Scale = FieldSmoke::CubeScale * Size;
+		const FVector Center = Origin + FieldSmoke::Middle * Size;
+		for (int32 I = 0; I < Open.Num(); ++I)
+		{
+			const FVector From = (Open[I].From - Center) / Scale, To = (Open[I].To - Center) / Scale;
+			HazeLook->SetVectorParameterValue(FName(TEXT("GapFrom"), I + 1),
+				FLinearColor(float(From.X), float(From.Y), float(From.Z), float(Open[I].Radius / Scale)));
+			HazeLook->SetVectorParameterValue(FName(TEXT("GapTo"), I + 1), FLinearColor(float(To.X), float(To.Y), float(To.Z)));
+		}
+		if (Open.Num() != DrawnGaps) HazeLook->SetScalarParameterValue(TEXT("Gaps"), float(DrawnGaps = Open.Num()));
 	}
 	Haze->SetVisibility(bVisible);
 }
