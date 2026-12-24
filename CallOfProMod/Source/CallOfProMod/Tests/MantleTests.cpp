@@ -5,6 +5,7 @@
 #include "CallOfProModCharacter.h"
 #include "CallOfProModGameMode.h"
 #include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Editor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -60,15 +61,16 @@ bool FMantleTest::RunTest(const FString& Parameters)
 		double Edge = 0.;
 		double Seconds = 0.;
 		double Top = 0.;
+		double Lowest = UE_BIG_NUMBER;
 		FVector At = FVector::ZeroVector;
 	};
 	// Stand 20 cm in front of a wall at X = 100, press jump and keep the same input until the pawn rests.
-	auto Try = [&](const FVector& Input, int32 Hz = 60, int32 SecondPress = 0)
+	auto Try = [&](const FVector& Input, int32 Hz = 60, int32 SecondPress = 0, double Floor = 0.)
 	{
 		const float Dt = 1.f / Hz;
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Falling);
-		Pawn->SetActorLocation(FVector(46, 0, 98.2), false, nullptr, ETeleportType::TeleportPhysics);
+		Pawn->SetActorLocation(FVector(46, 0, Floor + 98.2), false, nullptr, ETeleportType::TeleportPhysics);
 		for (int32 Frame = 0; Frame < Hz / 2; ++Frame) Fixture.TickTestWorld(Dt);
 		TestTrue(TEXT("Starts on the ground"), Move->IsMovingOnGround());
 		FResult Result;
@@ -85,6 +87,7 @@ bool FMantleTest::RunTest(const FString& Parameters)
 				Result.bOver = Move->IsMantlingOver();
 				Result.bClimbed = true;
 				Result.Seconds += Dt;
+				Result.Lowest = FMath::Min(Result.Lowest, Pawn->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 				TestFalse(TEXT("No sprint, lean or ladder during a climb"),
 					Move->IsSprinting() || Move->GetLeanDirection() || Move->IsClimbing());
 			}
@@ -120,7 +123,10 @@ bool FMantleTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("A jump without forward stays a jump"), Try(FVector::ZeroVector).bClimbed);
 	TestFalse(TEXT("Moving away stays a jump"), Try(-Forward).bClimbed);
 	Remove(Block);
-	Block = AddBlock(FVector(250, 0, 75), FVector(300, 300, 150));
+	Block = AddBlock(FVector(250, 0, 76), FVector(300, 300, 152));
+	TestTrue(TEXT("Climbs what a standing player looks over"), Try(Forward).bClimbed);
+	Remove(Block);
+	Block = AddBlock(FVector(250, 0, 80), FVector(300, 300, 160));
 	TestFalse(TEXT("Too high from the ground"), Try(Forward).bClimbed);
 	TestFalse(TEXT("A jump does not raise the limit"), Try(Forward, 60, 20).bClimbed);
 	Remove(Block);
@@ -130,6 +136,117 @@ bool FMantleTest::RunTest(const FString& Parameters)
 	Remove(Block);
 	Block = AddBlock(FVector(115, 0, 65), FVector(30, 30, 130));
 	TestFalse(TEXT("A post is too narrow"), Try(Forward).bClimbed);
+	Remove(Block);
+
+	// Obstacles that look climbable next to the plain walls above.
+	Block = AddBlock(FVector(127.5, 0, 46), FVector(55, 55, 92));
+	const FResult Drum = Try(Forward);
+	TestTrue(TEXT("Climbs onto a drum"), Drum.bClimbed && Drum.At.Z > 85.);
+	Remove(Block);
+	Block = AddBlock(FVector(112, 145, 55), FVector(24, 300, 110));
+	TestTrue(TEXT("Swings over the last bit of a wall"), Try(Forward).bOver);
+	Remove(Block);
+	Block = AddBlock(FVector(112, 145, 51), FVector(24, 300, 102));
+	UBoxComponent* Step = AddBlock(FVector(112, -155, 67), FVector(24, 300, 134));
+	const FResult Broken = Try(Forward);
+	TestTrue(TEXT("Swings over the step of a broken wall"), Broken.bOver && FMath::IsNearlyEqual(Broken.Edge, 134., .5));
+	Remove(Step);
+	Remove(Block);
+	Block = AddBlock(FVector(185, 0, 43.5), FVector(170, 430, 87));
+	Step = AddBlock(FVector(185, 0, 113), FVector(142, 214, 52));
+	const FResult Car = Try(Forward);
+	TestTrue(TEXT("Climbs a car from its side"), Car.bClimbed && !Car.bOver && Car.At.Z > 135.);
+	Remove(Step);
+	Remove(Block);
+
+	// A window of the houses of Crash: sill at 97 cm, 163 cm open, 180 cm wide, with a ceiling behind it.
+	auto Window = [&](double Middle, double Top)
+	{
+		return TArray<UBoxComponent*>{
+			AddBlock(FVector(114, 0, 48.5), FVector(28, 800, 97)),
+			AddBlock(FVector(114, 0, .5 * (Top + 320.)), FVector(28, 800, 320. - Top)),
+			AddBlock(FVector(114, Middle - 290., 160), FVector(28, 400, 320)),
+			AddBlock(FVector(114, Middle + 290., 160), FVector(28, 400, 320)),
+			AddBlock(FVector(328, 0, 331), FVector(400, 800, 22)) };
+	};
+	for (const int32 Hz : { 30, 60, 144 })
+	{
+		for (const double Middle : { 0., 45., -75. })
+		{
+			const FString Name = FString::Printf(TEXT("%d Hz, window %.0f cm aside: "), Hz, Middle);
+			const TArray<UBoxComponent*> Opening = Window(Middle, 260.);
+			const FResult In = Try(Forward, Hz);
+			TestTrue(Name + TEXT("goes through"), In.bClimbed && In.bOver && In.At.X > 150. && In.At.Z < 5.);
+			TestEqual(Name + TEXT("crouches in the opening"), In.Lowest, 58., .5);
+			TestTrue(Name + TEXT("stands up behind it"), Move->IsMovingOnGround() && !Move->IsCrouching() &&
+				FMath::IsNearlyEqual(double(Pawn->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), 96., .5));
+			TestTrue(Name + TEXT("stays close to the sill"), In.Seconds < 1. && FMath::IsNearlyEqual(In.Edge, 97., .5));
+			for (UBoxComponent* Part : Opening) Remove(Part);
+		}
+	}
+	TArray<UBoxComponent*> Opening = Window(0., 205.);
+	TestFalse(TEXT("Too low for a crouch"), Try(Forward).bClimbed);
+	for (UBoxComponent* Part : Opening) Remove(Part);
+	Opening = Window(0., 260.);
+	Block = AddBlock(FVector(180, 0, 100), FVector(60, 300, 200));
+	TestFalse(TEXT("Something stands behind the window"), Try(Forward).bClimbed);
+	Remove(Block);
+
+	// A correction in the opening replays moves of a standing and of a crouched body.
+	{
+		constexpr float Dt = 1.f / 60.f;
+		Move->StopMovementImmediately();
+		Pawn->SetActorLocation(FVector(46, 0, 98.2), false, nullptr, ETeleportType::TeleportPhysics);
+		Move->SetMovementMode(MOVE_Falling);
+		for (int32 I = 0; I < 30; ++I) Fixture.TickTestWorld(Dt);
+		auto* Prediction = static_cast<FNetworkPredictionData_Client_Character*>(Move->GetPredictionData_Client());
+		FSavedMovePtr Before, Inside;
+		FVector BeforeAt = FVector::ZeroVector, InsideAt = FVector::ZeroVector;
+		Pawn->Jump();
+		for (int32 I = 0; I < 120 && !Inside.IsValid(); ++I)
+		{
+			Pawn->AddMovementInput(Forward, 1.f, true);
+			Fixture.TickTestWorld(Dt);
+			Pawn->StopJumping();
+			if (!Move->IsMantling()) continue;
+			FSavedMovePtr& Saved = Move->IsCrouching() ? Inside : Before;
+			if (Saved.IsValid()) continue;
+			Saved = Prediction->AllocateNewMove();
+			Saved->SetMoveFor(Pawn, Dt, Forward, *Prediction);
+			(Move->IsCrouching() ? InsideAt : BeforeAt) = Pawn->GetActorLocation();
+		}
+		auto Finish = [&]()
+		{
+			for (int32 I = 0; I < 60 && Move->IsMantling(); ++I) Fixture.TickTestWorld(Dt);
+			return Pawn->GetActorLocation();
+		};
+		if (TestTrue(TEXT("Saved a move before and inside the opening"), Before.IsValid() && Inside.IsValid()))
+		{
+			TestFalse(TEXT("A combined move never changes size"), Before->CanCombineWith(Inside, Pawn, 1.f));
+			// The first replay starts while the body is still low, the second while it stands.
+			Pawn->SetActorLocation(BeforeAt, false, nullptr, ETeleportType::TeleportPhysics);
+			Before->PrepMoveFor(Pawn);
+			TestTrue(TEXT("Stands again for an earlier move"), !Move->IsCrouching() && Pawn->GetActorLocation().Equals(BeforeAt, .5));
+			const FVector First = Finish();
+			TestFalse(TEXT("Stands after the window"), Move->IsCrouching());
+			Pawn->SetActorLocation(InsideAt, false, nullptr, ETeleportType::TeleportPhysics);
+			Move->SetMovementMode(MOVE_Custom, 2);
+			Inside->PrepMoveFor(Pawn);
+			TestTrue(TEXT("Crouches again for a later move"), Move->IsCrouching() && Pawn->GetActorLocation().Equals(InsideAt, .5));
+			TestEqual(TEXT("Both replays end in the same place"), Finish(), First, 6.f);
+			TestFalse(TEXT("Stands after the second replay"), Move->IsCrouching());
+		}
+	}
+	for (UBoxComponent* Part : Opening) Remove(Part);
+
+	// The start of every try stands on this wall, 200 cm up. The next edge is 150 cm higher.
+	Block = AddBlock(FVector(46, 0, 100), FVector(32, 300, 200));
+	Step = AddBlock(FVector(250, 0, 175), FVector(300, 300, 350));
+	TestFalse(TEXT("The top of a wall is no floor for the highest climb"), Try(Forward, 60, 0, 200.).bClimbed);
+	Remove(Block);
+	Block = AddBlock(FVector(-100, 0, 100), FVector(324, 300, 200));
+	TestTrue(TEXT("A real floor at the same height is"), Try(Forward, 60, 0, 200.).bClimbed);
+	Remove(Step);
 	Remove(Block);
 	Block = AddBlock(FVector(250, 0, 60), FVector(300, 300, 120));
 	UBoxComponent* Ceiling = AddBlock(FVector(250, 0, 275), FVector(300, 300, 10));

@@ -2,7 +2,7 @@
 
 ![Frag with a yellow band and flash with a blue band](Grenades.png)
 
-The frag and flash replace the engine sphere and cylinder in [FieldGrenade.cpp](../../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenade.cpp). They turn while they move. Damage, fuse, bounce and the 6 cm collision sphere are unchanged. Without the two Unreal packages the game keeps the plain shapes.
+The frag and flash replace the engine sphere and cylinder in [FieldGrenade.cpp](../../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenade.cpp). They turn in the air and [roll on their side](../../match/Combat.md#bounce-and-roll). The collision stays a 6 cm sphere. Without the two Unreal packages the game keeps the plain shapes.
 
 The props are about 30% larger than real objects. The yellow and blue bands replace the glowing band. Check in a match that a live grenade is still easy to see.
 

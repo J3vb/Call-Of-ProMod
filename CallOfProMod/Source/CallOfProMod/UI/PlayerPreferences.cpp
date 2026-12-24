@@ -1,6 +1,7 @@
 #include "UI/PlayerPreferences.h"
 
 #include "Equipment/FieldFaction.h"
+#include "Match/Weather.h"
 #include "Misc/ConfigCacheIni.h"
 #include "UI/TextEntry.h"
 
@@ -65,12 +66,21 @@ void FPlayerPreferences::Load()
 	ReadIndex(TEXT("Primary"), Primary, 1);
 	ReadIndex(TEXT("StartSlot"), StartSlot, 2);
 	ReadIndex(TEXT("HudScale"), ScaleIndex, 2);
-	ReadIndex(TEXT("Crosshair"), Crosshair, 2);
+	for (int32 I = 0; I < FCrosshair::Count; ++I)
+	{
+		int32 Value = Crosshair.Values[I];
+		GConfig->GetInt(ProfileSection, ANSI_TO_TCHAR(FCrosshair::Rows[I].Key), Value, Ini);
+		Crosshair.Set(I, Value);
+	}
 	GConfig->GetBool(ProfileSection, TEXT("MenuRain"), bRain, Ini);
 	GConfig->GetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	Volume = FMath::Clamp(Volume, 0, 100);
 	GConfig->GetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
+	GConfig->GetBool(ProfileSection, TEXT("RecordDemos"), bRecordDemos, Ini);
 	ReadIndex(TEXT("HostTeams"), HostTeams, FieldFaction::PairingCount - 1);
+	ReadIndex(TEXT("HostBots"), HostBots, BotLevels);
+	ReadIndex(TEXT("HostWeather"), HostWeather, FieldWeather::Count - 1);
+	GConfig->GetBool(ProfileSection, TEXT("HostKnife"), bKnifeHost, Ini);
 	GConfig->GetString(ProfileSection, TEXT("ServerAddress"), ServerAddress, Ini);
 	ServerAddress = FTextEntry::Address(ServerAddress);
 	Desktop.Load(Ini);
@@ -86,11 +96,18 @@ void FPlayerPreferences::Save() const
 	GConfig->SetInt(ProfileSection, TEXT("Primary"), Primary, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("StartSlot"), StartSlot, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HudScale"), ScaleIndex, Ini);
-	GConfig->SetInt(ProfileSection, TEXT("Crosshair"), Crosshair, Ini);
+	for (int32 I = 0; I < FCrosshair::Count; ++I)
+	{
+		GConfig->SetInt(ProfileSection, ANSI_TO_TCHAR(FCrosshair::Rows[I].Key), Crosshair.Values[I], Ini);
+	}
 	GConfig->SetBool(ProfileSection, TEXT("MenuRain"), bRain, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("MasterVolume"), Volume, Ini);
 	GConfig->SetBool(ProfileSection, TEXT("HostProMod"), bProModHost, Ini);
+	GConfig->SetBool(ProfileSection, TEXT("RecordDemos"), bRecordDemos, Ini);
 	GConfig->SetInt(ProfileSection, TEXT("HostTeams"), HostTeams, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("HostBots"), HostBots, Ini);
+	GConfig->SetInt(ProfileSection, TEXT("HostWeather"), HostWeather, Ini);
+	GConfig->SetBool(ProfileSection, TEXT("HostKnife"), bKnifeHost, Ini);
 	GConfig->SetString(ProfileSection, TEXT("ServerAddress"), *ServerAddress, Ini);
 	Desktop.Save(Ini);
 	GConfig->Flush(false, Ini);

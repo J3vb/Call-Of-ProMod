@@ -8,8 +8,10 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/DesktopControls.h"
+#include "Match/MatchRules.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
+#include "Replays/Killcam.h"
 #include "UI/HudLayout.h"
 
 namespace ProMod
@@ -18,6 +20,14 @@ namespace ProMod
 inline float ScopeRadius(int32 Slot, float Aim, float Width, float Height)
 {
 	return FieldTuning::HasScope(Slot) && Aim >= .95f ? .44f * FMath::Min(Width, Height) : 0.f;
+}
+
+/** The weapon of the teammate whose eyes a dead player looks through, or null. */
+inline const USearchDestroyCombat* WatchedCombat(const APlayerController& PC)
+{
+	const AActor* Seen = PC.GetPawn() ? nullptr : PC.GetViewTarget();
+	const auto* Combat = Seen ? Seen->FindComponentByClass<USearchDestroyCombat>() : nullptr;
+	return Combat && Combat->IsWatched() ? Combat : nullptr;
 }
 
 inline void AddGrenades(FHudGear& Gear, const UFieldGrenadeComponent* Grenades, const FDesktopControls& Keys)
@@ -53,6 +63,7 @@ void RenderCaseView(TPainter& P, APlayerController& PC, const FHudModel& Model,
 
 // Supplement the shared score strip and roster. All timing, identities and
 // eligibility come from the server. Local traces affect presentation only.
+// Returns whether the crosshair shows.
 template<class TPainter>
 bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGameState& State,
 	const FHudModel& Model, const FDesktopControls& Keys, bool bGamepad, float Scale, float Width, float Height)
@@ -79,14 +90,42 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	{
 		Text(Mid, H-24, 186, 15, C::Signal, "DRILL   /   TEST SLOTS");
 	}
+	const auto* Killcam = UKillcam::Showing(&PC);
+	if (Killcam)
+	{
+		const auto* Victim = PC.GetPlayerState<ASearchDestroyPlayerState>();
+		const bool bMate = State.HasTeams() && IsValid(Victim) &&
+			Victim->IsBlue() == (Killcam->GetKillerSlot() <= uint32(PlayersPerTeam));
+		const FString Skip = bGamepad ? TEXT("A") : Keys.KeyLabel(Keys.KeyForAction(EKeys::SpaceBar));
+		Text(Mid, 150, 300, 25, C::Signal, "KILLCAM");
+		Text(Mid, 176, 300, 15, C::Ink, TCHAR_TO_UTF8(*(Skip + TEXT("   SKIP"))));
+		Text(Mid, H-116, 340, 25, bMate ? C::Friend : C::Enemy, HudName(TCHAR_TO_UTF8(*Killcam->GetKiller()), Killcam->GetKillerSlot()));
+		Text(Mid, H-91, 300, 17, C::Ink, Killcam->GetCause() == FFieldKill::Knife ? "KNIFE" : FieldTuning::Label(Killcam->GetWeapon()));
+		if (!Model.Announcement.empty()) Banner(Model.Announcement);
+		return Killcam->GetAim() < .1f;
+	}
+	const auto* Watched = WatchedCombat(PC);
+	if (Watched)
+	{
+		// The magazine is private to the teammate, so there is no ammo here.
+		const auto* Mate = CastChecked<APawn>(Watched->GetOwner())->GetPlayerState<ASearchDestroyPlayerState>();
+		RenderWatched(P, Width, Height, Scale,
+			IsValid(Mate) ? HudName(TCHAR_TO_UTF8(*Mate->GetPlayerName()), Mate->Slot) : std::string(),
+			State.IsKnifeRound() ? "KNIFE" : FieldTuning::Label(Watched->GetWeaponIndex()));
+	}
+	// Before the announcement, so that the hit that ends a round shows as well.
+	if (const auto* Own = PC.GetPawn() ? PC.GetPawn()->FindComponentByClass<USearchDestroyCombat>() : nullptr)
+		RenderHitMarker(P, Width/2, Height/2, Scale, Own->GetHitFeedback(), Own->IsHitKill());
 	const auto* Local = PC.GetPlayerState<ASearchDestroyPlayerState>();
+	const auto View = State.Snapshot();
+	const bool bWarmUp = View.Phase == EMatchPhase::WarmUp;
+	const bool bKnife = View.Phase == EMatchPhase::Knife;
 	if (!Model.Announcement.empty())
 	{
 		Banner(Model.Announcement);
-		return false;
+		if (!bWarmUp) return false;
 	}
 	const APawn* Pawn = PC.GetPawn();
-	const auto View = State.Snapshot();
 	const auto Alive = [&](const ASearchDestroyPlayerState* Player)
 	{
 		return IsValid(Player) && Player->Slot && Player->Slot <= View.Players.size() &&
@@ -94,11 +133,12 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	};
 	const bool bSearch = State.Mode == EFieldMode::SearchDestroy;
 	const bool bFree = State.Mode == EFieldMode::FreeForAll;
-	if (View.Phase != EMatchPhase::Live && View.Phase != EMatchPhase::Planted) return false;
+	if (!IsFighting(View.Phase)) return false;
 	if (!IsValid(Pawn) || !Alive(Local))
 	{
-		Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
-		return false;
+		// Someone who watches a demo has no seat.
+		if (IsValid(Local) && !bWarmUp) Banner(bSearch ? "OUT   /   WAIT FOR NEXT ROUND" : "RESPAWNING");
+		return Watched && Watched->GetAim() < .1f;
 	}
 
 	const bool bAttacking = Local->IsBlue() == (View.Attackers == ETeam::Blue);
@@ -119,12 +159,9 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			Gear.bWarning = true;
 		}
 		AddGrenades(Gear, Thrown, Keys);
-		RenderGear(P, Width, Height, Scale, Gear);
-		if (Weapon->GetHitFeedback() > 0)
-		{
-			for (float DX : {-1.f,1.f}) for (float DY : {-1.f,1.f})
-				P.Line(Width/2+DX*5*Scale,Height/2+DY*5*Scale,Width/2+DX*11*Scale,Height/2+DY*11*Scale,2*Scale,C::Accent);
-		}
+		// The sidearm in hand has no use, so its rounds stay out of sight.
+		if (bKnife) Ink.Right(W - 28, H - 63, 190, 22, C::Ink, "KNIFE");
+		else RenderGear(P, Width, Height, Scale, Gear);
 	}
 
 	// World-space labels would otherwise track opponents through the flash.
@@ -149,7 +186,8 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 			!FieldSmoke::Hides(*State.GetWorld(), Eye, Point);
 	};
 
-	if (bSearch)
+	if (bKnife && View.RemainingMs + 6000 > FMatchRules::RoundMs) Banner("KNIVES ONLY   /   WINNERS PICK THEIR SIDE", C::Signal);
+	if (bSearch && !bWarmUp && !bKnife)
 	{
 		const bool bPlanted = View.Phase == EMatchPhase::Planted;
 		// Static site bearings remain available for navigation. The movable

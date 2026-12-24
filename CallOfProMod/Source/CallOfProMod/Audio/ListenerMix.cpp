@@ -33,14 +33,15 @@ void FListenerMix::StopAll()
 bool FListenerMix::Reset(std::uint64_t NextEpoch)
 {
 	if (!Gate.Reset(NextEpoch)) return false;
+	Heard.Reset();
 	StopAll();
 	return true;
 }
 
-float FListenerMix::VoiceGain(EBus Bus, int32 Count) const
+float FListenerMix::VoiceGain(EBus Bus, float Count) const
 {
 	const auto Budget = Buses[int(Bus)];
-	return Budget.Gain * Levels[int(Bus)] * Budget.Voices / FMath::Max(Count, Budget.Voices);
+	return Budget.Gain * Levels[int(Bus)] * Budget.Voices / FMath::Max(Count, float(Budget.Voices));
 }
 
 void FListenerMix::SetLevel(EBus Bus, float Level)
@@ -100,22 +101,17 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	const auto Settings = Buses[int(Bus)];
 	if (Levels[int(Bus)] <= 0.f || !GEngine || !GEngine->UseSound() || !PC->GetWorld()->bAllowAudioPlayback) return false;
 	float Transmission = Clip.Gain;
-	bool bCovered = false;
+	float Muffle = 0.f;
 	if (bWorld && !Clip.bLoop)
 	{
 		FVector Ear, Front, Right;
 		if (!PC->GetAudioListenerAttenuationOverridePosition(Ear)) PC->GetAudioListenerPosition(Ear, Front, Right);
 		if (FVector::DistSquared(Ear, Origin) >= FMath::Square(Profile.OuterCm)) return false;
-		// In competitive play player capsules block visibility for hitscan.
-		// For this short contact, only cover between source and listener counts.
-		FCollisionResponseParams Responses;
-		Responses.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
-		const FCollisionQueryParams Query(SCENE_QUERY_STAT(AudioCover), false, PC->GetPawn());
-		if (PC->GetWorld()->LineTraceTestByChannel(Origin, Ear, ECC_Visibility, Query, Responses))
-		{
-			Transmission *= OccludedGain;
-			bCovered = true;
-		}
+		const AActor* Head = PC->GetPawn();
+		if (!Head) Head = PC->GetViewTarget();
+		const FCover& Cover = Covers[int(Heard.Find(*PC->GetWorld(), PC->GetWorld()->GetTimeSeconds(), Origin, Ear, Head, bDetailedCover))];
+		Transmission *= Cover.Gain;
+		Muffle = Cover.Hz;
 	}
 
 	// Keep loops until an explicit stop or reset. On a full bus retire the oldest
@@ -131,12 +127,21 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 			return true;
 		});
 	}
+	const double Now = PC->GetWorld()->GetTimeSeconds();
 	int32 Used = 0;
+	int32 Rings = 0;
 	int32 Oldest = INDEX_NONE;
 	int32 OldestSame = INDEX_NONE;
+	int32 OldestRing = INDEX_NONE;
 	for (int32 I = 0; I < Voices.Num(); ++I)
 	{
 		if (Voices[I].Bus != Bus) continue;
+		if (Now >= Voices[I].RingAt)
+		{
+			++Rings;
+			if (OldestRing == INDEX_NONE) OldestRing = I;
+			continue;
+		}
 		++Used;
 		if (Voices[I].bLoop) continue;
 		if (Oldest == INDEX_NONE) Oldest = I;
@@ -150,7 +155,13 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Voices.RemoveAt(Retired);
 		--Used;
 	}
-	const float Gain = VoiceGain(Bus, Used + 1);
+	else if (Rings >= RingLimit)
+	{
+		Voices[OldestRing].Player->Stop();
+		Voices.RemoveAt(OldestRing);
+		--Rings;
+	}
+	const float Gain = VoiceGain(Bus, Used + 1 + Rings * RingShare);
 	if (Settings.Limit > Settings.Voices)
 	{
 		for (const FVoice& Voice : Voices)
@@ -178,11 +189,11 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 		Attenuation.FalloffDistance = Profile.OuterCm - Profile.InnerCm;
 		Attenuation.NonSpatializedRadiusStart = DirectionalCm;
 		Attenuation.NonSpatializedRadiusEnd = OmniCm;
-		if (bCovered)
+		if (Muffle > 0.f)
 		{
 			// The setters update already playing voices only.
 			Player->bEnableLowPassFilter = true;
-			Player->LowPassFilterFrequency = OccludedHz;
+			Player->LowPassFilterFrequency = Muffle;
 		}
 		Player->AdjustAttenuation(Attenuation);
 		Player->SetWorldLocation(Origin);
@@ -196,7 +207,8 @@ bool FListenerMix::Play(FAudioEvent Event, ERecipient Recipient, ERoute Route, F
 	}
 	// The procedural renderer supplies silence after the last sample.
 	if (!Clip.bLoop && Clip.Wave->IsA<USoundWaveProcedural>()) Player->StopDelayed(Clip.Wave->Duration + .04f);
-	Voices.Add(FVoice{Player, Bus, Event.Stream, Clip.bLoop, Transmission, Clip.Tail});
+	Voices.Add(FVoice{Player, Bus, Event.Stream, Clip.bLoop, Transmission, Clip.Tail,
+		Clip.Ring > 0.f ? Now + Clip.Wave->Duration - Clip.Ring : TNumericLimits<double>::Max()});
 	return true;
 }
 }

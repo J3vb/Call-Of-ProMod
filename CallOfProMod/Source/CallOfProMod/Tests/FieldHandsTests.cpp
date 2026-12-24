@@ -5,6 +5,7 @@
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Equipment/FieldHands.h"
+#include "Equipment/FieldMelee.h"
 #include "Equipment/FieldTuning.h"
 #include "Misc/PackageName.h"
 #include "ReferenceSkeleton.h"
@@ -80,6 +81,21 @@ bool FFieldHandsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The right hand keeps the weapon"), Place(0, 1).Equals(Place(1, 1), .1));
 		TestTrue(TEXT("The left hand leaves the weapon"), FVector::Dist(Place(0, 0), Place(1, 0)) > 15.);
 		TestTrue(TEXT("The left hand returns"), Place(0, 0).Equals(Place(2, 0), .1) && Moments[2].Gun.Equals(FTransform::Identity, .1));
+	}
+	// So does the knife attack. The knife goes away once the hand is low.
+	const auto* Attack = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/ProMod/Animations/Field/AS_FieldFP_Melee.AS_FieldFP_Melee"));
+	if (TestNotNull(TEXT("Knife attack"), Attack) && TestTrue(TEXT("The knife attack fits the operator"), Rig.Fits(*Attack)))
+	{
+		TestTrue(TEXT("The clip lasts as long as the attack"), FMath::IsNearlyEqual(Attack->GetPlayLength(), float(FieldMelee::Seconds), .02f));
+		const FTransform Start = Rig.GripOf(*Attack, 0.f);
+		FMoment Moments[4];
+		const float Shares[] = { 0.f, .25f, .6f, 1.f };
+		for (int32 I = 0; I < 4; ++I) Rig.Sample(*Attack, Attack->GetPlayLength() * Shares[I], Start, Moments[I]);
+		const auto Height = [&](int32 I) { return (Moments[I].Hands[0] * Moments[I].Gun * Start).GetTranslation().Z; };
+		TestTrue(TEXT("The slash runs high in front of the eyes"), Height(1) > Height(0) + 4.);
+		TestTrue(TEXT("The knife disappears below the view"), Height(2) < Height(1) - 25.);
+		TestTrue(TEXT("The left hand returns to the weapon"), Moments[0].Hands[0].Equals(Moments[3].Hands[0], .1) &&
+			Moments[3].Gun.Equals(FTransform::Identity, .1));
 	}
 	int32 Weapons = 0, Count = 0;
 	for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)

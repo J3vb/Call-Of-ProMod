@@ -70,6 +70,16 @@ class ReleaseTests(unittest.TestCase):
             release.prepare(self.source, self.root / "game", self.home)
         self.assertFalse((self.root / "game").exists())
 
+    def test_plain_zip_joins_the_parts(self):
+        self.add("CallOfProMod-Win64.zip.001", b"first")
+        self.add("CallOfProMod-Win64.zip.002", b"second")
+        self.add("CallOfProMod.json")
+        release.plain_zip(self.source, self.root / "game.zip")
+        self.assertEqual((self.root / "game.zip").read_bytes(), b"firstsecond")
+        with patch.object(release, "ASSET_LIMIT", 11):
+            release.plain_zip(self.source, self.root / "large.zip")
+        self.assertFalse((self.root / "large.zip").exists())
+
     def test_launcher_needs_a_public_key(self):
         key = self.root / "key"
         for data in (b"", b"-----BEGIN ENCRYPTED PRIVATE KEY-----", release.P256):

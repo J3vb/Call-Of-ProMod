@@ -151,8 +151,10 @@ void FDesktopControls::Load(const FString& Ini)
 	if (!GConfig || Ini.IsEmpty()) return;
 	GConfig->GetInt(DesktopSection, TEXT("Sensitivity"), Sensitivity, Ini);
 	GConfig->GetInt(DesktopSection, TEXT("AdsSensitivity"), AdsSensitivity, Ini);
+	GConfig->GetInt(DesktopSection, TEXT("ScopeSensitivity"), ScopeSensitivity, Ini);
 	if (Sensitivity < 5 || Sensitivity > 400) Sensitivity = 100;
 	if (AdsSensitivity < 5 || AdsSensitivity > 200) AdsSensitivity = 100;
+	if (ScopeSensitivity < 5 || ScopeSensitivity > 400) ScopeSensitivity = 100;
 	GConfig->GetBool(DesktopSection, TEXT("InvertY"), bInvertY, Ini);
 
 	const auto FreeDefault = [this]
@@ -213,6 +215,7 @@ void FDesktopControls::Save(const FString& Ini) const
 	if (!GConfig || Ini.IsEmpty()) return;
 	GConfig->SetInt(DesktopSection, TEXT("Sensitivity"), Sensitivity, Ini);
 	GConfig->SetInt(DesktopSection, TEXT("AdsSensitivity"), AdsSensitivity, Ini);
+	GConfig->SetInt(DesktopSection, TEXT("ScopeSensitivity"), ScopeSensitivity, Ini);
 	GConfig->SetBool(DesktopSection, TEXT("InvertY"), bInvertY, Ini);
 	for (int32 I = 0; I < Count(); ++I)
 	{
