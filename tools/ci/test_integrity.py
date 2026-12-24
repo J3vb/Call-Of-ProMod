@@ -44,6 +44,7 @@ class IntegrityTests(unittest.TestCase):
                         "Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset",
                         "Content/ProMod/Weapons/Field/Debris/M_FieldDust.uasset",
                         "Content/ProMod/Weapons/Field/Debris/M_FieldChip.uasset",
+                        "Content/ProMod/Weapons/Field/Breaking/M_FieldPane.uasset",
                         "Content/ProMod/Weapons/Field/Fire/M_WreckFlame.uasset"):
             with self.assertRaisesRegex(ValueError, missing):
                 check.check_playable_assets(paths - {"CallOfProMod/" + missing})

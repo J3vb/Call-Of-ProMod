@@ -5,6 +5,7 @@
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
 #include "Diagnostics/ProModMatchLog.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldFaction.h"
@@ -647,6 +648,7 @@ void ASearchDestroyGameMode::StartIfReady()
 	{
 		if (Seat.IsValid() && Seat->GetPawn()) Seat->GetPawn()->Destroy();
 	}
+	AFieldBreakables::Restore(GetWorld());
 	NextRoundAt = 0.;
 	bExploded = false;
 	if (bCompetitive) CaseFloor = CaseStart();
@@ -687,6 +689,7 @@ void ASearchDestroyGameMode::PickSide(const ASearchDestroyPlayerState& PS, bool 
 
 void ASearchDestroyGameMode::ResetMatch()
 {
+	AFieldBreakables::Restore(GetWorld());
 	OpenRules();
 	Respawn = FRespawnRules{};
 	Wounds = {};
@@ -1116,6 +1119,7 @@ void ASearchDestroyGameMode::Explode()
 		}
 		Fall(*Pawn);
 	}
+	AFieldBreakables::Blast(GetWorld(), Origin, FieldBreaking::CaseGlass, FieldBreaking::CaseProps);
 	RefreshSpectators();
 }
 
