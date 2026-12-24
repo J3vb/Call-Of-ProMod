@@ -91,6 +91,18 @@ FHitResult FSearchDestroyImpact::ToHit() const
 	return Hit;
 }
 
+FHitResult FSearchDestroyImpact::ToExit() const
+{
+	FHitResult Hit = ToHit();
+	Hit.bBlockingHit = bThrough && Surface;
+	Hit.ImpactPoint = Exit;
+	// Seen from behind, so the mark faces away from the wall.
+	Hit.TraceStart = Exit + Direction * 32.;
+	Hit.TraceEnd = Exit;
+	Hit.Item = INDEX_NONE;
+	return Hit;
+}
+
 bool FSearchDestroyTrigger::Press(double Now)
 {
 	if (bDown) return false;
@@ -543,6 +555,8 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		Impact.Point = Contact.ImpactPoint;
 		Impact.Direction = (Contact.ImpactPoint - Contact.TraceStart).GetSafeNormal();
 		Impact.Item = Contact.Item;
+		Impact.bThrough = Shot.Leaves.bBlockingHit;
+		Impact.Exit = Shot.Leaves.ImpactPoint;
 		break;
 	}
 	MulticastShot(Impact, uint8(Pose.Slot));
@@ -798,6 +812,7 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
 	// A killcam shows the past, so new holes in the walls stay out of it.
 	if (!UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (Impact.bThrough && !UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToExit());
 	if (auto* Physics = UFieldPhysics::Find(this); Physics && Impact.Surface) Physics->Shot(Shooter.GetPawnViewLocation(), Impact.Point);
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{

@@ -30,6 +30,8 @@ namespace FieldShot
 	struct FResult : FStrike
 	{
 		FHitResult Contact;
+		/** Where the bullet came out of the wall at Contact. Only drawn and heard. */
+		FHitResult Leaves;
 		TArray<FStrike, TInlineAllocator<2>> Behind;
 	};
 

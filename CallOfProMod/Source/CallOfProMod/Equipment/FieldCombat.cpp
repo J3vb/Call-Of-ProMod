@@ -119,6 +119,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 	Recoil.Fire(PC, Current, Aim, false);
 	Spread.Shot(FieldTuning::Spread(Current, false));
 	ShowEffects(Shots[0].Contact);
+	UFieldImpactSubsystem::Show(Shots[0].Leaves);
 	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
 	if (Audio)
 	{

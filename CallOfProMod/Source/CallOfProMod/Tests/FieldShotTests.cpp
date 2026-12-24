@@ -96,11 +96,13 @@ namespace FieldShotTests
 		Front->SetStaticMesh(Cube);
 		Front->SetWorldLocation(Eye + FVector(400,0,0));
 		auto With = [&](int32 Slot) { return FieldShot::Resolve(Shooter, FVector::ForwardVector, Slot); };
-		Front->SetWorldScale3D(FVector(.3,1,1));
+		Front->SetWorldScale3D(FVector(.25,1,1));
 		Test.TestTrue(TEXT("A rifle goes through a thin wall"), With(FieldWeapon::Kestrel).Hit.GetActor() == &Target &&
 			With(FieldWeapon::Kestrel).ThroughCover());
+		Test.TestTrue(TEXT("The bullet leaves at the far face"), With(FieldWeapon::Kestrel).Leaves.GetComponent() == Front &&
+			FMath::IsNearlyEqual(With(FieldWeapon::Kestrel).Leaves.ImpactPoint.X - Eye.X, 412.5, 1.));
 		Test.TestFalse(TEXT("A pistol does not"), With(FieldWeapon::Harrier).Hit.bBlockingHit);
-		Front->SetWorldScale3D(FVector(.45,1,1));
+		Front->SetWorldScale3D(FVector(.35,1,1));
 		Test.TestTrue(TEXT("A sniper rifle goes through more"), With(FieldWeapon::AlderScoped).Hit.GetActor() == &Target);
 		Test.TestFalse(TEXT("A rifle does not"), With(FieldWeapon::Kestrel).Hit.bBlockingHit);
 		Front->SetWorldScale3D(FVector(.8,1,1));

@@ -48,6 +48,8 @@ namespace FieldShot
 		if (!Body || Body->GetCollisionTraceFlag() == CTF_UseComplexAsSimple) return 0.;
 		const FName Name = Mesh->GetFName();
 		if (Name == TEXT("SM_Sacks") || Name == TEXT("SM_SandBasket")) return 0.;
+		// Hollow boards, modelled as one solid box. Every weapon gets through them.
+		if (Name == TEXT("SM_PineCrate") || Name == TEXT("SM_PineStep") || Name == TEXT("SM_Pallets")) return 220.;
 
 		// The box knows no material. Look at the triangle under the contact.
 		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldShotSurface), true, &Shooter);
@@ -57,9 +59,11 @@ namespace FieldShot
 			Impact.ImpactPoint + Direction * 12., ECC_Visibility, Query) && Face.GetComponent() == &Component;
 		const FString Surface = ProMod::FieldAudio::StepSurface(bFace ? Face : Impact);
 		// None, light, rifle, sniper.
+		// The material is that of the outer face. A short limit keeps what may hide behind it thin.
+		static constexpr double Wood[] = { 0., 20., 40., 60. };
 		static constexpr double Metal[] = { 0., 3., 8., 12. };
-		static constexpr double Stone[] = { 0., 10., 36., 50. };
-		if (Surface == TEXT("Wood")) return 220.;
+		static constexpr double Stone[] = { 0., 10., 30., 40. };
+		if (Surface == TEXT("Wood")) return Wood[int32(Power)];
 		if (Surface == TEXT("Metal")) return Metal[int32(Power)];
 		return Surface == TEXT("Concrete") ? Stone[int32(Power)] : 0.;
 	}
@@ -146,13 +150,12 @@ namespace FieldShot
 
 	/** Where the bullet leaves the component, if the way through is short enough and holds nothing else. */
 	static bool FindExit(const UWorld& World, UPrimitiveComponent& Component, const FVector& Entry,
-		const FVector& Direction, double Depth, const FCollisionQueryParams& Query, FVector& Exit)
+		const FVector& Direction, double Depth, const FCollisionQueryParams& Query, FHitResult& Back)
 	{
-		FHitResult Back;
 		const FVector Far = Entry + Direction * (Depth + 1.);
 		if (!Component.LineTraceComponent(Back, Far, Entry, FCollisionQueryParams(SCENE_QUERY_STAT(FieldShotExit), false)) ||
 			Back.bStartPenetrating) return false;
-		Exit = Back.ImpactPoint;
+		const FVector Exit = Back.ImpactPoint;
 		const double Way = FVector::DotProduct(Exit - Entry, Direction);
 		if (Way <= UE_KINDA_SMALL_NUMBER || Way > Depth) return false;
 		FCollisionQueryParams Inside = Query;
@@ -214,9 +217,18 @@ namespace FieldShot
 				if (Passed.IsEmpty() && (!bWall || !Match)) Add(Scenery);
 				break;
 			}
-			FVector Exit;
+			FHitResult Back;
 			const double Depth = bWall ? 0. : MaxDepth(*Component, Scenery, Direction, Strength, Shooter);
-			if (Depth <= 0. || !FindExit(*World, *Component, Scenery.ImpactPoint, Direction, Depth, Query, Exit)) break;
+			if (Depth <= 0. || !FindExit(*World, *Component, Scenery.ImpactPoint, Direction, Depth, Query, Back)) break;
+			const FVector Exit = Back.ImpactPoint;
+			if (Passed.IsEmpty())
+			{
+				// For the mark on the far side, as if something hit that face from behind.
+				Result.Leaves = Back;
+				Result.Leaves.bBlockingHit = true;
+				Result.Leaves.TraceStart = Exit + Direction * 100.;
+				Result.Leaves.TraceEnd = Exit - Direction;
+			}
 			bWall = true;
 			Out = FVector::DotProduct(Exit - Eye, Direction);
 			// Distance stays the way from the eye, for the falloff.
