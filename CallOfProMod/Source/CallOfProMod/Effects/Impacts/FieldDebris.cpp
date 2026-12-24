@@ -154,6 +154,8 @@ void UFieldDebris::OnWorldBeginPlay(UWorld& World)
 	Params.ObjectFlags |= RF_Transient;
 	auto* Holder = World.SpawnActor<AActor>(Params);
 	if (!Holder) return;
+	// A jump in a demo destroys every actor that is not in the map file, except these.
+	Holder->bReplayRewindable = true;
 	Puffs = Build(*Holder, TEXT("/Engine/BasicShapes/Plane.Plane"),
 		TEXT("/Game/ProMod/Weapons/Field/Debris/M_FieldDust"), FieldDebris::MaxPuffs);
 	Chips = Build(*Holder, TEXT("/Engine/BasicShapes/Cube.Cube"),

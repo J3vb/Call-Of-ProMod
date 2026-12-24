@@ -163,12 +163,16 @@ public:
 	void Clear();
 	/** Takes this presentation out of the picture on this machine. Its shadow and whatever it wears stay. */
 	void SetHidden(bool bHide);
+	/** For good, with its shadow. A falling body has taken its place. */
+	void Vanish();
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
 	UStaticMeshComponent* GetScope() const { return Scope; }
 	UFieldPoseDriver* GetDriver() const { return Driver; }
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetFollowers() const { return Followers; }
 
 private:
+	TArray<USceneComponent*, TInlineAllocator<8>> GetParts() const;
 	/** Fills the row of a weapon when it is first shown, with its stand-in if it has no model of its own. */
 	bool LoadWeapon(int32 Slot);
 	bool AddWeapon(int32 Slot);

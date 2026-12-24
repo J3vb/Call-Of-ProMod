@@ -253,6 +253,12 @@
                                    Foreground="#D0DBE4" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         <Button x:Name="OfflineButton" Click="OfflineClick" Style="{StaticResource Action}"
                                 Content="Play offline" Visibility="Collapsed" Margin="0,6,0,0" HorizontalAlignment="Left"/>
+                        <StackPanel x:Name="FolderChoice" Visibility="Collapsed" Margin="0,8,0,0">
+                            <TextBlock x:Name="FolderText" FontSize="14" LineHeight="20" MaxHeight="40"
+                                       Foreground="#D0DBE4" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="ChangeFolderButton" Click="ChangeFolderClick" Style="{StaticResource SettingAction}"
+                                    Content="Choose another folder" HorizontalAlignment="Left" Width="254" Margin="0,6,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,57,115">
                         <TextBlock x:Name="LocationText" Text="LOCKYARD     /     BELGIUM" FontFamily="Bahnschrift"
@@ -332,6 +338,8 @@
                                     Content="Check for updates"/>
                             <Button x:Name="RollbackButton" Click="RollbackClick" Style="{StaticResource SettingAction}"
                                     Content="Restore previous" Visibility="Collapsed"/>
+                            <Button x:Name="MoveButton" Click="MoveClick" Style="{StaticResource SettingAction}"
+                                    Content="Move game" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
                     <Border Grid.Column="1" Padding="32,26,32,26" VerticalAlignment="Top" Margin="24,78,74,0"
