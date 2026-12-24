@@ -201,6 +201,10 @@ dotnet publish Launcher/Tests -c Release -r win-x64 --self-contained true -o D:/
 D:/launcher-trial/Tests.exe --local-release D:/release/package <public.der> D:/trial-library
 ```
 
+   `Tests.exe --local-round <older package> <newer package> <public.der> <new folder>` does a full
+   round by itself without a visible window: choose a folder, play, update, play, move, restore and
+   play offline. It starts the real game three times for 40 seconds and leaves the player's settings alone.
+
 9. Before the first public release, install through the launcher on a PC or Windows Sandbox
    without Visual Studio or Unreal, and play one online match. The launcher has no Windows code
    signing certificate, so SmartScreen warns on first start.
