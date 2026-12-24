@@ -45,6 +45,17 @@ bool FKillcamTrackTest::RunTest(const FString& Parameters)
 
 	for (int32 I = 1; I <= 600; ++I) Add(2. + I / 30., 2010., 0.);
 	TestTrue(TEXT("Only the last seconds stay"), Track.Last() - Track.First() <= FKillcamTrack::Seconds + .001 && Track.Num() <= 212);
+
+	const double Shot = Track.Last() + .05;
+	Track.Fire(Shot);
+	TestTrue(TEXT("A shot after the last pose is there"), Track.LastShot(Shot) == Shot);
+	TestTrue(TEXT("Not before its time"), Track.LastShot(Shot - .01) < 0.);
+	FKillcamMoment Again;
+	Track.Read(Track.Last(), Again);
+	++Again.Life;
+	Again.Time = Shot + .1;
+	Track.Add(Again);
+	TestTrue(TEXT("Another life drops the shots"), Track.LastShot(Again.Time) < 0.);
 	return true;
 }
 

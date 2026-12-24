@@ -8,8 +8,9 @@ namespace FieldGrenadeTuning
 	/** Light also passes over low things beside a flash on the ground. */
 	bool HasFlashPath(UWorld& World, FVector Origin, FVector Eye);
 	constexpr float Radius = 6.f;
-	constexpr float Speed = 1120.f;
-	constexpr float Loft = 180.f;
+	// The CoD4 throw, in both modes.
+	constexpr float Speed = 2387.6f;
+	constexpr float Loft = 304.8f;
 	constexpr float FragFuse = 2.15f;
 	constexpr float FlashFuse = 1.45f;
 	constexpr float ThrowInterval = .6f;
@@ -34,7 +35,7 @@ namespace FieldGrenadeTuning
 	};
 	inline constexpr FRules StandardRules{ Speed, Loft, FragFuse, FlashFuse, ThrowInterval, ThrowInterval, FragRange };
 	// ProMod 2.20 grenade values, converted from inches.
-	inline constexpr FRules MatchRules{ 2387.6f, 304.8f, 3.5f, 1.5f, .36f, .7f, 650.24f };
+	inline constexpr FRules MatchRules{ Speed, Loft, 3.5f, 1.5f, .36f, .7f, 650.24f };
 	// The ProMod throw of a smoke. A standard smoke flies like a flash. See FieldSmoke for the cloud.
 	inline constexpr float SmokeSpeed = 2438.4f;
 	inline constexpr float SmokeLoft = 304.8f;

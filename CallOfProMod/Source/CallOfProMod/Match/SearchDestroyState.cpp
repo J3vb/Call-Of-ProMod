@@ -266,6 +266,12 @@ bool ASearchDestroyGameState::FindCaseWork(const APawn& Pawn, FVector& Floor) co
 	return HasAuthority() || Viewer->VisibleWorker == Worker->Slot;
 }
 
+ASearchDestroyPlayerState::ASearchDestroyPlayerState()
+{
+	// A lost packet is only sent again at the next update. The engine's once a second is later than the score popup lasts.
+	SetNetUpdateFrequency(10.f);
+}
+
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
