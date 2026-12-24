@@ -20,6 +20,8 @@ static partial class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is ["--local-release", var package, var publicKey, var folder]) return LocalRelease(package, publicKey, folder);
+        if (args is ["--local-round", var older, var newer, var key, var trial]) return LocalRound(older, newer, key, trial);
         if (!File.Exists("Launcher/Tests/Tests.csproj"))
             throw new InvalidOperationException("Run the launcher tests from the repository root.");
         if (args.Length != 0) return Writer(args);
@@ -86,19 +88,19 @@ static partial class Program
     static T Find<T>(MainWindow window, string name) where T : FrameworkElement => (T)window.FindName(name);
     static string Label(MainWindow window) => (string)Find<Button>(window, "PrimaryButton").Content;
 
-    static async Task Click(MainWindow window, string name)
+    static async Task Click(MainWindow window, string name, int seconds = 10)
     {
         if (name is "RollbackButton" or "CheckButton" && Find<Grid>(window, "SettingsPanel").Visibility != Visibility.Visible)
             await Click(window, "SettingsButton");
         var button = Find<ButtonBase>(window, name);
         if (!button.IsEnabled || button.Visibility != Visibility.Visible) throw new Exception(name + " is unavailable.");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitFor(() => Find<Button>(window, "PrimaryButton").Visibility == Visibility.Visible);
+        await WaitFor(() => Find<Button>(window, "PrimaryButton").Visibility == Visibility.Visible, seconds);
     }
 
-    static async Task WaitFor(Func<bool> ready)
+    static async Task WaitFor(Func<bool> ready, int seconds = 10)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
         while (!ready()) await Task.Delay(10, timeout.Token);
         await Dispatcher.Yield(DispatcherPriority.Background);
     }

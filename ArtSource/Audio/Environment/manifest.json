@@ -19,6 +19,12 @@
       "loop": true
     },
     {
+      "id": "Environment.Wreck.Fire",
+      "file": "Wreck/Fire.wav",
+      "spatial": true,
+      "loop": true
+    },
+    {
       "id": "Environment.Courtyard.Bird01",
       "file": "Courtyard/Bird01.wav",
       "spatial": true,

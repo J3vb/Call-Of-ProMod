@@ -7,7 +7,8 @@ namespace ProMod.Launcher;
 public sealed class DamagedGameException(Exception cause)
     : IOException("Game files failed verification. Check for updates to repair or restore the game.", cause);
 
-public sealed record Slot(Guid Id, string Version, string ArchiveSha256)
+// Location is the folder the player chose. Without one, the build lives in the library itself.
+public sealed record Slot(Guid Id, string Version, string ArchiveSha256, string? Location = null)
 {
     public bool Matches(Manifest manifest) =>
         Version == manifest.Version && ArchiveSha256 == manifest.ArchiveSha256;
@@ -34,7 +35,9 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
     string Pointer => Path.Combine(root, "current.json");
     string Backup => Path.Combine(root, "recovery.json");
     string LanguageFile => Path.Combine(root, "language.json");
-    string Folder(Slot slot) => Path.Combine(root, slot.Id.ToString("N"));
+    string Folder(Slot slot) => Path.Combine(slot.Location ?? root, slot.Id.ToString("N"));
+    public string DefaultLocation => root;
+    public string Location => Current()?.Active.Location ?? root;
 
     static byte[] Read(string path, int limit)
     {
@@ -70,7 +73,8 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
         {
             if (slot == null) continue;
             Package.ParseVersion(slot.Version);
-            if (slot.Id == Guid.Empty || !Package.IsHash(slot.ArchiveSha256))
+            if (slot.Id == Guid.Empty || !Package.IsHash(slot.ArchiveSha256) ||
+                slot.Location != null && !Path.IsPathFullyQualified(slot.Location))
                 throw new InvalidDataException("Invalid game library record.");
         }
         return state;
@@ -131,20 +135,123 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
         if (Current() is { } state) Commit(state with { AutomaticUpdates = enabled });
     }
 
+    // The game gets its own folder inside the chosen one. It must be new or empty, because
+    // clean-up removes older builds there, and another Windows account may use the same drive.
+    public string Destination(string chosen)
+    {
+        if (!Path.IsPathFullyQualified(chosen) || chosen.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Choose a folder on a drive of this PC.");
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
+        if (target.Equals(root, StringComparison.OrdinalIgnoreCase)) return root;
+        if (!Path.GetFileName(target).Equals("CallOfProMod", StringComparison.OrdinalIgnoreCase))
+            target = Path.Combine(target, "CallOfProMod");
+        if (target.Length > 120) throw new InvalidDataException("Choose a folder with a shorter path.");
+        GameFiles.CheckAncestors(target);
+        var current = Location;
+        if (target.Equals(current, StringComparison.OrdinalIgnoreCase)) return current;
+        foreach (var used in new[] { root, current })
+            if (target.StartsWith(used + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Choose a folder outside the current game folder.");
+        if (File.Exists(target) || Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+            throw new InvalidDataException("That folder already has a CallOfProMod folder with files. Choose another folder.");
+        return target;
+    }
+
+    void RequireSpace(string folder, long required)
+    {
+        required += 64 << 20;
+        if ((freeBytes?.Invoke() ?? new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace) < required)
+            throw new InvalidDataException("Free at least {0} GB on the game drive and retry.")
+                { Data = { ["value"] = (required / 1e9).ToString("F2"), [typeof(SupportEvent)] = SupportEvent.DiskFull } };
+    }
+
+    static void Discard(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            GameFiles.CheckAncestors(folder);
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+    }
+
+    // Copies and verifies everything first. The record switches to the new folder in one step,
+    // and only then the old copies go. Returns false if the game itself was missing, for example
+    // because its drive is gone. A repair then downloads it to the new folder.
+    public bool Move(string chosen, CancellationToken token)
+    {
+        using var writeLock = Lock();
+        var state = Current() ?? throw new InvalidDataException("Install the game first.");
+        var old = Location;
+        var target = Destination(chosen);
+        bool present = Directory.Exists(Folder(state.Active));
+        if (target == old) return present;
+
+        Slot? previous = state.Previous;
+        if (previous != null)
+        {
+            try { Verify(Folder(previous), previous, token); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                      or CryptographicException or JsonException) { previous = null; }
+        }
+        var slots = new List<Slot>();
+        if (present) slots.Add(state.Active);
+        if (previous != null) slots.Add(previous);
+        foreach (var slot in slots)
+        {
+            var exe = Path.GetFullPath(Package.Entry, Path.Combine(Folder(slot), "Game"));
+            if (!File.Exists(exe)) continue;
+            try { new FileStream(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose(); }
+            catch (IOException ex) { throw new InvalidDataException("Close the game first, then move it.", ex); }
+        }
+        if (slots.Count > 0)
+            RequireSpace(target, slots.Sum(slot => new DirectoryInfo(Folder(slot))
+                .EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length)));
+
+        var created = new List<string>();
+        try
+        {
+            foreach (var slot in slots)
+            {
+                var stage = Folder(slot with { Location = target }) + ".staging";
+                created.Add(stage);
+                GameFiles.Copy(Folder(slot), stage, token);
+                Verify(stage, slot, token);
+            }
+            token.ThrowIfCancellationRequested();
+            foreach (var slot in slots)
+            {
+                var folder = Folder(slot with { Location = target });
+                Directory.Move(folder + ".staging", folder);
+                created.Add(folder);
+            }
+            Commit(state with { Active = state.Active with { Location = target }, Previous = previous == null ? null : previous with { Location = target } });
+        }
+        catch
+        {
+            created.ForEach(Discard);
+            throw;
+        }
+        RemoveObsolete(old);
+        try { if (old != root) Directory.Delete(old); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return present;
+    }
+
+    // The folder only matters for the first installation. Updates stay where the game is.
     public async Task Install(GitHub feed, Release release, bool automatic,
-        IProgress<Transfer>? progress, CancellationToken token)
+        IProgress<Transfer>? progress, CancellationToken token, string? folder = null)
     {
         var manifest = Package.Verify(release.Data, release.Signature, publisherKey);
         using var writeLock = Lock();
         var state = Current();
         state?.CheckRelease(manifest);
         RemoveObsolete();
-        long required = manifest.ArchiveSize + manifest.Files.Sum(f => f.Size) + (64 << 20);
-        if ((freeBytes?.Invoke() ?? new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace) < required)
-            throw new InvalidDataException("Free at least {0} GB on the game drive and retry.")
-                { Data = { ["value"] = (required / 1e9).ToString("F2"), [typeof(SupportEvent)] = SupportEvent.DiskFull } };
+        var location = state != null ? state.Active.Location : folder == null ? null : Destination(folder);
+        RequireSpace(location ?? root, manifest.ArchiveSize + manifest.Files.Sum(f => f.Size));
 
-        var slot = new Slot(Guid.NewGuid(), manifest.Version, manifest.ArchiveSha256);
+        var slot = new Slot(Guid.NewGuid(), manifest.Version, manifest.ArchiveSha256, location);
         var stage = Folder(slot) + ".staging";
         if (Path.Exists(stage)) throw new IOException("Unexpected staging folder.");
         Directory.CreateDirectory(stage);
@@ -173,15 +280,7 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
         {
             // Only the fresh, private transaction directory is disposable.
             // Never recurse through old installations or user save locations.
-            try
-            {
-                if (Directory.Exists(stage))
-                {
-                    GameFiles.CheckAncestors(stage);
-                    Directory.Delete(stage, recursive: true);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+            Discard(stage);
             throw;
         }
 
@@ -195,23 +294,29 @@ public sealed class GameLibrary(string location, byte[] publisherKey, string? sa
     // Every build takes gigabytes. Keep the active build and the one behind
     // "Restore previous". Unless both records are readable, remove nothing.
     // The rename fails while a game still runs from that folder.
-    void RemoveObsolete()
+    void RemoveObsolete(string? left = null)
     {
         try
         {
-            var keep = new HashSet<Guid>();
+            var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var locations = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
+            if (left != null) locations.Add(left);
             foreach (var record in new[] { ReadPointer(Pointer), ReadPointer(Backup) })
             {
                 if (record == null) continue;
-                keep.Add(record.Active.Id);
-                if (record.Previous != null) keep.Add(record.Previous.Id);
+                foreach (var slot in new[] { record.Active, record.Previous })
+                {
+                    if (slot == null) continue;
+                    keep.Add(Folder(slot));
+                    locations.Add(slot.Location ?? root);
+                }
             }
-            foreach (var path in Directory.GetDirectories(root))
+            foreach (var path in locations.Where(Directory.Exists).SelectMany(Directory.GetDirectories).ToArray())
             {
                 var name = Path.GetFileName(path);
                 bool leftover = name.EndsWith(".staging", StringComparison.Ordinal) || name.EndsWith(".removed", StringComparison.Ordinal);
-                if (!Guid.TryParseExact(leftover ? Path.GetFileNameWithoutExtension(name) : name, "N", out var id) ||
-                    keep.Contains(id) || !leftover && !File.Exists(Path.Combine(path, Package.ManifestName))) continue;
+                if (!Guid.TryParseExact(leftover ? Path.GetFileNameWithoutExtension(name) : name, "N", out _) ||
+                    keep.Contains(path) || !leftover && !File.Exists(Path.Combine(path, Package.ManifestName))) continue;
                 try
                 {
                     GameFiles.RejectLink(path);

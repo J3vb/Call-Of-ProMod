@@ -87,7 +87,7 @@ class MixTests(unittest.TestCase):
             for path in sorted((ROOT / "ArtSource/Audio" / bank).rglob("*.wav")):
                 profile = "tail" if path.parent.name.startswith("Tail") else profiles[bank]
                 # Only the beds of the maps play as ambience, everything else in that bank is an impact.
-                if bank == "Environment" and path.stem not in ("Air", "Traffic", "Room"):
+                if bank == "Environment" and path.stem not in ("Air", "Traffic", "Room", "Fire"):
                     profile = "impact"
                 declared = self.settings[1][profile][-1]
                 with path.open("rb") as source:

@@ -48,6 +48,7 @@ public:
 	bool IsKnifeHostSelected() const { return Preferences.bKnifeHost; }
 	int32 GetHostTeams() const { return Preferences.HostTeams; }
 	int32 GetHostBots() const { return Preferences.HostBots; }
+	int32 GetHostWeather() const { return Preferences.HostWeather; }
 
 	/** Drawing of a weapon as tools/art/weapon_drawings.py names it. A separate scope makes its own drawing. */
 	static FString WeaponArtFile(int32 Weapon);
@@ -66,6 +67,7 @@ private:
 	/** The row behind a number key on the open page, or INDEX_NONE. */
 	int32 DigitItem(const FKey& Key) const;
 	bool OffersKnife() const;
+	bool OffersWeather() const;
 	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
