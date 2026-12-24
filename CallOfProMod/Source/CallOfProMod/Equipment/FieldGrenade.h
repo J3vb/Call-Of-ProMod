@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Equipment/FieldGrenadeFlight.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldSmoke.h"
 #include "Engine/NetSerialization.h"
@@ -8,7 +9,6 @@
 #include "FieldGrenade.generated.h"
 
 class USphereComponent;
-class UProjectileMovementComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class UFieldGrenadeComponent;
@@ -41,9 +41,6 @@ struct FFieldGap
 	/** A FieldSmoke::ECut. */
 	UPROPERTY() uint8 Cut = 0;
 };
-
-UENUM()
-enum class EFieldBounce : uint8 { Hard, Metal, Wood, Loose };
 
 /** The last contact with the ground, for its sound. Count makes two equal bounces different. */
 USTRUCT()
@@ -93,7 +90,7 @@ private:
 	void Dress();
 	bool IsSettled() const;
 	void UpdateCloud();
-	void Tumble();
+	void Tumble(float DeltaSeconds);
 	void PrepareBlast();
 
 	UFUNCTION()
@@ -107,7 +104,7 @@ private:
 	void OnRep_Cloud();
 
 	UPROPERTY() TObjectPtr<USphereComponent> Collision;
-	UPROPERTY() TObjectPtr<UProjectileMovementComponent> Flight;
+	UPROPERTY() TObjectPtr<UFieldGrenadeFlight> Flight;
 	/** Parent of everything visible, so presentation can move apart from collision. */
 	UPROPERTY() TObjectPtr<USceneComponent> Visual;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
@@ -133,6 +130,7 @@ private:
 	bool bProMod = false;
 	bool bApplying = false;
 	FVector LastLocation = FVector::ZeroVector;
+	FieldGrenadePhysics::FTumble Turning;
 	FieldGrenadeTuning::FGlide Glide;
 	/** At most FieldSmoke::MaxGaps. Closed ones are used again. */
 	UPROPERTY(Replicated) TArray<FFieldGap> Gaps;
