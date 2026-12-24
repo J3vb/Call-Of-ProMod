@@ -33,7 +33,7 @@ void UFieldGrenadeComponent::Issue(bool bTakeSmoke, bool bGrenades)
 {
 	if (!GetOwner()->HasAuthority()) return;
 	if (!bGrenades) bHasFrag = bHasFlash = false;
-	bSmoke = bTakeSmoke && IsProMod();
+	bSmoke = bTakeSmoke;
 	GetOwner()->ForceNetUpdate();
 }
 
@@ -117,7 +117,7 @@ void UFieldGrenadeComponent::ServerThrow_Implementation(uint32 Round, bool bFrag
 
 	(bFrag ? bHasFrag : bHasFlash) = false;
 	const auto& Throw = FieldGrenadeTuning::Rules(IsProMod());
-	NextThrow = Now + (bThrowSmoke ? SmokeWait : bFrag ? Throw.FragWait : Throw.FlashWait);
+	NextThrow = Now + (bThrowSmoke && IsProMod() ? SmokeWait : bFrag ? Throw.FragWait : Throw.FlashWait);
 	Pawn->ForceNetUpdate();
 	// Practice targets return, so let solo players repeat the drill. A match
 	// always spawns a fresh pawn on the next life, even when hosted offline.

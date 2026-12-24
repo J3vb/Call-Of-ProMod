@@ -21,6 +21,7 @@
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
 
@@ -102,7 +103,9 @@ namespace FieldGrenadeTests
 				if (World->GetNetMode() != NM_Client) continue;
 				auto* PC = World->GetFirstPlayerController();
 				const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
-				if (PS && (PS->Slot == 1 || PS->Slot == 6)) Clients[PS->Slot == 1 ? 0 : 1] = PC;
+				if (!PS || (PS->Slot != 1 && PS->Slot != 6)) continue;
+				ChooseOwnLoadout(*PC);
+				Clients[PS->Slot == 1 ? 0 : 1] = PC;
 			}
 			if (!Server || !Clients[0] || !Clients[1]) return false;
 			// The marker fades within half a second, so look at every frame, also while a step waits.

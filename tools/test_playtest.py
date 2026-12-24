@@ -42,7 +42,7 @@ class FakeGame:
         self.page, self.index, self.typed, self.held = "home", 0, "", {}
         self.slot, self.kind, self.callsign, self.ready, self.kills = 0, 255, player.name[:3], False, 0
         self.next_gun, self.body, self.corpse, self.born = 0, None, None, machine.time
-        self.late, self.left = [], None
+        self.late, self.left, self.picked = [], None, False
         self.log.write_text("[2026.12.22-10.00.00:000][  1]LogInit: Display: started\n"
                             "LogNet: Login request: ?Name=My-PC-0976975A401A58E0226902B29D20F9FE userId: "
                             "NULL:My-PC-0976975A401A58E0226902B29D20F9FE platform: NULL\nLogInit: Computer: My-PC\n"
@@ -98,7 +98,7 @@ class FakeGame:
 
     def leave(self):
         self.net, self.page, self.slot, self.body, self.left = "alone", "home", 0, None, self.machine.time
-        self.late, self.kind = [], 255
+        self.late, self.kind, self.picked = [], 255, False
 
     def press(self, key):
         world, body = self.machine, self.body
@@ -113,11 +113,11 @@ class FakeGame:
         elif self.page == "team" and key == "Enter":
             taken = {game.slot for game in world.online()}
             self.slot = next(slot for slot in (range(6, 11) if self.index else range(1, 6)) if slot not in taken)
-            self.page, self.index = "classes" if world.promod else "play", 0
+            self.page, self.index = "classes", 0
         elif self.page == "team":
             self.index = int(key == "Right")
-        elif self.page == "classes" and key == "Enter":
-            self.kind, self.page = 0, "play"
+        elif self.page == "classes" and key == ("Enter" if world.promod else "Five"):
+            self.kind, self.page, self.picked = 0 if world.promod else 255, "play", True
         elif self.page == "play" and key == "Escape":
             self.page = "home"
         elif self.page == "home" and key == "Six" and self.net == "client":
@@ -303,7 +303,7 @@ class FakeMachine:
                 game.ready, game.kills, game.body = False, 0, None
 
     def can_spawn(self, game):
-        return not self.promod or game.kind != 255
+        return game.picked
 
     def view(self, watcher):
         blue = self.score[0] + (self.faults == ("score",) and watcher.name == "SPELER-2")

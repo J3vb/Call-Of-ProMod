@@ -36,6 +36,10 @@ bool FProModBankTest::RunTest(const FString& Parameters)
 			FMemory::Memcmp(Data.GetData(), Data.GetData() + Bytes, 2048) == 0);
 	}
 
+	const FClip Fire = Bank.Draw(TEXT("Environment.Wreck.Fire"), EProfile::Blaze);
+	TestTrue(TEXT("The fire is a mono loop with a place"), Fire.Wave && Fire.bLoop && Fire.bSpatial && Fire.Wave->bLooping &&
+		Fire.Wave->NumChannels == 1);
+
 	const auto Key = Bank.Draw(TEXT("Match.Case.Key06"), EProfile::Objective);
 	const auto Repeat = Bank.Draw(TEXT("Match.Case.Key06"), EProfile::Objective);
 	if (!TestTrue(TEXT("Exact private pad has independent cursors"),

@@ -11,7 +11,7 @@ import blocks
 import furniture
 import town
 
-GROUPS = ("Furniture", "Litter")
+GROUPS = ("Furniture", "Litter", "Loose")
 UP = blocks.UPPER
 LOW = blocks.GROUND
 # Bomb sites A and B with the kneeling player around them.
@@ -303,9 +303,35 @@ WALLS = {"Cafe", "Arches", "Pharmacy", "BlueHouse", "Balconies", "Flats", "Depot
          "Residence", "Workshop", "Annex", "Stores", "Garage", "Gardens", "Parcels"}
 
 
+# Free spots on top of the furniture, as x and y in the frame of the piece. The models leave these empty.
+TOPS = {
+    "DiningTable": ((.05, -.22), (-.52, -.2), (.52, -.05), (-.05, .28)),
+    "LowTable": ((-.36, .12), (.36, -.14), (-.32, -.16)),
+    "ShopCounter": ((-.85, -.2), (.1, -.22), (.25, .1)),
+    "Sideboard": ((-.68, -.12), (-.12, -.12), (.34, -.12), (.68, .1)),
+    "Workbench": ((.1, -.24), (.82, -.2)),
+    "FileCabinet": ((-.1, -.08), (.09, .1)),
+    "Stool": ((.02, .03),),
+}
+LOOSE = ("CanRed", "BottleGreen", "CanBlue", "BottleClear", "FoodTin")
+
+
+def loose(g):
+    """Cans and bottles on the furniture. Unlike the rest they fly away when somebody shoots them."""
+    rng = Random(2312)
+    for key, (x, y, z), yaw in list(g.layout):
+        if key not in TOPS:
+            continue
+        top = max(h+height/2 for (_, _, h), (_, _, height), _ in g.parts[key]["boxes"] if h < 1.2)
+        for u, v in TOPS[key]:
+            if rng.random() < .55:
+                g.instance(rng.choice(LOOSE), (*turned(x, y, yaw, u, v), z+top), round(rng.uniform(0, 360), 1))
+
+
 def build(g, houses):
     furniture.build(g)
     # The generator places each new part at the origin. Only the lists above count.
     g.layout[:] = [p for p in g.layout if g.parts[p[0]]["group"] not in GROUPS]
     rooms(g, houses)
     streets(g, houses)
+    loose(g)

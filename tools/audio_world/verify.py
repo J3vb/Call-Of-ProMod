@@ -2,10 +2,11 @@
 
 from itertools import combinations
 
+from .environment import BEDS, FIRES
 from .layers import RATE, frames, loudness, np, ratio
 from .movement import SURFACES
 
-BED_PEAK, PEAK = .40, .50
+BED_PEAK, PEAK = .26, .50
 
 
 def likeness(a, b):
@@ -20,7 +21,7 @@ def verify(clips):
     trouble = []
     for (bank, name), takes in clips.items():
         tag = f"{bank}.{name}"
-        loop = takes[0].shape[1] == 2
+        loop = name in BEDS or name in FIRES
         levels = [loudness(take[:, 0]) for take in takes]
         for take in takes:
             if not .005 < np.abs(take).max() < (BED_PEAK if loop else PEAK) or np.abs(take.mean(0)).max() > 1e-3:
@@ -96,4 +97,6 @@ def preview(clips, folder, write):
         write(folder / f"{name}.wav", tape.sides())
     for name in ("Courtyard.Air", "Rooftops.Traffic", "Training.Room"):
         write(folder / f"World{name.split('.')[0]}.wav", clips["Environment", name][0].T * ratio(12))
+    fire = clips["Environment", "Wreck.Fire"][0]
+    write(folder / "WorldFire.wav", (np.r_[fire, fire] * ratio(10)).repeat(2, 1).T)
     print(f"Listening mixes are in {folder}")
