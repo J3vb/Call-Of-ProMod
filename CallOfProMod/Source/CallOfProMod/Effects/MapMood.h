@@ -47,6 +47,8 @@ struct FMapMood
 	bool bLamps = false;
 	/** Drops, puddles and a wet street, but not under a roof. */
 	bool bRain = false;
+	/** The drops glow by themselves, so in the dark they need less. */
+	FLinearColor RainColor = FLinearColor(.62f, .68f, .74f);
 };
 
 /**

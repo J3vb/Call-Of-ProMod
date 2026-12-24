@@ -105,24 +105,32 @@ public:
 			Tap(PC, EKeys::Two);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
-			for (int32 I = 0; I < FieldWeather::Count; ++I)
+			for (int32 I = 0; I < FieldWeather::Times; ++I)
 			{
-				Test.TestEqual(TEXT("Day, sunrise, night and rain"), HUD->GetHostWeather(), I);
+				Test.TestEqual(TEXT("Day, sunrise and night"), HUD->GetHostWeather(), I);
 				Tap(PC, EKeys::W);
 			}
-			Test.TestEqual(TEXT("The weather wraps around"), HUD->GetHostWeather(), FieldWeather::Day);
+			Test.TestEqual(TEXT("The time of day wraps around"), HUD->GetHostWeather(), FieldWeather::Day);
 			Key(PC, EKeys::LeftShift, true);
 			Tap(PC, EKeys::W);
-			Test.TestEqual(TEXT("Shift goes back through the weather"), HUD->GetHostWeather(), FieldWeather::Count - 1);
+			Test.TestEqual(TEXT("Shift goes back through the times"), HUD->GetHostWeather(), FieldWeather::Times - 1);
 			Key(PC, EKeys::LeftShift, false);
 			Tap(PC, EKeys::W);
 			Test.TestEqual(TEXT("Forward again without Shift"), HUD->GetHostWeather(), FieldWeather::Day);
 			Key(PC, EKeys::Gamepad_LeftTrigger, true);
 			Tap(PC, EKeys::Gamepad_RightShoulder);
-			Test.TestEqual(TEXT("The left trigger goes back too"), HUD->GetHostWeather(), FieldWeather::Count - 1);
+			Test.TestEqual(TEXT("The left trigger goes back too"), HUD->GetHostWeather(), FieldWeather::Times - 1);
 			Key(PC, EKeys::Gamepad_LeftTrigger, false);
 			Tap(PC, EKeys::Gamepad_RightShoulder);
 			Test.TestEqual(TEXT("Forward again on the controller"), HUD->GetHostWeather(), FieldWeather::Day);
+			Tap(PC, EKeys::R);
+			Tap(PC, EKeys::W);
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("Rain at night"), HUD->GetHostWeather(), FieldWeather::NightRain);
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("The rain stays when the time changes"), HUD->GetHostWeather(), FieldWeather::Rain);
+			Tap(PC, EKeys::R);
+			Test.TestEqual(TEXT("The rain stops"), HUD->GetHostWeather(), FieldWeather::Day);
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::W);

@@ -175,6 +175,8 @@ namespace CrashMood
 			Test.TestFalse(TEXT("Dry at bombsite A"), Weather->IsOpen(FVector(185, 2500, 20)));
 			Test.TestTrue(TEXT("Rain on bombsite B"), Weather->IsOpen(FVector(-4690, -1040, 10)));
 			Test.TestFalse(TEXT("Dry in the pharmacy"), Weather->IsOpen(FVector(2000, -280, 20)));
+			Test.TestTrue(TEXT("Rain at sunrise and at night"), Moods->Apply(UMapMood::ForWeather(FieldWeather::SunriseRain)) &&
+				Moods->Apply(UMapMood::ForWeather(FieldWeather::NightRain)) && Moods->GetDaylight() < .5f);
 			Test.TestFalse(TEXT("Unknown mood"), Moods->Apply(UMapMood::Count()));
 			Test.TestTrue(TEXT("The level comes back"), Moods->Apply(0) && FMath::IsNearlyEqual(Fog->GetComponent()->FogDensity, Saved));
 			Moods->Apply(Start);
