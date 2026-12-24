@@ -41,7 +41,7 @@ if (Stage > .5f)
 		float Ray = Cell + .2f + .6f * HASH(Id);
 		float Off = abs(Around - Ray) * 6.2831853f / Count * R;
 		float Reach = .18f + 1.5f * pow(HASH(Id + 31.f), 2.f);
-		float Wide = .0016f * saturate(1.3f - R / Reach);
+		float Wide = .0035f * saturate(1.3f - R / Reach);
 		Line = max(Line, (1.f - smoothstep(Wide, Wide + Pixel, Off)) * step(R, Reach));
 	}
 	for (int J = 0; J < 4; ++J)
@@ -50,15 +50,17 @@ if (Stage > .5f)
 		float Bend = abs(frac(Around) - .5f);
 		float Ring = (.045f + .055f * J + .03f * J * J) * (.93f + .14f * Bend);
 		float There = step(.3f + .12f * J, HASH(floor(Around) + 17.f * J));
-		Line = max(Line, (1.f - smoothstep(.001f, .001f + Pixel, abs(R - Ring))) * There);
+		Line = max(Line, (1.f - smoothstep(.002f, .002f + Pixel, abs(R - Ring))) * There);
 	}
 	Hole = step(R, .011f + .006f * sin(atan2(D.y, D.x) * 5.f + Seed));
-	Line = max(Line, .75f * (1.f - smoothstep(.012f, .05f, R)));
+	// Crushed glass around the hit shows a crack from across the street, also against a bright sky.
+	float Crush = HASH(floor(P.x * 140.f) + floor(P.y * 140.f) * 57.f);
+	Line = max(Line, (.55f + .45f * Crush) * (1.f - smoothstep(.02f, .13f, R)));
 }
 // Dirt gathers along the frame.
 float Dirt = .1f * (1.f - smoothstep(0.f, .09f, min(Rim.x, Rim.y)));
 float Sheen = .055f + .3f * pow(1.f - saturate(Facing), 4.f);
-return float2(max(Line, Dirt), (1.f - Hole) * max(Line * .72f, Sheen + Dirt * .5f));
+return float2(max(Line, Dirt), (1.f - Hole) * max(Line * .9f, Sheen + Dirt * .5f));
 """
 
 # Cuts a rectangle down to a piece with four to six straight sides.
