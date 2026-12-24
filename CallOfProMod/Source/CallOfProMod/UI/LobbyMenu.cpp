@@ -35,7 +35,8 @@ TArray<ASearchDestroyPlayerState*> RemovablePlayers(const AHUD& Hud)
 	for (APlayerState* Player : State->PlayerArray)
 	{
 		auto* Other = Cast<ASearchDestroyPlayerState>(Player);
-		if (IsValid(Other) && Other != Hud.GetOwningPlayerController()->PlayerState.Get()) Players.Add(Other);
+		// A bot makes room by itself. The host turns them off in the menu.
+		if (IsValid(Other) && !Other->IsABot() && Other != Hud.GetOwningPlayerController()->PlayerState.Get()) Players.Add(Other);
 	}
 	return Players;
 }
@@ -91,8 +92,6 @@ void AProModHUD::ActivateLobby(int32 Item)
 
 std::string AProModHUD::WaitingText(const ASearchDestroyGameState& State) const
 {
-	const int32 Seconds = State.SecondsToStart();
-	if (Seconds != INDEX_NONE) return "STARTS IN " + std::to_string(Seconds);
 	int32 Ready[2] = {};
 	for (const APlayerState* Player : State.PlayerArray)
 	{
@@ -106,9 +105,24 @@ std::string AProModHUD::WaitingText(const ASearchDestroyGameState& State) const
 	return Ready[0] ? "WAITING FOR ORANGE" : Ready[1] ? "WAITING FOR BLUE" : "WAITING FOR PLAYERS";
 }
 
+std::string AProModHUD::SideText(const ASearchDestroyGameState& State) const
+{
+	const bool bBlue = State.Snapshot().Winner == ProMod::ETeam::Blue;
+	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+	const std::string Left = "    /    " + std::to_string(State.SideSeconds());
+	if (!Local || !Local->Slot || Local->IsBlue() != bBlue) return std::string(bBlue ? "BLUE" : "ORANGE") + " PICKS A SIDE" + Left;
+	const auto& Keys = GetDesktopControls();
+	const auto Label = [&](FKey Key, const TCHAR* Button)
+	{
+		return std::string(TCHAR_TO_UTF8(*(bGamepad ? FString(Button) : FString(Keys.KeyLabel(Keys.KeyForAction(Key))))));
+	};
+	return "PICK A SIDE    /    " + Label(EKeys::F, TEXT("X")) + "  ATTACK    /    " + Label(EKeys::G, TEXT("Y")) + "  DEFEND" + Left;
+}
+
 std::string AProModHUD::PauseText(const ASearchDestroyGameState& State) const
 {
-	std::string Text = State.Snapshot().Round ? "HALF TIME" : "READY UP";
+	const bool bWarmUp = State.Snapshot().Phase == ProMod::EMatchPhase::WarmUp;
+	std::string Text = bWarmUp ? "WARM-UP" : "HALF TIME";
 	if (State.TimeoutEnds > 0.)
 	{
 		const int32 Seconds = State.TimeoutSeconds();
@@ -118,13 +132,18 @@ std::string AProModHUD::PauseText(const ASearchDestroyGameState& State) const
 	const int32 Seconds = State.SecondsToStart();
 	if (Seconds != INDEX_NONE) return Text + "    /    STARTS IN " + std::to_string(Seconds);
 
-	int32 Ready = 0, Present = 0;
+	int32 Ready = 0, Present = 0, Blue = 0;
 	for (const APlayerState* Player : State.PlayerArray)
 	{
 		const auto* Other = Cast<ASearchDestroyPlayerState>(Player);
 		if (!IsValid(Other) || !Other->Slot) continue;
 		++Present;
+		Blue += Other->IsBlue() ? 1 : 0;
 		Ready += Other->bReadyUp ? 1 : 0;
+	}
+	if (bWarmUp && (!Blue || Blue == Present))
+	{
+		return Text + "    /    WAITING FOR " + (!Present ? "PLAYERS" : Blue ? "ORANGE" : "BLUE");
 	}
 	const auto* Local = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
 	const auto& Keys = GetDesktopControls();

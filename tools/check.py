@@ -157,13 +157,27 @@ def check_playable_assets(paths):
                     for prefix in ("M", "T"))
     # Without this material the smoke hides names, but nobody sees a cloud.
     required.add("CallOfProMod/Content/ProMod/Weapons/Field/Smoke/M_FieldSmoke.uasset")
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Blast/M_Field{name}.uasset"
+                    for name in ("Blast", "Shard", "Spark", "Scorch"))
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Flashbang/M_Field{name}.uasset"
+                    for name in ("Flashbang", "FlashSpark"))
+    # Without this material a shot has no muzzle flash.
+    required.add("CallOfProMod/Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset")
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Debris/M_Field{name}.uasset"
+                    for name in ("Dust", "Chip"))
+    # Without these materials things break on Crash, but nobody sees glass or its pieces.
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Breaking/M_Field{name}.uasset"
+                    for name in ("Pane", "Shard", "Board", "Scar"))
+    # Without these materials the helicopter wreck on Crash keeps its still flames.
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Fire/M_Wreck{name}.uasset"
+                    for name in ("Flame", "Smoke", "Coal"))
     require(required <= paths, f"Missing playable assets: {sorted(required - paths)}")
 
 
 # Route newly discovered modules to tools unless they have a dedicated job.
-MODULES = {"test_match_rules": "match", "test_competitive_hud": "ui", "asset_pipeline.test_pipeline": "assets"}
+MODULES = {"test_match_rules": "match", "test_bot_paths": "match", "test_competitive_hud": "ui", "asset_pipeline.test_pipeline": "assets"}
 REQUIRED_CASES = {
-    "match": {"test_match_rules.MatchRuleTests.test_match_rules"},
+    "match": {"test_match_rules.MatchRuleTests.test_match_rules", "test_bot_paths.BotPathTests.test_paths"},
     "ui": {f"test_competitive_hud.CompetitiveHudTests.test_{name}"
            for name in ("presentation_and_controls", "preview_modes", "match_adapter")},
     "assets": {"asset_pipeline.test_pipeline.Pipeline.test_delivery_example_and_dependencies"},

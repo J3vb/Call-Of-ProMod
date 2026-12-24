@@ -20,10 +20,10 @@ public:
 	bool HandleInput(FKey Key, EInputEvent Event);
 	int32 GetFragCount() const { return bHasFrag ? 1 : 0; }
 	int32 GetFlashCount() const { return bHasFlash ? 1 : 0; }
-	/** Slot five holds one flash or, in ProMod, one smoke. The charge is counted by GetFlashCount. */
+	/** Slot five holds one flash or one smoke. The charge is counted by GetFlashCount. */
 	bool CarriesSmoke() const { return bSmoke; }
 	/** Server only. The choice of this player for the current life. */
-	void Issue(bool bTakeSmoke);
+	void Issue(bool bTakeSmoke, bool bGrenades = true);
 	float GetFlashAlpha() const;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

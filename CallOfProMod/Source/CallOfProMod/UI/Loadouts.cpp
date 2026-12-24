@@ -43,6 +43,7 @@ void FLoadouts::Load(const FString& Ini)
 	};
 	Active = ReadId(TEXT("Active"), Count, 0);
 	bSmoke = ReadId(TEXT("Smoke"), 2, 0) == 1;
+	Kit = ReadId(TEXT("Kit"), FieldTuning::ClassCount + 1, INDEX_NONE);
 	for (int32 I = 0; I < Count; ++I)
 	{
 		FLoadoutPreset& Preset = Presets[I];
@@ -68,6 +69,7 @@ void FLoadouts::Save(const FString& Ini) const
 	if (!GConfig || Ini.IsEmpty()) return;
 	GConfig->SetInt(LoadoutSection, TEXT("Active"), Active >= 0 && Active < Count ? Active : 0, Ini);
 	GConfig->SetInt(LoadoutSection, TEXT("Smoke"), bSmoke ? 1 : 0, Ini);
+	if (Kit >= 0 && Kit <= FieldTuning::ClassCount) GConfig->SetInt(LoadoutSection, TEXT("Kit"), Kit, Ini);
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const FLoadoutPreset& Preset = Presets[I];

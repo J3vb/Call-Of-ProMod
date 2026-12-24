@@ -19,7 +19,7 @@ import zipfile
 import unreal
 
 
-WAITING, LIVE, PLANTED, ROUND_OVER, MATCH_OVER = range(5)
+WAITING, LIVE, PLANTED, ROUND_OVER, MATCH_OVER, STRATEGY, WARM_UP, KNIFE = range(8)
 ELIMINATION, TIMEOUT, DETONATION, DEFUSED = range(1, 5)
 BLUE, ORANGE = 1, 2
 TEAMS = {BLUE: "Blue", ORANGE: "Orange"}
@@ -40,10 +40,12 @@ WRONG, CAREFUL = "fout", "let op"
 BASICS = ("Lopen, sprinten, bukken, liggen, leunen en springen", "Flash", "Frag")
 DEFUSE = {site: f"Bom op {site.upper()} plaatsen en onschadelijk maken" for site in "ab"}
 SHOOTING = "Iemand neerschieten"
-STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Klaar melden", "Alle wapens",
+KNIFE_ROUND = "Knife round en een kant kiezen"
+STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen", "Direct spawnen in de warm-up",
+         "Klaar melden", KNIFE_ROUND, "Alle wapens",
          *BASICS, DEFUSE["a"], "Bom laten ontploffen", DEFUSE["b"], SHOOTING, "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
          "Time-out", "Van kant wisselen", "Match uitspelen", "Volgende match laden", "Netjes afsluiten")
-PROMOD_ONLY = {"Class kiezen", "Klaar melden", "Time-out"}
+PROMOD_ONLY = {KNIFE_ROUND, "Time-out"}
 
 
 class Stop(Exception):
@@ -93,7 +95,7 @@ class Player:
 
     @property
     def playing(self):
-        return self.alive and self.match.get("phase") in (LIVE, PLANTED)
+        return self.alive and self.match.get("phase") in (LIVE, PLANTED, KNIFE)
 
 
 def distance(a, b):
@@ -107,6 +109,7 @@ class PlayTest:
         self.machine, self.promod, self.address = machine, promod, address
         self.limit = 60 * (minutes or (22 if promod else 12))
         self.half = 10 if promod else 6
+        self.first = BLUE
         self.players = [Player("HOST" if i == 0 else f"SPELER-{i + 1}", BLUE if i % 2 == 0 else ORANGE,
                                host=i == 0, draws=i < 2, menu=i == 1) for i in range(players)]
         self.host = self.players[0]
@@ -239,7 +242,7 @@ class PlayTest:
             if not match:
                 continue
             if state.get("pick"):
-                # The match starts as soon as both teams have a player. Blue waits until everybody has arrived.
+                # The match starts once both teams have a player and all are ready. Blue waits until everybody has arrived.
                 if not self.gathering or player.team != BLUE:
                     yield from self.pick_team(player)
                 continue
@@ -248,9 +251,14 @@ class PlayTest:
             if me["name"] != player.name and self.machine.now() - named > 5:
                 named = self.machine.now()
                 player.send("name", player.name)
-            if match["promod"] and me["class"] == NO_CLASS:
+            if me["class"] == NO_CLASS and (match["promod"] or not me["spawns"]):
                 yield from self.pick_class(player)
             elif match["paused"] and me["spawns"] and not me["ready"]:
+                if match["phase"] == WARM_UP:
+                    spawned = yield from self.until(lambda: player.me.get("alive") or player.match.get("phase") != WARM_UP, 5)
+                    self.step("Direct spawnen in de warm-up", spawned)
+                    if not spawned:
+                        self.problem("staat na 5 seconden nog niet in de warm-up.", player)
                 yield from self.pause(.5)
                 if player.me.get("ready"):
                     continue
@@ -310,18 +318,22 @@ class PlayTest:
             self.step("Team kiezen", False)
             self.problem(f"koos {TEAMS[player.team]}, maar zit in het andere team.", player)
 
+    def chosen(self, player):
+        return lambda: player.me.get("class", NO_CLASS) != NO_CLASS if self.promod else bool(player.me.get("spawns"))
+
     def pick_class(self, player):
-        chosen = lambda: player.me.get("class", NO_CLASS) != NO_CLASS
+        # A standard match offers the own loadout on key five, with every weapon.
+        chosen = self.chosen(player)
         opened = yield from self.until(lambda: player.state["page"] == "classes" or chosen(), 8)
         if not opened:
             self.problem("het scherm om een class te kiezen verschijnt niet.", player)
         yield from self.pause(.5)
-        player.key("Enter")
+        player.key("Enter" if self.promod else "Five")
         good = yield from self.until(chosen, 6)
         self.step("Class kiezen", opened and good)
         if not good:
             self.problem("een class kiezen in het menu werkt niet.", player)
-            player.send("class", 0)
+            player.send(*("class", 0) if self.promod else ("loadout", 0, 0))
             yield from self.until(chosen, 6)
 
     # Rounds
@@ -343,7 +355,7 @@ class PlayTest:
             raise Stop("er begint geen nieuwe ronde")
         self.round = match()["round"]
         self.say(f"Ronde {self.round} begint, stand Blue {match()['blue']} - {match()['orange']} Orange.")
-        expected = BLUE if self.round <= self.half else ORANGE
+        expected = self.first if self.round <= self.half else BLUE + ORANGE - self.first
         if match()["attackers"] != expected:
             self.problem(f"in ronde {self.round} valt het verkeerde team aan.")
         if self.round == self.half + 1:
@@ -393,6 +405,68 @@ class PlayTest:
         """One living player of each team, with a joined player as the first choice for the active part."""
         shooters, targets = self.living(shooter_team), self.living(ORANGE + BLUE - shooter_team)
         return (shooters[-1], targets[0]) if shooters and targets else (None, None)
+
+    # The knife round, in ProMod before round one
+
+    def knife_round(self, winner, attack):
+        """One team wins with the knife and picks its side. Nothing of it may count."""
+        host, count = self.host, len(self.problems)
+        self.first = BLUE
+        started = yield from self.until(lambda: host.match.get("phase") in (KNIFE, STRATEGY, LIVE), 150)
+        if not started or host.match["phase"] != KNIFE:
+            self.step(KNIFE_ROUND, False)
+            self.problem("voor ronde 1 begint geen knife round.")
+            return
+        self.say("De knife round begint.")
+        for player in list(self.players):
+            if player.slot and not (yield from self.until(lambda: player.playing, 3)):
+                self.problem("staat niet in het veld bij het begin van de knife round.", player)
+        striker, victim = self.pair(winner)
+        if striker:
+            yield from self.strike(striker, victim)
+        else:
+            self.problem("in de knife round mist een team een speler.")
+        yield from self.clear(winner)
+        if host.match["blue"] + host.match["orange"] or any(entry["kills"] for entry in host.match["players"]):
+            self.problem("de knife round telt mee voor de stand of de kills.")
+        picker = next((player for player in reversed(self.players) if player.team == winner and player.slot), None)
+        key = "F" if attack else "G"
+        if picker:
+            picker.key(key)
+        # Without a pick the round only starts after fifteen seconds, with Blue as attackers.
+        if picker and (yield from self.until(lambda: host.match["round"] == 1, 5)):
+            expected = winner if attack else BLUE + ORANGE - winner
+            self.say(f"{picker.name} kiest {'aanvallen' if attack else 'verdedigen'} voor {TEAMS[winner]}.")
+            if host.match["attackers"] != expected:
+                self.problem(f"{TEAMS[winner]} koos een kant met {key}, maar het verkeerde team valt aan.")
+            self.first = host.match["attackers"]
+        else:
+            self.problem(f"een kant kiezen met {key} na de knife round werkt niet.", picker)
+        self.step(KNIFE_ROUND, len(self.problems) == count)
+
+    def strike(self, striker, victim):
+        """The fire button may only use the knife: nothing happens at 3.6 metres, and one strike kills up close."""
+        slot = victim.slot
+        dead = lambda: not self.host.sees(slot).get("alive")
+        yield from self.place(striker, *RANGE, 180)
+        yield from self.place(victim, RANGE[0] - 360, *RANGE[1:], 0)
+        striker.look(-7, 180)
+        yield from self.pause(.5)
+        ammo, health = striker.me.get("ammo"), self.host.sees(slot).get("health")
+        striker.key("LeftMouseButton", .1)
+        yield from self.pause(1.2)
+        if dead() or self.host.sees(slot).get("health") != health or striker.me.get("ammo") != ammo:
+            self.problem("kan schieten in de knife round.", striker)
+        if dead():
+            return
+        yield from self.place(victim, RANGE[0] - 110, *RANGE[1:], 0)
+        self.picture(f"{striker.name} valt {victim.name} aan met het mes.", victim)
+        for _ in range(3):
+            striker.key("LeftMouseButton", .1)
+            if (yield from self.until(dead, 1.2)):
+                self.say(f"{striker.name} raakt {victim.name} met het mes.")
+                return
+        self.problem(f"kan {victim.name} op 1,1 meter niet raken met het mes.", striker)
 
     # Weapons
 
@@ -718,9 +792,16 @@ class PlayTest:
             return
         self.say(f"{player.name} verlaat de server.")
         player.away = True
-        player.send("leave")
-        if not (yield from self.until(lambda: player.state["net"] == "alone" and player.state["page"] == "home", 20)):
-            self.problem("komt na Leave Server niet terug in het hoofdmenu.", player)
+        home = lambda: player.state["net"] == "alone" and player.state["page"] == "home"
+        player.key("Escape")
+        yield from self.until(lambda: player.state["page"] == "home", 3)
+        player.key("Six")
+        yield from self.until(lambda: player.state["page"] == "leave", 3)
+        player.key("Two")
+        if not (yield from self.until(home, 20)):
+            self.problem("Disconnect in het menu brengt de speler niet terug in het hoofdmenu.", player)
+            player.send("leave")
+            yield from self.until(home, 20)
         gone = lambda: all(entry["name"] != player.name for entry in self.host.match["players"])
         if not (yield from self.until(gone, 10)):
             self.problem(f"de host houdt de plek van {player.name} bezet nadat die wegging.")
@@ -772,12 +853,13 @@ class PlayTest:
         if not (yield from self.until(lambda: all(player.match for player in self.players), 240)):
             self.problem("niet iedereen is na 4 minuten op de server.")
         self.gathering = False
-        ready = lambda player: player.slot and (not self.promod or player.me.get("class", NO_CLASS) != NO_CLASS)
+        ready = lambda player: player.slot and self.chosen(player)()
         if not (yield from self.until(lambda: all(map(ready, self.players)), 40)):
             self.problem("niet iedereen heeft na 40 seconden een team en een class.")
         self.share_guns()
         if self.promod:
             self.arm()
+            yield from self.knife_round(ORANGE, attack=False)
         basics = (self.movement, lambda: self.grenade(False), lambda: self.grenade(True))
         # Quiet scenes come first in a round. The last one ends it.
         plan = {
@@ -835,6 +917,9 @@ class PlayTest:
             return
         self.round = 0
         count = len(self.problems)
+        if self.promod:
+            # The other choice, which swaps the usual sides.
+            yield from self.knife_round(ORANGE, attack=True)
         yield from self.live()
         yield from self.pause(1)
         self.picture("De volgende match.")
@@ -944,7 +1029,10 @@ class Machine:
         number = len(self.games)
         run = [f"t.MaxFPS {60 if player.draws else 30}"]
         if player.host:
-            run.append(f"ProMod.Host Crash SD {'ON' if promod else 'OFF'}" + (f" {self.pairing}" if self.pairing else ""))
+            # The knife round is the word after the team pairing.
+            pairing = self.pairing or (1 if promod else None)
+            run.append(" ".join(["ProMod.Host Crash SD", "ON" if promod else "OFF", *([str(pairing)] if pairing else []),
+                                 *(["KNIFE"] if promod else [])]))
         display = (["-RenderOffscreen", "-windowed", "-ResX=1280", "-ResY=720", "-ForceRes"] if player.draws else ["-NullRHI"])
         return [*self.first, "-unattended", "-Multiprocess", "-NoSound", "-NoSplash", "-NoP4", "-NoLiveCoding",
                 "-NoCrashDialog", "-NoLoadingScreen", "-NoScreenMessages", *display,
@@ -1119,7 +1207,7 @@ def write_report(test, games, folder, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--match", choices=("standard", "promod"), default="standard",
-                        help="standard tests every weapon, promod tests classes, ready-up and the timeout")
+                        help="standard tests every weapon, promod tests classes, ready-up, the knife round and the timeout")
     parser.add_argument("--players", type=int, choices=range(2, 11), default=4, metavar="2-10", help="Game processes, 4 by default")
     parser.add_argument("--exe", type=Path, help="Test this packaged Development game instead of the editor build")
     parser.add_argument("--build", action="store_true", help="Build the editor target first, with the editor closed")

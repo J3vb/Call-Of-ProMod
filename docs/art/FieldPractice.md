@@ -28,7 +28,8 @@ Choose **Play** or press **Enter**. Try both outfits on Training and Wawa. Chang
 
 Training has three stationary targets. In Crash solo, three Modern squad figures
 face down the street with you. They are static and let you move and shoot past
-them. The three Heritage figures farther along the lane are practice targets.
+them. The three Heritage practice targets wait at the spawn of the other team,
+about 100 m away and out of sight. Use Training or Wawa to shoot at close range.
 For this range choose **Select Map**. The solo S&D drill uses match rules.
 In Wawa, find two along the south wall and the third opposite them.
 Aim at a torso and compare the hit marker and counter with a shot into cover.
@@ -120,7 +121,7 @@ launched with `-FieldScreens`. The test writes gameplay captures under
 For Crash run `CallOfProMod.Crash.FieldPractice` with the same flag
 and inspect `CallOfProMod/Saved/Crash/Field*.png`.
 Run `CallOfProMod.Crash.Arsenal` to respawn at each of the ten starts, verify
-three targets per start, then aim, hit and reload. The six weapon views are
+three targets at the far spawn, bring them closer, then aim, hit and reload. The six weapon views are
 under `Saved/Crash/Kit*_*.png` with `-FieldScreens`.
 For the courtyard run `CallOfProMod.Wawa.FieldPractice` with the same flag
 and inspect `CallOfProMod/Saved/Wawa/Field*.png`. Compare Ready, Hit, Fall

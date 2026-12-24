@@ -29,11 +29,11 @@ void UFieldPoseDriver::SetBoots(const double (&Yaw)[2], const double (&Lift)[2])
 
 void UFieldPoseDriver::Wear(USceneComponent& Item, const FTransform& Place)
 {
-	if (Item.GetAttachParent() == this) return;
 	const FName Chest(TEXT("spine_03"));
 	const FTransform Bind(GetSkeletalMeshAsset()->GetComposedRefPoseMatrix(Chest));
-	Item.AttachToComponent(this, FAttachmentTransformRules::KeepWorldTransform, Chest);
-	Item.SetRelativeTransform(Place * GetRelativeTransform().Inverse() * Bind.Inverse());
+	const FTransform Hang = Place * GetRelativeTransform().Inverse() * Bind.Inverse();
+	if (Item.GetAttachParent() != this) Item.AttachToComponent(this, FAttachmentTransformRules::KeepWorldTransform, Chest);
+	if (!Item.GetRelativeTransform().Equals(Hang)) Item.SetRelativeTransform(Hang);
 }
 
 void UFieldPoseDriver::SetCarriage(float InLean, float InKick, float InRelease)
@@ -228,101 +228,25 @@ void UFieldView::Move(const FFieldGait& Gait)
 void UFieldView::PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool bBusy, float Aim, float Kick)
 {
 	using EMode = FFieldGait::EMode;
-	const FName Idle(TEXT("Idle"));
 	const FFieldGait& Gait = State.Gait;
 	const double Yaw = Driver->GetAttachParent()->GetComponentRotation().Yaw;
-	const FVector Local = FRotator(0., Yaw, 0.).UnrotateVector(Gait.Velocity);
-	FieldStride::FLoop Loop = FieldStride::Pick(Gait.Mode, Gait.bSprint, Local.X, Local.Y);
-	const bool bMantle = Gait.Mode == EMode::Mantle;
-	const bool bUpright = Gait.Mode != EMode::Crouch && Gait.Mode != EMode::Prone;
-
-	const double Left = Gait.Edge - Gait.Height;
-	State.Across = bMantle && Left <= 0. ? State.Across + Gait.Velocity.Size2D() * Dt : 0.;
-	State.LandTime = Gait.Mode == EMode::Air ? .3 : FMath::Max(0., State.LandTime - Dt);
-	bool bLeanClip = false;
-	FName Next = Loop.Clip;
-	double Start = 0.;
-	if (Gait.Mode == EMode::Climb) Next = TEXT("Climb");
-	else if (bMantle) Next = Gait.bOver ? TEXT("Vault") : TEXT("Mantle");
-	else if (Gait.Mode == EMode::Air) Next = TEXT("Jump");
-	else if (Next.IsNone())
+	const double Time = State.Advance(Yaw, bBusy, Aim, Kick > 0.f, Dt, [&](FName Name)
 	{
-		if (Gait.Mode == EMode::Prone) Next = TEXT("Prone");
-		else if (Gait.Mode == EMode::Crouch) Next = TEXT("Crouch");
-		else if (Gait.Lean && !bBusy)
-		{
-			Next = Gait.Lean < 0 ? TEXT("LeanL") : TEXT("LeanR");
-			bLeanClip = true;
-		}
-		else Next = State.LandTime > 0. ? FName(TEXT("Land")) : Idle;
-	}
-	if (!Clips.Contains(Next))
-	{
-		// Content without the new clips.
-		Next = Gait.Mode == EMode::Prone ? TEXT("Prone") : Gait.Mode == EMode::Crouch ? TEXT("Crouch") :
-			Gait.Mode == EMode::Climb ? TEXT("Idle") : bMantle ? TEXT("Jump") : Gait.bSprint ? TEXT("Sprint") : TEXT("Walk");
-		Loop.Turn = 0.;
-	}
-
-	auto IsLow = [](FName Clip) { return Clip.ToString().StartsWith(TEXT("Crouch")); };
-	auto IsLying = [](FName Clip) { const FString Name = Clip.ToString(); return Name == TEXT("Prone") || Name.StartsWith(TEXT("Crawl")); };
-	const FName Last = State.Clip;
-	if (Next != Last)
-	{
-		const bool bWasLow = IsLow(Last) || IsLying(Last);
-		// The stance clips begin upright. Skip that part when the body is already down.
-		if (bWasLow && (Next == TEXT("Crouch") || Next == TEXT("Prone"))) Start = 10.;
-		State.Clip = Next;
-		State.Time = Start;
-		if (Last.IsNone()) State.Fade = .105f;
-		else if (IsLying(Next) != IsLying(Last)) State.Fade = Next == TEXT("Prone") && !bWasLow ? .105f : .34f;
-		else if (IsLow(Next) != IsLow(Last)) State.Fade = Next == TEXT("Crouch") ? .105f : .2f;
-		else State.Fade = .13f;
-	}
+		const auto* Found = Clips.Find(Name);
+		return Found ? double((*Found)->GetPlayLength()) : 0.;
+	});
 	auto* Clip = Clips[State.Clip].Get();
-	const double Length = Clip->GetPlayLength();
-	double Time;
-	if (Gait.Mode == EMode::Climb && State.Clip != Idle) Time = FieldStride::ClimbPhase(Gait.Height) * Length;
-	else if (bMantle && State.Clip != TEXT("Jump")) Time = FieldStride::MantlePhase(Left, State.Across, Gait.bOver) * Length;
-	else if (Loop.Length > 0.)
-	{
-		// The boots cover the same ground as the capsule at any speed.
-		State.Phase = FMath::Frac(State.Phase + Gait.Velocity.Size2D() * Dt / Loop.Length);
-		Time = State.Phase * Length;
-		if (State.Clip == TEXT("Crouch") || State.Clip == TEXT("Prone")) Time = Length;
-	}
-	else
-	{
-		State.Phase = 0.;
-		State.Time += Dt;
-		Time = State.Clip == Idle ? FMath::Fmod(State.Time, Length) : FMath::Min(State.Time, Length);
-	}
-
-	const bool bMoving = Loop.Length > 0.;
-	const bool bPlants = !bMoving && (Gait.Mode == EMode::Stand || Gait.Mode == EMode::Crouch);
-	State.Plant(Yaw, Loop.Turn, bPlants, Dt);
 	double Offsets[2];
-	for (int32 I = 0; I < 2; ++I)
-	{
-		Offsets[I] = Gait.Mode == EMode::Prone || Gait.Mode == EMode::Climb || bMantle
-			? 0. : FRotator::NormalizeAxis(State.Boots[I] - Yaw);
-	}
+	State.Offsets(Yaw, Offsets);
 	Driver->SetBoots(Offsets, State.Lift);
 
-	// On a ladder the weapon hangs on the back until it is used.
-	State.Armed = Kick > 0.f ? .7f : FMath::Max(0.f, State.Armed - Dt);
-	const bool bHold = !bMantle && (bBusy || (bUpright && Aim > 0.f && !bLeanClip) || (Gait.Mode == EMode::Climb && State.Armed > 0.f));
-	State.Handling = FMath::FInterpConstantTo(State.Handling, bHold ? 1.f : 0.f, Dt, 1.f / .13f);
 	const float Weight = FMath::SmoothStep(0.f, 1.f, State.Handling);
-	Take->SetComponentTickEnabled(Weight > 0.f || bHold);
-	if (Weight > 0.f || bHold) Take->Sample(Hands, HandsTime, Dt, FTransform::Identity);
-	State.Torso = FMath::FInterpConstantTo(State.Torso, bUpright ? 1.f : 0.f, Dt, 1.f / .13f);
+	Take->SetComponentTickEnabled(Weight > 0.f || State.bHold);
+	if (Weight > 0.f || State.bHold) Take->Sample(Hands, HandsTime, Dt, FTransform::Identity);
 	Driver->SetOverlay(Take, Weight * State.Torso, Weight * (1.f - State.Torso), Gait.Mode == EMode::Prone ? 7.f : 0.f);
-	// A free hand on a rung or an edge does not follow the fore-end of the weapon.
-	if (State.Clip == TEXT("Climb") || (bMantle && State.Clip != TEXT("Jump"))) Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
+	// A free hand on a rung, an edge or the case does not follow the fore-end of the weapon.
+	if (State.Clip == TEXT("Climb") || State.Clip == TEXT("Kneel") || (Gait.Mode == EMode::Mantle && State.Clip != TEXT("Jump"))) Driver->SetGripOffsets(GripBasis, FVector::ZeroVector, FVector::ZeroVector);
 
-	const float Lean = Gait.Mode == EMode::Stand && !bLeanClip ? .8f * Gait.Lean : 0.f;
-	State.Lean = FMath::FInterpConstantTo(State.Lean, Lean, Dt, 5.f);
 	Driver->SetCarriage(State.Lean, FMath::Clamp(Kick, 0.f, 1.f), 0.f);
 	Driver->Sample(Clip, Time, Dt, FTransform::Identity, State.Fade);
 }
@@ -342,7 +266,7 @@ bool UFieldView::PlaceFall(float Dt, float Stagger, float Side, float Down)
 	Driver->SetCarriage(State.Lean, 0.f, Down);
 	const float Length = (*Fall)->GetPlayLength();
 	// A crouched body has less far to go.
-	const float Skip = State.Gait.Mode == FFieldGait::EMode::Crouch ? .2f : 0.f;
+	const float Skip = State.Gait.Mode == FFieldGait::EMode::Crouch || State.Gait.Mode == FFieldGait::EMode::Kneel ? .2f : 0.f;
 	Driver->Sample(*Fall, FMath::Min(Length, Down + Skip * Length), Dt, FTransform::Identity, .16f);
 	Weapon->SetTravel(FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector);
 	return true;

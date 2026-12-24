@@ -19,19 +19,43 @@ inline constexpr FHomeItem HomeItems[] = {
 	{ EFrontPage::Loadout, "Loadout", "Your weapon and outfit" },
 	{ EFrontPage::Profile, "Player profile", "Your name and highlight color" },
 	{ EFrontPage::Settings, "Settings", "Keys, mouse, graphics and sound" },
+	{ EFrontPage::Demos, "Demos", "Watch your recorded matches" },
+	{ EFrontPage::Leave, "Disconnect", "Back to the main menu" },
 	{ EFrontPage::Quit, "Quit game", "" }
 };
 
 // Multiplayer and solo map travel are hidden online. The kit row opens the preset
-// editor in standard matches and the server class list with ProMod on.
-inline const FHomeItem& HomeItem(int32 Index, bool bSolo)
+// editor in solo practice and the class page in a match.
+// Demos only stand on the title menu, which has nothing to leave yet. So there are never more than nine rows.
+inline constexpr bool ShowsHomeItem(EFrontPage Page, bool bSolo, bool bTitle)
 {
-	return HomeItems[Index + (!bSolo && Index > 0 ? 2 : 0)];
+	if (Page == EFrontPage::Demos) return bSolo && bTitle;
+	if (Page == EFrontPage::Leave) return !bTitle;
+	return bSolo || (Page != EFrontPage::SearchDestroy && Page != EFrontPage::Levels);
+}
+
+inline constexpr int32 HomeCount(bool bSolo, bool bTitle)
+{
+	int32 Count = 0;
+	for (const FHomeItem& Item : HomeItems) Count += ShowsHomeItem(Item.Page, bSolo, bTitle) ? 1 : 0;
+	return Count;
+}
+
+inline const FHomeItem& HomeItem(int32 Index, bool bSolo, bool bTitle)
+{
+	for (const FHomeItem& Item : HomeItems)
+	{
+		if (ShowsHomeItem(Item.Page, bSolo, bTitle) && Index-- == 0) return Item;
+	}
+	return HomeItems[0];
 }
 
 // Settings beside the match list. Up and Down skip them.
 inline constexpr int32 RulesShortcut = -3;
 inline constexpr int32 TeamsShortcut = -4;
+inline constexpr int32 BotsShortcut = -5;
+inline constexpr int32 KnifeShortcut = -6;
+inline constexpr int32 WeatherShortcut = -7; // In the place of the knife round, which only ProMod has.
 
 struct FPracticeLevel
 {
@@ -45,7 +69,7 @@ struct FPracticeLevel
 // Travel destinations are fixed. Include the same packages in DefaultGame.ini.
 inline constexpr FPracticeLevel PracticeLevels[] = {
 	{ TEXT("/Game/FirstPerson/Lvl_FirstPerson"), TEXT("Training.png"), "Training", "Practice movement and fire at three targets.", .87f },
-	{ TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"), TEXT("Crash.png"), "Crash", "Engage three targets and explore the rooftops." },
+	{ TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash"), TEXT("Crash.png"), "Crash", "Three targets wait at the enemy spawn." },
 	{ TEXT("/Game/ProMod/Maps/Wawa/Lvl_Wawa"), TEXT("Wawa.png"), "Wawa", "Try all six weapons at fixed targets." }
 };
 inline constexpr int32 PracticeLevelCount = UE_ARRAY_COUNT(PracticeLevels);

@@ -7,8 +7,17 @@
 #include "FieldView.generated.h"
 
 class UAnimSequence;
+class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+
+namespace FieldPose
+{
+	/** Bounds of a part in first person: a ball around the eye. Unreal takes the bounds from the pose the model was
+	 *  made in and tests them against the narrow view of raised sights. The arms then fell outside it at some angles
+	 *  and disappeared, although the player looks straight at them. */
+	FBoxSphereBounds AroundEye(const USceneComponent& Part, const FBoxSphereBounds& Own);
+}
 
 /** Cosmetic translations for rigid moving parts on the Field rigs without their own animation. */
 UCLASS(Transient)
@@ -19,6 +28,7 @@ class UFieldWeaponDriver : public USkeletalMeshComponent
 public:
 	void SetTravel(const FVector& Bolt, const FVector& Magazine, const FVector& Pump);
 	virtual void FinalizeBoneTransform() override;
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 
 private:
 	FVector BoltTravel = FVector::ZeroVector;
@@ -54,15 +64,18 @@ public:
 	/** World body only. The knife attack from 0 at rest to 1 at full stretch. */
 	void SetStrike(float Amount) { Strike = Amount; }
 	float GetStrike() const { return Strike; }
+	/** The attack is a slash of the left hand instead of a thrust with the weapon. */
+	void SetSlash(bool bNow, float Turn) { bSlash = bNow; SlashTurn = Turn; }
 	/** World body only. Hangs an item on the back, so it follows every stance. Place is where it sits on an
 	 *  operator who stands straight, seen from the feet. */
 	void Wear(USceneComponent& Item, const FTransform& Place);
 	virtual void FinalizeBoneTransform() override;
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
 
 private:
 	void FitArms();
 	/** How far the attack pushes the weapon out, from the grip. */
-	FVector GetThrust() const { return FVector(10., 0., 6.) * Strike; }
+	FVector GetThrust() const { return FVector(10., 0., 6.) * (bSlash ? 0.f : Strike); }
 	void ApplyStrike();
 	void ApplyReaction();
 	void ApplyAim(double Weight);
@@ -79,6 +92,8 @@ private:
 	FVector GripOffset = FVector::ZeroVector;
 	FVector SupportOffset = FVector::ZeroVector;
 	float Strike = 0.f;
+	bool bSlash = false;
+	float SlashTurn = 0.f; // The chest from wound up at -1 to followed through at 1.
 	float HitWeight = 0.f;
 	float HitSide = 1.f;
 	float FallTime = 0.f;
@@ -118,34 +133,60 @@ class CALLOFPROMOD_API UFieldView : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Parent is at the final view for FP, or the operator's feet for a world actor. */
-	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE);
+	/** Parent is at the final view for FP, or the operator's feet for a world actor.
+		bWatched is for the first person of a teammate, whose viewer does not own the operator. */
+	bool Setup(AActor* Owner, USceneComponent* Parent, bool bFirstPerson, uint8 Faction, int32 Slot, int32 Class = INDEX_NONE,
+		bool bWatched = false);
 	/** Module name of the headgear for a class. Unknown classes wear the default helmet. */
 	static const TCHAR* Headgear(uint8 Faction, int32 Class);
+	/** Sets the lens for the world and the one for the hands and weapon, with the blur the player chose. WorldFOV is the angle without aim. */
+	static void Focus(UCameraComponent& Camera, float WorldFOV, int32 Slot, float Zoom, float Aim);
 	void Update(float DeltaSeconds, int32 Slot, float Aim, float Reload, float Kick, FName Motion, bool bCycling = false);
 	/** The running reload and the state of the magazine. Call it before Update. */
 	void SetAction(const FFieldAction& Now) { HandAction = Now; }
-	/** Owner's view, for the motion Mantle. Seconds until the climb ends, so that the clip fits every height. */
+	/** For the motion Mantle in first person. Seconds until the climb ends, so that the clip fits every height.
+		Below zero they are unknown and the clip keeps its own pace. */
 	void SetMantle(float SecondsLeft) { MantleLeft = SecondsLeft; }
+	/** Seconds since the start of a knife attack, or below zero for none. Room is the share of the chest turn that the
+		stance leaves. Call it before Update. */
+	void SetKnife(double Age, float Room = 1.f);
+	/** False while a weapon without clips of its own can only show a plain thrust. */
+	bool ShowsKnife();
+	/** The knife round: the knife stays in the left hand between attacks and the weapon is out of sight. Without the
+		clip of the attack the weapon stays. Call it before SetKnife. */
+	void SetKnifeOnly(bool bNow);
 	/** World body only. From the first call on, the legs follow this movement and Update ignores its Motion. */
 	void Move(const FFieldGait& Gait);
 	/** Clip for the next fall. Without one the body sits down backwards. */
 	void SetFall(FName Clip);
 	void UpdateTarget(float DeltaSeconds, int32 Slot, float Stagger, float Side, float Down);
 	void Clear();
+	/** Takes this presentation out of the picture on this machine. Its shadow and whatever it wears stay. */
+	void SetHidden(bool bHide);
+	/** For good, with its shadow. A falling body has taken its place. */
+	void Vanish();
 
 	USkeletalMeshComponent* GetWeapon() const { return Weapon; }
 	UStaticMeshComponent* GetScope() const { return Scope; }
 	UFieldPoseDriver* GetDriver() const { return Driver; }
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetFollowers() const { return Followers; }
 
 private:
+	TArray<USceneComponent*, TInlineAllocator<8>> GetParts() const;
+	/** Fills the row of a weapon when it is first shown, with its stand-in if it has no model of its own. */
+	bool LoadWeapon(int32 Slot);
 	bool AddWeapon(int32 Slot);
+	void Borrow(int32 Slot, int32 From);
 	void Mount(int32 Slot);
 	void PlaceBody(float Dt, UAnimSequence* Hands, float HandsTime, bool bBusy, float Aim, float Kick);
 	bool PlaceFall(float Dt, float Stagger, float Side, float Down);
 	bool HasHands(float Reload, bool bCycling);
 	const FFieldClips& LoadHands(int32 Slot);
 	void UpdateHands(float Dt, float Aim, float Phase, float Kick, bool bCycling, bool bActive);
+	void AddKnife(AActor* Owner);
+	void Slash(FieldHands::FMoment& Moment);
+	void CarryKnife(FieldHands::FMoment& Moment);
+	void ShowWeapon();
 	void ShowGunClip(UAnimSequence* Clip, float Time);
 	void TakeInHand();
 	void UpdateHandling(float Aim, float Phase, float Kick, bool bCycling, bool bHands);
@@ -163,6 +204,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Scope;
 
+	/** In the left hand, only drawn during an attack and in the knife round. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Knife;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> KnifeClip;
+
+	// By table row, together with Weapons, Mechanics and Rigs. Empty until LoadWeapon.
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> ScopeParts;
 
@@ -193,10 +242,15 @@ private:
 	float MantleTime = 0.f;
 	float MantleLeft = 0.f;
 	float FreeHand = 0.f;
+	float KnifeAge = -1.f;
+	float KnifeWeight = 0.f;
+	bool bKnifeOnly = false;
 	float Carry = 1.f;
 	int32 Requested = INDEX_NONE;
 	int32 Mounted = INDEX_NONE;
 	bool bViewArms = false;
 	bool bPlayerOwner = false;
 	bool bThroughScope = false;
+	bool bSpectated = false;
+	bool bHidden = false;
 };

@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Effects/MapMood.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Objective/ObjectiveCase.h"
@@ -10,12 +11,16 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "UI/ProModHUD.h"
 
 namespace SearchDestroyCrash
 {
@@ -38,6 +43,7 @@ class FSession final : public IAutomationLatentCommand
 	const uint32 Victim;
 	const double Deadline = FPlatformTime::Seconds() + 150.;
 	int32 Step = 0;
+	int32 WarmUp = 0;
 	uint64 DownAt = 0;
 	FVector Occupied = FVector::ZeroVector;
 	FString WinnerName;
@@ -60,10 +66,71 @@ class FSession final : public IAutomationLatentCommand
 		for (const APlayerState* Player : GS->PlayerArray)
 		{
 			const auto* PS = Cast<ASearchDestroyPlayerState>(Player);
-			if (!PS || !PS->Slot || PS->SelectedClass != 255 || PS->CanSelectClass(0) ||
+			if (!PS || !PS->Slot || PS->SelectedClass != 255 || !PS->CanSelectClass(0) || !PS->CanSelectClass(3) ||
 				PS->Kills != (PS->Slot == 1 ? Score : 0) || PS->Deaths != (PS->Slot == Victim ? Score : 0)) return false;
 		}
 		return true;
+	}
+
+	// Everybody plays without a score until the last player is ready.
+	void PassWarmUp(ASearchDestroyGameMode& Mode, const TMap<uint32, UWorld*>& Clients, const TMap<uint32, APawn*>& Pawns, uint64 Now)
+	{
+		const auto* GS = Mode.GetGameState<ASearchDestroyGameState>();
+		const auto Ready = [&Clients](uint32 First, uint32 Last)
+		{
+			for (uint32 Slot = First; Slot <= Last; ++Slot)
+			{
+				auto* PC = Clients[Slot]->GetFirstPlayerController();
+				FKey Key = EKeys::F;
+				if (const auto* HUD = Cast<AProModHUD>(PC->GetHUD())) Key = HUD->GetDesktopControls().KeyForAction(Key);
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+			}
+		};
+		if (WarmUp == 0)
+		{
+			if (Pawns.Num() != Count) return;
+			for (const auto& Client : Clients)
+			{
+				const auto* State = Client.Value->GetGameState<ASearchDestroyGameState>();
+				const auto* PC = Client.Value->GetFirstPlayerController();
+				const auto* HUD = Cast<AProModHUD>(PC->GetHUD());
+				if (State->Snapshot().Phase != ProMod::EMatchPhase::WarmUp || !State->bPaused || !PC->GetPawn() ||
+					!HUD || HUD->GetPage() != ProMod::EFrontPage::Play) return;
+			}
+			Test.TestTrue(TEXT("Opponents can fight in the warm-up"), Mode.CanDamage(Pawns[1], Pawns[Victim]));
+			DownAt = Now;
+			Mode.Eliminate(Pawns[Victim], Pawns[1]);
+			Test.TestTrue(TEXT("The warm-up shows the kill"), GS->Kills.Num() == 1 && !GS->Snapshot().Players[Victim - 1].bAlive);
+			++WarmUp;
+		}
+		else if (WarmUp == 1)
+		{
+			if (!Pawns.Contains(Victim)) return;
+			Test.TestTrue(TEXT("The warm-up respawns after three seconds"), Now - DownAt >= 3000 && Now - DownAt < 4000);
+			Ready(1, Count - 1);
+			DownAt = Now;
+			++WarmUp;
+		}
+		else if (WarmUp == 2)
+		{
+			// Longer than the countdown, so nine ready players clearly do not start the match.
+			if (Now - DownAt < 6000) return;
+			Test.TestTrue(TEXT("The match waits for the last player"), GS->Snapshot().Phase == ProMod::EMatchPhase::WarmUp &&
+				GS->SecondsToStart() == INDEX_NONE);
+			for (const APlayerState* Player : GS->PlayerArray)
+			{
+				const auto* PS = CastChecked<ASearchDestroyPlayerState>(Player);
+				Test.TestEqual(TEXT("Everybody but the last player is ready"), bool(PS->bReadyUp), PS->Slot != uint32(Count));
+			}
+			Ready(Count, Count);
+			++WarmUp;
+		}
+		else if (GS->Snapshot().Phase != ProMod::EMatchPhase::WarmUp)
+		{
+			Test.TestTrue(TEXT("The match starts with an empty kill list"), GS->Kills.IsEmpty() && !GS->bPaused);
+			++WarmUp;
+		}
 	}
 
 public:
@@ -84,7 +151,9 @@ public:
 			auto* PC = World->GetFirstPlayerController();
 			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PS->bPickTeam) PS->RequestTeam(0);
-			if (PS && PS->Slot && PC->IsLocalPlayerController()) Clients.Add(PS->Slot, World);
+			if (!PS || !PS->Slot || !PC->IsLocalPlayerController()) continue;
+			ChooseOwnLoadout(*PC);
+			Clients.Add(PS->Slot, World);
 		}
 		if (FPlatformTime::Seconds() > Deadline)
 		{
@@ -134,6 +203,11 @@ public:
 			if (PS && PC->GetPawn()) Pawns.Add(PS->Slot, PC->GetPawn());
 		}
 		const uint64 Now = uint64(Server->GetTimeSeconds() * 1000.);
+		if (!bFFA && WarmUp < 4)
+		{
+			PassWarmUp(*Mode, Clients, Pawns, Now);
+			return Test.HasAnyErrors();
+		}
 		if (Step == 3)
 		{
 			const auto View = Server->GetGameState<ASearchDestroyGameState>()->Snapshot();
@@ -200,6 +274,9 @@ public:
 		for (const auto& Client : Clients)
 		{
 			Test.TestFalse(TEXT("No objective on clients"), bool(TActorIterator<AObjectiveCase>(Client.Value)));
+			const auto* Mood = Client.Value->GetSubsystem<UMapMood>();
+			Test.TestTrue(TEXT("Every client has the weather of the match"), Mood &&
+				Mood->GetIndex() == UMapMood::ForWeather(bFFA ? FieldWeather::Night : FieldWeather::Day));
 		}
 		for (const auto& Player : Pawns)
 		{
@@ -273,7 +350,7 @@ bool Start(FAutomationTestBase& Test, bool bFFA)
 	P.EditorPlaySettings->bLaunchSeparateServer = false;
 	P.EditorPlaySettings->NewWindowWidth = 480;
 	P.EditorPlaySettings->NewWindowHeight = 270;
-	P.AdditionalUrlOptions = bFFA ? TEXT("?ProModMode=DM") : TEXT("?ProModMode=TDM");
+	P.AdditionalUrlOptions = bFFA ? TEXT("?ProModMode=DM?ProModWeather=2") : TEXT("?ProModMode=TDM");
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, bFFA));

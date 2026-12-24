@@ -4,19 +4,39 @@
 
 namespace FieldFaction
 {
+FTransform FBack::Place() const
+{
+	const FRotator Turn(90. - Tilt, 0., 0.);
+	return FTransform(Turn, FVector(0., 0., Height) + Turn.RotateVector(FVector(0., 0., Depth)));
+}
+
 const FSpec& Spec(int32 Id)
 {
 	static const FSpec Specs[] = {
-		{ TEXT("MARINES"), TEXT("FieldModern"),
-			{ TEXT("Helmet"), TEXT("HelmetSpecOps"), TEXT("HelmetDemolitions"), TEXT("HelmetSniper") } },
-		{ TEXT("OPFOR"), TEXT("FieldHeritage"),
-			{ TEXT("HelmetAssault"), TEXT("Helmet"), TEXT("HelmetBeret"), TEXT("HelmetBeret") } },
-		{ TEXT("RAVEN"), TEXT("FieldRaven") },
-		{ TEXT("TAIGA"), TEXT("FieldTaiga") },
-		{ TEXT("US RANGERS"), TEXT("FieldRanger") },
-		{ TEXT("GERMANY"), TEXT("FieldGrenadier") },
-		{ TEXT("BRITAIN"), TEXT("FieldTommy") },
-		{ TEXT("USSR"), TEXT("FieldGuards") }
+		{ TEXT("MARINES"), TEXT("FieldModern"), { 120, 21, 12 },
+			{ TEXT("Helmet"), TEXT("HelmetSpecOps"), TEXT("HelmetDemolitions"), TEXT("HelmetSniper") },
+			{ { -2, 0, 170, 11 }, { 0, 2, 168, 12 }, { 0, 1, 168, 10.5 }, { -2, 3, 170, 9.5 } } },
+		{ TEXT("OPFOR"), TEXT("FieldHeritage"), { 128, 16, 6 },
+			{ TEXT("HelmetAssault"), TEXT("Helmet"), TEXT("HelmetBeret"), TEXT("HelmetBeret") },
+			{ { -2, 0, 170, 11 }, { -2, 1, 168, 11 }, { -3, 3, 171, 9 }, { -3, 3, 171, 9 } } },
+		{ TEXT("RAVEN"), TEXT("FieldRaven"), { 120, 24, 0 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 0, 168, 12 }, { -2, 0, 168, 12 }, { -2, 0, 168, 12 }, { -2, 0, 168, 12 } } },
+		{ TEXT("TAIGA"), TEXT("FieldTaiga"), { 126, 28.5, 8 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 0, 168, 13 }, { -2, 0, 168, 13 }, { -2, 0, 168, 13 }, { -2, 0, 168, 13 } } },
+		{ TEXT("US RANGERS"), TEXT("FieldRanger"), { 126, 28.5, 12 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 1, 171, 12 }, { -2, 1, 171, 12 }, { -2, 1, 171, 12 }, { -2, 1, 171, 12 } } },
+		{ TEXT("GERMANY"), TEXT("FieldGrenadier"), { 118, 20, 24 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 1, 170, 12 }, { -2, 1, 170, 12 }, { -2, 1, 170, 12 }, { -2, 1, 170, 12 } } },
+		{ TEXT("BRITAIN"), TEXT("FieldTommy"), { 128, 25.5, 0 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 1, 171, 10.5 }, { -2, 1, 171, 10.5 }, { -2, 1, 171, 10.5 }, { -2, 1, 171, 10.5 } } },
+		{ TEXT("USSR"), TEXT("FieldGuards"), { 126, 19.3, -2 },
+			{ TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") },
+			{ { -2, 1, 170, 11.5 }, { -2, 1, 170, 11.5 }, { -2, 1, 170, 11.5 }, { -2, 1, 170, 11.5 } } }
 	};
 	static_assert(UE_ARRAY_COUNT(Specs) == Count);
 	return Specs[Id >= 0 && Id < Count ? Id : Marines];

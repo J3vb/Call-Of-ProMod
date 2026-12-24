@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldArsenal.h"
+#include "Equipment/FieldGrenadeComponent.h"
 #include "Objective/ObjectiveCase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -19,6 +20,7 @@
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 
 namespace SearchDestroyDuel
@@ -93,6 +95,7 @@ public:
 			const auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PC->IsLocalPlayerController() && (PS->Slot == 1 || PS->Slot == 6))
 			{
+				ChooseOwnLoadout(*PC);
 				Clients[PS->Slot == 1 ? 0 : 1] = World;
 			}
 		}
@@ -219,6 +222,13 @@ public:
 			if (Step == 6 && Slot == 2)
 			{
 				Key(EKeys::LeftMouseButton, true);
+				Step = 10;
+				return false;
+			}
+			if (Step == 10)
+			{
+				// The kick turns the real view of the client, so the next shot leaves from there.
+				if (PC->GetControlRotation().GetNormalized().Pitch < -9.5) return false;
 				Next = Now + 600;
 				Step = 7;
 				return false;
@@ -266,6 +276,10 @@ public:
 				FVector::Dist2D(Victim->GetActorLocation(), Killer->GetActorLocation()) > 800.);
 			Test.TestEqual(TEXT("Next spawn honors the last valid preset"),
 				Victim->FindComponentByClass<USearchDestroyCombat>()->GetWeaponIndex(), NextWeapon);
+			// The next life uses a class with a smoke.
+			auto* Player = Clients[1]->GetFirstPlayerController()->GetPlayerState<ASearchDestroyPlayerState>();
+			Player->RequestClass(1);
+			Player->RequestSpecial(true);
 			Test.AddInfo(FString::Printf(TEXT("Wawa duel respawn after %llu server ms"), Now - DownAt));
 			++Step;
 			return Test.HasAnyErrors();
@@ -280,6 +294,11 @@ public:
 			}
 			Test.TestTrue(TEXT("Unexpected pawn loss still requires the full respawn delay"),
 				Now - DownAt >= 3000 && View.BlueScore == 1 && View.OrangeScore == 0);
+			const auto* Kit = Victim->FindComponentByClass<USearchDestroyCombat>();
+			Test.TestTrue(TEXT("A class chosen in a standard match gives its weapon on the next life"),
+				Kit->GetClassId() == 1 && FieldTuning::IsClassWeapon(1, Kit->GetWeaponIndex()));
+			Test.TestTrue(TEXT("The smoke chosen with it is there too"),
+				Victim->FindComponentByClass<UFieldGrenadeComponent>()->CarriesSmoke());
 			UGameplayStatics::OpenLevel(Clients[1], FName(UGameMapsSettings::GetGameDefaultMap()), true);
 			++Step;
 			return Test.HasAnyErrors();

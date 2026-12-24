@@ -69,3 +69,17 @@ private:
 	UPROPERTY(Replicated)
 	float Health = FieldTuning::MaxHealth;
 };
+
+/** What one shot, attack or blast did to its victims, for the marker of the player behind it. */
+struct FFieldHitReport
+{
+	bool bHit = false;
+	bool bKill = false;
+
+	void Add(const UFieldHealthComponent& Victim, float Before)
+	{
+		if (Victim.GetHealth() >= Before) return;
+		bHit = true;
+		bKill |= !Victim.IsAlive();
+	}
+};
