@@ -790,6 +790,11 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 {
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
+	if (auto* Player = Shooter.GetPlayerState<ASearchDestroyPlayerState>())
+	{
+		Player->ShotFrom = Shooter.GetActorLocation();
+		Player->ShotSeen = GetWorld()->GetTimeSeconds();
+	}
 	// A killcam shows the past, so new holes in the walls stay out of it.
 	if (!UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToHit());
 	if (auto* Physics = UFieldPhysics::Find(this); Physics && Impact.Surface) Physics->Shot(Shooter.GetPawnViewLocation(), Impact.Point);

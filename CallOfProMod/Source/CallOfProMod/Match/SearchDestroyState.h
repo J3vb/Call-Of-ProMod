@@ -194,6 +194,10 @@ public:
 	double NextTeamChange = 0.;
 	uint8 LifeClass = 255; // The class of the current pawn. SelectedClass can already name the next one.
 
+	// Local, never replicated: the last shot this PC was told about, for the radar.
+	FVector ShotFrom = FVector::ZeroVector;
+	double ShotSeen = -100.;
+
 	UPROPERTY(Replicated) uint32 Slot = 0;
 	UPROPERTY(Replicated) int32 Kills = 0;
 	UPROPERTY(Replicated) int32 Assists = 0;

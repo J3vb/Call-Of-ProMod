@@ -519,6 +519,9 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Compass bearing"),
 			FMath::IsNearlyZero(FRotator::NormalizeAxis(ProMod::FFieldRadar::Bearing(Case.Key) - Case.Value), 1.e-4));
 	}
+	TestTrue(TEXT("A shot dot holds, fades and disappears"), ProMod::ShotDotAlpha(0.) == 1.f &&
+		ProMod::ShotDotAlpha(.5) == 1.f && FMath::IsNearlyEqual(ProMod::ShotDotAlpha(1.5), .5f) &&
+		ProMod::ShotDotAlpha(2.5) == 0.f && ProMod::ShotDotAlpha(100.) == 0.f);
 	const auto* Streets = ProMod::RadarFor(1);
 	{
 		const FVector Viewer(500, 300, 100);
