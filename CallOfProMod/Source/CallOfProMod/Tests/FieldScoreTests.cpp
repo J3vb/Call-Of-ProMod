@@ -58,6 +58,9 @@ bool FFieldScoreTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	TestTrue(TEXT("A lost score popup is sent again before it fades"),
+		GetDefault<ASearchDestroyPlayerState>()->GetNetUpdateFrequency() >= 10.f);
+
 	FFieldWounds Wounds;
 	for (uint32 Shooter : {0u, 1u, 2u, 5u, 6u, 6u, 7u, 9u, 10u, 11u}) Wounds.Record(1, Shooter);
 	Wounds.Leave(7);
