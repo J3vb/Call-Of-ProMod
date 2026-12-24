@@ -3,6 +3,7 @@
 #include "Audio/GameAudio.h"
 #include "Components/DecalComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Breaking/FieldFragments.h"
 #include "Effects/Impacts/FieldDebris.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -178,6 +179,16 @@ void UFieldImpactSubsystem::Place(const FHitResult& Surface)
 	if (auto* Debris = GetWorld()->GetSubsystem<UFieldDebris>()) Debris->Hit(Kind, Point, Surface.ImpactNormal);
 	if (!Material) return;
 	const FVector Axis = -Surface.ImpactNormal;
+	// Hits close together knock the plaster off a wall.
+	if (Kind == EFinish::Stone && FMath::Abs(Axis.Z) < .5 && Marks.ContainsByPredicate([&](const auto& Entry)
+	{
+		const auto* Old = Entry.Get();
+		return Old && Old->GetAttachParent() == Mesh && FVector::DistSquared(Old->GetComponentLocation(), Point) < FMath::Square(20.) &&
+			FVector::DotProduct(Old->GetForwardVector(), Axis) > .95;
+	}))
+	{
+		if (auto* Pieces = GetWorld()->GetSubsystem<UFieldFragments>()) Pieces->Chip(*Mesh, Point, Surface.ImpactNormal);
+	}
 
 	// Ordered weak entries tolerate lifespan expiry and destruction of the entire prop.
 	Marks.RemoveAll([&](const auto& Entry)

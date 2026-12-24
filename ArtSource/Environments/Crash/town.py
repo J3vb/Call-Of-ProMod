@@ -7,6 +7,9 @@ import blocks
 
 # Pixel coordinates of the supplied 675-pixel plan. East and north become +X and +Y.
 SCALE = 4.5
+# Width, depth and shutter colour of the houses made from one template.
+FOOTPRINTS = {"Balconies": (13.15,13.28,"chalk"), "Flats": (16.26,9.73,"lime"),
+              "BlueHouse": (9.84,9.88,"bluewash"), "Residence": (13.7,10.22,"plaster")}
 
 
 def xy(i,j):
@@ -300,8 +303,7 @@ def quarters(g):
     blocks.lantern_house(g)
     blocks.lantern_house(g, outside_stair=True)
     # Different footprint, shutter colour and concrete banding for each apartment.
-    for name,w,d,hue in (("Balconies",13.15,13.28,"chalk"),("Flats",16.26,9.73,"lime"),
-                         ("BlueHouse",9.84,9.88,"bluewash"),("Residence",13.7,10.22,"plaster")):
+    for name,(w,d,hue) in FOOTPRINTS.items():
         p = g.parts["StairHouse" if name == "BlueHouse" else "LanternHouse"]
         rw,rd = w/12,d/10
         def fit(vec):

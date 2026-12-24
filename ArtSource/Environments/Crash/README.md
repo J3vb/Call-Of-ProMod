@@ -102,6 +102,10 @@ The haze and colours are the same on every quality level, and no mood has denser
 python ArtSource/Environments/Crash/shadow_walk.py CallOfProMod/Saved/CrashShadow
 ```
 
+## Glass in the windows
+
+The open windows of the houses hold glass that can break. The houses are single meshes, so the glass is not in them or in the level. After moving a house or an opening, run `python -B ArtSource/Environments/Crash/panes.py`. It writes the place of every pane for the game. A repository check fails when that list is old. [Impacts](../../../docs/impacts.md#things-that-break) explains how things break. `ProduceCrates` and `Cartons` are found by the name of their mesh, so nothing should depend on them for support.
+
 ## Fire at the wreck
 
 [WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds nine fires, two smoke columns with sparks and five flickering lights around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.

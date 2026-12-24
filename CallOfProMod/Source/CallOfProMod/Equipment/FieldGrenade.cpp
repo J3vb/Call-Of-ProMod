@@ -1,23 +1,23 @@
 #include "Equipment/FieldGrenade.h"
 
-#include "Audio/Footsteps.h"
 #include "Audio/GameAudio.h"
 #include "CallOfProModCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldGrenadeFlight.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldSmoke.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/ProjectileMovementComponent.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
@@ -58,7 +58,7 @@ AFieldGrenade::AFieldGrenade()
 	Collision->SetGenerateOverlapEvents(false);
 	Collision->SetCanEverAffectNavigation(false);
 
-	Flight = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Flight"));
+	Flight = CreateDefaultSubobject<UFieldGrenadeFlight>(TEXT("Flight"));
 	Flight->SetUpdatedComponent(Collision);
 	Flight->SetAutoActivate(false);
 	Flight->Velocity = FVector::ZeroVector;
@@ -145,7 +145,8 @@ void AFieldGrenade::BeginPlay()
 	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
 	Flight->Velocity = GetActorForwardVector() * (bSmoke && bProMod ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
 		FVector(0, 0, bSmoke && bProMod ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
-	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
+	if (!bProMod) Flight->UseSurfaces(bFrag);
+	else Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
 	FTimerHandle Fuse;
@@ -181,13 +182,12 @@ void AFieldGrenade::Dress()
 #endif
 	if (UStaticMesh* Model = bFrag ? FragModel : bSmoke ? SmokeModel : FlashModel)
 	{
-		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
 		Body->SetStaticMesh(Model);
 		// The smoke model has its real size. Enlarge it like the other two, to read at a distance.
 		if (bSmoke) Body->SetRelativeScale3D(FVector(1.3));
 		Body->SetUsingAbsoluteRotation(true);
-		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
-		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
+		Turning.Reset(FRotator(0, GetActorRotation().Yaw, 0).Quaternion(), GetActorForwardVector());
+		Body->SetWorldRotation(Turning.Turn);
 		return;
 	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
@@ -200,13 +200,20 @@ void AFieldGrenade::Dress()
 		bSmoke ? FLinearColor(.9f, .9f, .85f) : FLinearColor(.28f, 2.f, 4.f), true);
 }
 
-void AFieldGrenade::Tumble()
+void AFieldGrenade::Tumble(float DeltaSeconds)
 {
-	// Cosmetic. Clients have no velocity, so turn by the distance travelled.
-	const FVector Travel = Visual->GetComponentLocation() - LastLocation;
-	LastLocation = Visual->GetComponentLocation();
-	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Travel).GetSafeNormal();
-	if (!Axis.IsZero()) Body->AddWorldRotation(FQuat(Axis, .012 * FMath::Min(Travel.Size(), 100.)));
+	// Cosmetic, on each screen by itself. Clients have no velocity and no hits, so look for the ground here.
+	using namespace FieldGrenadePhysics;
+	const FVector At = Visual->GetComponentLocation();
+	const FVector Travel = At - LastLocation;
+	LastLocation = At;
+	FHitResult Ground;
+	const bool bGround = GetWorld()->LineTraceSingleByChannel(Ground, At, At - FVector(0, 0, FieldGrenadeTuning::Radius + 3.),
+		ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FieldGrenadeGround), false, this));
+	// The lever and the head stick out, so these are a little slimmer than the models.
+	const FShape Shape = bFrag ? FShape{ 4.4, 5. } : bSmoke ? FShape{ 4.2, 7.4 } : FShape{ 3., 5.4 };
+	Turning.Step(Travel, bGround ? Ground.ImpactNormal : FVector::ZeroVector, Shape, DeltaSeconds);
+	Body->SetWorldLocationAndRotation(At - FVector(0, 0, FieldGrenadeTuning::Radius - Turning.Depth), Turning.Turn);
 }
 
 void AFieldGrenade::Detonate()
@@ -269,6 +276,9 @@ void AFieldGrenade::Detonate()
 		}
 		else if (auto* Range = Shooter->GetController()->FindComponentByClass<UPracticeEquipment>()) Range->ConfirmHit(*Shooter, Report);
 	}
+	// After the victims, who still had this cover.
+	AFieldBreakables::Blast(GetWorld(), GetActorLocation(), bFrag ? FieldBreaking::FragGlass : FieldBreaking::FlashGlass,
+		bFrag ? FieldBreaking::FragProps : 0.);
 	bBurst = true;
 	ForceNetUpdate();
 	OnRep_Burst();
@@ -334,9 +344,7 @@ void AFieldGrenade::Bounced(const FHitResult& Hit, const FVector& Velocity)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (bBurst || Force < 60. || Now - BouncedAt < .05) return;
 	BouncedAt = Now;
-	const FString Surface = ProMod::FieldAudio::StepSurface(Hit);
-	Bounce.Surface = Surface == TEXT("Concrete") ? EFieldBounce::Hard : Surface == TEXT("Metal") ? EFieldBounce::Metal :
-		Surface == TEXT("Wood") ? EFieldBounce::Wood : EFieldBounce::Loose;
+	Bounce.Surface = Flight->GetSurface();
 	Bounce.bStrong = Force > 220.;
 	++Bounce.Count;
 	OnRep_Bounce();
@@ -375,7 +383,7 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 	}
 	if (bBurst) return;
 	if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
-	if (Body->IsUsingAbsoluteRotation()) Tumble();
+	if (Body->IsUsingAbsoluteRotation()) Tumble(DeltaSeconds);
 }
 
 bool AFieldGrenade::IsSettled() const

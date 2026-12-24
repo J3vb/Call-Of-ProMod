@@ -165,6 +165,9 @@ def check_playable_assets(paths):
     required.add("CallOfProMod/Content/ProMod/Weapons/Field/Flash/M_FieldFlash.uasset")
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Debris/M_Field{name}.uasset"
                     for name in ("Dust", "Chip"))
+    # Without these materials things break on Crash, but nobody sees glass or its pieces.
+    required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Breaking/M_Field{name}.uasset"
+                    for name in ("Pane", "Shard", "Board", "Scar"))
     # Without these materials the helicopter wreck on Crash keeps its still flames.
     required.update(f"CallOfProMod/Content/ProMod/Weapons/Field/Fire/M_Wreck{name}.uasset"
                     for name in ("Flame", "Smoke", "Coal"))
