@@ -31,7 +31,7 @@ In Search & Destroy and Team Deathmatch each player joins a team first. Each sid
 | --- | --- |
 | Left and right mouse | Fire and aim |
 | R | Reload |
-| 4 and 5 | Throw frag and flash, or smoke in ProMod |
+| 4 and 5 | Throw frag and flash or smoke |
 | V or gamepad right stick press | Knife attack, ProMod only |
 | F or gamepad X | Pick up, hold to plant or hold to defuse |
 | G or gamepad Y | Drop the case |

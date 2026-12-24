@@ -1,6 +1,5 @@
 #include "Equipment/FieldGrenade.h"
 
-#include "Audio/Footsteps.h"
 #include "Audio/GameAudio.h"
 #include "CallOfProModCharacter.h"
 #include "Components/SphereComponent.h"
@@ -11,13 +10,13 @@
 #include "EngineUtils.h"
 #include "Equipment/FieldBlast.h"
 #include "Equipment/FieldGrenadeComponent.h"
+#include "Equipment/FieldGrenadeFlight.h"
 #include "Equipment/FieldGrenadeTuning.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldPracticeTarget.h"
 #include "Equipment/FieldSmoke.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/ProjectileMovementComponent.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
@@ -58,7 +57,7 @@ AFieldGrenade::AFieldGrenade()
 	Collision->SetGenerateOverlapEvents(false);
 	Collision->SetCanEverAffectNavigation(false);
 
-	Flight = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Flight"));
+	Flight = CreateDefaultSubobject<UFieldGrenadeFlight>(TEXT("Flight"));
 	Flight->SetUpdatedComponent(Collision);
 	Flight->SetAutoActivate(false);
 	Flight->Velocity = FVector::ZeroVector;
@@ -121,6 +120,7 @@ void AFieldGrenade::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AFieldGrenade, Bounce);
 	DOREPLIFETIME_CONDITION(AFieldGrenade, bSmoke, COND_InitialOnly);
 	DOREPLIFETIME(AFieldGrenade, Cloud);
+	DOREPLIFETIME(AFieldGrenade, Gaps);
 }
 
 void AFieldGrenade::BeginPlay()
@@ -142,9 +142,10 @@ void AFieldGrenade::BeginPlay()
 		return;
 	}
 	const auto& Throw = FieldGrenadeTuning::Rules(bProMod);
-	Flight->Velocity = GetActorForwardVector() * (bSmoke ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
-		FVector(0, 0, bSmoke ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
-	if (bProMod) Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
+	Flight->Velocity = GetActorForwardVector() * (bSmoke && bProMod ? FieldGrenadeTuning::SmokeSpeed : Throw.Speed) +
+		FVector(0, 0, bSmoke && bProMod ? FieldGrenadeTuning::SmokeLoft : Throw.Loft);
+	if (!bProMod) Flight->UseSurfaces(bFrag);
+	else Flight->ProjectileGravityScale = float(MatchMotion::Gravity / -GetWorld()->GetGravityZ());
 	Flight->OnProjectileBounce.AddDynamic(this, &AFieldGrenade::Bounced);
 	Flight->Activate();
 	FTimerHandle Fuse;
@@ -180,13 +181,12 @@ void AFieldGrenade::Dress()
 #endif
 	if (UStaticMesh* Model = bFrag ? FragModel : bSmoke ? SmokeModel : FlashModel)
 	{
-		// The body is slimmer than its collision sphere. Lower it so it does not hover at rest.
 		Body->SetStaticMesh(Model);
 		// The smoke model has its real size. Enlarge it like the other two, to read at a distance.
 		if (bSmoke) Body->SetRelativeScale3D(FVector(1.3));
 		Body->SetUsingAbsoluteRotation(true);
-		Body->SetWorldRotation(FRotator(0, GetActorRotation().Yaw, 0));
-		Body->SetRelativeLocation(GetActorTransform().InverseTransformVectorNoScale(FVector(0, 0, -1.6)));
+		Turning.Reset(FRotator(0, GetActorRotation().Yaw, 0).Quaternion(), GetActorForwardVector());
+		Body->SetWorldRotation(Turning.Turn);
 		return;
 	}
 	Body->SetStaticMesh(bFrag ? Sphere : Cylinder);
@@ -199,13 +199,20 @@ void AFieldGrenade::Dress()
 		bSmoke ? FLinearColor(.9f, .9f, .85f) : FLinearColor(.28f, 2.f, 4.f), true);
 }
 
-void AFieldGrenade::Tumble()
+void AFieldGrenade::Tumble(float DeltaSeconds)
 {
-	// Cosmetic. Clients have no velocity, so turn by the distance travelled.
-	const FVector Travel = Visual->GetComponentLocation() - LastLocation;
-	LastLocation = Visual->GetComponentLocation();
-	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Travel).GetSafeNormal();
-	if (!Axis.IsZero()) Body->AddWorldRotation(FQuat(Axis, .012 * FMath::Min(Travel.Size(), 100.)));
+	// Cosmetic, on each screen by itself. Clients have no velocity and no hits, so look for the ground here.
+	using namespace FieldGrenadePhysics;
+	const FVector At = Visual->GetComponentLocation();
+	const FVector Travel = At - LastLocation;
+	LastLocation = At;
+	FHitResult Ground;
+	const bool bGround = GetWorld()->LineTraceSingleByChannel(Ground, At, At - FVector(0, 0, FieldGrenadeTuning::Radius + 3.),
+		ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(FieldGrenadeGround), false, this));
+	// The lever and the head stick out, so these are a little slimmer than the models.
+	const FShape Shape = bFrag ? FShape{ 4.4, 5. } : bSmoke ? FShape{ 4.2, 7.4 } : FShape{ 3., 5.4 };
+	Turning.Step(Travel, bGround ? Ground.ImpactNormal : FVector::ZeroVector, Shape, DeltaSeconds);
+	Body->SetWorldLocationAndRotation(At - FVector(0, 0, FieldGrenadeTuning::Radius - Turning.Depth), Turning.Turn);
 }
 
 void AFieldGrenade::Detonate()
@@ -258,6 +265,7 @@ void AFieldGrenade::Detonate()
 	}
 	else Affect(*Shooter, Report);
 	bApplying = false;
+	if (bFrag) FieldSmoke::Blow(*GetWorld(), GetActorLocation());
 	// One marker for the whole blast, after every victim. A thrower who is out gets none.
 	if (IsValid(Shooter) && Shooter->GetController())
 	{
@@ -332,9 +340,7 @@ void AFieldGrenade::Bounced(const FHitResult& Hit, const FVector& Velocity)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (bBurst || Force < 60. || Now - BouncedAt < .05) return;
 	BouncedAt = Now;
-	const FString Surface = ProMod::FieldAudio::StepSurface(Hit);
-	Bounce.Surface = Surface == TEXT("Concrete") ? EFieldBounce::Hard : Surface == TEXT("Metal") ? EFieldBounce::Metal :
-		Surface == TEXT("Wood") ? EFieldBounce::Wood : EFieldBounce::Loose;
+	Bounce.Surface = Flight->GetSurface();
 	Bounce.bStrong = Force > 220.;
 	++Bounce.Count;
 	OnRep_Bounce();
@@ -373,7 +379,7 @@ void AFieldGrenade::Tick(float DeltaSeconds)
 	}
 	if (bBurst) return;
 	if (!HasAuthority()) Visual->SetWorldLocation(Glide.Step(GetActorLocation(), DeltaSeconds));
-	if (Body->IsUsingAbsoluteRotation()) Tumble();
+	if (Body->IsUsingAbsoluteRotation()) Tumble(DeltaSeconds);
 }
 
 bool AFieldGrenade::IsSettled() const
@@ -392,6 +398,45 @@ bool AFieldGrenade::GetCloud(FVector& Origin, double& Age) const
 	Origin = Cloud.Origin;
 	Age = FMath::Max(0., State->GetServerWorldTimeSeconds() - Cloud.At);
 	return Age < FieldSmoke::Seconds;
+}
+
+void AFieldGrenade::Cut(const FVector& From, const FVector& To, FieldSmoke::ECut Kind)
+{
+	FVector Origin;
+	double Age;
+	if (!HasAuthority() || !Reacts() || !GetCloud(Origin, Age)) return;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const auto Left = [Now](const FFieldGap& Gap) { return Gap.At + FieldSmoke::GapSeconds(FieldSmoke::ECut(Gap.Cut)) - Now; };
+	// A shot along a tunnel that is still open keeps it open, so a burst does not use up every place.
+	for (FFieldGap& Gap : Gaps)
+	{
+		const double Same = FMath::Square(FieldSmoke::GapRadius(Kind, FieldSmoke::OpenSeconds(Kind)) * .5);
+		if (Gap.Cut != uint8(Kind) || Left(Gap) <= 0. || FVector::DistSquared(Gap.From, From) > Same ||
+			FVector::DistSquared(Gap.To, To) > Same) continue;
+		Gap.At = FMath::Max(Gap.At, Now - FieldSmoke::OpenSeconds(Kind));
+		ForceNetUpdate();
+		return;
+	}
+	FFieldGap* Place = nullptr;
+	if (Gaps.Num() < FieldSmoke::MaxGaps) Place = &Gaps.AddDefaulted_GetRef();
+	else for (FFieldGap& Gap : Gaps) if (!Place || Left(Gap) < Left(*Place)) Place = &Gap;
+	Place->At = Now;
+	Place->From = From;
+	Place->To = To;
+	Place->Cut = uint8(Kind);
+	ForceNetUpdate();
+}
+
+void AFieldGrenade::GetGaps(FieldSmoke::FGaps& Out) const
+{
+	const auto* State = GetWorld()->GetGameState();
+	if (!State || Gaps.IsEmpty()) return;
+	const double Now = State->GetServerWorldTimeSeconds();
+	for (const FFieldGap& Gap : Gaps)
+	{
+		const double Radius = FieldSmoke::GapRadius(FieldSmoke::ECut(Gap.Cut), Now - Gap.At);
+		if (Radius > 0. && Out.Num() < FieldSmoke::MaxGaps) Out.Add({ Gap.From, Gap.To, Radius });
+	}
 }
 
 void AFieldGrenade::OnRep_Cloud()
@@ -436,6 +481,7 @@ void AFieldGrenade::OnRep_Cloud()
 			FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
 	}
 	HazeLook->SetScalarParameterValue(TEXT("Swell"), FieldSmoke::Swell);
+	HazeLook->SetScalarParameterValue(TEXT("Ragged"), FieldSmoke::Ragged);
 	Haze->RegisterComponent();
 	UpdateCloud();
 }
@@ -466,6 +512,18 @@ void AFieldGrenade::UpdateCloud()
 		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
 		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
 		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
+		FieldSmoke::FGaps Open;
+		GetGaps(Open);
+		const double Scale = FieldSmoke::CubeScale * Size;
+		const FVector Center = Origin + FieldSmoke::Middle * Size;
+		for (int32 I = 0; I < Open.Num(); ++I)
+		{
+			const FVector From = (Open[I].From - Center) / Scale, To = (Open[I].To - Center) / Scale;
+			HazeLook->SetVectorParameterValue(FName(TEXT("GapFrom"), I + 1),
+				FLinearColor(float(From.X), float(From.Y), float(From.Z), float(Open[I].Radius / Scale)));
+			HazeLook->SetVectorParameterValue(FName(TEXT("GapTo"), I + 1), FLinearColor(float(To.X), float(To.Y), float(To.Z)));
+		}
+		if (Open.Num() != DrawnGaps) HazeLook->SetScalarParameterValue(TEXT("Gaps"), float(DrawnGaps = Open.Num()));
 	}
 	Haze->SetVisibility(bVisible);
 }
