@@ -93,6 +93,8 @@ private:
 		float Gain = 1.f, const void* Tail = nullptr);
 	void Shot(const APlayerController& PC, const APawn& Source, int32 Slot, bool bOwn);
 	void UpdateHandling();
+	/** Corners, thick walls and echoing rooms. A ProMod match keeps the plain wall. */
+	bool HasRooms() const;
 
 	TUniquePtr<ProMod::FieldAudio::FListenerMix> Mix;
 	TUniquePtr<ProMod::FieldAudio::FCueBank> Bank;

@@ -47,6 +47,25 @@ inline constexpr float DirectionalCm = 80.f;
 inline constexpr float OccludedGain = .38f;
 inline constexpr float OccludedHz = 1600.f;
 
+// What stands between a sound and the ear. ProMod matches know only Open and Wall.
+enum class ECover { Open, Edge, Wall, Deep, Count };
+
+struct FCover
+{
+	float Gain;
+	float Hz; // Zero leaves the sound as bright as it is.
+};
+
+// Edge is a corner, a crate or a door post that the sound bends around. Deep is a thick wall or a second one.
+// Deep takes away highs and no level, so nobody can hide better than behind a plain wall.
+inline constexpr std::array<FCover, int(ECover::Count)> Covers{{
+	{1.f, 0.f}, {.72f, 4500.f}, {OccludedGain, OccludedHz}, {OccludedGain, 900.f}
+}};
+
+// A voice of which only the ring of the room is left counts for this part of a voice.
+inline constexpr float RingShare = .2f;
+inline constexpr int RingLimit = 8;
+
 // Supplied only after the authority has selected eligible recipients.
 enum class ERecipient { Denied, Owner, Other };
 enum class ERoute { Owner2D, Others3D, Public3D, Public2D };

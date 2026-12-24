@@ -210,6 +210,14 @@ def furniture_errors(kit, cells, seen, climbed, starts):
                 errors.append(f"{key} at {(round(x, 2), round(y, 2), z)} has no floor below one side")
                 break
 
+    for key, (x, y, z), _ in kit.layout:
+        if kit.parts[key]["group"] != "Loose":
+            continue
+        under = [b for _, _, b in near[floor(x), floor(y)] if abs(b[2]+b[5]-z) < .005]
+        if not any(abs(u) <= b[3]-.03 and abs(v) <= b[4]-.03 for b in under
+                   for u, v in [transform(0, 0, -b[6], x-b[0], y-b[1])]):
+            errors.append(f"{key} at {(round(x, 2), round(y, 2), round(z, 2))} stands on nothing")
+
     # Walk the empty map as well. Anything lost must lie under the furniture itself.
     names = {key for key, part in kit.parts.items() if part["group"] in dressing.GROUPS}
     empty = {cell: rest for cell, column in cells.items() if (rest := [c for c in column if c[2] not in names])}
