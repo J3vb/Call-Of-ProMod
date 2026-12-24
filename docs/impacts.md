@@ -41,7 +41,7 @@ On Crash the windows, the small produce crates and the cartons break, in both mo
 
 ## Multiplayer
 
-`USearchDestroyCombat::MulticastShot` carries only the first static mesh contact and the final 32 cm of the incoming path. It sends an empty hit for misses and characters. Clients show the cosmetic mark once, including on the listen host. This message never contains a secondary hit or victim. ProMod suppresses the shooter's hit marker through wood. The existing health and pose replication still updates relevant clients. Cosmetic events can be lost without affecting damage. The dedicated server creates no decals. `CallOfProMod.Match.CombatView` checks the owner and observing client in Wawa.
+`USearchDestroyCombat::MulticastShot` carries only the first static mesh contact, the final 32 cm of the incoming path and, after a wallbang, the point where the bullet came out. That point gets its own mark and dust. It sends an empty hit for misses and characters. Clients show the cosmetic mark once, including on the listen host. This message never contains a secondary hit or victim. ProMod suppresses the shooter's hit marker through walls. The existing health and pose replication still updates relevant clients. Cosmetic events can be lost without affecting damage. The dedicated server creates no decals. `CallOfProMod.Match.CombatView` checks the owner and observing client in Wawa.
 
 ## Reproduce
 

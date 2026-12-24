@@ -40,7 +40,8 @@ after it selects the [factions](../match/README.md#factions), such as
 [bots](../match/README.md#bots), such as `ProMod.Host Crash SD ON 1 KNIFE 2`
 or, without a knife round, `ProMod.Host Crash SD ON 1 2`. Without ProMod one more
 number sets the [weather](../../ArtSource/Environments/Crash/README.md#weather) of
-Crash: 1 sunrise, 2 night, 3 rain, such as `ProMod.Host Crash SD OFF 1 0 2`. `ON` and `OFF` select
+Crash: 1 sunrise, 2 night, and 3 more for rain (3 at midday, 4 at sunrise,
+5 at night), such as `ProMod.Host Crash SD OFF 1 0 2`. `ON` and `OFF` select
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 

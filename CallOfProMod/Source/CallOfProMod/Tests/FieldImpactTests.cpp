@@ -42,11 +42,13 @@ namespace FieldImpactTests
 		const TCHAR* Name;
 		FVector Feet, Point;
 		int32 FirstTile;
+		// Two where the bullet comes out again: the way in and the way out.
+		int32 Marks = 1;
 	};
 
 	const FLane Training[] = {{TEXT("Training"), {-1560,810,106}, {-1800,810,134}, 0}};
 	const FLane Wawa[] = {
-		{TEXT("WawaWood"), {-473,-475,99}, {-473,-707,113}, 4},
+		{TEXT("WawaWood"), {-473,-475,99}, {-473,-707,113}, 4, 2},
 		{TEXT("WawaMetal"), {871,-235,99}, {871,-421,124}, 7},
 		{TEXT("WawaGround"), {-473,-475,99}, {-473,-560,0}, 10}
 	};
@@ -236,12 +238,25 @@ namespace FieldImpactTests
 				break;
 			case 6:
 			{
-				Test.TestEqual(TEXT("One burst of dust per shot"), World->GetSubsystem<UFieldDebris>()->GetHits(), Bursts + 1);
+				Test.TestEqual(TEXT("One burst of dust per face"), World->GetSubsystem<UFieldDebris>()->GetHits(), Bursts + Lane.Marks);
 				Test.TestEqual(TEXT("One real Field round"), Combat.ShotCount, Shots + 1);
 				Test.TestEqual(TEXT("One round spent"), Combat.Ammo, Ammo - 1);
 				Test.TestEqual(TEXT("No damage feedback on scenery"), Combat.HitCount, Hits);
-				if (!Test.TestEqual(TEXT("One persistent mark per shot"), Count(Hit.GetActor()), 1)) return true;
-				auto* Mark = Hit.GetActor()->FindComponentByClass<UDecalComponent>();
+				if (!Test.TestEqual(TEXT("One persistent mark per face"), Count(Hit.GetActor()), Lane.Marks)) return true;
+				UDecalComponent* Mark = nullptr;
+				UDecalComponent* Out = nullptr;
+				for (auto* Decal : TInlineComponentArray<UDecalComponent*>(Hit.GetActor()))
+				{
+					(Decal->GetComponentLocation().Equals(Lane.Point, 2.) ? Mark : Out) = Decal;
+				}
+				if (!Test.TestNotNull(TEXT("Mark at the way in"), Mark)) return true;
+				if (Lane.Marks == 2)
+				{
+					// The crate is 205 cm deep and the lane runs along -Y.
+					Test.TestTrue(TEXT("Mark at the way out, facing the other side"), Out &&
+						Out->GetComponentLocation().Y < Lane.Point.Y - 150. &&
+						FVector::DotProduct(Out->GetForwardVector(), Hit.ImpactNormal) > .95);
+				}
 				const auto* Material = Mark->GetDecalMaterial();
 				Test.TestTrue(TEXT("Original deferred decal"), Material && Material->GetMaterial() &&
 					Material->GetMaterial()->MaterialDomain == MD_DeferredDecal && Material->GetFName() == TEXT("M_FieldImpacts"));
@@ -277,8 +292,8 @@ namespace FieldImpactTests
 						Lane.FirstTile == 4 ? TEXT("Environment.Wood.Impact") : TEXT("Environment.Stone.Impact");
 					Test.TestEqual(LocalCue, Audio.Started.FindRef(LocalCue) - LocalShots, 1);
 					Test.TestEqual(WorldCue, Audio.Started.FindRef(WorldCue) - WorldShots, 1);
-					Test.TestEqual(TEXT("One impact for one shot"), ImpactCount(Audio) - Impacts, 1);
-					Test.TestEqual(Cue, Audio.Started.FindRef(Cue), 1);
+					Test.TestEqual(TEXT("One impact per face"), ImpactCount(Audio) - Impacts, Lane.Marks);
+					Test.TestEqual(Cue, Audio.Started.FindRef(Cue), Lane.Marks);
 				}
 				if (bCrash)
 				{

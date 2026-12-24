@@ -21,7 +21,7 @@ namespace
 	// 0 is the level file. 1 keeps its cool, dusty look and adds depth. 2 is a warm, low sun. The others are weather.
 	constexpr int32 Standard = 2;
 	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), Standard,
-		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm, 3: sunrise, 4: night, 5: rain. ")
+		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm, 3: sunrise, 4: night, 5: rain, 6: rain at sunrise, 7: rain at night. ")
 		TEXT("Read when the map starts, not in online matches."), ECVF_Cheat);
 
 	const FMapMood Moods[] = {
@@ -87,6 +87,37 @@ namespace
 			.bOwnSky = true, .Zenith = FLinearColor(.6f, .68f, .76f), .Horizon = FLinearColor(.95f, 1.02f, 1.06f),
 			.Clouds = 1.f,
 			.bRain = true
+		},
+		{
+			// A clouded sky that is warm along the horizon. The sun of the sunrise barely comes through.
+			.Name = TEXT("Rain at sunrise"),
+			.Sun = 2.f, .SunColor = FLinearColor(1.f, .7f, .48f), .SunSize = 5.f,
+			.Sky = 1.05f, .SkyColor = FLinearColor(.92f, .9f, .96f),
+			.Haze = .05f, .HazeColor = FLinearColor(.55f, .42f, .38f),
+			.bRays = false, .RayLight = 1.f,
+			.Contrast = 1.04f, .Saturation = .92f,
+			.Gain = FLinearColor(1.03f, 1.f, .97f), .Shadow = FLinearColor(.99f, .99f, 1.04f),
+			.Bloom = .45f, .Daylight = .85f,
+			.Turn = FRotator(-17.f, 78.f, 0.f),
+			.bOwnSky = true, .Zenith = FLinearColor(.36f, .42f, .58f), .Horizon = FLinearColor(1.5f, .94f, .68f),
+			.Glow = FLinearColor(1.2f, .5f, .2f), .Clouds = .9f,
+			.bRain = true, .RainColor = FLinearColor(.72f, .62f, .56f)
+		},
+		{
+			// The night without moon disc or stars. The light on a soldier stays that of the night.
+			.Name = TEXT("Rain at night"),
+			.Sun = 1.2f, .SunColor = FLinearColor(.6f, .74f, 1.f), .SunSize = 7.f,
+			.Sky = 5.f, .SkyColor = FLinearColor(.93f, .97f, 1.f),
+			.Haze = .036f, .HazeColor = FLinearColor(.055f, .07f, .105f),
+			.bRays = true, .RayLight = 1.f,
+			.Contrast = 1.02f, .Saturation = .82f,
+			.Gain = FLinearColor(.99f, 1.f, 1.04f), .Shadow = FLinearColor(1.08f, 1.1f, 1.16f),
+			.Bloom = .65f, .Daylight = .3f,
+			.Turn = FRotator(-46.f, -62.f, 0.f),
+			.bOwnSky = true, .Zenith = FLinearColor(.03f, .042f, .07f), .Horizon = FLinearColor(.11f, .14f, .2f),
+			.Clouds = 1.f,
+			.bLamps = true,
+			.bRain = true, .RainColor = FLinearColor(.2f, .23f, .29f)
 		}
 	};
 	static_assert(UE_ARRAY_COUNT(Moods) == Standard + FieldWeather::Count - 1);

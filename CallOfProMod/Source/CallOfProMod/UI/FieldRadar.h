@@ -31,6 +31,13 @@ struct FFieldRadar
 	}
 };
 
+// An enemy's shot stays on the radar for a moment, at the place it was fired from.
+inline float ShotDotAlpha(double Age)
+{
+	constexpr double Hold = .5, Fade = 2.;
+	return Age < 0. ? 0.f : float(FMath::Clamp((Hold + Fade - Age) / Fade, 0., 1.));
+}
+
 // A north-up window around the player. Positions are pixels from its top left corner.
 struct FRadarWindow
 {

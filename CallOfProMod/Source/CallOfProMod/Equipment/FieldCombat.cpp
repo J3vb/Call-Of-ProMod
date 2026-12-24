@@ -119,6 +119,7 @@ void FFieldCombat::Fire(APlayerController& PC)
 	Recoil.Fire(PC, Current, Aim, false);
 	Spread.Shot(FieldTuning::Spread(Current, false));
 	ShowEffects(Shots[0].Contact);
+	UFieldImpactSubsystem::Show(Shots[0].Leaves);
 	auto* Audio = PC.GetWorld()->GetSubsystem<UGameAudio>();
 	if (Audio)
 	{
@@ -128,16 +129,22 @@ void FFieldCombat::Fire(APlayerController& PC)
 	}
 
 	FFieldHitReport Report;
+	auto Apply = [&](const FieldShot::FStrike& Strike)
+	{
+		AActor* Target = Strike.Hit.GetActor();
+		if (!IsValid(Target) || !Target->ActorHasTag(TEXT("FieldTarget"))) return;
+		auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
+		if (!Health || !Health->IsAlive()) return;
+		const float Before = Health->GetHealth();
+		const FVector Ray = (Strike.Hit.ImpactPoint - PC.GetPawn()->GetPawnViewLocation()).GetSafeNormal();
+		UGameplayStatics::ApplyPointDamage(Target, Strike.Damage(Current), Ray, Strike.Hit, &PC, PC.GetPawn(), nullptr);
+		Report.Add(*Health, Before);
+	};
 	for (const auto& Shot : Shots)
 	{
-		AActor* Target = Shot.Hit.GetActor();
-		if (!IsValid(Target) || !Target->ActorHasTag(TEXT("FieldTarget"))) continue;
-		auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
-		if (!Health || !Health->IsAlive()) continue;
-		const float Before = Health->GetHealth();
-		const FVector Ray = (Shot.Hit.ImpactPoint - PC.GetPawn()->GetPawnViewLocation()).GetSafeNormal();
-		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Current), Ray, Shot.Hit, &PC, PC.GetPawn(), nullptr);
-		Report.Add(*Health, Before);
+		// The farthest target first, so the ones in front still stand when the line is checked.
+		for (int32 I = Shot.Behind.Num() - 1; I >= 0; --I) Apply(Shot.Behind[I]);
+		Apply(Shot);
 	}
 	if (Report.bHit) ++HitCount;
 	ConfirmHit(*PC.GetPawn(), Report);
