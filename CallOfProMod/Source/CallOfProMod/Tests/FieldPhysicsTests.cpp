@@ -14,6 +14,7 @@
 #include "Equipment/FieldFaction.h"
 #include "Equipment/FieldView.h"
 #include "HAL/PlatformTime.h"
+#include "Match/SearchDestroyState.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Tests/AutomationCommon.h"
 
@@ -163,7 +164,30 @@ bool FFieldPhysicsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("No more bodies than the budget"), Physics->CountCorpses() <= UFieldPhysics::MaxCorpses);
 	}
 	Physics->Reset();
-	TestEqual(TEXT("A new round starts without bodies"), Physics->CountCorpses(), 0);
+	TestEqual(TEXT("Clearing takes every body"), Physics->CountCorpses(), 0);
+
+	// The replicated round clears the scene by itself, not the end of the round before it.
+	auto* State = World->SpawnActor<ASearchDestroyGameState>();
+	World->SetGameState(State);
+	ProMod::FMatchSnapshot Match;
+	Match.Phase = ProMod::EMatchPhase::Live;
+	Match.Round = 1;
+	State->Publish(Match, FVector::ZeroVector);
+	auto* Fallen = Stand(*World, FVector(0, 600, 0), FieldFaction::Marines);
+	if (!TestNotNull(TEXT("Operator in a match"), Fallen)) return false;
+	TestTrue(TEXT("A body falls in round one"), Physics->Drop(*Fallen, FFieldDeath()));
+	Physics->Shot(FVector(-500, 0, 6), FVector(900, 0, 6));
+	Run(.5f);
+	Match.Phase = ProMod::EMatchPhase::RoundOver;
+	State->Publish(Match, FVector::ZeroVector);
+	Run(.1f);
+	TestTrue(TEXT("Both stay when the round ends"), Physics->CountCorpses() == 1 && !Hit->GetComponentLocation().Equals(Home, 1.));
+	Match.Phase = ProMod::EMatchPhase::Strategy;
+	Match.Round = 2;
+	State->Publish(Match, FVector::ZeroVector);
+	Run(.1f);
+	TestEqual(TEXT("Round two starts without bodies"), Physics->CountCorpses(), 0);
+	TestTrue(TEXT("Round two starts with everything back"), Hit->GetComponentLocation().Equals(Home, .01));
 	return !HasAnyErrors();
 }
 
