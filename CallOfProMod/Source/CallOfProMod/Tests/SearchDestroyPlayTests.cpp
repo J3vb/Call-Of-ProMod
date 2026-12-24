@@ -111,6 +111,18 @@ public:
 				Tap(PC, EKeys::W);
 			}
 			Test.TestEqual(TEXT("The weather wraps around"), HUD->GetHostWeather(), FieldWeather::Day);
+			Key(PC, EKeys::LeftShift, true);
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("Shift goes back through the weather"), HUD->GetHostWeather(), FieldWeather::Count - 1);
+			Key(PC, EKeys::LeftShift, false);
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("Forward again without Shift"), HUD->GetHostWeather(), FieldWeather::Day);
+			Key(PC, EKeys::Gamepad_LeftTrigger, true);
+			Tap(PC, EKeys::Gamepad_RightShoulder);
+			Test.TestEqual(TEXT("The left trigger goes back too"), HUD->GetHostWeather(), FieldWeather::Count - 1);
+			Key(PC, EKeys::Gamepad_LeftTrigger, false);
+			Tap(PC, EKeys::Gamepad_RightShoulder);
+			Test.TestEqual(TEXT("Forward again on the controller"), HUD->GetHostWeather(), FieldWeather::Day);
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
 			Tap(PC, EKeys::W);
@@ -129,12 +141,24 @@ public:
 			Test.TestEqual(TEXT("Host can choose other teams"), HUD->GetHostTeams(), FieldFaction::Next(0, 1));
 			for (int32 I = 0; I < FieldFaction::PairingCount && HUD->GetHostTeams(); ++I) Tap(PC, EKeys::T);
 			Test.TestEqual(TEXT("The teams wrap around"), HUD->GetHostTeams(), 0);
+			Key(PC, EKeys::LeftShift, true);
+			Tap(PC, EKeys::T);
+			Test.TestEqual(TEXT("Shift goes back through the teams"), HUD->GetHostTeams(), FieldFaction::Next(0, -1));
+			Key(PC, EKeys::LeftShift, false);
+			Tap(PC, EKeys::T);
+			Test.TestEqual(TEXT("And forward to where it was"), HUD->GetHostTeams(), 0);
 			for (int32 I = 0; I < 4; ++I)
 			{
 				Test.TestEqual(TEXT("Bots off, easy, normal and hard"), HUD->GetHostBots(), I);
 				Tap(PC, EKeys::B);
 			}
 			Test.TestEqual(TEXT("The bots wrap around"), HUD->GetHostBots(), 0);
+			Key(PC, EKeys::LeftShift, true);
+			Tap(PC, EKeys::B);
+			Test.TestEqual(TEXT("Shift goes back through the bots"), HUD->GetHostBots(), 3);
+			Key(PC, EKeys::LeftShift, false);
+			Tap(PC, EKeys::B);
+			Test.TestEqual(TEXT("Bots off again"), HUD->GetHostBots(), 0);
 			for (int32 I = 0; I < (bCrash ? 5 : 4); ++I) Tap(PC, EKeys::Down);
 			Shot(TEXT("Routes"));
 			++Step;

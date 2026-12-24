@@ -56,6 +56,9 @@ inline constexpr int32 TeamsShortcut = -4;
 inline constexpr int32 BotsShortcut = -5;
 inline constexpr int32 KnifeShortcut = -6;
 inline constexpr int32 WeatherShortcut = -7; // In the place of the knife round, which only ProMod has.
+// Arrow positions within such a row.
+inline constexpr float HostPreviousX = 150;
+inline constexpr float HostNextX = 440;
 
 struct FPracticeLevel
 {
