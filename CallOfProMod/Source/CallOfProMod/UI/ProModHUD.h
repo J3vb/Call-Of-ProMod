@@ -68,7 +68,7 @@ private:
 	int32 DigitItem(const FKey& Key) const;
 	bool OffersKnife() const;
 	bool OffersWeather() const;
-	int32 PointerItem(int32* LoadoutDirection = nullptr) const;
+	int32 PointerItem(int32* Direction = nullptr) const;
 	void RefreshPractice();
 	void RefreshMatch(const class ASearchDestroyGameState& State);
 	bool IsFieldMatch() const;
@@ -167,6 +167,7 @@ private:
 	int32 HomeSelection = 0;
 	bool bEnteredPlay = false;
 	bool bGamepad = false;
+	bool bReverse = false; // Shift or the left trigger is held: a cycling key goes back.
 	bool bMatch = false;
 	bool bTab = false;
 	bool bView = false;

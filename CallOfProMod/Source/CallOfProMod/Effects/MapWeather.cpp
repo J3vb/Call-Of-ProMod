@@ -306,7 +306,11 @@ void AMapWeather::Show(const FMapMood& Mood, const FVector& TowardsSun)
 		Wet->SetWorldLocationAndRotation(FVector(Corner + Size / 2., 1100.), FRotator(-90, 0, 0));
 		Wet->RegisterComponent();
 	}
-	if (Drops) Drops->SetVisibility(Mood.bRain);
+	if (Drops)
+	{
+		Drops->SetVisibility(Mood.bRain);
+		CastChecked<UMaterialInstanceDynamic>(Drops->GetMaterial(0))->SetVectorParameterValue(TEXT("Tint"), Mood.RainColor);
+	}
 	if (Wet) Wet->SetVisibility(Mood.bRain);
 	SetActorTickEnabled(Mood.bRain);
 }
