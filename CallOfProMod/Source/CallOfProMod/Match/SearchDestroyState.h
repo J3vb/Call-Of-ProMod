@@ -145,6 +145,7 @@ class ASearchDestroyPlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	ASearchDestroyPlayerState();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	bool IsBlue() const { return Slot >= 1 && Slot <= ProMod::PlayersPerTeam; }
 	int32 ScorePopup(float& OutAlpha) const;
