@@ -33,8 +33,8 @@ def build(g):
     g.add(d.turn([(264, 5.8), (265, 5.8)], n=20), "void", "barrel", bevel=0)
     g.add(d.turn([(156, 5.8), (157, 5.8)], n=20), "void", "barrel", bevel=0)
     # Front sight blade in its slotted base.
-    g.add(d.plate([(252, 11), (257, 6, 4), (263, 3.4, 2), (279, 3.4, 1), (284, 11)], 7), "gunblue", "barrel", bevel=.06)
-    g.add(d.plate([(261, 8), (263, .8, 2), (266, .2, 1), (278, .2, .6), (280, 8)], 2.4), "worn", "barrel", bevel=.04)
+    g.add(d.plate([(252, 11), (257, 8.4, 4), (263, 6.6, 2), (279, 6.6, 1), (284, 11)], 7), "gunblue", "barrel", bevel=.06)
+    g.add(d.plate([(261, 8), (263, 3.8, 2), (266, 3, 1), (278, 3, .6), (280, 8)], 2.4), "worn", "barrel", bevel=.04)
     for s in (-1, 1):
         g.pin(d.X(271), d.Z(5.6), s, .34, .17, "worn", "barrel", slot=True)
     # Frame: standing shield, open cylinder window, lower strap with the hinge.
@@ -83,7 +83,7 @@ def build(g):
     # Stirrup latch, which also carries the rear notch.
     latch = d.plate([(86, 5, 1), (88, 2.8, 1.4), (92, 2.8, 1), (93.4, 5, 1), (94, 20, 2), (91, 25, 2), (87.4, 26, 2), (85, 22, 2)], 21)
     g.cut(latch, d.box(80, 100, 6.4, 30, -5.9, 5.9))
-    g.cut(latch, g.extrude([(-.20, d.Z(0)), (-.05, d.Z(4.4)), (.05, d.Z(4.4)), (.20, d.Z(0))], d.X(80), d.X(100), "x"))
+    g.cut(latch, g.extrude([(-.24, d.Z(0)), (-.13, d.Z(5.2)), (.13, d.Z(5.2)), (.24, d.Z(0))], d.X(80), d.X(100), "x"))
     g.add(latch, "gunblue", "latch", bevel=.09, segments=3)
     thumb = d.plate([(86, 24, 2), (92, 23, 2), (93, 33, 2), (91, 44, 1), (89.6, 44, 1), (87, 32, 2)], 2.6, 9.2)
     g.add(thumb, "worn", "latch", bevel=.07)

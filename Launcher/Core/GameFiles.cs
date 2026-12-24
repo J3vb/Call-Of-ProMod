@@ -21,6 +21,31 @@ internal static class GameFiles
         }
     }
 
+    internal static void Copy(string from, string to, CancellationToken token)
+    {
+        CheckAncestors(from);
+        CheckAncestors(to);
+        Directory.CreateDirectory(to);
+        var buffer = new byte[1 << 20];
+        foreach (var path in Directory.EnumerateFileSystemEntries(from))
+        {
+            RejectLink(path);
+            var target = Path.Combine(to, Path.GetFileName(path));
+            if (Directory.Exists(path))
+            {
+                Copy(path, target, token);
+                continue;
+            }
+            using var input = File.OpenRead(path);
+            using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            for (int read; (read = input.Read(buffer)) > 0;)
+            {
+                token.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, read);
+            }
+        }
+    }
+
     // Hash only the declared length and require EOF, even if a ZIP entry lies
     // about the number of bytes that will come out of the decompressor.
     static void CheckFile(Stream input, Stream output, GameFile file, byte[] buffer, CancellationToken token)

@@ -38,11 +38,12 @@ def main():
     parser.add_argument("banks", nargs="*", type=Path, help="Bank folders, defaults to all")
     parser.add_argument("--prepare-import", action="store_true", help="Write local UE review settings")
     parser.add_argument("--demo", action="store_true", help="Render the reference scene using all banks")
+    parser.add_argument("--rooms", action="store_true", help="Render steps and shots behind walls, without and with rooms")
     parser.add_argument("--probe", action="store_true", help="Render a synthetic test without any banks")
     args = parser.parse_args()
     try:
         if args.probe:
-            if args.banks or args.prepare_import or args.demo:
+            if args.banks or args.prepare_import or args.demo or args.rooms:
                 parser.error("--probe takes no other arguments")
             from .preview import probe
             probe(OUT)
@@ -64,6 +65,9 @@ def main():
         if args.demo:
             from .preview import render
             render(cues, OUT)
+        if args.rooms:
+            from .preview import rooms
+            rooms(cues, OUT)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.error(str(error))
 

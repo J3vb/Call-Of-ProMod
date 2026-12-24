@@ -16,6 +16,7 @@
 #include "Equipment/PracticeEquipment.h"
 #include "Engine/World.h"
 #include "Match/SearchDestroyState.h"
+#include "Replays/Killcam.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Servers/ProModLanServers.h"
@@ -49,6 +50,12 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			return true;
 		}
 	}
+	if (auto* Killcam = UKillcam::Showing(this);
+		Killcam && Routed.Event == IE_Pressed && (Routed.Key == EKeys::SpaceBar || Routed.Key == EKeys::Gamepad_FaceButton_Bottom))
+	{
+		Killcam->Skip();
+		return true;
+	}
 	if (APawn* Controlled = GetPawn(); Controlled && (Routed.Key == EKeys::Four || Routed.Key == EKeys::Five))
 	{
 		if (auto* GearSlot = Controlled->FindComponentByClass<UFieldGrenadeComponent>())
@@ -61,7 +68,8 @@ bool ACallOfProModPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		// Never pass practice equipment shortcuts to the template pawn during a match.
 		if (Routed.Key == EKeys::Three || Routed.Key == EKeys::B || Routed.Key == EKeys::Gamepad_DPad_Down) return true;
 		const bool bDrop = Routed.Key == EKeys::G || Routed.Key == EKeys::Gamepad_FaceButton_Top;
-		if (GS->Mode == EFieldMode::SearchDestroy &&
+		// The same key marks a player ready, also in a mode without a case.
+		if ((GS->Mode == EFieldMode::SearchDestroy || (GS->bPaused && !bDrop)) &&
 			(bDrop || Routed.Key == EKeys::F || Routed.Key == EKeys::Gamepad_FaceButton_Left))
 		{
 			if (Routed.Event == IE_Pressed || (!bDrop && Routed.Event == IE_Released))
@@ -99,10 +107,27 @@ void ACallOfProModPlayerController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
 	if (IsLocalPlayerController()) FieldFeedback::UpdateBreath(*this, InjuryVoice, NextBreath);
+	// The server names the teammate to watch only once. Ask again while the view is still on nobody.
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (IsLocalPlayerController() && GetNetMode() == NM_Client && !GetPawn() && Now >= NextViewCheck &&
+		GetWorld()->GetGameState<ASearchDestroyGameState>() && !Cast<APawn>(GetViewTarget()))
+	{
+		NextViewCheck = Now + .25;
+		ServerVerifyViewTarget();
+	}
 	if (IsLocalPlayerController() && FApp::CanEverRender())
 	{
 		if (auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>()) GS->UpdateCasePresentation(*this);
 	}
+}
+
+void ACallOfProModPlayerController::AutoManageActiveCameraTarget(AActor* SuggestedTarget)
+{
+	// After a death the lost pawn can arrive later than the teammate to watch. It must not take that view away.
+	const auto* Watched = Cast<APawn>(GetViewTarget());
+	if (SuggestedTarget == this && Watched && Watched->GetPlayerState() &&
+		Watched->GetPlayerState() != PlayerState && GetWorld()->GetGameState<ASearchDestroyGameState>()) return;
+	Super::AutoManageActiveCameraTarget(SuggestedTarget);
 }
 
 void ACallOfProModPlayerController::ClientWasKicked_Implementation(const FText& KickReason)

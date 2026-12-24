@@ -2,7 +2,7 @@
 
 28 weapons and pieces of equipment in the modern service look, next to the [first weapon set](../Equipment/README.md). They use the same tools, maps, distance levels and import script. No maker marks, text or logos.
 
-The imported Unreal packages are included, 165 for this set. The twenty guns have a weapon slot. Albatross, the three launchers, Wagtail, Chiffchaff, Dotterel and Nuthatch have none yet.
+The imported Unreal packages are included, 165 for this set. The twenty guns have a weapon slot. Albatross, the three launchers, Wagtail, Chiffchaff, Dotterel and Nuthatch have none; Nuthatch is the knife of the ProMod attack.
 
 | Triangles | Kind | Near | LOD1 | LOD2 |
 | --- | --- | ---: | ---: | ---: |

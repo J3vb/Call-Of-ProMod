@@ -7,11 +7,33 @@ namespace FieldFaction
 {
 enum EId : uint8 { Marines, OpFor, Raven, Taiga, Rangers, Germans, British, Soviets, Count };
 
+/** Where the objective case touches the back of an operator who stands straight. tools/art/case_fit.py measures it. */
+struct FBack
+{
+	double Height; // Middle of the case above the feet, in cm.
+	double Depth;  // From the middle of the body to the case, along the tilt.
+	double Tilt;   // Degrees the top leans forward.
+
+	/** The case seen from the feet, with its handle down and its floor against the back. */
+	FTransform Place() const;
+};
+
+/** Hit shape around one headgear, in cm from the middle of an upright head. tools/art/hit_shapes.py --check measures it. */
+struct FCrown
+{
+	double Back = -3.;
+	double Front = 1.5;
+	double Height = 169.; // On the soldier of 180 cm in the bind pose.
+	double Radius = 10.3;
+};
+
 struct FSpec
 {
 	const TCHAR* Label;
 	const TCHAR* Outfit; // SKM_<outfit>_<module> in Characters/Field.
+	FBack Back;
 	const TCHAR* Heads[4] = { TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet"), TEXT("Helmet") }; // Assault, Spec Ops, Demolitions, Sniper.
+	const FCrown Crowns[4]; // In the same order.
 };
 
 struct FPairing

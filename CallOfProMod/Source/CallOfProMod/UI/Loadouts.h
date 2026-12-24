@@ -21,7 +21,7 @@ struct FLoadoutPreset
 	FLoadoutChoice Choice;
 };
 
-/** ProMod only: the weapon of each class and one sidearm for all of them. */
+/** The weapon of each class and one sidearm for all of them. */
 struct FClassArms
 {
 	uint8 Weapons[FieldTuning::ClassCount] = { uint8(FieldTuning::ClassWeapon(0)), uint8(FieldTuning::ClassWeapon(1)),
@@ -45,7 +45,8 @@ struct FLoadouts
 		{ TEXT("RANGER"),    { 5, 1 } }
 	};
 	int32 Active = 0;
-	bool bSmoke = false; // The ProMod choice between flash and smoke, for every class.
+	bool bSmoke = false; // The choice between flash and smoke, for every class and the own loadout.
+	int32 Kit = INDEX_NONE; // The latest class in a standard match, or ClassCount for the own loadout.
 	FClassArms Arms;
 
 	const FLoadoutPreset& Current() const { return Presets[Active >= 0 && Active < Count ? Active : 0]; }
