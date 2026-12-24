@@ -163,11 +163,12 @@ public:
 		}
 	}
 	bool CanSelectClass(uint8 Id) const;
-	/** Server only. The weapon this player carries in a ProMod class. */
+	/** Server only. The weapon this player carries in a class. */
 	uint8 ClassArm(uint8 Id) const;
 	UFUNCTION(Server, Reliable) void RequestClass(uint8 Id);
-	/** The weapon for one ProMod class and the sidearm for all of them. */
+	/** The weapon for one class and the sidearm for all of them. */
 	UFUNCTION(Server, Reliable) void RequestArms(uint8 Id, uint8 Weapon, uint8 Sidearm);
+	/** Standard only. A weapon of the own loadout instead of a class. */
 	UFUNCTION(Server, Reliable) void RequestLoadout(uint8 Weapon, uint8 Outfit);
 	// 0 is automatic, 1 Blue, 2 Orange. Joins a team and also changes it later.
 	UFUNCTION(Server, Reliable) void RequestTeam(uint8 Team);
@@ -179,7 +180,7 @@ public:
 	UPROPERTY(Replicated) bool bPickTeam = false;
 	// The team without a free seat for the latest request, or zero.
 	UPROPERTY(Replicated) uint8 RefusedTeam = 0;
-	UPROPERTY(Replicated) uint8 SelectedClass = 255;
+	UPROPERTY(Replicated) uint8 SelectedClass = 255; // 255 is no choice yet in ProMod and the own loadout in standard play.
 	UPROPERTY(Replicated) bool bReadyForSpawn = false;
 	UPROPERTY(Replicated) bool bReadyUp = false; // Meaningful during a pause only.
 	UPROPERTY(Replicated) bool bClassRejected = false;

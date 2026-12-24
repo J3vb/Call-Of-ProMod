@@ -372,9 +372,10 @@ bool ASearchDestroyPlayerState::ClassAvailable(uint8 Id)
 bool ASearchDestroyPlayerState::CanSelectClass(uint8 Id) const
 {
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
-	if (!GS || !GS->bProMod || !Slot || SelectedClass == Id) return false;
+	if (!GS || !Slot || SelectedClass == Id) return false;
 	if (!ClassAvailable(Id)) return false;
-	return !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
+	// Standard play lets everybody carry any weapon, so its classes have no team limit.
+	return !GS->bProMod || !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
 }
 
 uint8 ASearchDestroyPlayerState::ClassArm(uint8 Id) const
@@ -408,7 +409,10 @@ void ASearchDestroyPlayerState::RequestLoadout_Implementation(uint8 Weapon, uint
 	if (!GS || GS->bProMod || !Slot || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
 	NextWeapon = Weapon;
 	NextOutfit = Outfit;
+	SelectedClass = 255;
+	bClassRejected = false;
 	LoadoutDeadline = 0.;
+	ForceNetUpdate();
 }
 
 void ASearchDestroyPlayerState::RequestTeam_Implementation(uint8 Team)
