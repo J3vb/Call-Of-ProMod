@@ -19,6 +19,8 @@
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldShot.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Effects/Physics/FieldCorpse.h"
+#include "Effects/Physics/FieldPhysics.h"
 #include "Equipment/FieldView.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -27,6 +29,7 @@
 #include "Match/SearchDestroyState.h"
 #include "Movement/ClassicMovementComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/Killcam.h"
 
 namespace SearchDestroyHandling
 {
@@ -787,7 +790,9 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 {
 	if (EliminatedAt >= 0. || GetNetMode() == NM_DedicatedServer) return;
 	auto& Shooter = *CastChecked<ACallOfProModCharacter>(GetOwner());
-	UFieldImpactSubsystem::Show(Impact.ToHit());
+	// A killcam shows the past, so new holes in the walls stay out of it.
+	if (!UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (auto* Physics = UFieldPhysics::Find(this); Physics && Impact.Surface) Physics->Shot(Shooter.GetPawnViewLocation(), Impact.Point);
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{
 		// Without a public contact the bullet reached a body or the sky. The view of the shooter is public too.
@@ -1026,6 +1031,22 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 		const double Drop = FMath::Min(FallDistance, -.5 * GetWorld()->GetGravityZ() * Down * Down);
 		Feet->SetRelativeLocation(Smoothing + Behind + FVector(0, 0, -HalfHeight - Drop));
 		if (Driver) Body->UpdateTarget(Dt, Pose.Slot, Stagger, Pose.WoundSide, Down);
+		if (!bLimpTried && Down >= FieldCorpse::TakeOver)
+		{
+			bLimpTried = true;
+			// Automation tests look at the clip. Someone who sees the death late gets the clip as well.
+			auto* Physics = GIsAutomationTesting || Down > .6f ? nullptr : UFieldPhysics::Find(this);
+			if (Physics && Driver)
+			{
+				FFieldDeath Death;
+				Death.Speed = LastGait.Velocity.GetClampedToMaxSize(700.);
+				Death.Away = -FRotator(0., Character.GetActorRotation().Yaw + Pose.WoundYaw, 0.).Vector();
+				Death.bOwn = bOwnFall;
+				bLimp = Physics->Drop(*Body, Death);
+				if (bLimp) Body->Vanish();
+			}
+		}
+		if (bLimp) return;
 		// Without a pawn the own view stays where the eyes were, inside the falling head. A watcher also
 		// stays there until the server picks the next teammate. The shadow remains.
 		const auto* Viewer = GetWorld()->GetFirstPlayerController();
@@ -1103,4 +1124,34 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	if (Arms) Arms->Update(Dt, Pose.Slot, Aim, Reload, Kick * Spec.Rise * (1.f - Aim * .45f),
 		Move->IsMantling() ? FName(TEXT("Mantle")) : Motion, Pose.bCycling);
 	if (Arms && Arms->GetDriver() && !Arms->ShowsKnife()) FieldMelee::PoseArms(*Arms->GetDriver(), Swing);
+
+	if (auto* Track = UKillcam::Recorder(this, State->Slot))
+	{
+		ProMod::FKillcamMoment Moment;
+		Moment.Time = GetWorld()->GetTimeSeconds();
+		Moment.Life = Character.GetUniqueID();
+		Moment.Feet = Feet->GetComponentTransform();
+		Moment.Eye = Character.GetPawnViewLocation() + Character.GetActorQuat().RotateVector(Smoothing);
+		const FRotator Look = Character.GetBaseAimRotation().GetNormalized();
+		Moment.View = FRotator(FMath::Clamp(Look.Pitch, -89., 89.), Look.Yaw, 0.);
+		Moment.Fov = (Arms ? BaseFov : Camera->FieldOfView) * FMath::Lerp(1.f, Spec.Zoom, FMath::SmoothStep(0.f, 1.f, Aim));
+		Moment.Weapon = Pose.Slot;
+		Moment.Faction = Pose.Faction;
+		Moment.Class = Pose.Class;
+		Moment.Aim = Aim;
+		Moment.Reload = Reload;
+		Moment.Kick = Kick;
+		Moment.ViewKick = Kick * Spec.Rise * (1.f - Aim * .45f);
+		Moment.bCycling = Pose.bCycling;
+		Moment.Action = Action;
+		Moment.Motion = Motion;
+		Moment.Gait = LastGait;
+		Moment.AimPitch = float(SearchDestroyHandling::AimPitch(Character) * (1.f - Work));
+		Moment.CrouchLean = CrouchLean;
+		Moment.ProneLean = ProneLean;
+		Moment.Knife = SwingAge;
+		Moment.Swing = Swing;
+		Moment.Room = Room;
+		Track->Add(Moment);
+	}
 }

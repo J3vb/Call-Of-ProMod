@@ -18,6 +18,8 @@ public partial class MainWindow : Window
     readonly GitHub feed;
     readonly Action<ProcessStartInfo> launch;
     readonly Action<string> openDirectory;
+    readonly Func<string?> chooseFolder;
+    string? destination;
     SupportLog Support => library.Support;
     SupportEvent stage;
     CancellationTokenSource? operation;
@@ -33,13 +35,15 @@ public partial class MainWindow : Window
     object? value;
     string? label;
 
-    public MainWindow(GameLibrary library, GitHub feed, Action<ProcessStartInfo> launch, Action<string>? openDirectory = null)
+    public MainWindow(GameLibrary library, GitHub feed, Action<ProcessStartInfo> launch, Action<string>? openDirectory = null,
+        Func<string?>? chooseFolder = null)
     {
         InitializeComponent();
         this.library = library;
         this.feed = feed;
         this.launch = launch;
         this.openDirectory = openDirectory ?? OpenDirectory;
+        this.chooseFolder = chooseFolder ?? ChooseFolder;
         Support.Record(SupportEvent.Started);
         Closed += (_, _) => Support.Record(SupportEvent.Closed);
         var area = SystemParameters.WorkArea;
@@ -82,6 +86,10 @@ public partial class MainWindow : Window
         RollbackButton.Content = T("Restore previous");
         VerifyButton.Content = T("Verify files");
         FolderButton.Content = T("Game folder");
+        MoveButton.Content = T("Move game");
+        ChangeFolderButton.Content = T("Choose another folder");
+        if (local == null) FolderText.ToolTip = FolderText.Text = T("Installs in {0}").Replace("{0}", destination ?? library.DefaultLocation);
+        else MoveButton.ToolTip = local.Active.Location ?? library.DefaultLocation;
         OfflineButton.Content = T("Play offline");
         CancelButton.Content = T("Cancel").ToUpperInvariant();
         LocationText.Text = string.Join("\u2009", T("LOCKYARD     /     BELGIUM").ToCharArray());
@@ -130,6 +138,8 @@ public partial class MainWindow : Window
         VerifyButton.IsEnabled = FolderButton.IsEnabled = installed && !busy;
         OfflineButton.Visibility = ShowIf(!busy && installed && action == Choice.Install && !needsRepair);
         RollbackButton.Visibility = ShowIf(!busy && local?.Previous != null);
+        MoveButton.Visibility = ShowIf(!busy && installed);
+        FolderChoice.Visibility = ShowIf(!busy && !installed && action == Choice.Install);
         CancelButton.Visibility = ShowIf(busy);
         if (IsActive) (busy ? CancelButton : PrimaryButton).Focus();
     }
@@ -209,7 +219,7 @@ public partial class MainWindow : Window
             TransferText.Text = value.Completed == value.Total ? T("Checking game files…") :
                 $"{Size(value.Completed)} / {Size(value.Total)}";
         });
-        await Task.Run(() => library.Install(feed, release, automatic, progress, token), token);
+        await Task.Run(() => library.Install(feed, release, automatic, progress, token, destination), token);
         RefreshLocal();
         needsRepair = false;
         Ready();
@@ -303,6 +313,47 @@ public partial class MainWindow : Window
         needsRepair = false;
         Offline("Build restored", "Automatic updates are off. Check for updates to play online.");
     });
+
+    static string? ChooseFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog();
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    void ChangeFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (operation != null || chooseFolder() is not { } folder) return;
+        try
+        {
+            destination = library.Destination(folder);
+            RefreshText();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Display("Action failed", ex is InvalidDataException ? ex.Message : "Could not use that folder. Choose another folder.", choice, label);
+        }
+    }
+
+    async void MoveClick(object sender, RoutedEventArgs e)
+    {
+        if (operation != null || chooseFolder() is not { } folder) return;
+        await Run(async token =>
+        {
+            Begin(SupportEvent.Moving);
+            var (action, caption) = (choice, label);
+            failure = "Moving failed";
+            Display("Moving game", "Copying and checking the game files. This can take a few minutes.");
+            bool present = await Task.Run(() => library.Move(folder, token), token);
+            Support.Record(SupportEvent.Moved);
+            RefreshLocal();
+            if (!present)
+            {
+                needsRepair = true;
+                Offline("Repair required", "Download a clean copy of this build to play again.");
+            }
+            else Display("Game moved", "The game is now in {0}", action, caption, library.Location);
+        });
+    }
 
     void DragTitle(object sender, MouseButtonEventArgs e)
     {

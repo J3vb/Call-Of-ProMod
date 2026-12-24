@@ -11,7 +11,7 @@ Choose **Select Map** and then **Crash** in solo practice. To start from the edi
 
 ## References and limits
 
-The user supplied nine views of [Crash from Call of Duty 4](https://callofdutymaps.com/cod-4-modern-warfare/crash/) and a 675 × 675 overview. The geometry and surfaces were authored locally with Codex. The project includes no extracted game files, original models or screenshot textures. Rights to redistribute the referenced design and images have not been established. Keep the study local pending rights and credit review. This document grants no license for the level or art.
+The user supplied nine views of [Crash from Call of Duty 4](https://callofdutymaps.com/cod-4-modern-warfare/crash/) and a 675 × 675 overview. The geometry and surfaces were authored locally with Codex. The project includes no extracted game files, original models or screenshot textures. Rights to redistribute the referenced design and images have not been established. The repository owner decided to include it in public game releases without a rights review. See [NOTICE](../../../NOTICE.md#local-map-studies). This document grants no license for the level or art.
 
 The outer walls, building positions, vehicles and wreck follow the plan. The calibration is approximately 4.5 pixels per metre, giving the playable perimeter an extent of about 132 × 70 m. Pixel (300, 308) maps to the gap between the two halves. East and north are positive X and Y in Blender. Dimensions, angles, building interiors, obstructed areas, signs, street detail and lighting are inferred. Some footprint edges are simplified. Camera views are approximations, and routes and sight lines may differ from the source game.
 
@@ -38,7 +38,7 @@ This script needs the full editor, a `-run=pythonscript` commandlet has no stati
 
 ## Furniture and litter
 
-`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. Everything is placed after the rest of the district, so older actors keep their names.
+`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. The `Loose` group, cans and bottles on the furniture, is movable and [flies away when it is hit](../../../docs/match/Combat.md#falling-bodies-and-loose-things). Everything is placed after the rest of the district, so older actors keep their names.
 
 `verify.py` fails when a piece stands in a wall or another piece, floats, cuts off or narrows a route, blocks a window or a start, stands where a player plants or defuses at site A, or gives a way up to a new roof.
 
@@ -93,9 +93,13 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
+## Glass in the windows
+
+The open windows of the houses hold glass that can break. The houses are single meshes, so the glass is not in them or in the level. After moving a house or an opening, run `python -B ArtSource/Environments/Crash/panes.py`. It writes the place of every pane for the game. A repository check fails when that list is old. [Impacts](../../../docs/impacts.md#things-that-break) explains how things break. `ProduceCrates` and `Cartons` are found by the name of their mesh, so nothing should depend on them for support.
+
 ## Fire at the wreck
 
-[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds nine fires, two smoke columns with sparks and five flickering lights around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
+[WreckFire](../../../CallOfProMod/Source/CallOfProMod/Effects/WreckFire.cpp) lights the wreck when Crash starts, on each PC by itself. It finds the `Tail` mesh and builds nine fires, two smoke columns with sparks, five flickering lights and one sound around it. The places are in metres in the axes of `airframe.py`. The level file does not change. The `Embers` meshes keep their coals, and a new material cuts away their still flames.
 
 - The fire is a picture only. It has no collision, does no damage and is the same on every quality level.
 - It may not take away a view. Fires in reach of players stay under 1.4 m, and the tall ones stand on top of the wreck or in the closed nose. A bright flame hides a soldier long before it is opaque. So the flames on top hug the mast and the fin, and every flame is a faint glow in front of anything but the wreck, the bare street (low fires only) and the sky. Judge this on pictures with a soldier behind the flames, not on the opacity. Smoke starts above the wreck and covers at most 55% up to 9.4 m, where the upper floors look across the map. It gets thick above that.

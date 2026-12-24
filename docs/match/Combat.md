@@ -82,6 +82,10 @@ With ProMod on, weapons, grenades, falls and [movement](../movement.md#promod-ma
 
 These parts are estimates because the settings do not describe them: how a flash fades, the pause after a Heron burst, the moment the first shell is in, pellets that stop at the end of their falloff, how grenades bounce, the weapon switch time, the size and duration of the smoke, waiting for the canister to lie still, and the reach and width of a melee attack. Silencers are not in the game yet.
 
+### Glass and crates
+
+Breakable windows, small crates and cartons work the same in both modes, see [Impacts](../impacts.md#things-that-break). A bullet keeps its path and damage through glass, and a frag first checks its victims before it breaks a crate they hide behind. This is on purpose not a ProMod rule.
+
 ### Bounce and roll
 
 - [FieldGrenadeFlight](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeFlight.h) runs on the server only, so everybody gets the same landing place. It uses no chance: the same throw always lands the same way.
@@ -89,6 +93,15 @@ These parts are estimates because the settings do not describe them: how a flash
 - **ProMod.** Bounces the same on every surface, as before. The settings do not describe it.
 - **Picture, both modes.** Each PC turns the model itself: head over heels in the air, on its side while rolling. This never moves the grenade.
 - Test `CallOfProMod.Field.GrenadeFlight` covers all of this except how it looks.
+
+### Falling bodies and loose things
+
+- Only in standard matches and on the solo range. ProMod keeps the clip of the fall and nothing moves there.
+- Each PC works this out for itself and it only changes the picture. A body or a can never stops a player, a bullet or a grenade, and no two players see exactly the same. Chairs, tables and other cover stay where they are.
+- [FieldCorpse](../../CallOfProMod/Source/CallOfProMod/Effects/Physics/FieldCorpse.cpp) takes over 0.18 s after a death. Until then the clip plays. The body falls away from the attacker or the explosion, bends over steps and edges, and its weapon drops beside it. The capsules and joints are made in code from the bones, so a new faction needs no physics asset.
+- [FieldPhysics](../../CallOfProMod/Source/CallOfProMod/Effects/Physics/FieldPhysics.cpp) keeps the budget per PC: four bodies and twelve moving things. Bodies further than 60 m away keep the clip. A body stops moving after at most 5 s and goes after 8 s once it is out of view, after 20 s in any case. A thing that lies still has no physics any more. A new round clears the bodies and puts everything back.
+- The cans and bottles are level actors with the tag `FieldLoose`, a movable static mesh with a simple shape. Any level can have them. [dressing.py](../../ArtSource/Environments/Crash/dressing.py) places those of Crash.
+- Test `CallOfProMod.Field.Physics` drops a body of every faction and starts a new round. Other automated tests keep the clip.
 
 ### Frag burst
 

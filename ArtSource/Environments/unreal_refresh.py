@@ -113,6 +113,8 @@ def mesh(root, name, spec, export):
         require(all(abs(a*100-b) < .35 for a, b in zip(expected, value)), f"{name} axis or scale {bounds}")
     boxes = new.get_editor_property("body_setup").get_editor_property("agg_geom").get_editor_property("box_elems")
     require(len(boxes) == len(spec["boxes"]), f"{name} has {len(boxes)} hulls, expected {len(spec['boxes'])}")
+    if spec["group"] == "Loose":
+        MESHES.add_simple_collisions(new, ue.ScriptCollisionShapeType.NDOP10_Z)
     return new
 
 

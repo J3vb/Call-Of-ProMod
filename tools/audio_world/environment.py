@@ -277,7 +277,26 @@ BEDS = {
 }
 
 
+def blaze():
+    """The burning wreck, one mono loop at its place: roar, flames and dry cracks."""
+    seconds, overlap = 13, 2.5
+    span = seconds + overlap
+    flames = even(highpass(load("fire-burning-249418", .2, .2 + span), 90))
+    roar = lowpass(even(highpass(load("fire-massive-no-cracking-387924", 2., 2. + span), 45)), 600)
+    cracks = highpass(load("fire-wood-crackle-dry-418274", 1., 1. + span), 700)
+    x = sum(level_rms(loop(layer, seconds, overlap), db) for layer, db in ((flames, -30), (roar, -33), (cracks, -34)))
+    # Round off the hardest cracks. They would sound like a step or a shot far away.
+    top = .2
+    return [level_rms(top * np.tanh(lowpass(np.r_[x, x], 7000, 1)[len(x):] / top), -29)]
+
+
+# Loops with a place in the map.
+FIRES = {"Wreck.Fire": blaze}
+
+
 def bed(name):
+    if name in FIRES:
+        return FIRES[name]()
     seconds, db, top, layers = BEDS[name]
     return scene(layers, seconds, db, top)
 

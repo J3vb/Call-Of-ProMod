@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Match/MatchRules.h"
+#include "Replays/Killcam.h"
 #include "Replays/ProModDemoController.h"
 #include "Replays/ProModDemos.h"
 #include "Servers/ProModLanServers.h"
@@ -662,6 +663,11 @@ void AProModHUD::DrawHUD()
 					if (Flash > 0) DrawRect(FLinearColor(1.f,.995f,.97f,Flash),0,0,W,H);
 				}
 			}
+			else if (const auto* Killcam = Match ? UKillcam::Showing(PC) : nullptr)
+			{
+				const float Radius = ProMod::ScopeRadius(Killcam->GetWeapon(), Killcam->GetAim(), W, H);
+				if (Radius > 0) P.Scope(Radius);
+			}
 			else if (const auto* Watched = Match ? ProMod::WatchedCombat(*PC) : nullptr)
 			{
 				// A teammate's scope hides the weapon in the same way as the own one.
@@ -719,7 +725,7 @@ void AProModHUD::DrawHUD()
 		}
 		if (!Range || Range->GetCombat().Aim < .1f)
 		{
-			const auto* Weapon = !Match ? nullptr : PC->GetPawn() ?
+			const auto* Weapon = !Match || UKillcam::Showing(PC) ? nullptr : PC->GetPawn() ?
 				PC->GetPawn()->FindComponentByClass<USearchDestroyCombat>() : ProMod::WatchedCombat(*PC);
 			ProMod::RenderCrosshair(P, Preferences.Crosshair, W / 2, H / 2, S,
 				ConeOnScreen(*Canvas, *PC, Weapon ? Weapon->GetSpread() : Range ? Range->GetCombat().Cone : 0.f));
@@ -966,7 +972,8 @@ void AProModHUD::DrawFront()
 		if (Count == BackIndex + 1)
 		{
 			Ink.Text(80, 220, 900, 20, C::Muted, List && List->IsListing() ? TEXT("Looking for demos...") :
-				TEXT("No demos yet. The game records your next online match."));
+				Preferences.bRecordDemos ? TEXT("No demos yet. The game records your next online match.") :
+				TEXT("No demos yet. Recording is off."));
 		}
 		Ink.Back(Selection == BackIndex);
 		Ink.Foot(bNotice ? Notice : Note, FString(bGamepad ? TEXT("D-pad and A choose.") :
