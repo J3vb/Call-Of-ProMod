@@ -12,9 +12,11 @@
 #include "Equipment/FieldSmoke.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "InputKeyEventArgs.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Misc/ScopeExit.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -98,9 +100,25 @@ class FSession final : public IAutomationLatentCommand
 		UGameViewportClient::OnViewportRendered().Remove(Handle);
 	}
 
-	/** The same view without a cloud, with a whole cloud and with every gap open, in turns. */
-	void Measure(APlayerController* PC)
+	/**
+	 * The same view without a cloud, with a whole cloud and with every gap open, in turns. An offscreen window
+	 * cannot be larger than its display, so a render scale in percent stands in for a larger screen.
+	 */
+	void Measure(APlayerController* PC, int32 Percent)
 	{
+		auto& Console = IConsoleManager::Get();
+		IConsoleVariable* Scale = Console.FindConsoleVariable(TEXT("r.ScreenPercentage"));
+		// Without this the editor ignores the scale of the game in PIE.
+		IConsoleVariable* Editor = Console.FindConsoleVariable(TEXT("r.Editor.Viewport.OverridePIEScreenPercentage"));
+		const float OldScale = Scale->GetFloat();
+		const int32 OldEditor = Editor ? Editor->GetInt() : 0;
+		Scale->SetWithCurrentPriority(float(Percent));
+		if (Editor) Editor->SetWithCurrentPriority(0);
+		ON_SCOPE_EXIT
+		{
+			Scale->SetWithCurrentPriority(OldScale);
+			if (Editor) Editor->SetWithCurrentPriority(OldEditor);
+		};
 		UWorld* World = PC->GetWorld();
 		FViewport* Viewport = World->GetGameViewport()->Viewport;
 		UMaterialInstanceDynamic* Look = nullptr;
@@ -115,7 +133,7 @@ class FSession final : public IAutomationLatentCommand
 			Haze->SetVisibility(Kind > 0);
 			Look->SetScalarParameterValue(TEXT("Gaps"), Kind == 2 ? float(Count) : 0.f);
 			World->SendAllEndOfFrameUpdates();
-			for (int32 I = -3; I < 20; ++I)
+			for (int32 I = -8; I < 20; ++I)
 			{
 				const double Start = FPlatformTime::Seconds();
 				Viewport->Draw(false);
@@ -125,8 +143,8 @@ class FSession final : public IAutomationLatentCommand
 		}
 		for (auto& List : Times) List.Sort();
 		const auto Middle = [&Times](int32 I) { return Times[I][Times[I].Num() / 2]; };
-		Test.AddInfo(FString::Printf(TEXT("Smoke cost at %d x %d: %.2f ms per frame without smoke, %.2f with a cloud, %.2f with %d gaps"),
-			Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y, Middle(0), Middle(1), Middle(2), Count));
+		Test.AddInfo(FString::Printf(TEXT("Smoke cost at %d x %d and %d%% render scale: %.2f ms per frame without smoke, %.2f with a cloud, %.2f with %d gaps"),
+			Viewport->GetSizeXY().X, Viewport->GetSizeXY().Y, Percent, Middle(0), Middle(1), Middle(2), Count));
 	}
 
 public:
@@ -269,7 +287,8 @@ public:
 		case 8:
 			if (Gaps(Client[0]->GetWorld()).Num() < FieldSmoke::MaxGaps) return false;
 			Test.TestEqual(TEXT("Never more gaps than the material holds"), Gaps(Server).Num(), FieldSmoke::MaxGaps);
-			Measure(Client[0]);
+			Measure(Client[0], 100);
+			Measure(Client[0], 200);
 			Capture(Client[0], TEXT("Many.png"));
 			break;
 		default:
@@ -330,11 +349,8 @@ bool FSmokeGapTest::RunTest(const FString& Parameters)
 	P.EditorPlaySettings->SetRunUnderOneProcess(true);
 	P.EditorPlaySettings->SetServerPort(17973);
 	P.EditorPlaySettings->bLaunchSeparateServer = false;
-	int32 Width = bScreens ? 1280 : 640, Height = bScreens ? 720 : 360;
-	FParse::Value(FCommandLine::Get(), TEXT("SmokeGapWidth="), Width);
-	FParse::Value(FCommandLine::Get(), TEXT("SmokeGapHeight="), Height);
-	P.EditorPlaySettings->NewWindowWidth = Width;
-	P.EditorPlaySettings->NewWindowHeight = Height;
+	P.EditorPlaySettings->NewWindowWidth = bScreens ? 1280 : 640;
+	P.EditorPlaySettings->NewWindowHeight = bScreens ? 720 : 360;
 	P.AdditionalUrlOptions = TEXT("?ProModMode=DM?MaxPlayers=2");
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
 	GEditor->RequestPlaySession(P);

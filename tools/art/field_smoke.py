@@ -125,34 +125,48 @@ for (int I = 0; I < 8; ++I)
 	if (End > Start) Total += Inside * (End - Start) - (End * End * End - Start * Start * Start) / 3.f;
 	float Deep = Start;
 	float Moved = 0.f;
+	float Blend = 0.f;
 	for (int H = 0; H < Count; ++H)
 	{
 		float2 Cut = Along + Open[H].xy / Radius;
-		if (Cut.y > Deep && Cut.x < Half)
+		if (Cut.y > Start && Cut.x < Half)
 		{
 			// Through the smoke in front of a gap, the wall behind it still shows a little.
-			float Layer = max(Cut.x - Deep, 0.f);
-			float Seen = (min(Cut.y, Half) - max(Cut.x, Deep)) * exp(-Layer * Inside * Thickness);
-			Moved += Seen;
-			Deep += (Seen + Layer * exp(-Layer * Inside * Thickness)) * Open[H].z;
+			float Seen = exp(-max(Cut.x - Start, 0.f) * Inside * Thickness);
+			float Chord = min(Cut.y, Half) - max(Cut.x, Start);
+			Moved += Seen * Chord * (1.f - Open[H].z);
+			// A thin slice at the rim of a blast would squeeze the lumps of its far wall into creases.
+			Seen *= smoothstep(.1f, 1.1f, Chord) * Open[H].z;
+			if (Seen > Blend)
+			{
+				Blend = Seen;
+				Deep = Cut.y;
+			}
 		}
 		Cut = float2(max(Start, Cut.x), min(End, Cut.y));
 		if (Cut.y > Cut.x) Total -= Inside * (Cut.y - Cut.x) - (Cut.y * Cut.y * Cut.y - Cut.x * Cut.x * Cut.x) / 3.f;
 	}
-	// Less light reaches the wall of a gap.
-	float Dark = .2f * saturate(Moved);
-	Start = min(Deep, Half - .001f);
 	if (Half <= Start) continue;
-	// The colour may not depend on the scenery: it would draw the outline of a player in the smoke.
-	float Front = (Start - Along) * Radius;
-	float3 Skin = (Eye + Dir * (Front + 5.f)) * .085f + Drift;
-	float Bump = 0.f;
-	float Lit = 0.f;
+	// The front of the cloud, and the far wall of a blast where one shows.
+	// Both share one distance, or the nearer one would win until it is gone and leave a hard edge.
+	float Ahead = exp((Gap - (lerp(Start, min(Deep, Half), Blend) - Along) * Radius) * .12f);
+	for (int V = 0; V < (Blend > 0.f ? 2 : 1); ++V)
+	{
+		if (V == 1) Start = Deep;
+		if (Half <= Start) continue;
+		// The colour may not depend on the scenery: it would draw the outline of a player in the smoke.
+		float Front = (Start - Along) * Radius;
+		float3 Skin = (Eye + Dir * (Front + 5.f)) * .085f + Drift;
+		float Bump = 0.f;
+		float Lit = 0.f;
 @Bump@
 @Lit@
-	float Lead = Inside * (Half - Start) * exp((Gap - Front) * .12f);
-	Leads += Lead;
-	Paint += Lead * (.8f + .34f * dot(Local + Dir * (Start - Along), Light) + clamp((Bump - Lit) * 1.5f, -.25f, .25f) + (Bump - .47f) * .5f - Dark);
+		float Lead = Inside * (Half - Start) * Ahead * (V == 1 ? Blend : 1.f - Blend);
+		Leads += Lead;
+		// Less light reaches the wall of a gap.
+		float Dark = .2f * (V == 1 ? 1.f : saturate(Moved));
+		Paint += Lead * (.8f + .34f * dot(Local + Dir * (Start - Along), Light) + clamp((Bump - Lit) * 1.5f, -.25f, .25f) + (Bump - .47f) * .5f - Dark);
+	}
 }
 float Shade = Paint / Leads;
 float Opacity = Side < 0.f ? 1.f - exp(-max(Total, 0.f) * Thickness) : 0.f;
