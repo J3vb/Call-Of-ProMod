@@ -551,15 +551,21 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 	{
 		// Each pellet needs its own range, zone and cover revalidation. A lethal
 		// hit ends that life synchronously before another pellet can score.
-		const auto& Hit = Shot.Hit;
-		auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
-		if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) continue;
-		const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
-		if (!Health || !Health->IsAlive()) continue;
-		const float Before = Health->GetHealth();
-		const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
-		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
-		if (State && Shot.AllowsMarker(State->bProMod)) Report.Add(*Health, Before);
+		auto Apply = [&](const FieldShot::FStrike& Strike)
+		{
+			const auto& Hit = Strike.Hit;
+			auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
+			if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) return;
+			const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
+			if (!Health || !Health->IsAlive()) return;
+			const float Before = Health->GetHealth();
+			const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
+			UGameplayStatics::ApplyPointDamage(Target, Strike.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
+			if (State && Strike.AllowsMarker(State->bProMod)) Report.Add(*Health, Before);
+		};
+		// The farthest body first, so the bodies in front still stand when the server checks the line.
+		for (int32 I = Shot.Behind.Num() - 1; I >= 0; --I) Apply(Shot.Behind[I]);
+		Apply(Shot);
 	}
 	ConfirmHit(Report);
 }

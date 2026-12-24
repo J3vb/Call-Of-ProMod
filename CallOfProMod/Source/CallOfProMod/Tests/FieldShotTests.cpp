@@ -11,6 +11,7 @@
 #include "Equipment/FieldHealthComponent.h"
 #include "Equipment/FieldShot.h"
 #include "Equipment/FieldTuning.h"
+#include "Equipment/FieldWeapons.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -89,6 +90,47 @@ namespace FieldShotTests
 		Test.TestFalse(TEXT("Wood does not reset the range budget"), Trace().Hit.bBlockingHit);
 		Target.SetActorLocation(Eye + FVector(300,0,-125));
 		Test.TestFalse(TEXT("No exit before an embedded capsule"), Trace().Hit.bBlockingHit);
+
+		// Walls of plaster: the cube has no named material, so it counts as stone.
+		Target.SetActorLocation(Eye + FVector(900,0,-125));
+		Front->SetStaticMesh(Cube);
+		Front->SetWorldLocation(Eye + FVector(400,0,0));
+		auto With = [&](int32 Slot) { return FieldShot::Resolve(Shooter, FVector::ForwardVector, Slot); };
+		Front->SetWorldScale3D(FVector(.3,1,1));
+		Test.TestTrue(TEXT("A rifle goes through a thin wall"), With(FieldWeapon::Kestrel).Hit.GetActor() == &Target &&
+			With(FieldWeapon::Kestrel).ThroughCover());
+		Test.TestFalse(TEXT("A pistol does not"), With(FieldWeapon::Harrier).Hit.bBlockingHit);
+		Front->SetWorldScale3D(FVector(.45,1,1));
+		Test.TestTrue(TEXT("A sniper rifle goes through more"), With(FieldWeapon::AlderScoped).Hit.GetActor() == &Target);
+		Test.TestFalse(TEXT("A rifle does not"), With(FieldWeapon::Kestrel).Hit.bBlockingHit);
+		Front->SetWorldScale3D(FVector(.8,1,1));
+		Test.TestFalse(TEXT("A thick wall stops everything"), With(FieldWeapon::AlderScoped).Hit.bBlockingHit);
+		Front->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+		// A second target right behind the first.
+		AActor* Other = nullptr;
+		for (TActorIterator<AActor> It(Shooter.GetWorld()); It && !Other; ++It)
+		{
+			if (*It != &Target && It->ActorHasTag(TEXT("FieldTarget"))) Other = *It;
+		}
+		if (!Test.TestNotNull(TEXT("A second target"), Other)) return;
+		Other->SetActorRotation(Target.GetActorRotation());
+		Other->SetActorLocation(Eye + FVector(1100,0,-125));
+		const auto Sniper = With(FieldWeapon::AlderScoped);
+		Test.TestTrue(TEXT("A sniper bullet reaches both at full strength"), Sniper.Hit.GetActor() == &Target &&
+			Sniper.Behind.Num() == 1 && Sniper.Behind[0].Hit.GetActor() == Other && Sniper.Behind[0].Keep == 1.f);
+		const auto Rifle = With(FieldWeapon::Kestrel);
+		Test.TestTrue(TEXT("A rifle bullet is half as strong behind a body"), Rifle.Behind.Num() == 1 &&
+			Rifle.Behind[0].Damage(0) == int32(Rifle.Behind[0].Keep * FieldTuning::BulletDamage(0,
+				Rifle.Behind[0].Hit.Distance, FieldTuning::HitZone(Rifle.Behind[0].Hit), false)));
+		const auto Pistol = With(FieldWeapon::Harrier);
+		Test.TestTrue(TEXT("A pistol bullet stops in the first"), Pistol.Hit.GetActor() == &Target && Pistol.Behind.IsEmpty());
+		if (Rifle.Behind.Num() == 1)
+		{
+			const auto& Second = Rifle.Behind[0];
+			Test.TestTrue(TEXT("The receiver accepts the second body"), FieldShot::Revalidate(Shooter,
+				*Second.Hit.GetComponent(), Second.Hit.ImpactPoint, float(Second.Damage(0))));
+		}
 	}
 
 	class FSession final : public IAutomationLatentCommand
