@@ -18,6 +18,7 @@
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -104,8 +105,16 @@ public:
 			Tap(PC, EKeys::Two);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
+			for (int32 I = 0; I < FieldWeather::Count; ++I)
+			{
+				Test.TestEqual(TEXT("Day, sunrise, night and rain"), HUD->GetHostWeather(), I);
+				Tap(PC, EKeys::W);
+			}
+			Test.TestEqual(TEXT("The weather wraps around"), HUD->GetHostWeather(), FieldWeather::Day);
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("No weather to choose in ProMod"), HUD->GetHostWeather(), FieldWeather::Day);
 			Test.TestTrue(TEXT("Knife round by default"), HUD->IsKnifeHostSelected());
 			Tap(PC, EKeys::K);
 			Test.TestFalse(TEXT("Host can skip the knife round"), HUD->IsKnifeHostSelected());

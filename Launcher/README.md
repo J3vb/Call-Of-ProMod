@@ -53,6 +53,10 @@ separately before distribution. The project [license](../LICENSE) and
   Nederlands to switch immediately. The launcher stores the choice in its own
   `language.json`. Missing settings and translations fall back to English.
   Press Escape to return or cancel an operation.
+- The first installation shows its folder. **Choose another folder** opens the Windows folder
+  dialog. The game goes into a `CallOfProMod` folder in there, which must be new or empty.
+  **Move game** in Settings copies the installed builds to another folder, verifies them,
+  switches and then removes the old copies. Updates stay in the chosen folder.
 - **Install** starts the first download. **Automatic updates** on startup defaults
   to enabled. The choice is saved with the installation. Uncheck it to review future
   downloads first. **Check for updates** in Settings always checks manually.
@@ -99,13 +103,19 @@ entries and creates no archive if none qualify.
 
 ## Local data and recovery
 
-The game library lives in `%LOCALAPPDATA%\CallOfProModLauncher`. Each transaction uses
+The game library lives in `%LOCALAPPDATA%\CallOfProModLauncher`. Its records, language and
+backups always stay there. The game builds do too, unless the player chose another folder;
+`current.json` then names it for each build. Other accounts on the PC may be able to write to such
+a folder, so the launcher verifies every file before each start there as well. Each transaction uses
 a fresh GUID directory. The launcher checks free space for the archive, unpacked files
 and a margin, downloads and verifies all parts, then extracts into staging. It verifies
 the entire tree before a same-volume directory rename and atomic replacement of
 `current.json`. A separate `recovery.json` can recover a missing or malformed pointer.
 Only the chosen prior verified version is offered for rollback. An exclusive file handle
 serializes changes. Updates never patch installed files in place.
+
+A game started by the launcher uses the settings in `%LOCALAPPDATA%\CallOfProMod\Saved`, for every
+version. It does not find the settings of older friends builds, which saved in their own folder.
 
 Before the first start of each installation, local `Config/**/*.ini` and
 `SaveGames/**/*.sav` under `%LOCALAPPDATA%\CallOfProMod\Saved` are copied to
@@ -134,9 +144,9 @@ a known-good state file or start a fresh library. A new library has no local rel
    reports that same value before signing. The packer compares the two text files and
    hashes the executable. It cannot infer an Unreal compile definition from a binary.
    Confirm network refusal with mismatched builds and both launcher switches.
-3. Review rights and the cooked asset list first. [NOTICE.md](../NOTICE.md) keeps the
-   Crash and Wawa studies local pending review. Current project packaging settings can
-   cook them. Exclude restricted maps and captures from any public build until cleared.
+3. Check the cooked asset list first. Releases include the Crash and Wawa maps by decision
+   of the repository owner. Their rights were not reviewed, see [NOTICE.md](../NOTICE.md#local-map-studies).
+   Keep other restricted content out of every public build.
    The packer cannot inspect the contents of cooked containers. Keep all required game,
    engine and third-party notices with distributable builds.
 4. The input folder must contain `CallOfProMod/Binaries/Win64/CallOfProMod-Win64-Shipping.exe`
@@ -175,7 +185,27 @@ python tools/release.py launcher --public-key <public.der> --out D:/launcher
    `.zip.001`, `.zip.002` and subsequent 1 GiB parts with a shorter final part as needed.
    Limits are 64 GiB compressed, 128 GiB extracted, 40,000 files and an 8 MiB manifest.
    Nothing here publishes. A maintainer must authorize any publication.
-8. Before the first public release, install through the launcher on a PC or Windows Sandbox
+   The launcher ignores other files in the release. Add `CallOfProMod-Launcher.zip` and, for
+   players without the launcher, the single `CallOfProMod-<version>.zip` that the game command
+   makes next to `package`. It has the same content as the parts. Players unpack it and start
+   `CallOfProMod.exe`, and it does not update itself. Only share a zip made by this command:
+   other packages still contain local folders.
+8. Try installing, updating and starting without publishing. The command below opens the real
+   launcher window with a signed package folder in place of GitHub. It breaks the first large
+   download halfway once, to show that it continues. Use a new folder for the test library.
+   Run it again with a newer package and the same folder to test the update. The library, the
+   game's settings and the backups all stay in that folder, apart from the player's own.
+
+```powershell
+dotnet publish Launcher/Tests -c Release -r win-x64 --self-contained true -o D:/launcher-trial
+D:/launcher-trial/Tests.exe --local-release D:/release/package <public.der> D:/trial-library
+```
+
+   `Tests.exe --local-round <older package> <newer package> <public.der> <new folder>` does a full
+   round by itself without a visible window: choose a folder, play, update, play, move, restore and
+   play offline. It starts the real game three times for 40 seconds and leaves the player's settings alone.
+
+9. Before the first public release, install through the launcher on a PC or Windows Sandbox
    without Visual Studio or Unreal, and play one online match. The launcher has no Windows code
    signing certificate, so SmartScreen warns on first start.
 

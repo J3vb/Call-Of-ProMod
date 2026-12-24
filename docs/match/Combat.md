@@ -94,6 +94,15 @@ Breakable windows, small crates and cartons work the same in both modes, see [Im
 - **Picture, both modes.** Each PC turns the model itself: head over heels in the air, on its side while rolling. This never moves the grenade.
 - Test `CallOfProMod.Field.GrenadeFlight` covers all of this except how it looks.
 
+### Falling bodies and loose things
+
+- Only in standard matches and on the solo range. ProMod keeps the clip of the fall and nothing moves there.
+- Each PC works this out for itself and it only changes the picture. A body or a can never stops a player, a bullet or a grenade, and no two players see exactly the same. Chairs, tables and other cover stay where they are.
+- [FieldCorpse](../../CallOfProMod/Source/CallOfProMod/Effects/Physics/FieldCorpse.cpp) takes over 0.18 s after a death. Until then the clip plays. The body falls away from the attacker or the explosion, bends over steps and edges, and its weapon drops beside it. The capsules and joints are made in code from the bones, so a new faction needs no physics asset.
+- [FieldPhysics](../../CallOfProMod/Source/CallOfProMod/Effects/Physics/FieldPhysics.cpp) keeps the budget per PC: four bodies and twelve moving things. Bodies further than 60 m away keep the clip. A body stops moving after at most 5 s and goes after 8 s once it is out of view, after 20 s in any case. A thing that lies still has no physics any more. A new round clears the bodies and puts everything back.
+- The cans and bottles are level actors with the tag `FieldLoose`, a movable static mesh with a simple shape. Any level can have them. [dressing.py](../../ArtSource/Environments/Crash/dressing.py) places those of Crash.
+- Test `CallOfProMod.Field.Physics` drops a body of every faction and starts a new round. Other automated tests keep the clip.
+
 ### Frag burst
 
 - Both modes show the same burst: a white flash, a ball of fire that turns into dark smoke, thrown up earth, a ring of dust over the ground, glowing splinters, flying lumps, light on the surroundings and a burnt spot. The smoke thins out quickly and is gone after 2.8 s, so it does not replace a smoke grenade. The burnt spot fades after 14 s. Damage and range have nothing to do with the picture.
@@ -116,7 +125,7 @@ Breakable windows, small crates and cartons work the same in both modes, see [Im
 - Each client draws the cloud with one cube and the unlit material `M_FieldSmoke`. It works out for every pixel how much smoke lies between the eye and the scenery, with the same formula as the rule for names, so the view from within is right too. Noise from the place in the cloud and its age adds moving lumps, equal for everybody. They only make a puff wider, by at most 12%, so the picture hides at least what the formula hides. Names disappear up to the outside of the lumps. The colour never uses the distance to the scenery: that would draw the outline of a player in the smoke. Quality presets do not change it, and it divides by the exposure to show the same grey in every map. Local Fog Volumes drew nothing in the first test.
 - [field_smoke.py](../../tools/art/field_smoke.py) authors that material as the only package under `/Game/ProMod/Weapons/Field/Smoke`. Run it like the [impact generator](../impacts.md#artwork-and-regeneration) and add the package to Git LFS. Delete the old package first when the script has changed.
 - Names, the dropped case label and site labels disappear behind smoke by the same formula. The cloud has no collision. It passes through thin walls and never stops a bullet.
-- **Standard matches** can carry smoke too. The canister flies like a flash there, and the cloud reacts. ProMod smoke never changes, as in the original.
+- **Standard matches** can carry smoke too, [chosen on the class page](../ui/loadouts.md#standard-matches). The canister flies like a flash there, and the cloud reacts. ProMod smoke never changes, as in the original.
 - **Shots** leave a tunnel of 26 cm around the path of the bullet, from the eye to the first thing it hits. A shotgun leaves one tunnel of 45 cm. The smoke closes it in 1.2 to 1.4 s. A second shot along the same line keeps it open.
 - **A frag** blows a ball of 3.2 m out of a cloud it can reach without a wall in between. The smoke flows back in 4.5 s. A flash does nothing.
 - The server decides every gap from its own trace and replicates the kind, the two ends and the start time, at most twelve per cloud. A thirteenth takes the place of the gap that would close first. Size follows from the kind and the age on the server clock, so every player gets the same gap at the same time. The shooter sees it after one round trip.

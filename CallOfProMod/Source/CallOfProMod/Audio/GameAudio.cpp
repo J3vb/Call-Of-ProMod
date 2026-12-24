@@ -1,4 +1,5 @@
 #include "Audio/GameAudio.h"
+#include "Audio/BankWave.h"
 #include "Audio/ShotSounds.h"
 #include "Audio/Surroundings.h"
 #include "Equipment/FieldTuning.h"
@@ -6,9 +7,12 @@
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Effects/WreckFire.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Equipment/FieldHealthComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Movement/ClassicMovementComponent.h"
@@ -18,6 +22,9 @@
 #include "Match/SearchDestroyState.h"
 
 using namespace ProMod::FieldAudio;
+
+static TAutoConsoleVariable<bool> CVarRooms(TEXT("ProMod.Audio.Rooms"), true,
+	TEXT("Bend sound around corners, muffle it more behind thick walls and let steps echo indoors. Never in a ProMod match."));
 
 // The own pawn, or else the teammate whose eyes a dead player looks through.
 static APawn* HearingPawn(const APlayerController& PC)
@@ -52,6 +59,8 @@ void UGameAudio::ResetVoices()
 	Hands.Reset();
 	Music.bPlaying = false;
 	Music.NextAttempt = 0.;
+	Blaze.bPlaying = false;
+	Blaze.NextAttempt = 0.;
 	Footsteps.Reset();
 	Surrounding.Reset();
 	Health = 0.f;
@@ -126,14 +135,40 @@ APlayerController* UGameAudio::ResolveListener()
 	return PC;
 }
 
+bool UGameAudio::HasRooms() const
+{
+	const auto* State = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	return CVarRooms.GetValueOnGameThread() && !(State && State->bProMod);
+}
+
 bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ERoute Route, FVector Origin,
 	bool bOwn, float Skip, float Gain, const void* Tail)
 {
 	if (!Mix || !Bank) return false;
+	TRACE_CPUPROFILER_EVENT_SCOPE(ProModAudioPlay);
+	const bool bRooms = HasRooms();
+	Mix->SetDetailedCover(bRooms);
 	const ERecipient Recipient = bOwn ? ERecipient::Owner : ERecipient::Other;
 	FClip Clip = Bank->Draw(Family, Profile, Skip);
 	Clip.Gain = Gain;
 	Clip.Tail = Tail;
+	// A shot brings its own recorded room. These short sounds get theirs here.
+	const bool bRings = Layer == EStream::Movement || Layer == EStream::OtherHandling ||
+		(Layer == EStream::World && (Profile == EProfile::Body || Profile == EProfile::Bounce));
+	const auto* PC = Listener.Get();
+	if (bRooms && bRings && Clip.Wave && PC)
+	{
+		FVector Ear, Front, Right;
+		PC->GetAudioListenerPosition(Ear, Front, Right);
+		const FProfile& Reach = Profiles[int32(Profile)];
+		if (FVector::DistSquared(Ear, Origin) < FMath::Square(Reach.OuterCm))
+		{
+			// Look around from above the furniture.
+			const FVector Middle = Origin + FVector(0, 0, Layer == EStream::OtherHandling ? 0. : 100.);
+			const float Width = RoomWidth(*GetWorld(), Middle);
+			if (Width > 0.f) Clip.Ring = CastChecked<UProModBankWave>(Clip.Wave)->RingIn(Width, Buses[int32(Reach.Bus)].Peak);
+		}
+	}
 	const bool bStarted = Mix->Play({Epoch, uint64(Layer), ++Serial}, Recipient, Route, Clip, Origin);
 #if WITH_DEV_AUTOMATION_TESTS
 	if (bStarted && GIsAutomationTesting) ++Started.FindOrAdd(Family);
@@ -141,7 +176,18 @@ bool UGameAudio::Play(EStream Layer, const FString& Family, EProfile Profile, ER
 	return bStarted;
 }
 
-void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile)
+bool UGameAudio::NearFire(FVector& Origin) const
+{
+	const auto* Starter = GetWorld()->GetSubsystem<UWreckFireStarter>();
+	const AWreckFire* Fire = Starter ? Starter->GetFire() : nullptr;
+	if (!Fire || !Hearing.IsValid()) return false;
+	Origin = Fire->GetHeart();
+	// Stop just before the sound is silent: the engine may drop a silent loop, and then it would not come back.
+	const float Reach = Profiles[int(EProfile::Blaze)].OuterCm - (Blaze.bPlaying ? 50.f : 100.f);
+	return FVector::DistSquared(Origin, Hearing->GetPawnViewLocation()) < FMath::Square(Reach);
+}
+
+void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile, ERoute Route, FVector Origin)
 {
 	if (!bActive && Loop.bPlaying)
 	{
@@ -151,7 +197,7 @@ void UGameAudio::UpdateLoop(FLoop& Loop, bool bActive, EProfile Profile)
 	else if (bActive && !Loop.bPlaying && !Loop.Family.IsEmpty() && Bank &&
 		GetWorld()->GetTimeSeconds() >= Loop.NextAttempt)
 	{
-		Loop.bPlaying = Play(Loop.Layer, Loop.Family, Profile, ERoute::Public2D);
+		Loop.bPlaying = Play(Loop.Layer, Loop.Family, Profile, Route, Origin);
 		if (!Loop.bPlaying) Loop.NextAttempt = GetWorld()->GetTimeSeconds() + 1.;
 	}
 }
@@ -175,6 +221,9 @@ void UGameAudio::Tick(float DeltaSeconds)
 #endif
 	UpdateLoop(Bed, bAmbience, EProfile::Ambience);
 	UpdateLoop(Music, bMusic, EProfile::Menu);
+	FVector Hearth = FVector::ZeroVector;
+	const bool bFire = bAmbience && NearFire(Hearth);
+	UpdateLoop(Blaze, bFire, EProfile::Blaze, ERoute::Public3D, Hearth);
 	if (!bPlaying)
 	{
 		Footsteps.Reset();

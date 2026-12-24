@@ -21,6 +21,7 @@ from unreal import PROJECT, ROOT, engine_dir, run
 
 SHIPPING = Path("CallOfProMod/Binaries/Win64/CallOfProMod-Win64-Shipping.exe")
 NOTICES = {"LICENSE.txt": "LICENSE", "NOTICE.txt": "NOTICE.md", "UnrealEngine-LICENSE.txt": "LICENSES/UnrealEngine/LICENSE.txt"}
+ASSET_LIMIT = 2 << 30
 # SubjectPublicKeyInfo header of an uncompressed P-256 point.
 P256 = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + b"\x04"
 
@@ -108,6 +109,27 @@ def prepare(source, target, home=None):
     check_private(target, home)
 
 
+def plain_zip(package, target):
+    """Join the parts into one zip for players without the launcher. GitHub takes files under 2 GiB."""
+    parts = sorted(package.glob("CallOfProMod-Win64.zip*"))
+    if not parts:
+        raise ValueError(f"No game archive in {package}")
+    size = sum(part.stat().st_size for part in parts)
+    if size >= ASSET_LIMIT:
+        print(f"No single zip: {size} bytes is too large for one file on GitHub.")
+        return
+    with target.open("xb") as output:
+        for part in parts:
+            with part.open("rb") as file:
+                shutil.copyfileobj(file, output, 16 << 20)
+    print(f"{target.name} SHA-256: {file_hash(target)}")
+
+
+def file_hash(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest().upper()
+
+
 def game(args):
     version = game_version((ROOT / "GameVersion.txt").read_bytes())
     source = args.packaged
@@ -125,6 +147,7 @@ def game(args):
     prepare(source, args.out / "game")
     require_sdk(args.out / "game")
     run(["dotnet", "run", "--project", "Launcher/Pack", "-c", "Release", "--", args.out / "game", args.out / "package"], args.timeout)
+    plain_zip(args.out / "package", args.out / f"CallOfProMod-{version}.zip")
     print(f"Unsigned release {version} is in {args.out / 'package'}")
 
 
@@ -141,7 +164,7 @@ def launcher(args):
     shutil.copyfile(ROOT / "NOTICE.md", folder / "NOTICE.txt")
     archive = Path(shutil.make_archive(str(folder), "zip", args.out, folder.name))
     print(f"Public key SHA-256: {hashlib.sha256(data).hexdigest().upper()}")
-    print(f"{archive.name} SHA-256: {hashlib.sha256(archive.read_bytes()).hexdigest().upper()}")
+    print(f"{archive.name} SHA-256: {file_hash(archive)}")
 
 
 def main(argv=None):

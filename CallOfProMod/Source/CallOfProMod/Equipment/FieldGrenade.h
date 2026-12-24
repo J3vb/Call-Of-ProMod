@@ -63,14 +63,14 @@ public:
 	AFieldGrenade();
 	bool IsFrag() const { return bFrag; }
 	bool IsSmoke() const { return bSmoke; }
-	/** False without an open smoke cloud. Age is in seconds on the server clock. */
-	bool GetCloud(FVector& Origin, double& Age) const;
+	/** False without an open smoke cloud. Age is in seconds on the server clock, or what it was so many seconds ago. */
+	bool GetCloud(FVector& Origin, double& Age, double Ago = 0.) const;
 	/** ProMod smoke never changes, as in the original. */
 	bool Reacts() const { return bSmoke && !bProMod; }
 	/** Server only. Opens a gap between two points of the open cloud. */
 	void Cut(const FVector& From, const FVector& To, FieldSmoke::ECut Kind);
-	/** The gaps that are open now. */
-	void GetGaps(FieldSmoke::FGaps& Out) const;
+	/** The gaps that are open now, or were so many seconds ago. */
+	void GetGaps(FieldSmoke::FGaps& Out, double Ago = 0.) const;
 	bool IsDetonating() const { return bApplying; }
 	uint32 GetThrowRound() const { return ThrowRound; }
 	/** Match slot of the thrower, or zero on the range. It stays known when the pawn is gone. */
