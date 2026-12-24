@@ -191,6 +191,9 @@ namespace FieldTuning
 		// For a magazine or sight that stands in the view.
 		float CarryRight = 0.f;
 		float CarryDown = 0.f;
+		// Centimetres lower while sprinting, half of it while walking. For a part that would stand in the middle of the
+		// view. Below zero for a weapon that hangs too low.
+		float RunDown = 0.f;
 		FRules Standard = {};
 		FRules Match = {}; // Left out for weapons that no ProMod class carries.
 	};
@@ -583,7 +586,7 @@ namespace FieldTuning
 		},
 		{
 			.Slot = FieldWeapon::Grouse, .Label = "GROUSE", .Type = "MACHINE GUN", .Model = TEXT("Grouse"), .Close = .5f,
-			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.1f, .MagazineZ = -12.2f,
+			.StandIn = FieldWeapon::Kestrel, .MagazineX = 13.1f, .MagazineZ = -12.2f, .RunDown = 3.f,
 			.Standard = {
 				.Spec = { 100, .07f, .4f, .36f, 6.f, 6.6f, .72f, .78f, true }, .Reserve = 200,
 				.Bullet = { 36., 28., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy,
@@ -620,7 +623,7 @@ namespace FieldTuning
 		{
 			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"), .Close = .5f,
 			.StandIn = FieldWeapon::Kestrel, .Feed = EFeed::Above, .MagazineX = 15.7f, .MagazineY = -3.3f, .MagazineZ = 17.f,
-			.CarryRight = 7.f, .CarryDown = 9.f,
+			.CarryRight = 7.f, .CarryDown = 9.f, .RunDown = 2.f,
 			.Standard = {
 				.Spec = { 30, .12f, .38f, .35f, 2.8f, 3.5f, .72f, 1.f, true, 2.f }, .Reserve = 120,
 				.Bullet = { 50., 42., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy,
@@ -666,7 +669,7 @@ namespace FieldTuning
 		{
 			.Slot = FieldWeapon::Starling, .Label = "STARLING", .Type = "SMG", .Model = TEXT("Starling"),
 			.StandIn = FieldWeapon::Shrike, .Feed = EFeed::Left, .MagazineX = 26.5f, .MagazineY = -14.f, .MagazineZ = 5.8f,
-			.CarryRight = 5.f, .CarryDown = 6.f,
+			.CarryRight = 5.f, .CarryDown = 6.f, .RunDown = -4.f,
 			.Standard = {
 				.Spec = { 32, .11f, .18f, .2f, 2.3f, 3.f, .76f, .66f, true, 1.5f }, .Reserve = 128,
 				.Bullet = { 30., 18., 1100., 3000., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Compact,
@@ -820,6 +823,9 @@ namespace FieldTuning
 		const FVector Hip = (bSidearm ? FVector(-9., -3., 1.5) : FVector(-13., -3., 2.)) * (Share < 1. ? Rest : 1.);
 		return FMath::Lerp(Hip, FVector(bSidearm ? -5. : -14., 0., 0.), Aim) * Share;
 	}
+
+	/** Centimetres that a weapon hangs lower than others in a sprint. A scope would fill the middle of the view. */
+	constexpr float RunDown(int32 Slot) { return HasScope(Slot) ? 3.f : Weapon(Slot).RunDown; }
 
 	constexpr bool Cycles(int32 Slot) { return IsWeapon(Slot) && Weapon(Slot).Cycle > 0.f; }
 	constexpr float CycleSeconds(int32 Slot, bool bProMod = false)
