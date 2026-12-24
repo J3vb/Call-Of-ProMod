@@ -228,7 +228,7 @@ bool UClassicMovementComponent::TryMantle()
 	Mantle.bDuck = bDuck;
 	Mantle.bLow = false;
 	Mantle.Edge = Highest;
-	if (CharacterOwner->HasAuthority())
+	if (CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
 		ProxyMantleEdge = float(Highest);
 		bProxyMantleOver = bOver;

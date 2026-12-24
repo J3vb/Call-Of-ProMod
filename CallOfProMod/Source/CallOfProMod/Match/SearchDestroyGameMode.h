@@ -22,6 +22,8 @@ public:
 	ASearchDestroyGameMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
 	virtual void InitGameState() override;
+	/** The demo controller only belongs in demos. A join request can't ask for it. */
+	virtual APlayerController* SpawnPlayerController(ENetRole InRemoteRole, const FString& Options) override;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual bool CanSpectate_Implementation(APlayerController* Viewer, APlayerState* Target) override;

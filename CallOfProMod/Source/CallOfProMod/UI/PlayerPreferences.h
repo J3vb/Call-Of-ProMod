@@ -21,6 +21,7 @@ struct FPlayerPreferences
 	bool bRain = true;
 	int32 Volume = 100;
 	bool bProModHost = false;
+	bool bRecordDemos = true;
 	int32 HostTeams = 0; // A row of FieldFaction::Pairings.
 	static constexpr int32 BotLevels = 3;
 	int32 HostBots = 0; // Off, easy, normal or hard.
