@@ -105,6 +105,24 @@ PS* Find(UWorld* World, uint32 Slot)
 	return nullptr;
 }
 
+// Damage 0 asks for the headshot of the weapon in hand.
+void Hit(FAutomationTestBase& Test, APawn* From, APawn* To, float Damage = 0.f)
+{
+	FieldHitbox::FPose Body;
+	const auto* Combat = To->FindComponentByClass<USearchDestroyCombat>();
+	if (!Test.TestTrue(TEXT("Living body on the server"), Combat &&
+		Combat->GetHitPose(USearchDestroyCombat::ShotDelay(*From), Body))) return;
+	const FVector Direction = (Body.At(FieldHitbox::Head) - From->GetPawnViewLocation()).GetSafeNormal();
+	const auto Shot = FieldShot::Resolve(*From, Direction);
+	if (!Test.TestTrue(TEXT("Clear server lane at head height"), Shot.Hit.GetActor() == To)) return;
+	if (!Damage)
+	{
+		Damage = float(Shot.Damage(0));
+		if (!Test.TestEqual(TEXT("Close Kestrel headshot"), Damage, 78.f)) return;
+	}
+	UGameplayStatics::ApplyPointDamage(To, Damage, Direction, Shot.Hit, From->GetController(), From, nullptr);
+}
+
 class FSession final : public IAutomationLatentCommand
 {
 	FAutomationTestBase& Test;
@@ -123,23 +141,6 @@ class FSession final : public IAutomationLatentCommand
 			Killer && Killer->GetScore() == Round * 5 && Killer->Kills == Round && !Killer->Assists &&
 			Helper && Helper->GetScore() == 3 && !Helper->Kills && Helper->Assists == 1 &&
 			Victim && Victim->GetScore() == 0 && Victim->Deaths == Round;
-	}
-
-	void Hit(APawn* From, APawn* To, float Damage = 0.f)
-	{
-		FieldHitbox::FPose Body;
-		const auto* Combat = To->FindComponentByClass<USearchDestroyCombat>();
-		if (!Test.TestTrue(TEXT("Living body on the server"), Combat &&
-			Combat->GetHitPose(USearchDestroyCombat::ShotDelay(*From), Body))) return;
-		const FVector Direction = (Body.At(FieldHitbox::Head) - From->GetPawnViewLocation()).GetSafeNormal();
-		const auto Shot = FieldShot::Resolve(*From, Direction);
-		if (!Test.TestTrue(TEXT("Clear server lane at head height"), Shot.Hit.GetActor() == To)) return;
-		if (!Damage)
-		{
-			Damage = float(Shot.Damage(0));
-			if (!Test.TestEqual(TEXT("Close Kestrel headshot"), Damage, 78.f)) return;
-		}
-		UGameplayStatics::ApplyPointDamage(To, Damage, Direction, Shot.Hit, From->GetController(), From, nullptr);
 	}
 
 public:
@@ -268,8 +269,8 @@ public:
 			From->SetActorLocation(FVector(0, -180, 3000));
 			Prior->SetActorLocation(FVector(0, 180, 3000));
 			Target->SetActorLocation(FVector(500, 0, 3000));
-			Hit(Prior, Target, 15.f);
-			Hit(Prior, Target, 15.f);
+			Hit(Test, Prior, Target, 15.f);
+			Hit(Test, Prior, Target, 15.f);
 			if (!Test.TestEqual(TEXT("Two valid wounds"), Health->GetHealth(), 70.f)) return true;
 			if (Round == 2)
 			{
@@ -278,12 +279,120 @@ public:
 			}
 		}
 		else if (Health->GetHealth() != FieldTuning::MaxHealth) return false;
-		Hit(From, Target, 25.f);
-		Hit(From, Target);
+		Hit(Test, From, Target, 25.f);
+		Hit(Test, From, Target);
 		if (!Test.TestFalse(TEXT("Headshot eliminated the victim before a repeated callback"), Health->IsAlive())) return true;
 		Server->GetAuthGameMode<ASearchDestroyGameMode>()->Eliminate(Target, From);
 		Test.TestTrue(TEXT("Server scores the kill once, excluding killer and recovered damage from assists"), Agrees(Server, Round));
 		++Step;
+		return Test.HasAnyErrors();
+	}
+};
+
+// The host and a guest each wound one bot and kill another in the same moment.
+class FBotSession final : public IAutomationLatentCommand
+{
+	FAutomationTestBase& Test;
+	const double Deadline = FPlatformTime::Seconds() + 300.;
+	double NextRequest = 0.;
+	bool bHit = false;
+	bool bSeen[2] = {};
+
+	static void Join(PS& Player)
+	{
+		if (Player.bPickTeam) Player.RequestTeam(1);
+		if (!Player.Slot || Player.SelectedClass != 255) return;
+		for (uint8 Id = 0; Id < FieldTuning::ClassCount; ++Id)
+		{
+			if (!Player.CanSelectClass(Id)) continue;
+			Player.RequestClass(Id);
+			return;
+		}
+	}
+
+public:
+	explicit FBotSession(FAutomationTestBase& InTest) : Test(InTest) {}
+
+	virtual bool Update() override
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (Now > Deadline)
+		{
+			Test.AddError(FString::Printf(TEXT("Bot scoring timeout, shots %d, host popup %d, guest popup %d"),
+				int32(bHit), int32(bSeen[0]), int32(bSeen[1])));
+			return true;
+		}
+		UWorld* Worlds[2] = {};
+		for (const auto& Context : GEditor->GetWorldContexts())
+		{
+			auto* World = Context.World();
+			if (Context.WorldType != EWorldType::PIE || !World || !World->HasBegunPlay()) continue;
+			if (World->GetNetMode() == NM_ListenServer) Worlds[0] = World;
+			if (World->GetNetMode() == NM_Client) Worlds[1] = World;
+		}
+		PS* Own[2] = {};
+		for (int32 I = 0; I < 2; ++I)
+		{
+			auto* PC = Worlds[I] && Worlds[I]->GetGameState<ASearchDestroyGameState>() ? Worlds[I]->GetFirstPlayerController() : nullptr;
+			Own[I] = PC ? PC->GetPlayerState<PS>() : nullptr;
+			if (!Own[I]) return false;
+			Worlds[I]->GetWorldSettings()->MaxUndilatedFrameTime = .05f;
+		}
+		if (bHit)
+		{
+			for (int32 I = 0; I < 2; ++I)
+			{
+				float Alpha = 0.f;
+				const int32 Points = Own[I]->ScorePopup(Alpha);
+				if (!Points) continue;
+				if (!Test.TestEqual(I ? TEXT("Guest sees a kill and an assist on bots") : TEXT("Host sees a kill and an assist on bots"),
+					Points, 8)) return true;
+				bSeen[I] = Own[I]->GetScore() == 8 && Own[I]->Kills == 1 && Own[I]->Assists == 1;
+			}
+			return bSeen[0] && bSeen[1];
+		}
+
+		auto* Server = Worlds[0];
+		auto* Mode = Server->GetAuthGameMode<ASearchDestroyGameMode>();
+		const auto View = Server->GetGameState<ASearchDestroyGameState>()->Snapshot();
+		PS* Players[2] = {Own[0], Own[1]->Slot ? Find(Server, Own[1]->Slot) : nullptr};
+		if (Now > NextRequest)
+		{
+			NextRequest = Now + .5;
+			for (auto* Player : Own) Join(*Player);
+			for (auto* Player : Players)
+			{
+				if (View.Phase != EMatchPhase::WarmUp || !Player || !Player->bReadyForSpawn || Player->bReadyUp) continue;
+				Mode->Objective(Player->GetOwningController(), View.Round, true, false);
+			}
+		}
+		if (View.Phase != EMatchPhase::Live || !Players[1]) return false;
+		if (!Test.TestTrue(TEXT("Both players are on Blue"), Players[0]->IsBlue() && Players[1]->IsBlue())) return true;
+
+		ACharacter* Pawns[4] = {Players[0]->GetPawn<ACharacter>(), Players[1]->GetPawn<ACharacter>()};
+		int32 Count = 2;
+		for (uint32 Slot = PlayersPerTeam + 1; Slot <= 2 * PlayersPerTeam && Count < 4; ++Slot)
+		{
+			const auto* Bot = Find(Server, Slot);
+			if (Bot && Bot->IsABot() && View.Players[Slot - 1].bAlive && Bot->GetPawn()) Pawns[Count++] = Bot->GetPawn<ACharacter>();
+		}
+		if (!Test.TestTrue(TEXT("Two players and two bots stand when the round goes live"), Pawns[0] && Pawns[1] && Count == 4)) return true;
+		const FVector Places[4] = {{0, -180, 3000}, {0, 180, 3000}, {500, -300, 3000}, {500, 300, 3000}};
+		for (int32 I = 0; I < 4; ++I)
+		{
+			Pawns[I]->GetCharacterMovement()->DisableMovement();
+			Pawns[I]->SetActorLocation(Places[I]);
+		}
+		Hit(Test, Pawns[0], Pawns[2], 15.f);
+		Hit(Test, Pawns[1], Pawns[3], 15.f);
+		Hit(Test, Pawns[1], Pawns[2], 100.f);
+		Hit(Test, Pawns[0], Pawns[3], 100.f);
+		for (const auto* Player : Players)
+		{
+			Test.TestTrue(TEXT("The server counts a bot as a kill and an assist"),
+				Player->GetScore() == 8 && Player->Kills == 1 && Player->Assists == 1);
+		}
+		bHit = true;
 		return Test.HasAnyErrors();
 	}
 };
@@ -309,6 +418,31 @@ bool FFieldScorePIETest::RunTest(const FString& Parameters)
 	P.AdditionalUrlOptions = TEXT("?ProModMode=SD?ProModRules=1?Practice=1");
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(FieldScoreTests::FSession(*this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBotScorePIETest, "CallOfProMod.Match.BotScorePIE",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FBotScorePIETest::RunTest(const FString& Parameters)
+{
+	if (!TestNull(TEXT("Outside PIE"), GEditor->PlayWorld)) return false;
+	FRequestPlaySessionParams P;
+	P.GlobalMapOverride = TEXT("/Game/ProMod/Maps/Crash/Lvl_Crash.Lvl_Crash");
+	P.bAllowOnlineSubsystem = false;
+	P.EditorPlaySettings = NewObject<ULevelEditorPlaySettings>();
+	P.EditorPlaySettings->SetPlayNetMode(PIE_ListenServer);
+	P.EditorPlaySettings->SetPlayNumberOfClients(2);
+	P.EditorPlaySettings->SetRunUnderOneProcess(true);
+	P.EditorPlaySettings->SetServerPort(17975);
+	P.EditorPlaySettings->bLaunchSeparateServer = false;
+	P.EditorPlaySettings->NewWindowWidth = 640;
+	P.EditorPlaySettings->NewWindowHeight = 360;
+	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
+	P.AdditionalUrlOptions = TEXT("?ProModMode=SD?MaxPlayers=10?ProModRules=1?ProModBots=1");
+	GEditor->RequestPlaySession(P);
+	ADD_LATENT_AUTOMATION_COMMAND(FieldScoreTests::FBotSession(*this));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	return true;
 }
