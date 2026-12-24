@@ -17,6 +17,7 @@ namespace ProMod
 struct FKillcamMoment
 {
 	double Time = 0.;
+	uint32 Life = 0; // The body on this PC. A respawn brings another one.
 	FTransform Feet = FTransform::Identity; // The root of the world body.
 	FVector Eye = FVector::ZeroVector;
 	FRotator View = FRotator::ZeroRotator;
@@ -50,7 +51,7 @@ struct CALLOFPROMOD_API FKillcamTrack
 	/** More than UKillcam::Lag ever is. */
 	static constexpr double LongestLag = 7.5;
 
-	/** A gap or a leap means another life, so everything before it goes. */
+	/** Another life drops everything before it. A stall of this PC does not, and the picture glides over it. */
 	void Add(const FKillcamMoment& Moment);
 	bool IsDue(double Now) const { return Moments.IsEmpty() || Now < Moments.Last().Time || Now - Moments.Last().Time >= Step * .9; }
 	/** The pose at that time, held at both ends. False while empty. */

@@ -32,10 +32,14 @@ bool FKillcamTrackTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It never runs before the first"), Track.Read(0., Seen) && Seen.Time == 1.);
 	TestTrue(TEXT("About thirty moments per second"), !Track.IsDue(1.11) && Track.IsDue(1.14));
 
-	Add(1.2, 2000., 0.);
-	TestEqual(TEXT("A leap starts another life"), Track.Num(), 1);
-	Add(3., 2010., 0.);
-	TestEqual(TEXT("So does a gap"), Track.Num(), 1);
+	Add(2.1, 1040., 0.);
+	TestTrue(TEXT("A stall of the PC keeps what came before"), Track.Num() == 3 && Track.First() == 1. &&
+		Track.Read(1.6, Seen) && FMath::IsNearlyEqual(Seen.Eye.X, 540., .01));
+	Moment.Life = 1;
+	Add(2.2, 1040., 0.);
+	TestEqual(TEXT("Another body is another life"), Track.Num(), 1);
+	Add(4., 2010., 0.);
+	TestEqual(TEXT("So is a long absence"), Track.Num(), 1);
 	Add(2., 2010., 0.);
 	TestEqual(TEXT("And a clock that goes back"), Track.Num(), 1);
 

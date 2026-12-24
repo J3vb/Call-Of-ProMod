@@ -1109,6 +1109,7 @@ void USearchDestroyCombat::UpdateView(ACallOfProModCharacter& Character, float D
 	{
 		ProMod::FKillcamMoment Moment;
 		Moment.Time = GetWorld()->GetTimeSeconds();
+		Moment.Life = Character.GetUniqueID();
 		Moment.Feet = Feet->GetComponentTransform();
 		Moment.Eye = Character.GetPawnViewLocation() + Character.GetActorQuat().RotateVector(Smoothing);
 		const FRotator Look = Character.GetBaseAimRotation().GetNormalized();

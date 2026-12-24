@@ -30,8 +30,7 @@ constexpr double KillcamShortDelay = .2;
 constexpr double KillcamTail = .7;
 constexpr double KillcamPatience = 1.5;
 constexpr double KillcamLeast = .5;
-constexpr double KillcamGap = .3;
-constexpr double KillcamLeap = 300.;
+constexpr double KillcamGap = 1.5;
 constexpr double KillcamEyeResponse = 20.;
 
 // One life per round. The warm-up of the same mode has respawns.
@@ -47,8 +46,7 @@ void FKillcamTrack::Add(const FKillcamMoment& Moment)
 	{
 		const FKillcamMoment& Previous = Moments.Last();
 		const double Passed = Moment.Time - Previous.Time;
-		if (Passed <= 0. || Passed > KillcamGap ||
-			FVector::Dist(Moment.Feet.GetLocation(), Previous.Feet.GetLocation()) > KillcamLeap) Moments.Reset();
+		if (Moment.Life != Previous.Life || Passed <= 0. || Passed > KillcamGap) Moments.Reset();
 	}
 	Moments.Add(Moment);
 	int32 Old = 0;
