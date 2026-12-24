@@ -101,7 +101,7 @@ float Lump = 0.f;
 float Rough = 0.f;
 @Rough@
 // Uneven, because the cells of the map from above are 25 cm.
-float2 Spot = Place.xy + (float2(Rough, frac(Rough * 7.f)) - .5f) * 34.f;
+float2 Spot = Place.xy + (float2(Rough, .5f + .4f * sin(Place.x / 19.f + Rough * 5.f)) - .5f) * 34.f;
 float Roof = Texture2DSampleLevel(Roofs, RoofsSampler, (Spot - Corner.xy) / Size.xy, 0).r;
 float Open = step(Roof - 35.f, Place.z) * step(Place.z, Eye.z);
 float Wet = Open * smoothstep(.45f, .8f, Up) * (.82f + .36f * Rough);

@@ -173,7 +173,16 @@ void AMapWeather::FindRoofs()
 	const UWorld* World = GetWorld();
 	TArray<float> Tops;
 	Tops.Init(Open, Columns * Rows);
-	const FCollisionQueryParams Query(SCENE_QUERY_STAT(RainRoofs), true);
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(RainRoofs), true);
+	// Leaves, wires and poles do not keep the ground dry.
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		for (const TCHAR* Mesh : { TEXT("SM_TallDate"), TEXT("SM_BentDate"), TEXT("SM_Poplar"), TEXT("SM_Weeds"),
+			TEXT("SM_Lines"), TEXT("SM_UtilityPole"), TEXT("SM_Lamp") })
+		{
+			if (Shows(**It, Mesh)) Query.AddIgnoredActor(*It);
+		}
+	}
 	FCollisionResponseParams Responses;
 	Responses.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 	ParallelFor(Rows, [&](int32 Y)
