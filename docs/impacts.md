@@ -23,6 +23,7 @@ The world has two instanced meshes with room for 48 puffs and 96 bits. The oldes
 
 On Crash the windows, the small produce crates and the cartons break, in both modes. Stacked pallets and the large crates that give cover never do. [FieldBreakables](../CallOfProMod/Source/CallOfProMod/Effects/Breaking/FieldBreakables.h) is one replicated actor with the state of every pane and crate. The host decides, so everybody has the same broken windows, also after joining late. The level file does not change.
 
+- A whole pane shows a slanting reflection near its sides and top that moves as you walk, dust in the corners and a light edge. The middle stays as clear as before, to see a player behind it.
 - A pane has no collision and never changes a shot, a throw or a step. The host only tests whether a path crosses its rectangle. The first bullet cracks it and the second breaks it. A grenade or a player that goes through breaks it at once. A frag breaks glass within 9 m, a flash within 2.5 m and the bomb within 25 m, unless a wall is in between.
 - A crate falls apart after four hits and a carton after three, or by a frag within 3.2 m. Then it no longer stops players or bullets.
 - All is whole again at the start of every round. In solo practice this happens a minute after the last thing broke, but not while somebody is in a broken window.
