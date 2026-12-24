@@ -74,6 +74,8 @@ public:
 	static void Blast(const UWorld* World, const FVector& Origin, double GlassReach, double PropReach);
 	/** Everything whole again, for a new round. */
 	static void Restore(const UWorld* World);
+	/** Shows at once, without pieces or sound, what changed while a killcam was on the screen. */
+	static void CatchUp(const UWorld* World);
 
 	TConstArrayView<FFieldBreak> GetItems() const { return Items; }
 	int32 CountPanes() const { return Panes.Num(); }
@@ -92,9 +94,10 @@ private:
 	void HitProp(int32 Index, int32 Damage, const FVector& Direction);
 	void Changed();
 	UFUNCTION() void OnRep_Items();
-	void Present();
+	void Present(bool bQuiet = false);
 	void DrawPane(int32 Index);
 	void ShowProp(int32 Index, bool bWhole);
+	void BlockProp(int32 Index, bool bWhole);
 	void BurstPane(const FieldBreaking::FPane& Pane, const FFieldBreak& State);
 	void BurstProp(const AStaticMeshActor& Prop, const FFieldBreak& State);
 

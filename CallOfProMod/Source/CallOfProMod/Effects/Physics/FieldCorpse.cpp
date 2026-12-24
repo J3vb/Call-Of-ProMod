@@ -14,6 +14,7 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/PhysicsConstraintTemplate.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
+#include "Replays/Killcam.h"
 
 namespace FieldCorpse
 {
@@ -302,7 +303,9 @@ void AFieldCorpse::Tick(float DeltaSeconds)
 	const auto* Viewer = GetWorld()->GetFirstPlayerController();
 	const AActor* Seen = Viewer ? Viewer->GetViewTarget() : nullptr;
 	const bool bInside = Seen && ((Life.IsValid() && Seen == Life.Get()) || (bOwnBody && !Seen->IsA<APawn>()));
-	if (IsHidden() != bInside) SetActorHiddenInGame(bInside);
+	// A killcam shows the moments before this fall.
+	const bool bHide = bInside || UKillcam::Showing(this);
+	if (IsHidden() != bHide) SetActorHiddenInGame(bHide);
 
 	if (Age > FieldCorpse::MostSeconds || Skin->GetComponentLocation().Z < Lowest ||
 		(Age > FieldCorpse::RestSeconds && !Skin->WasRecentlyRendered(.5f)))

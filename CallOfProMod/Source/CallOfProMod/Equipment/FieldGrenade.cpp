@@ -27,6 +27,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/Killcam.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -248,7 +249,8 @@ void AFieldGrenade::Detonate()
 		Cloud.At = GetWorld()->GetTimeSeconds();
 		ForceNetUpdate();
 		OnRep_Cloud();
-		SetLifeSpan(FieldSmoke::Seconds + .5f);
+		// A killcam can still draw the cloud when it is gone.
+		SetLifeSpan(FieldSmoke::Seconds + .5f + (bProMod ? 0.f : float(ProMod::FKillcamTrack::LongestLag)));
 		return;
 	}
 	FFieldHitReport Report;
@@ -397,12 +399,12 @@ bool AFieldGrenade::IsSettled() const
 		FCollisionQueryParams(SCENE_QUERY_STAT(FieldSmokeGround), false, this));
 }
 
-bool AFieldGrenade::GetCloud(FVector& Origin, double& Age) const
+bool AFieldGrenade::GetCloud(FVector& Origin, double& Age, double Ago) const
 {
 	const auto* State = GetWorld()->GetGameState();
 	if (!bSmoke || Cloud.At < 0. || !State) return false;
 	Origin = Cloud.Origin;
-	Age = FMath::Max(0., State->GetServerWorldTimeSeconds() - Cloud.At);
+	Age = FMath::Max(0., State->GetServerWorldTimeSeconds() - Ago - Cloud.At);
 	return Age < FieldSmoke::Seconds;
 }
 
@@ -433,11 +435,11 @@ void AFieldGrenade::Cut(const FVector& From, const FVector& To, FieldSmoke::ECut
 	ForceNetUpdate();
 }
 
-void AFieldGrenade::GetGaps(FieldSmoke::FGaps& Out) const
+void AFieldGrenade::GetGaps(FieldSmoke::FGaps& Out, double Ago) const
 {
 	const auto* State = GetWorld()->GetGameState();
 	if (!State || Gaps.IsEmpty()) return;
-	const double Now = State->GetServerWorldTimeSeconds();
+	const double Now = State->GetServerWorldTimeSeconds() - Ago;
 	for (const FFieldGap& Gap : Gaps)
 	{
 		const double Radius = FieldSmoke::GapRadius(FieldSmoke::ECut(Gap.Cut), Now - Gap.At);
@@ -507,8 +509,10 @@ void AFieldGrenade::UpdateCloud()
 	}
 	if (!Haze) return;
 	FVector Origin;
-	double Age;
-	const bool bOpen = GetCloud(Origin, Age);
+	double Age = 0.;
+	const double Ago = UKillcam::Lag(this);
+	const bool bOpen = GetCloud(Origin, Age, Ago);
+	Visual->SetVisibility(Age < FieldSmoke::Seconds + .5f, true);
 	const double Size = bOpen ? FieldSmoke::Growth(Age) : 0.;
 	const float Density = bOpen ? FieldSmoke::Density(Age) : 0.f;
 	const bool bVisible = Size > 0. && Density > 0.f;
@@ -519,7 +523,7 @@ void AFieldGrenade::UpdateCloud()
 		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
 		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
 		FieldSmoke::FGaps Open;
-		GetGaps(Open);
+		GetGaps(Open, Ago);
 		const double Scale = FieldSmoke::CubeScale * Size;
 		const FVector Center = Origin + FieldSmoke::Middle * Size;
 		for (int32 I = 0; I < Open.Num(); ++I)

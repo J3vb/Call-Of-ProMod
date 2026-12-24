@@ -11,6 +11,7 @@
 #include "Match/MatchRules.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
+#include "Replays/Killcam.h"
 #include "UI/HudLayout.h"
 
 namespace ProMod
@@ -88,6 +89,20 @@ bool RenderFieldMatch(TPainter& P, APlayerController& PC, const ASearchDestroyGa
 	if (State.bPractice)
 	{
 		Text(Mid, H-24, 186, 15, C::Signal, "DRILL   /   TEST SLOTS");
+	}
+	const auto* Killcam = UKillcam::Showing(&PC);
+	if (Killcam)
+	{
+		const auto* Victim = PC.GetPlayerState<ASearchDestroyPlayerState>();
+		const bool bMate = State.HasTeams() && IsValid(Victim) &&
+			Victim->IsBlue() == (Killcam->GetKillerSlot() <= uint32(PlayersPerTeam));
+		const FString Skip = bGamepad ? TEXT("A") : Keys.KeyLabel(Keys.KeyForAction(EKeys::SpaceBar));
+		Text(Mid, 150, 300, 25, C::Signal, "KILLCAM");
+		Text(Mid, 176, 300, 15, C::Ink, TCHAR_TO_UTF8(*(Skip + TEXT("   SKIP"))));
+		Text(Mid, H-116, 340, 25, bMate ? C::Friend : C::Enemy, HudName(TCHAR_TO_UTF8(*Killcam->GetKiller()), Killcam->GetKillerSlot()));
+		Text(Mid, H-91, 300, 17, C::Ink, Killcam->GetCause() == FFieldKill::Knife ? "KNIFE" : FieldTuning::Label(Killcam->GetWeapon()));
+		if (!Model.Announcement.empty()) Banner(Model.Announcement);
+		return Killcam->GetAim() < .1f;
 	}
 	const auto* Watched = WatchedCombat(PC);
 	if (Watched)
