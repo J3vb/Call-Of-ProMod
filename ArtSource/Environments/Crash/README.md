@@ -93,6 +93,15 @@ The haze and colours are the same on every quality level, and no mood has denser
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
 
+### Shadows while walking
+
+`CallOfProMod.Crash.Shadows` plans eight walks through the map at eye height, two of them from the team starts. With `-ShadowScreens` it walks them at running speed on High, once as the game is and once for each changed setting. It follows the brightness of hundreds of fixed places on the ground and the walls, and saves a picture every 4 m. `Player` and `PlayerEpic` look through the player with body and weapon, the others through a loose camera. `-ShadowVariants=Base+Player` walks only those. A shadow that only appears from close by shows up as a place that suddenly gets darker. `shadow_walk.py` lists those places. The virtual display must be as large as the picture, so `r.SetRes` goes first. Its height includes 32 pixels for the title bar.
+
+```powershell
+& $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -ShadowScreens -ShadowWidth=5120 -ShadowHeight=1440 -stdout "-ExecCmds=r.SetRes 5120x1472w,t.MaxFPS 60,Automation RunTests CallOfProMod.Crash.Shadows;Quit"
+python ArtSource/Environments/Crash/shadow_walk.py CallOfProMod/Saved/CrashShadow
+```
+
 ## Weather
 
 The host picks midday, sunrise, night or rain for Crash. Midday is mood 2, the look the map already had. See [Match/Weather.h](../../../CallOfProMod/Source/CallOfProMod/Match/Weather.h). The game state sends the choice to everybody, and each PC sets the light by itself. ProMod always plays by day. The level file does not change.
