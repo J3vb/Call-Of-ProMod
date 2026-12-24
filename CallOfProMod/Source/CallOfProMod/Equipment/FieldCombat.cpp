@@ -6,6 +6,7 @@
 #include "CallOfProModCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Effects/Impacts/FieldImpactSubsystem.h"
+#include "Effects/Physics/FieldPhysics.h"
 #include "Engine/World.h"
 #include "Equipment/FieldFeedback.h"
 #include "Equipment/FieldFlash.h"
@@ -92,6 +93,7 @@ void FFieldCombat::ShowEffects(const FHitResult& Hit)
 {
 	if (Flash.IsValid()) Flash->Fire(Current, Aim);
 	UFieldImpactSubsystem::Show(Hit);
+	if (auto* Physics = UFieldPhysics::Find(Hit.GetComponent())) Physics->Shot(Hit.TraceStart, Hit.ImpactPoint);
 }
 
 void FFieldCombat::Fire(APlayerController& PC)
