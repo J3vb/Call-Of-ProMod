@@ -127,9 +127,9 @@ namespace FieldShotTests
 		Test.TestTrue(TEXT("A pistol bullet stops in the first"), Pistol.Hit.GetActor() == &Target && Pistol.Behind.IsEmpty());
 		if (Rifle.Behind.Num() == 1)
 		{
-			const auto& Second = Rifle.Behind[0];
+			const auto& Rear = Rifle.Behind[0];
 			Test.TestTrue(TEXT("The receiver accepts the second body"), FieldShot::Revalidate(Shooter,
-				*Second.Hit.GetComponent(), Second.Hit.ImpactPoint, float(Second.Damage(0))));
+				*Rear.Hit.GetComponent(), Rear.Hit.ImpactPoint, float(Rear.Damage(0))));
 		}
 	}
 
