@@ -5,6 +5,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Editor.h"
 #include "Effects/MapMood.h"
 #include "Engine/DirectionalLight.h"
@@ -45,7 +46,10 @@ namespace CrashShadow
 		{{3911,-2644,254}, TEXT("Corner")},
 		{{-422,1000,213}, TEXT("Service")},
 		{{-120,2800,164}, TEXT("SiteA")},
-		{{5140,-1850,170}, TEXT("Garage")}
+		{{5140,-1850,170}, TEXT("Garage")},
+		// Where both teams start in Search and Destroy.
+		{{3980,-2240,172}, TEXT("Attack")},
+		{{-5520,-770,172}, TEXT("Defend")}
 	};
 
 	struct FVariant
@@ -56,6 +60,9 @@ namespace CrashShadow
 		int32 Mood = 0;
 		float SunSize = 0.f;
 		int32 Preset = 2;
+		bool bSunShadow = true;
+		/** Look through the player with his own body, arms and weapon, instead of a loose camera. */
+		bool bPlayer = false;
 	};
 	/** Each changes one thing on High. Mood 0 is the light of builds up to 0.1.0.11. */
 	const FVariant Variants[] = {
@@ -64,14 +71,25 @@ namespace CrashShadow
 		{ .Name = TEXT("SmallSun"), .SunSize = .53f },
 		// Before the variables below: a quality level cannot change a variable that was set by hand.
 		{ .Name = TEXT("Epic"), .Preset = 3 },
+		{ .Name = TEXT("Player"), .bPlayer = true },
+		{ .Name = TEXT("PlayerEpic"), .Preset = 3, .bPlayer = true },
 		{ .Name = TEXT("NoLocalExposure"), .Variable = TEXT("r.LocalExposure"), .Value = TEXT("0") },
 		{ .Name = TEXT("NoShortAO"), .Variable = TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), .Value = TEXT("0") },
 		{ .Name = TEXT("NoScreenTraces"), .Variable = TEXT("r.Lumen.ScreenProbeGather.ScreenTraces"), .Value = TEXT("0") },
 		{ .Name = TEXT("NoFog"), .Variable = TEXT("r.Fog"), .Value = TEXT("0") },
-		{ .Name = TEXT("NoSunShadow") },
+		{ .Name = TEXT("NoSunShadow"), .bSunShadow = false },
 		{ .Name = TEXT("NoLumen"), .Variable = TEXT("r.DynamicGlobalIlluminationMethod"), .Value = TEXT("0") }
 	};
-	constexpr int32 NoSunShadow = 8;
+
+	/** All of them, or the ones named in -ShadowVariants=Base+Player. */
+	bool IsWanted(const FVariant& Variant)
+	{
+		FString Names;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("ShadowVariants="), Names)) return true;
+		TArray<FString> List;
+		Names.ParseIntoArray(List, TEXT("+"));
+		return List.Contains(Variant.Name);
+	}
 
 	const TCHAR* Logged[] = {
 		TEXT("r.Shadow.Virtual.Enable"), TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.Shadow.RadiusThreshold"),
@@ -141,7 +159,7 @@ namespace CrashShadow
 		FAutomationTestBase& Test;
 		const bool bScreens = FParse::Param(FCommandLine::Get(), TEXT("ShadowScreens"));
 		const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
-		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("ShadowScreens")) ? 1500. : 120.);
+		const double Deadline = FPlatformTime::Seconds() + (FParse::Param(FCommandLine::Get(), TEXT("ShadowScreens")) ? 2400. : 120.);
 		const FString Folder = FPaths::ProjectSavedDir() / TEXT("CrashShadow");
 		double Next = 0.;
 		int32 Place = 0;
@@ -154,6 +172,7 @@ namespace CrashShadow
 		TArray<FString> Values;
 		TArray<FColor> Pixels;
 		TWeakObjectPtr<ACameraActor> Camera;
+		double Strayed = 0.;
 
 		static UDirectionalLightComponent* Sun(UWorld* World)
 		{
@@ -177,13 +196,37 @@ namespace CrashShadow
 			}
 		}
 
+		/** What can throw a shadow that walks along with the player. */
+		void LogBody(const APawn* Pawn)
+		{
+			TInlineComponentArray<UPrimitiveComponent*> Parts(Pawn);
+			for (const UPrimitiveComponent* Part : Parts)
+			{
+				if (!Part->IsRegistered() || !Part->CastShadow) continue;
+				Test.AddInfo(FString::Printf(TEXT("Player part %s: visible %d, hidden shadow %d, only owner %d, not owner %d, first person %d"),
+					*Part->GetName(), Part->IsVisible(), Part->bCastHiddenShadow, Part->bOnlyOwnerSee, Part->bOwnerNoSee, int32(Part->FirstPersonPrimitiveType)));
+			}
+		}
+
+		void MoveTo(APlayerController* PC, const FVector& Eyes, const FRotator& Look)
+		{
+			if (!Variants[Variant].bPlayer)
+			{
+				Camera->SetActorLocationAndRotation(Eyes, Look);
+				return;
+			}
+			const FVector Feet = Eyes - FVector(0, 0, Eye - 2.);
+			PC->SetControlRotation(Look);
+			PC->GetPawn()->SetActorLocation(Feet + FVector(0, 0, PC->GetPawn()->GetSimpleCollisionHalfHeight()), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+
 		void Begin(UWorld* World, UMapMood* Moods)
 		{
 			const FVariant& Now = Variants[Variant];
 			SetQuality(Now.Preset);
 			Moods->Apply(Now.Mood);
 			if (Now.SunSize > 0.f) Sun(World)->SetLightSourceAngle(Now.SunSize);
-			Sun(World)->SetCastShadows(Variant != NoSunShadow);
+			Sun(World)->SetCastShadows(Now.bSunShadow);
 			if (!Now.Variable) return;
 			auto* Variable = IConsoleManager::Get().FindConsoleVariable(Now.Variable);
 			if (!Variable)
@@ -214,6 +257,10 @@ namespace CrashShadow
 				return;
 			}
 			const FVector& From = Walk.Eyes[Index * FramesPerSample];
+			FVector View;
+			FRotator Unused;
+			PC->GetPlayerViewPoint(View, Unused);
+			Strayed = FMath::Max(Strayed, FVector::Dist(View, From));
 			for (int32 I = 0; I < Walk.Points.Num(); ++I)
 			{
 				Values[I] += TEXT(",");
@@ -305,12 +352,11 @@ namespace CrashShadow
 					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Enter, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
 				}
 				if (auto* HUD = PC->GetHUD()) HUD->bShowHUD = false;
-				PC->GetPawn()->SetActorHiddenInGame(true);
+				LogBody(PC->GetPawn());
 				Camera = World->SpawnActor<ACameraActor>();
 				if (!Test.TestTrue(TEXT("Camera"), Camera.IsValid())) return true;
 				Camera->GetCameraComponent()->SetConstraintAspectRatio(false);
 				Camera->GetCameraComponent()->SetFieldOfView(90.f);
-				PC->SetViewTarget(Camera.Get());
 				for (int32 Preset : { 3, 2 })
 				{
 					SetQuality(Preset);
@@ -322,21 +368,30 @@ namespace CrashShadow
 				Next = Now + 16.;
 				return false;
 			}
+			while (Variant < UE_ARRAY_COUNT(Variants) && !IsWanted(Variants[Variant])) ++Variant;
 			if (Variant >= UE_ARRAY_COUNT(Variants))
 			{
+				Test.AddInfo(FString::Printf(TEXT("The view was at most %.1f cm from the planned walk"), Strayed));
+				Test.TestFalse(TEXT("At least one variant of -ShadowVariants exists"), Lines.IsEmpty());
 				Test.TestTrue(TEXT("Brightness saved"), FFileHelper::SaveStringArrayToFile(Lines, *(Folder / TEXT("walk.csv"))));
 				return true;
 			}
 			const FWalk& Walk = Walks[Place];
 			if (Frame < 0)
 			{
-				if (Place == 0) Begin(World, Moods);
+				if (Place == 0)
+				{
+					Begin(World, Moods);
+					const bool bPlayer = Variants[Variant].bPlayer;
+					PC->GetPawn()->SetActorHiddenInGame(!bPlayer);
+					PC->SetViewTarget(bPlayer ? static_cast<AActor*>(PC->GetPawn()) : Camera.Get());
+				}
 				if (Walk.Eyes.IsEmpty())
 				{
 					Leave();
 					return false;
 				}
-				Camera->SetActorLocationAndRotation(Walk.Eyes[0], Walk.Look);
+				MoveTo(PC, Walk.Eyes[0], Walk.Look);
 				Values.Reset();
 				Values.SetNum(Walk.Points.Num());
 				Frame = 0;
@@ -348,7 +403,7 @@ namespace CrashShadow
 			if (Frame % FramesPerSample == 0) Sample(PC, Walk, Frame / FramesPerSample);
 			if (++Frame < Walk.Eyes.Num())
 			{
-				Camera->SetActorLocation(Walk.Eyes[Frame]);
+				MoveTo(PC, Walk.Eyes[Frame], Walk.Look);
 				return false;
 			}
 			Finish(Walk);

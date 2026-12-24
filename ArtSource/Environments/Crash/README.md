@@ -95,7 +95,7 @@ The haze and colours are the same on every quality level, and no mood has denser
 
 ### Shadows while walking
 
-`CallOfProMod.Crash.Shadows` plans six walks through the map at eye height. With `-ShadowScreens` it walks them at running speed on High, once as the game is and once for each changed setting. It follows the brightness of hundreds of fixed places on the ground and the walls, and saves a picture every 4 m. A shadow that only appears from close by shows up as a place that suddenly gets darker. `shadow_walk.py` lists those places. The virtual display must be as large as the picture, so `r.SetRes` goes first. Its height includes 32 pixels for the title bar.
+`CallOfProMod.Crash.Shadows` plans eight walks through the map at eye height, two of them from the team starts. With `-ShadowScreens` it walks them at running speed on High, once as the game is and once for each changed setting. It follows the brightness of hundreds of fixed places on the ground and the walls, and saves a picture every 4 m. `Player` and `PlayerEpic` look through the player with body and weapon, the others through a loose camera. `-ShadowVariants=Base+Player` walks only those. A shadow that only appears from close by shows up as a place that suddenly gets darker. `shadow_walk.py` lists those places. The virtual display must be as large as the picture, so `r.SetRes` goes first. Its height includes 32 pixels for the title bar.
 
 ```powershell
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -ShadowScreens -ShadowWidth=5120 -ShadowHeight=1440 -stdout "-ExecCmds=r.SetRes 5120x1472w,t.MaxFPS 60,Automation RunTests CallOfProMod.Crash.Shadows;Quit"
