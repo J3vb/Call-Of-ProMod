@@ -548,6 +548,8 @@ AProModBot::FPlan AProModBot::PlanRoam(const FView& V)
 		return Result;
 	}
 	if (bPlanned && Plan.Job == EJob::Roam && (!bArrived || V.Now < RestUntil)) return Plan;
+	// The rest is over. The same plan again, around an enemy who stands still, still needs a new route.
+	bPlanned = false;
 	// Wander towards the neighbourhood of somebody, so that a small match does not turn into a long search.
 	TArray<const APawn*, TInlineAllocator<10>> Others;
 	for (const APlayerState* Entry : V.State.PlayerArray)

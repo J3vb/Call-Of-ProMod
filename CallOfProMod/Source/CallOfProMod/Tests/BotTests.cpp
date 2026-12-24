@@ -42,8 +42,10 @@ class FSession final : public IAutomationLatentCommand
 	TWeakObjectPtr<const APawn> Climber;
 	double Ground = 0.;
 	double RoofUntil = 0.;
+	int32 Rests = 0;
+	bool bRested = false;
 
-	// The bot stands on a block that its map doesn't know and has to find a way down.
+	// The bot keeps roaming around a player who stands still. Then it stands on a block that its map doesn't know and has to find a way down.
 	bool LeavesRoof(APlayerController& PC, const ASearchDestroyGameState& State)
 	{
 		constexpr double Height = 180.;
@@ -57,7 +59,8 @@ class FSession final : public IAutomationLatentCommand
 			}
 			const bool bDown = Climber->GetActorLocation().Z < Ground + Height - 60.;
 			if (!bDown && Now < RoofUntil) return false;
-			Test.TestTrue(TEXT("A bot leaves a roof that its map does not know"), bDown);
+			Test.TestTrue(FString::Printf(TEXT("A bot leaves a roof that its map does not know, %.0f cm above the floor"),
+				Climber->GetActorLocation().Z - Ground), bDown);
 			Roof->Destroy();
 			return true;
 		}
@@ -71,7 +74,12 @@ class FSession final : public IAutomationLatentCommand
 		{
 			auto* Pawn = IsValid(Entry) && Entry->IsABot() ? Cast<ACharacter>(Entry->GetPawn()) : nullptr;
 			const auto* Bot = Pawn ? Cast<AProModBot>(Pawn->GetController()) : nullptr;
-			if (!Bot || !Bot->IsResting() || !Pawn->GetCharacterMovement()->IsMovingOnGround()) continue;
+			if (!Bot) continue;
+			const bool bRests = Bot->IsResting();
+			if (bRests && !bRested) ++Rests;
+			bRested = bRests;
+			// The third route starts after a rest around the same place.
+			if (Rests < 3 || !bRests || !Pawn->GetCharacterMovement()->IsMovingOnGround()) continue;
 			const FVector At = Pawn->GetActorLocation();
 			const double Half = Pawn->GetSimpleCollisionHalfHeight();
 			if (!Pawn->TeleportTo(At + FVector(0, 0, Height + 5.), Pawn->GetActorRotation())) return false;
@@ -156,8 +164,8 @@ public:
 		if (Now > Deadline)
 		{
 			const auto View = State ? State->Snapshot() : ProMod::FMatchSnapshot();
-			Test.AddError(FString::Printf(TEXT("Bots timed out at step %d: %d players, phase %d, round %u, score %u to %u, %d bots moved, carried %d"),
-				Step, State ? State->PlayerArray.Num() : 0, int32(View.Phase), View.Round, View.BlueScore, View.OrangeScore, Moved(), bCarried ? 1 : 0));
+			Test.AddError(FString::Printf(TEXT("Bots timed out at step %d: %d players, phase %d, round %u, score %u to %u, %d bots moved, carried %d, %d rests"),
+				Step, State ? State->PlayerArray.Num() : 0, int32(View.Phase), View.Round, View.BlueScore, View.OrangeScore, Moved(), bCarried ? 1 : 0, Rests));
 			return true;
 		}
 		if (!PC || !Mode || !State || !Own) return false;
