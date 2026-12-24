@@ -137,7 +137,7 @@ struct FSearchDestroyView
 	FRotator Unpack() const;
 };
 
-/** The public contact of one shot. Carries no victim and nothing beyond the first surface. */
+/** The public contact of one shot, with the way out of that wall or prop. Carries no victim and nothing further. */
 USTRUCT()
 struct FSearchDestroyImpact
 {
@@ -147,8 +147,12 @@ struct FSearchDestroyImpact
 	UPROPERTY() FVector_NetQuantize10 Point = FVector::ZeroVector;
 	UPROPERTY() FVector_NetQuantizeNormal Direction = FVector::ZeroVector;
 	UPROPERTY() int32 Item = INDEX_NONE;
+	/** The far side of Surface, when the bullet came out of it. */
+	UPROPERTY() bool bThrough = false;
+	UPROPERTY() FVector_NetQuantize10 Exit = FVector::ZeroVector;
 
 	FHitResult ToHit() const;
+	FHitResult ToExit() const;
 };
 
 struct FFieldHitReport;
