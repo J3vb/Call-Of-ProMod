@@ -623,7 +623,7 @@ namespace FieldTuning
 		{
 			.Slot = FieldWeapon::Crane, .Label = "CRANE", .Type = "MACHINE GUN", .Model = TEXT("Crane"), .Close = .5f,
 			.StandIn = FieldWeapon::Kestrel, .Feed = EFeed::Above, .MagazineX = 15.7f, .MagazineY = -3.3f, .MagazineZ = 17.f,
-			.CarryRight = 7.f, .CarryDown = 9.f, .RunDown = 5.f,
+			.CarryRight = 7.f, .CarryDown = 9.f, .RunDown = 2.f,
 			.Standard = {
 				.Spec = { 30, .12f, .38f, .35f, 2.8f, 3.5f, .72f, 1.f, true, 2.f }, .Reserve = 120,
 				.Bullet = { 50., 42., 3810., 5080., { 1.4, 1., 1., 1., 1. } }, .Spread = Table::Heavy,
