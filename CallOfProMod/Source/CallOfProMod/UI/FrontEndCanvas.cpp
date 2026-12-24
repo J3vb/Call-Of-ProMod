@@ -434,6 +434,7 @@ struct FFrontLayout : ProMod::FMenuLayout
 			if (I == ProMod::TeamsShortcut) return Box(620, 203, 460, 38);
 			if (I == ProMod::BotsShortcut) return Box(620, 245, 460, 38);
 			if (I == ProMod::KnifeShortcut || I == ProMod::WeatherShortcut) return Box(620, 287, 460, 38);
+			if (I == ProMod::RainShortcut) return Box(620, 329, 460, 38);
 			return I == UE_ARRAY_COUNT(ProMod::MatchDestinations) ? BackRow() : Box(80, 150 + 66 * I, 440, 60);
 		case EFrontPage::Servers:
 		{
@@ -629,10 +630,10 @@ int32 AProModHUD::PointerItem(int32* Direction) const
 	if (Page == EFrontPage::SearchDestroy && Selection != BackItem() && ProMod::MatchDestinations[Selection].HostMode)
 	{
 		for (const int32 Shortcut : { ProMod::RulesShortcut, ProMod::TeamsShortcut, ProMod::BotsShortcut,
-			ProMod::KnifeShortcut, ProMod::WeatherShortcut })
+			ProMod::KnifeShortcut, ProMod::WeatherShortcut, ProMod::RainShortcut })
 		{
 			if (Shortcut == ProMod::KnifeShortcut && !OffersKnife()) continue;
-			if (Shortcut == ProMod::WeatherShortcut && !OffersWeather()) continue;
+			if ((Shortcut == ProMod::WeatherShortcut || Shortcut == ProMod::RainShortcut) && !OffersWeather()) continue;
 			const auto Row = Layout.Row(Page, Shortcut);
 			if (!Row.IsInside(Local)) continue;
 			if (Direction && FMath::Abs(Local.X - Row.Min.X - ProMod::HostPreviousX) <= 23) *Direction = -1;
@@ -948,15 +949,19 @@ void AProModHUD::DrawFront()
 			if (OffersWeather())
 			{
 				const auto Weather = Layout.Row(Page, ProMod::WeatherShortcut);
-				Ink.Text(Weather.Min.X, Weather.GetCenter().Y, 130, 20, C::Muted, TEXT("Weather"));
-				Ink.Choice(Weather, ProMod::HostPreviousX, ProMod::HostNextX, FieldWeather::Label(Preferences.HostWeather), Pointer == ProMod::WeatherShortcut);
+				Ink.Text(Weather.Min.X, Weather.GetCenter().Y, 130, 20, C::Muted, TEXT("Time of day"));
+				Ink.Choice(Weather, ProMod::HostPreviousX, ProMod::HostNextX, FieldWeather::TimeLabel(Preferences.HostWeather), Pointer == ProMod::WeatherShortcut);
+				const auto Rain = Layout.Row(Page, ProMod::RainShortcut);
+				Ink.Text(Rain.Min.X, Rain.GetCenter().Y, 130, 20, C::Muted, TEXT("Rain"));
+				Ink.Choice(Rain, ProMod::HostPreviousX, ProMod::HostNextX, FieldWeather::IsRain(Preferences.HostWeather) ? TEXT("ON") : TEXT("OFF"),
+					Pointer == ProMod::RainShortcut);
 			}
 		}
 		FString Help = bGamepad ? TEXT("D-pad and A choose.") : TEXT("Press 1 to 6 to start.");
 		if (bHost) Help += bGamepad ? TEXT(" D-pad left and right switch ProMod. X changes the teams, Y the bots") :
 			TEXT(" Left and right switch ProMod. T changes the teams, B the bots");
 		if (OffersKnife()) Help += bGamepad ? TEXT(", RB the knife round") : TEXT(", K the knife round");
-		if (OffersWeather()) Help += bGamepad ? TEXT(", RB the weather") : TEXT(", W the weather");
+		if (OffersWeather()) Help += bGamepad ? TEXT(", RB the time, LB the rain") : TEXT(", W the time, R the rain");
 		if (bHost) Help += bGamepad ? TEXT(". With LT they go the other way.") : TEXT(". With Shift they go the other way.");
 		Ink.Foot(bNotice ? Notice : Note, Help + Return, bNotice ? C::Warning : C::Muted);
 		return;

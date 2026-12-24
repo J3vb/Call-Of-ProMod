@@ -234,7 +234,9 @@ def author():
         "Look": look(mat, -400), "Eye": eye, "Scene": node(mat, "SceneDepth", -900, -150),
         "Near": node(mat, "PixelDepth", -900, -50), "Side": node(mat, "TwoSidedSign", -900, 50),
         "Time": clock(mat, 150), **roofs(mat)}, float1, "Rain")
-    finish(node(mat, "Constant3Vector", 0, -100, constant=ue.LinearColor(.62, .68, .74, 1)), prop.MP_EMISSIVE_COLOR)
+    # The game sets the colour of the drops per mood.
+    tint = node(mat, "VectorParameter", -150, -100, parameter_name="Tint", default_value=ue.LinearColor(.62, .68, .74, 1))
+    finish(tint, prop.MP_EMISSIVE_COLOR)
     finish(drops, prop.MP_OPACITY)
 
     mat = made["M_WeatherWet"]

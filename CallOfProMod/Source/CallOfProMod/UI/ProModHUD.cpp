@@ -1040,7 +1040,13 @@ bool AProModHUD::HandleInput(const FInputKeyEventArgs& Input)
 	else if (bHostRow && !bMenuKey && OffersWeather() &&
 		(Click == ProMod::WeatherShortcut || Key == EKeys::W || Key == EKeys::Gamepad_RightShoulder))
 	{
-		Preferences.HostWeather = (Preferences.HostWeather + Way + FieldWeather::Count) % FieldWeather::Count;
+		Preferences.HostWeather = FieldWeather::NextTime(Preferences.HostWeather, Way);
+		SavePreferences();
+	}
+	else if (bHostRow && !bMenuKey && OffersWeather() &&
+		(Click == ProMod::RainShortcut || Key == EKeys::R || Key == EKeys::Gamepad_LeftShoulder))
+	{
+		Preferences.HostWeather = FieldWeather::SwitchRain(Preferences.HostWeather);
 		SavePreferences();
 	}
 	else if (bHostRow && (Click == ProMod::RulesShortcut || bRight || Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left))
