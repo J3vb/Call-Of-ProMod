@@ -5,6 +5,7 @@
 #include "CallOfProModCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/MapMood.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -508,6 +509,7 @@ void AFieldGrenade::UpdateCloud()
 		Haze->SetWorldScale3D(FVector(FieldSmoke::CubeScale * Size));
 		HazeLook->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction * Density);
 		HazeLook->SetScalarParameterValue(TEXT("Age"), float(Age));
+		if (const auto* Mood = GetWorld()->GetSubsystem<UMapMood>()) HazeLook->SetScalarParameterValue(TEXT("Daylight"), Mood->GetDaylight());
 		FieldSmoke::FGaps Open;
 		GetGaps(Open);
 		const double Scale = FieldSmoke::CubeScale * Size;

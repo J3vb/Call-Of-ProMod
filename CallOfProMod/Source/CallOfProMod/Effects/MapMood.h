@@ -31,6 +31,8 @@ struct FMapMood
 	FLinearColor Gain = FLinearColor::White;
 	FLinearColor Shadow = FLinearColor::White;
 	float Bloom = 0.f;
+	/** Brightness of the smoke grenade, which no light of the map reaches. How much it hides stays the same. */
+	float Daylight = 1.f;
 	/** Direction of the sunlight, or of the moonlight. */
 	FRotator Turn = FRotator::ZeroRotator;
 	/** Another sky than the picture in the level. Brightness as in the level, where the horizon is about 1.6. */
@@ -72,6 +74,7 @@ public:
 	bool Apply(int32 Index);
 	int32 GetIndex() const { return Current; }
 	const TCHAR* GetName() const;
+	float GetDaylight() const;
 
 	/** Share of the light of something that far away that still reaches the eye, at standing height. */
 	float ClearView(int32 Index, float Centimetres) const;

@@ -101,6 +101,7 @@ The host picks day, sunrise, night or rain for Crash, see [Match/Weather.h](../.
 - **Night** lights the nine street lamps and hangs a bulb in every room that players can enter. The rooms are a list in the code. Add a room there when the map gets one, or it stays black.
 - **Rain** needs to know what has a roof. When it first rains, the game traces the map from above in cells of 25 cm and keeps the heights in a small texture. Drops only show above those heights. The same texture keeps the floor inside dry. The wet ground is one decal over the whole map, so no material of the map changes. Its sheen stays too dull for Lumen to trace reflections, except in puddles.
 - Rain has no sound yet.
+- The smoke grenade is unlit, so each mood sets its brightness with `Daylight`. That changes the colour only, never how much the smoke hides.
 - [field_weather.py](../../../tools/art/field_weather.py) authors the four materials as the only packages under `/Game/ProMod/Weapons/Field/Weather`. Run it like the [impact generator](../../../docs/impacts.md#artwork-and-regeneration) and add the packages to Git LFS. Delete the old packages first when the script has changed.
 
 `CallOfProMod.Crash.Mood` checks the lamps and the roofs, and `CallOfProMod.SearchDestroy.CrashFFAPIE` that every client gets the night of the host.

@@ -68,7 +68,7 @@ namespace
 			.bRays = true, .RayLight = 1.f,
 			.Contrast = 1.f, .Saturation = .85f,
 			.Gain = FLinearColor(1.f, 1.f, 1.04f), .Shadow = FLinearColor(1.08f, 1.1f, 1.16f),
-			.Bloom = .6f,
+			.Bloom = .6f, .Daylight = .3f,
 			.Turn = FRotator(-46.f, -62.f, 0.f),
 			.bOwnSky = true, .Zenith = FLinearColor(.022f, .04f, .095f), .Horizon = FLinearColor(.12f, .17f, .28f),
 			.Glow = FLinearColor(.16f, .21f, .3f), .Clouds = .2f, .Stars = 1.f,
@@ -82,7 +82,7 @@ namespace
 			.bRays = false, .RayLight = 1.f,
 			.Contrast = 1.04f, .Saturation = .85f,
 			.Gain = FLinearColor(.98f, 1.f, 1.02f), .Shadow = FLinearColor(1.f, 1.f, 1.02f),
-			.Bloom = .3f,
+			.Bloom = .3f, .Daylight = .85f,
 			.Turn = FRotator(-62.f, 48.f, 0.f),
 			.bOwnSky = true, .Zenith = FLinearColor(.6f, .68f, .76f), .Horizon = FLinearColor(.95f, 1.02f, 1.06f),
 			.Clouds = 1.f,
@@ -117,6 +117,11 @@ const FMapMood& UMapMood::Get(int32 Index) const
 const TCHAR* UMapMood::GetName() const
 {
 	return Get(Current).Name;
+}
+
+float UMapMood::GetDaylight() const
+{
+	return Get(Current).Daylight;
 }
 
 float UMapMood::ClearView(int32 Index, float Centimetres) const

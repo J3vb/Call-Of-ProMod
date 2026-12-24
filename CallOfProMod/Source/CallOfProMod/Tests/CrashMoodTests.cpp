@@ -6,13 +6,16 @@
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Editor.h"
 #include "Effects/MapMood.h"
 #include "Effects/MapWeather.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/FieldSmoke.h"
 #include "FileHelpers.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
@@ -20,6 +23,8 @@
 #include "GameMapsSettings.h"
 #include "InputKeyEventArgs.h"
 #include "Match/Weather.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 #include "PlayInEditorDataTypes.h"
 #include "Scalability.h"
 #include "Settings/LevelEditorPlaySettings.h"
@@ -69,6 +74,39 @@ namespace CrashMood
 		return Actor;
 	}
 
+	/** A full-grown smoke cloud without the grenade, made like AFieldGrenade does it. Only the pictures use it. */
+	AActor* AddCloud(UWorld* World)
+	{
+		const FString Name = FPackageName::GetShortName(FieldSmoke::MaterialPackage);
+		auto* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("%s.%s"), FieldSmoke::MaterialPackage, *Name));
+		if (!Material) return nullptr;
+		Material->EnsureIsComplete();
+		auto* Actor = World->SpawnActor<AActor>();
+		auto* Cube = NewObject<UStaticMeshComponent>(Actor);
+		Cube->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Cube->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Cube->SetCastShadow(false);
+		Cube->SetReceivesDecals(false);
+		Cube->SetVisibleInRayTracing(false);
+		Cube->SetTranslucentSortPriority(100);
+		auto* Look = Cube->CreateDynamicMaterialInstance(0, Material);
+		for (int32 I = 0; I < FieldSmoke::PuffCount; ++I)
+		{
+			const auto& Puff = FieldSmoke::Puff(I);
+			const FVector At = (Puff.Offset - FieldSmoke::Middle) / FieldSmoke::CubeScale;
+			Look->SetVectorParameterValue(*FString::Printf(TEXT("Puff%d"), I),
+				FLinearColor(float(At.X), float(At.Y), float(At.Z), float(Puff.Radius / FieldSmoke::CubeScale)));
+		}
+		Look->SetScalarParameterValue(TEXT("Swell"), FieldSmoke::Swell);
+		Look->SetScalarParameterValue(TEXT("Thickness"), FieldSmoke::Extinction);
+		Look->SetScalarParameterValue(TEXT("Age"), 5.f);
+		Look->SetScalarParameterValue(TEXT("Daylight"), World->GetSubsystem<UMapMood>()->GetDaylight());
+		Actor->SetRootComponent(Cube);
+		Cube->RegisterComponent();
+		Actor->SetActorScale3D(FVector(FieldSmoke::CubeScale));
+		return Actor;
+	}
+
 	/** Put him as far away as the view allows, up to 30 m. */
 	double Place(AActor* Soldier, const FView& View)
 	{
@@ -106,6 +144,7 @@ namespace CrashMood
 		bool bChecked = false;
 		TWeakObjectPtr<ACameraActor> Camera;
 		TWeakObjectPtr<AActor> Soldier;
+		TWeakObjectPtr<AActor> Cloud;
 		FPlayViewportCapture Picture;
 
 		void Check(UWorld* World, UMapMood* Moods)
@@ -125,7 +164,10 @@ namespace CrashMood
 						Moods->ClearView(I, Distance) >= Moods->ClearView(0, Distance));
 				}
 			}
+			Moods->Apply(UMapMood::ForWeather(FieldWeather::Day));
+			Test.TestEqual(TEXT("Smoke by day stays as it is"), Moods->GetDaylight(), 1.f);
 			Moods->Apply(UMapMood::ForWeather(FieldWeather::Night));
+			Test.TestTrue(TEXT("Smoke is darker at night"), Moods->GetDaylight() > 0.f && Moods->GetDaylight() < .5f);
 			const AMapWeather* Weather = Moods->GetWeather();
 			if (!Test.TestTrue(TEXT("Night and rain have their materials"), Weather && Weather->IsReady())) return;
 			Test.TestEqual(TEXT("A lamp at nine posts and in every room"), Weather->CountLamps(), 9 + AMapWeather::CountRooms());
@@ -264,7 +306,20 @@ namespace CrashMood
 			case 3:
 				Picture.Request(FString::Printf(TEXT("CrashMood/%s_%d_soldier.png"), At.Name, Mood));
 				break;
+			case 4:
+				// One view also shows the smoke grenade, beside the soldier.
+				if (View != 1) break;
+				Cloud = AddCloud(World);
+				if (!Test.TestTrue(TEXT("Smoke cloud"), Cloud.IsValid())) return true;
+				Cloud->SetActorLocation(Soldier->GetActorLocation() + FieldSmoke::Middle +
+					FRotationMatrix(At.Rotation).GetScaledAxis(EAxis::Y) * 450.);
+				Next = Now + 1.;
+				break;
+			case 5:
+				if (View == 1) Picture.Request(FString::Printf(TEXT("CrashMood/%s_%d_smoke.png"), At.Name, Mood));
+				break;
 			default:
+				if (Cloud.IsValid()) Cloud->Destroy();
 				Step = 0;
 				if (++Mood == UMapMood::Count())
 				{
