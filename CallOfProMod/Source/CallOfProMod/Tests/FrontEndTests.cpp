@@ -21,7 +21,9 @@
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Tests/DiagnosticsTests.h"
+#include "UI/PracticeLevels.h"
 #include "UI/ProModHUD.h"
+#include "UI/SettingsLayout.h"
 #include "UI/FieldRadar.h"
 #include "UI/WeaponMarks.h"
 #include "Tests/PlayViewportCapture.h"
@@ -100,17 +102,12 @@ namespace
 			{
 				Tap(EKeys::M);
 				Check(EPage::Home, 0);
-				Tap(EKeys::Down);
-				Tap(EKeys::Down);
-				Tap(EKeys::Down);
-				Check(EPage::Home, 3);
-				Tap(EKeys::Enter);
+				Tap(EKeys::Five);
 				Check(EPage::Loadout, Slot == 1 ? 0 : 1);
-				Tap(Slot == 1 ? EKeys::Down : EKeys::Up);
-				Tap(EKeys::Enter);
+				Tap(Slot == 1 ? EKeys::Two : EKeys::One);
 				Test.TestEqual(TEXT("Preset queued for next spawn"), int32(HUD->GetActiveLoadout().Weapon), Slot);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 3);
+				Check(EPage::Home, 4);
 				Tap(EKeys::M);
 				Check(EPage::Play);
 			};
@@ -138,7 +135,8 @@ namespace
 				Key(EKeys::Down, false);
 				Check(EPage::Home, 1);
 				Tap(EKeys::Down);
-				Check(EPage::Home, 2);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 3);
 				Test.TestTrue(TEXT("Arrow navigation leaves pawn still"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
 				Tap(EKeys::Enter);
 				break;
@@ -170,9 +168,9 @@ namespace
 					FString(TEXT("192.168.0.1:7777   /   2 players")));
 				Tap(EKeys::Enter);
 				Test.TestFalse(TEXT("New results never turn Back into Join"), Browser->IsBusy());
-				Check(EPage::Home, 2);
-				Tap(EKeys::Gamepad_DPad_Down);
 				Check(EPage::Home, 3);
+				Tap(EKeys::Gamepad_DPad_Down);
+				Check(EPage::Home, 4);
 				Tap(EKeys::Gamepad_FaceButton_Bottom);
 				break;
 			}
@@ -182,9 +180,9 @@ namespace
 				break;
 			case 7:
 				Tap(EKeys::Gamepad_FaceButton_Right);
-				Check(EPage::Home, 3);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 4);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 5);
 				Tap(EKeys::Enter);
 				Check(EPage::Profile, 0);
 				Tap(EKeys::Enter);
@@ -203,9 +201,9 @@ namespace
 				Check(EPage::Profile, 0);
 				Test.TestEqual(TEXT("Cancelled edit preserves callsign"), HUD->GetCallsign(), FString(TEXT("ROOK")));
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 4);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 5);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 6);
 				Tap(EKeys::Enter);
 				Check(EPage::Settings, 0);
 				Test.TestEqual(TEXT("Default scale"), HUD->GetScaleIndex(), 0);
@@ -222,31 +220,61 @@ namespace
 				Test.TestEqual(TEXT("Largest interface"), HUD->GetScaleIndex(), 2);
 				Tap(EKeys::Enter);
 				Test.TestEqual(TEXT("Scale wraps"), HUD->GetScaleIndex(), 0);
-				for (int32 I = 0; I < 3; ++I) Tap(EKeys::Down);
-				Check(EPage::Settings, 3);
-				Tap(EKeys::Enter);
+				Tap(EKeys::Two);
+				Check(EPage::Crosshair, 0);
+				Tap(EKeys::BackSpace);
+				Check(EPage::Settings, 1);
+				Tap(EKeys::Eight);
+				Check(EPage::Settings, 1);
+				Tap(EKeys::Four);
 				break;
 			case 12:
 				Check(EPage::Controls);
+				Tap(EKeys::Three);
+				Check(EPage::Controls, 0);
 				Capture(TEXT("Controls.png"));
 				break;
 			case 13:
 				Tap(EKeys::BackSpace);
 				Check(EPage::Settings, 3);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 5);
-				Tap(EKeys::Down);
 				Check(EPage::Home, 6);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 7);
+				Tap(EKeys::Down);
+				Check(EPage::Home, 8);
 				Tap(EKeys::Enter);
 				Check(EPage::Quit, 0);
 				Tap(EKeys::BackSpace);
-				Check(EPage::Home, 6);
+				Check(EPage::Home, 8);
+				Tap(EKeys::Two);
+				Check(EPage::SearchDestroy, 0);
+				Capture(TEXT("Multiplayer.png"));
+				break;
+			case 14:
+				if (!bDemosSeen)
+				{
+					bDemosSeen = true;
+					Tap(EKeys::BackSpace);
+					Check(EPage::Home, 1);
+					Tap(EKeys::Eight);
+					Check(EPage::Demos, 0);
+					Capture(TEXT("Demos.png"));
+					Step = 14;
+					break;
+				}
+				Tap(EKeys::BackSpace);
+				Check(EPage::Home, 7);
+				Tap(EKeys::Nine);
+				Check(EPage::Quit, 0);
+				Tap(EKeys::One);
+				Check(EPage::Home, 8);
 				Tap(EKeys::Down);
 				Check(EPage::Home, 0);
 				Tap(EKeys::Enter);
 				if (bScreens) Next = Now + 1.0;
 				break;
-			case 14:
+			case 15:
 			{
 				Check(EPage::Play);
 				Test.TestFalse(TEXT("Practice starts without the board"), HUD->IsBoardVisible());
@@ -259,17 +287,18 @@ namespace
 				Capture(TEXT("Kestrel.png"));
 				break;
 			}
-			case 15:
-				Tap(EKeys::Two);
-				break;
 			case 16:
+				Tap(EKeys::Two);
+				if (bScreens) Next = Now + .8; // The rifle needs a moment to come up.
+				break;
+			case 17:
 				CheckEquipment(1);
 				Capture(TEXT("Alder.png"));
 				break;
-			case 17:
+			case 18:
 				Tap(EKeys::Three);
 				break;
-			case 18:
+			case 19:
 			{
 				const FKey Keys[] = { EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 				const TCHAR* Names[] = { TEXT("Harrier.png"), TEXT("Shrike.png"), TEXT("Osprey.png"), TEXT("AlderScope.png") };
@@ -308,22 +337,22 @@ namespace
 					break;
 				}
 				++ArsenalStep;
-				Step = 18;
+				Step = 19;
 				break;
 			}
-			case 19:
+			case 20:
 				CheckEquipment(0);
 				Key(EKeys::Tab, true);
 				break;
-			case 20:
+			case 21:
 				Check(EPage::Play);
 				Test.TestTrue(TEXT("Held practice board"), HUD->IsBoardVisible());
 				Capture(TEXT("Practice.png"));
 				break;
-			case 21:
+			case 22:
 				Key(EKeys::Tab, false);
 				break;
-			case 22:
+			case 23:
 				Test.TestFalse(TEXT("Released practice board"), HUD->IsBoardVisible());
 				Key(EKeys::Tab, true);
 				PC->FlushPressedKeys();
@@ -336,7 +365,7 @@ namespace
 				Key(EKeys::W, true);
 				Next = Now + 0.25;
 				break;
-			case 23:
+			case 24:
 				Key(EKeys::Up, false);
 				Key(EKeys::W, false);
 				Test.TestTrue(TEXT("Reopened menu consumes movement"), (Pawn->GetActorLocation() - Start).Size2D() < 1);
@@ -344,26 +373,26 @@ namespace
 				Check(EPage::Play);
 				ChangeStartingWeapon(1);
 				break;
-			case 24:
+			case 25:
 				CheckEquipment(0);
 				Capture(TEXT("QueuedLoadout.png"));
 				break;
-			case 25:
+			case 26:
 				ChangeStartingWeapon(0);
 				break;
-			case 26:
+			case 27:
 				CheckEquipment(0);
 				HUD->PresentMatch(ProMod::ExampleScoreboard(), 102);
 				Key(EKeys::Tab, true);
 				break;
-			case 27:
+			case 28:
 				Test.TestTrue(TEXT("Held match board"), HUD->IsBoardVisible());
 				Capture(TEXT("Match.png"));
 				break;
-			case 28:
+			case 29:
 				Key(EKeys::Tab, false);
 				break;
-			case 29:
+			case 30:
 				Check(EPage::Play);
 				Test.TestFalse(TEXT("Released match board"), HUD->IsBoardVisible());
 				Tap(EKeys::F6);
@@ -374,7 +403,7 @@ namespace
 				Tap(EKeys::Enter);
 				Test.TestTrue(TEXT("Support available from match menu"), HUD->GetSupportConsole().IsOpen());
 				break;
-			case 30:
+			case 31:
 				if (FParse::Param(FCommandLine::Get(), TEXT("SupportScreen"))) Shot.Request(TEXT("FrontEnd/Support.png"));
 				break;
 			default:
@@ -399,6 +428,7 @@ namespace
 		double Next = 0;
 		int32 Step = 0;
 		int32 ArsenalStep = 0;
+		bool bDemosSeen = false;
 		FVector Start = FVector::ZeroVector;
 		FPlayViewportCapture Shot;
 	};
@@ -424,6 +454,48 @@ bool FFrontEndTest::RunTest(const FString& Parameters)
 				(Delta * Radar->Span).GetSafeNormal().Equals(ProMod::FFieldRadar::Heading(Yaw), 1.e-5));
 		}
 	}
+	using Grid = ProMod::FMenuLayout;
+	TestTrue(TEXT("Number keys count from the first row"), Grid::Digit(EKeys::One) == 0 && Grid::Digit(EKeys::Nine) == 8 &&
+		Grid::Digit(EKeys::Zero) == INDEX_NONE && Grid::Digit(EKeys::A) == INDEX_NONE);
+	TestEqual(TEXT("Plain label"), Grid::Plain(TEXT("MELEE (PROMOD)")), FString(TEXT("Melee (ProMod)")));
+	TestEqual(TEXT("Plain title"), Grid::Plain(TEXT("US RANGERS"), true), FString(TEXT("US Rangers")));
+	const auto Apart = [this](const TCHAR* Menu, int32 Count, TFunctionRef<FBox2D(int32)> Row)
+	{
+		const FBox2D Screen(FVector2D::ZeroVector, FVector2D(1280, 720));
+		for (int32 I = 0; I < Count; ++I)
+		{
+			TestTrue(FString(Menu) + TEXT(" rows fit the screen"), Screen.IsInside(Row(I)));
+			for (int32 Other = I + 1; Other < Count; ++Other)
+			{
+				TestFalse(FString::Printf(TEXT("%s rows %d and %d stay apart"), Menu, I, Other), Row(I).Intersect(Row(Other)));
+			}
+		}
+	};
+	using EPage = ProMod::EFrontPage;
+	using Options = ProMod::FSettingsLayout;
+	const auto HomeRow = [](EPage Wanted, bool bSolo, bool bTitle)
+	{
+		for (int32 I = 0; I < ProMod::HomeCount(bSolo, bTitle); ++I) if (ProMod::HomeItem(I, bSolo, bTitle).Page == Wanted) return I;
+		return int32(INDEX_NONE);
+	};
+	TestEqual(TEXT("The title menu has nothing to leave"), HomeRow(EPage::Leave, true, true), int32(INDEX_NONE));
+	TestEqual(TEXT("Quit game is the last title row"), HomeRow(EPage::Quit, true, true), 8);
+	TestEqual(TEXT("Quit to menu stands above Quit game solo"), HomeRow(EPage::Leave, true, false), 7);
+	TestEqual(TEXT("Quit game is the last solo row"), HomeRow(EPage::Quit, true, false), 8);
+	TestEqual(TEXT("Disconnect stands above Quit game online"), HomeRow(EPage::Leave, false, false), 5);
+	TestEqual(TEXT("Quit game is the last online row"), HomeRow(EPage::Quit, false, false), 6);
+	TestEqual(TEXT("Demos stand above Quit game on the title menu"), HomeRow(EPage::Demos, true, true), 7);
+	TestEqual(TEXT("No demos while you play solo"), HomeRow(EPage::Demos, true, false), int32(INDEX_NONE));
+	TestEqual(TEXT("No demos during a match"), HomeRow(EPage::Demos, false, false), int32(INDEX_NONE));
+	TestTrue(TEXT("Every home row has a number key"), ProMod::HomeCount(true, true) <= 9 && ProMod::HomeCount(true, false) <= 9 &&
+		ProMod::HomeCount(false, false) <= 9);
+	Apart(TEXT("Settings"), 8, [](int32 I) { return Options::Row(EPage::Settings, I, 8); });
+	Apart(TEXT("Crosshair"), ProMod::FCrosshair::Count + 2, [](int32 I) { return Options::Row(EPage::Crosshair, I, ProMod::FCrosshair::Count + 2); });
+	Apart(TEXT("Controls"), ProMod::FDesktopControls::Count(), [](int32 I) { return Options::Row(EPage::Controls, I, ProMod::FDesktopControls::Count()); });
+	Apart(TEXT("Graphics"), ProMod::FVideoOptions().Count() + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions().Count() + 2); });
+	Apart(TEXT("Graphics with DLSS"), ProMod::FVideoOptions::MaxRows + 2, [](int32 I) { return Options::Row(EPage::Video, I, ProMod::FVideoOptions::MaxRows + 2); });
+	Apart(TEXT("Loadout"), ProMod::FLoadoutLayout::Count, [](int32 I) { return ProMod::FLoadoutLayout::Row(false, I); });
+	Apart(TEXT("Team"), ProMod::FTeamMenu::Count, [](int32 I) { return ProMod::FTeamMenu::Row(I); });
 	TestEqual(TEXT("Every weapon has a mark"), ProMod::WeaponMarkCount, int32(UE_ARRAY_COUNT(FieldTuning::Weapons)));
 	for (int32 Weapon = 0; Weapon < ProMod::WeaponMarkCount; ++Weapon)
 	{

@@ -1,6 +1,7 @@
 #include "Movement/ClassicMovementComponent.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
 
@@ -20,6 +21,7 @@ class FClassicSavedMove final : public FSavedMove_Character
 {
 	uint8 Requests = 0;
 	MatchMotion::FStamina Stamina;
+	FClassicMantle Mantle;
 
 	static UClassicMovementComponent& Movement(const ACharacter* Character)
 	{
@@ -32,6 +34,7 @@ public:
 		FSavedMove_Character::Clear();
 		Requests = 0;
 		Stamina = {};
+		Mantle = {};
 	}
 
 	virtual void SetMoveFor(ACharacter* Character, float MoveDelta, const FVector& NewAccel,
@@ -41,12 +44,21 @@ public:
 		if (Movement(Character).IsHeldInPlace()) bPressedJump = false;
 		Requests = Movement(Character).RequestFlags;
 		Stamina = Movement(Character).Stamina;
+		Mantle = Movement(Character).Mantle;
 	}
 
 	virtual void PrepMoveFor(ACharacter* Character) override
 	{
 		FSavedMove_Character::PrepMoveFor(Character);
 		Movement(Character).Stamina = Stamina;
+		Movement(Character).RestoreMantle(Mantle);
+	}
+
+	virtual bool CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* Character, float MaxDelta) const override
+	{
+		// The body changes size halfway through a window.
+		return Mantle.bLow == static_cast<const FClassicSavedMove*>(NewMove.Get())->Mantle.bLow &&
+			FSavedMove_Character::CanCombineWith(NewMove, Character, MaxDelta);
 	}
 
 	virtual void CombineWith(const FSavedMove_Character* OldMove, ACharacter* Character, APlayerController* PC,
@@ -55,7 +67,9 @@ public:
 		FSavedMove_Character::CombineWith(OldMove, Character, PC, OldStartLocation);
 		// The combined move starts again where the old one did.
 		Stamina = static_cast<const FClassicSavedMove*>(OldMove)->Stamina;
+		Mantle = static_cast<const FClassicSavedMove*>(OldMove)->Mantle;
 		Movement(Character).Stamina = Stamina;
+		Movement(Character).Mantle = Mantle;
 	}
 
 	// UE compares compressed flags when combining moves and decodes them again on replay.
@@ -165,16 +179,25 @@ int8 UClassicMovementComponent::GetLeanDirection() const
 void UClassicMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
 {
 	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	// A climb that broke off in a window ends as an ordinary crouch.
+	if (IsMovingOnGround()) Mantle.bLow = false;
 	// UE handles standing <-> low. Changing between low poses also needs a capsule fit check.
 	if (bUseClassicMovement && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy
 		&& IsMovingOnGround() && IsCrouching() && bWantsToCrouch && WantsProne() != IsProne())
 	{
 		Crouch(false);
 	}
-	if (bUseClassicMovement && IsMovingOnGround() && !IsCrouching() && !bWantsToCrouch
+	if (bUseClassicMovement && (IsMovingOnGround() || (IsFalling() && !HasAnimRootMotion())) && !IsCrouching() && !bWantsToCrouch
 		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !HasCustomGravity() && !bHasRequestedVelocity)
 	{
 		TryMountLadder();
+	}
+	// The acceleration of this move is known here, not yet when the jump itself is checked.
+	if (bUseClassicMovement && CharacterOwner->bPressedJump && IsFalling() && !IsCrouching() && !bWantsToCrouch
+		&& CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy && !IsHeldInPlace() && !HasCustomGravity()
+		&& !bHasRequestedVelocity && !HasAnimRootMotion() && TryMantle())
+	{
+		Stamina.bJumped = false;
 	}
 	const double Height = UpdatedComponent->GetComponentLocation().Z;
 	FallTop = IsFalling() ? FMath::Max(FallTop, Height) : Height;
@@ -205,6 +228,11 @@ void UClassicMovementComponent::Crouch(bool bClientSimulation)
 	Super::Crouch(bClientSimulation);
 	if (!bClientSimulation)
 	{
+		if (IsCrouching() && CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() < TargetHeight - .1f &&
+			StepAside(TargetHeight))
+		{
+			Super::Crouch(false);
+		}
 		if (IsCrouching() && FMath::IsNearlyEqual(CharacterOwner->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), TargetHeight))
 		{
 			bProneActive = bTargetProne;
@@ -219,16 +247,77 @@ void UClassicMovementComponent::Crouch(bool bClientSimulation)
 
 void UClassicMovementComponent::UnCrouch(bool bClientSimulation)
 {
-	if (bUseClassicMovement && !bClientSimulation && IsFalling())
+	if (bUseClassicMovement && !bClientSimulation && (IsFalling() || IsMantling()))
 	{
 		return;
 	}
 	Super::UnCrouch(bClientSimulation);
+	if (bUseClassicMovement && !bClientSimulation && IsCrouching() && IsMovingOnGround())
+	{
+		const auto* Standing = CharacterOwner->GetClass()->GetDefaultObject<ACharacter>()->GetCapsuleComponent();
+		if (StepAside(Standing->GetUnscaledCapsuleHalfHeight())) Super::UnCrouch(false);
+	}
 	if (bUseClassicMovement && !IsCrouching())
 	{
 		bProneActive = false;
 		SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
 	}
+}
+
+bool UClassicMovementComponent::StepAside(float HalfHeight)
+{
+	// UE refuses to rise at the slightest overlap, so a body that rests against a wall can stay down.
+	constexpr float Touch = 1.f;
+	constexpr double Step = .5;
+	const auto* Capsule = CharacterOwner->GetCapsuleComponent();
+	const float Scale = Capsule->GetShapeScale();
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	const float Half = HalfHeight * Scale;
+	const FVector Risen = UpdatedComponent->GetComponentLocation() +
+		FVector(0., 0., Half - Capsule->GetScaledCapsuleHalfHeight());
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ClassicRise), false, CharacterOwner);
+	FCollisionResponseParams Response;
+	InitCollisionParams(Params, Response);
+	auto IsFree = [&](const FVector& At, float Size)
+	{
+		return !GetWorld()->OverlapBlockingTestByChannel(At, FQuat::Identity, UpdatedComponent->GetCollisionObjectType(),
+			FCollisionShape::MakeCapsule(Size, Half), Params, Response);
+	};
+	// A ceiling, or anything deeper than a touch, still keeps the body down.
+	if (HasCustomGravity() || !IsFree(Risen, Radius - Touch)) return false;
+	for (int32 Way = 0; Way < 8; ++Way)
+	{
+		const FVector Offset = FRotator(0., 45. * Way, 0.).Vector() * Step;
+		if (IsFree(Risen + Offset, Radius)) return MoveUpdatedComponent(Offset, UpdatedComponent->GetComponentQuat(), false);
+	}
+	return false;
+}
+
+bool UClassicMovementComponent::CanCrouchInCurrentState() const
+{
+	return Super::CanCrouchInCurrentState() || IsMantling();
+}
+
+bool UClassicMovementComponent::SetDuck(bool bLow, bool bKeepFeet)
+{
+	// The mode of a climb would keep the middle of the body in place instead of its feet.
+	const bool bBase = bCrouchMaintainsBaseLocation;
+	bCrouchMaintainsBaseLocation = bKeepFeet;
+	SetCrouchedHalfHeight(ClassicRequest::CrouchHalfHeight);
+	if (bLow) Super::Crouch(false);
+	else Super::UnCrouch(false);
+	bCrouchMaintainsBaseLocation = bBase;
+	Mantle.bLow = bLow || IsCrouching();
+	return IsCrouching() == bLow;
+}
+
+void UClassicMovementComponent::RestoreMantle(const FClassicMantle& Saved)
+{
+	// The corrected position is the middle of the body of that moment.
+	if (Mantle.bLow != Saved.bLow) SetDuck(Saved.bLow, false);
+	const bool bLow = Mantle.bLow;
+	Mantle = Saved;
+	Mantle.bLow = bLow;
 }
 
 void UClassicMovementComponent::OnRep_Prone()
@@ -252,7 +341,8 @@ void UClassicMovementComponent::OnRep_Prone()
 void UClassicMovementComponent::UpdateCharacterStateAfterMovement(float DeltaSeconds)
 {
 	Super::UpdateCharacterStateAfterMovement(DeltaSeconds);
-	if (bUseClassicMovement && CharacterOwner->HasAuthority())
+	// The moving player's own PC fills these too, because a demo recorded there reads them from this body.
+	if (bUseClassicMovement && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy)
 	{
 		bProxySprinting = IsSprinting();
 		ProxyLean = GetLeanDirection();
@@ -270,6 +360,8 @@ void UClassicMovementComponent::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProneActive, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxySprinting, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyLean, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ProxyMantleEdge, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(UClassicMovementComponent, bProxyMantleOver, COND_SimulatedOnly);
 	DOREPLIFETIME_CONDITION(UClassicMovementComponent, ClassPace, COND_OwnerOnly);
 }
 

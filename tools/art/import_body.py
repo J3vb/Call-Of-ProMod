@@ -48,9 +48,9 @@ def clip(path, skeleton, rate=30):
 
 
 def main():
-    paths = [path for prefix in ("Walk?*", "Crouch?*", "Crawl?", "Climb", "Dash", "Fall*")
+    paths = [path for prefix in ("Walk?*", "Crouch?*", "Crawl?", "Climb", "Dash", "Fall*", "Mantle", "Vault", "Kneel")
              for path in sorted((SOURCE / "Characters/Animations").glob(f"AS_Field_{prefix}.fbx"))]
-    require(len(paths) == 26, f"Expected 26 clips, found {len(paths)}")
+    require(len(paths) == 29, f"Expected 29 clips, found {len(paths)}")
     for path in paths:
         with path.open("rb") as stream:
             require(stream.read(18) == b"Kaydara FBX Binary", f"Git LFS pointer instead of a clip: {path.name}")

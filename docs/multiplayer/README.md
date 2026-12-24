@@ -2,7 +2,7 @@
 
 1. Use the same game build on both machines. Start online. Open **Server Browser**
    from Home or press **M** during play to reach the menu.
-2. The host chooses **Host LAN Game**, then a map and mode from the list. Left or
+2. The host chooses **Host a Game**, then a map and mode from the list. Left or
    Right switches the ProMod rules. The game remembers that choice. A Development
    game also accepts the console commands below.
 3. Other players select **Refresh LAN**, wait about 2.5 seconds and choose the
@@ -13,8 +13,9 @@
    remembers the last address. The default is UDP 7777. Use the actual
    port shown in the host's browser. `127.0.0.1:7777` works only on the host PC.
 5. In game, **M → Server Browser** shows the live lobby. Hold **Tab** during play
-   for the roster. **Leave Server** returns one client to Home. **Stop Hosting**
-   ends the match for everyone. There is no host migration.
+   for the roster. **Disconnect** in the menu returns one client to Home. For the
+   host it ends the match for everyone. It asks for confirmation first. The server
+   page has the same choice as **Leave Server** or **Stop Hosting**. There is no host migration.
 6. In Search & Destroy and Team Deathmatch, choose a [team](../match/README.md#teams-start-and-next-match)
    after joining. **Change Team** on the server page reopens that screen. The host
    can remove a player there with two presses on their row.
@@ -34,7 +35,12 @@ of the host and of the player with the problem.
 
 Use `ON` or `OFF` with any row. ProMod defaults to off. A number from 1 to 5
 after it selects the [factions](../match/README.md#factions), such as
-`ProMod.Host Crash SD ON 3`. This setting selects
+`ProMod.Host Crash SD ON 3`. Add `KNIFE` after that number for a
+[knife round](../match/README.md#promod-rules). A last number from 1 to 3 adds
+[bots](../match/README.md#bots), such as `ProMod.Host Crash SD ON 1 KNIFE 2`
+or, without a knife round, `ProMod.Host Crash SD ON 1 2`. Without ProMod one more
+number sets the [weather](../../ArtSource/Environments/Crash/README.md#weather) of
+Crash: 1 sunrise, 2 night, 3 rain, such as `ProMod.Host Crash SD OFF 1 0 2`. `ON` and `OFF` select
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 
@@ -51,7 +57,7 @@ installations before retrying.
 ## Integration contract
 
 Use the game instance's `UProModLanServers` in `Servers/ProModLanServers.h`.
-`Host(const FString& Map, const FString& Mode, bool bProMod = false)` accepts these combinations.
+`Host(const FString& Map, const FString& Mode, bool bProMod = false, int32 Pairing = 0, bool bKnife = false)` accepts these combinations.
 
 | Map | Mode | Player limit including host | Package |
 | --- | --- | ---: | --- |
@@ -65,7 +71,8 @@ for Crash Search & Destroy with ProMod enabled. It selects the native
 `/Script/CallOfProMod.SearchDestroyGameMode` when integrated. In the base
 checkout, the map's original game mode runs and only the networking layer
 is present. Read `ProModMode` and `ProModRules` from the server's
-`InitGame` options. Never take the mode from a joining player. Training stays
+`InitGame` options. Never take the mode from a joining player.
+`ProModBots` from 1 to 3 adds [bots](../match/README.md#bots). Training stays
 offline. The match code owns teams, spawns, round start, scoring and damage.
 
 `Refresh()` discovers hosts. When `IsBusy()` clears, use `NumServers()` and

@@ -48,7 +48,7 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 {
 	using L = ProMod::FLoadoutLayout;
 	auto& Slots = Preferences.Loadouts;
-	if (bClassRules) return;
+	if (bClassRules && !ClassMenu.bOwn) return;
 	if (Selection == L::Back)
 	{
 		Back();
@@ -62,7 +62,7 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 		return;
 	}
 	const auto Previous = GetActiveLoadout();
-	if (Selection >= 0 && Selection < L::Name) Slots.Active = Selection;
+	if (Selection >= 0 && Selection < L::Weapon) Slots.Active = Selection;
 	else if (Selection == L::Weapon)
 	{
 		auto& Weapon = Slots.Presets[Slots.Active].Choice.Weapon;
@@ -73,6 +73,8 @@ void AProModHUD::ActivateLoadout(int32 Direction)
 
 	Preferences.SaveLoadouts();
 	const auto Next = GetActiveLoadout();
+	// A player with a class, or without a choice yet, can edit the presets without taking one.
+	if (bClassRules && ClassMenu.Confirmed != ProMod::FClassMenu::Own) return;
 	if (Previous.Weapon != Next.Weapon || Previous.Outfit != Next.Outfit) RequestLoadout();
 }
 
@@ -111,25 +113,18 @@ void AProModHUD::RefreshLoadoutRules()
 	auto* Player = PC->GetPlayerState<ASearchDestroyPlayerState>();
 	// Classes and loadouts belong to a seat, so the team comes first.
 	if (RefreshTeam(*Rules, Player)) return;
-	if (!Rules->bProMod)
-	{
-		if (bClassRules)
-		{
-			bClassRules = false;
-			PendingClass = INDEX_NONE;
-			if (Page == EFrontPage::Classes) SetMenuOpen(false);
-		}
-		if (Player && LoadoutOwner.Get() != Player) RequestLoadout();
-		return;
-	}
-
-	LoadoutOwner.Reset();
+	// The solo drill starts with the active preset. Everybody else chooses first.
+	if (!Rules->bProMod && Rules->bPractice && Player && LoadoutOwner.Get() != Player) RequestLoadout();
 	if (Player && Player->Slot != 0 && SpecialOwner.Get() != Player) RequestSpecial();
 	ProMod::FClassMenu State;
-	State.bTeam = Rules->Mode != EFieldMode::FreeForAll && Rules->Mode != EFieldMode::Duel;
+	State.bOwn = !Rules->bProMod;
+	// Only ProMod limits a class per team.
+	State.bTeam = Rules->bProMod && Rules->Mode != EFieldMode::FreeForAll && Rules->Mode != EFieldMode::Duel;
+	if (State.bOwn && Rules->bPractice) State.Confirmed = State.Own;
 	if (Player && Player->Slot != 0)
 	{
-		State.Confirmed = State.HasWeapon(Player->SelectedClass) ? Player->SelectedClass : INDEX_NONE;
+		if (State.HasWeapon(Player->SelectedClass)) State.Confirmed = Player->SelectedClass;
+		else if (State.bOwn && Player->bReadyForSpawn) State.Confirmed = State.Own;
 		State.bRejected = Player->bClassRejected;
 		for (uint8 I = 0; I < State.Count; ++I)
 		{
@@ -158,6 +153,13 @@ void AProModHUD::RefreshLoadoutRules()
 void AProModHUD::ChangeArms(int32 Step)
 {
 	using ProMod::FClassMenu;
+	if (ClassMenu.bOwn && Selection == FClassMenu::Own)
+	{
+		if (Step < 0 || PendingClass != INDEX_NONE) return;
+		Page = EFrontPage::Loadout;
+		Selection = Preferences.Loadouts.Active;
+		return;
+	}
 	if (Selection == FClassMenu::Special)
 	{
 		ToggleSpecial();
@@ -170,7 +172,7 @@ void AProModHUD::ChangeArms(int32 Step)
 	const uint8 Next = uint8(Choices[(Index + Step + Choices.Num()) % Choices.Num()]);
 	(Selection == FClassMenu::Sidearm ? Arms.Sidearm : Arms.Weapons[Selection]) = Next;
 	Preferences.SaveLoadouts();
-	RequestArms(Selection == FClassMenu::Sidearm ? FMath::Max(0, ClassMenu.Confirmed) : Selection);
+	RequestArms(Selection != FClassMenu::Sidearm ? Selection : FClassMenu::HasWeapon(ClassMenu.Confirmed) ? ClassMenu.Confirmed : 0);
 }
 
 void AProModHUD::RequestArms(int32 Id)
@@ -191,7 +193,8 @@ void AProModHUD::UpdateClassMenu(const ProMod::FClassMenu& State)
 	const bool bNewRejection = !ClassMenu.bRejected && State.bRejected;
 	bClassRules = true;
 	ClassMenu = State;
-	if (Page == EFrontPage::Loadout || (State.Confirmed == INDEX_NONE && Page != EFrontPage::Classes))
+	const bool bPresets = Page == EFrontPage::Loadout;
+	if (bPresets ? !State.bOwn : State.Confirmed == INDEX_NONE && Page != EFrontPage::Classes)
 	{
 		if (Page == EFrontPage::Play) SetMenuOpen(true);
 		if (Page == EFrontPage::ConfirmVideo) FinishVideo(false);
@@ -199,7 +202,7 @@ void AProModHUD::UpdateClassMenu(const ProMod::FClassMenu& State)
 		bEditing = false;
 		Draft.Reset();
 		Notice.Reset();
-		Selection = 0;
+		Selection = State.bOwn ? State.FromKit(Preferences.Loadouts.Kit) : 0;
 		Page = EFrontPage::Classes;
 	}
 	if (Page != EFrontPage::Classes) return;
@@ -256,7 +259,8 @@ void AProModHUD::ChooseClass()
 		SetMenuOpen(false);
 		return;
 	}
-	if (!ClassMenu.CanRequest(Selection))
+	const bool bOwn = ClassMenu.bOwn && Selection == ProMod::FClassMenu::Own;
+	if (!bOwn && !ClassMenu.CanRequest(Selection))
 	{
 		SetNotice(TEXT("This class is currently unavailable."));
 		return;
@@ -264,6 +268,16 @@ void AProModHUD::ChooseClass()
 	Notice.Reset();
 	PendingClass = Selection;
 	ClassDeadline = FPlatformTime::Seconds() + 5;
+	if (ClassMenu.bOwn)
+	{
+		Preferences.Loadouts.Kit = bOwn ? ProMod::FClassMenu::Count : Selection;
+		Preferences.SaveLoadouts();
+	}
+	if (bOwn)
+	{
+		RequestLoadout();
+		return;
+	}
 #if __has_include("Match/SearchDestroyState.h")
 	if (auto* Player = GetOwningPlayerController()->GetPlayerState<ASearchDestroyPlayerState>())
 	{

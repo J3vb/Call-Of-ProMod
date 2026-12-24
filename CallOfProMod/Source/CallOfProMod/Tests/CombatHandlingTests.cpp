@@ -2,8 +2,10 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
+#include "Equipment/FieldFaction.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldStride.h"
 #include "Match/SearchDestroyCombat.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFieldHandlingTest, "CallOfProMod.Equipment.FieldHandling",
@@ -135,16 +137,33 @@ bool FFieldHandlingTest::RunTest(const FString& Parameters)
 	{
 		for (int32 Slot = 0; Slot < FieldTuning::WeaponCount; ++Slot)
 		{
-			// Only the weapons that a ProMod class can carry have a kick of their own.
-			if (FieldTuning::Weapon(Slot).Match.Spec.Capacity == 0) continue;
-			const auto& Kick = FieldTuning::Kick(Slot, false);
-			double Angle = 0., Speed = Kick.UpMax, Peak = 0.;
-			for (double Time = 0.; Time < 2.; Time += 1. / Rate)
+			for (const bool bProMod : {false, true})
 			{
-				FFieldRecoil::Swing(Angle, Speed, Kick.Brake, 1. / Rate);
-				Peak = FMath::Max(Peak, Angle);
+				for (const bool bAimed : {false, true})
+				{
+					const FString Name = FString::Printf(TEXT("%s, ProMod %d, aimed %d"), FieldTuning::Weapon(Slot).Model, bProMod, bAimed);
+					const auto& Kick = FieldTuning::Kick(Slot, bAimed, bProMod);
+					if (!TestTrue(Name + TEXT(" has a kick"), Kick.Brake > 0.f && Kick.UpMin < Kick.UpMax && Kick.RightMin < Kick.RightMax)) continue;
+					double Angle = 0., Speed = Kick.UpMax, Peak = 0.;
+					for (double Time = 0.; Time < 2.; Time += 1. / Rate)
+					{
+						FFieldRecoil::Swing(Angle, Speed, Kick.Brake, 1. / Rate);
+						Peak = FMath::Max(Peak, Angle);
+					}
+					TestTrue(Name + TEXT(" rises, stays bounded and returns to zero"), Peak > .5 && Peak <= 10. && Angle == 0. && Speed == 0.);
+
+					// A held trigger must not find the sights back in place before every shot.
+					const auto& Spec = FieldTuning::Spec(Slot, bProMod);
+					if (!Spec.bAutomatic) continue;
+					Angle = 0.;
+					Speed = Kick.UpMax;
+					for (double Left = Spec.Interval; Left > 1.e-9; Left -= 1. / Rate)
+					{
+						FFieldRecoil::Swing(Angle, Speed, Kick.Brake, FMath::Min(Left, 1. / Rate));
+					}
+					TestTrue(Name + TEXT(" carries into the next shot"), Angle > .2);
+				}
 			}
-			TestTrue(TEXT("Kick rises, stays bounded and returns to zero"), Peak > .5 && Peak <= 10. && Angle == 0. && Speed == 0.);
 		}
 	}
 	return !HasAnyErrors();
@@ -254,65 +273,141 @@ bool FFieldHitboxTest::RunTest(const FString& Parameters)
 	{
 		return Trace(Body, Eye, (Point - Eye).GetSafeNormal(), 30000., Out);
 	};
-	constexpr EStance Stances[] = { EStance::Stand, EStance::Walk, EStance::WalkBack, EStance::Sprint,
-		EStance::Crouch, EStance::CrouchWalk, EStance::Prone, EStance::LeanLeft, EStance::LeanRight, EStance::Climb };
-	static_assert(UE_ARRAY_COUNT(Stances) == StanceCount);
-	for (const EStance Stance : Stances)
+	auto Standing = [&](FName Clip, double Share = 1.)
 	{
 		// The target faces the shooter.
-		FPose Body = Rest(Stance);
+		FPose Body = Sample(Clip, Share * ClipSeconds(Clip));
 		Body.Feet = FVector(1000., 50., 0.);
 		Body.Yaw = 180.;
-		FImpact Hit;
-		TestTrue(TEXT("Head follows the stance"), Aim(Body, Body.At(Head), Hit) && Hit.Zone == EZone::Head);
-		TestTrue(TEXT("Contact lies in front of the joint"), Hit.Distance < FVector::Dist(Eye, Body.At(Head)));
-		TestTrue(TEXT("Chest"), Aim(Body, Body.At(Chest), Hit) && Hit.Zone <= EZone::Torso);
-		TestTrue(TEXT("Knee can be hit"), Aim(Body, Body.At(LeftKnee), Hit));
-		TestTrue(TEXT("Ankle can be hit"), Aim(Body, Body.At(RightAnkle), Hit));
-		TestFalse(TEXT("Beside the body"), Aim(Body, Body.Feet + FVector(0., 90., 100.), Hit));
-		TestFalse(TEXT("Out of range"), Trace(Body, Eye, (Body.At(Chest) - Eye).GetSafeNormal(), 500., Hit));
-		TestFalse(TEXT("Behind the shooter"), Trace(Body, Eye, (Eye - Body.At(Chest)).GetSafeNormal(), 30000., Hit));
+		return Body;
+	};
+	TArray<FName> Names = FieldStride::Clips();
+	Names.RemoveAll([](FName Name) { return Name.ToString().StartsWith(TEXT("Fall")); });
+	for (const TCHAR* Name : { TEXT("Idle"), TEXT("ADS"), TEXT("LeanL"), TEXT("LeanR"), TEXT("Crouch"), TEXT("Prone"), TEXT("Jump"), TEXT("Land") }) Names.Add(Name);
+	FImpact Hit;
+	for (const FName Name : Names)
+	{
+		TestTrue(FString::Printf(TEXT("Hit shapes of %s"), *Name.ToString()), ClipSeconds(Name) > 0.);
+		for (const double Share : { 0., .3, .55, .8, 1. })
+		{
+			const FPose Body = Standing(Name, Share);
+			TestTrue(TEXT("Head follows the clip"), Aim(Body, Body.At(Head), Hit) && Hit.Zone == EZone::Head);
+			TestTrue(TEXT("Contact lies in front of the joint"), Hit.Distance < FVector::Dist(Eye, Body.At(Head)));
+			TestTrue(TEXT("Chest"), Aim(Body, Body.At(Ribs), Hit) && Hit.Zone <= EZone::Torso);
+			TestTrue(TEXT("Knee can be hit"), Aim(Body, Body.At(LeftKnee), Hit));
+			TestTrue(TEXT("Toe can be hit"), Aim(Body, Body.At(RightToe), Hit));
+			TestFalse(TEXT("Beside the body"), Aim(Body, Body.Feet + FVector(0., 90., 100.), Hit));
+			TestFalse(TEXT("Out of range"), Trace(Body, Eye, (Body.At(Ribs) - Eye).GetSafeNormal(), 500., Hit));
+			TestFalse(TEXT("Behind the shooter"), Trace(Body, Eye, (Eye - Body.At(Ribs)).GetSafeNormal(), 30000., Hit));
+		}
+	}
+	TestEqual(TEXT("Unknown clip"), ClipSeconds(TEXT("Nothing")), 0.);
+
+	// The narrowest helmet is 21 cm wide and the face 17 cm. A round beside them passes.
+	const FPose Upright = Standing(TEXT("Idle"));
+	for (const double Side : { -1., 1. })
+	{
+		const FVector Out(0., Side, 0.);
+		TestTrue(TEXT("Edge of the helmet"), Aim(Upright, Upright.At(Head) + 9. * Out, Hit) && Hit.Zone == EZone::Head);
+		TestFalse(TEXT("Beside the helmet"), Aim(Upright, Upright.At(Head) + 12. * Out, Hit));
+		TestFalse(TEXT("Beside the jaw"), Aim(Upright, Upright.At(Jaw) + 9.5 * Out, Hit));
+	}
+	TestFalse(TEXT("Over the helmet"), Aim(Upright, Upright.At(Head) + FVector(0., 0., 12.), Hit));
+
+	FPose Wide = Upright;
+	Wide.Crown = Crown(FieldFaction::Germans, 0);
+	const FVector Rim = Upright.At(Head) + FVector(0., 11.5, 0.);
+	TestTrue(TEXT("A wide helmet can be hit at its edge"), Aim(Wide, Rim, Hit) && Hit.Zone == EZone::Head);
+	TestFalse(TEXT("A narrow one is not there"), Aim(Upright, Rim, Hit));
+	TestTrue(TEXT("Each class has its own headgear"), Crown(FieldFaction::Marines, 1).Radius > Crown(FieldFaction::Marines, 2).Radius);
+	TestEqual(TEXT("An unknown class wears the common helmet"), Crown(FieldFaction::OpFor, INDEX_NONE).Height, 168.);
+	for (int32 Id = 0; Id < FieldFaction::Count; ++Id)
+	{
+		for (int32 Class = INDEX_NONE; Class < 5; ++Class) TestTrue(TEXT("Size of a head"), FMath::IsWithinInclusive(Crown(uint8(Id), Class).Radius, 9., 13.));
 	}
 
-	FImpact Hit;
-	FPose Upright = Rest(EStance::Stand);
-	Upright.Feet = FVector(1000., 0., 0.);
-	Upright.Yaw = 180.;
-	FPose Leaning = Rest(EStance::LeanRight);
-	Leaning.Feet = Upright.Feet;
-	Leaning.Yaw = Upright.Yaw;
+	const FPose Leaning = Standing(TEXT("LeanR"));
 	TestTrue(TEXT("Lean moves the head"), Leaning.At(Head).Y < Upright.At(Head).Y - 20.);
 	TestFalse(TEXT("An upright head is not at the leaning spot"), Aim(Upright, Leaning.At(Head), Hit) && Hit.Zone == EZone::Head);
 	TestTrue(TEXT("Leg"), Aim(Upright, Upright.At(LeftAnkle), Hit) && Hit.Zone == EZone::Limb);
 
-	FPose Low = Rest(EStance::Crouch);
-	const FVector Level = Low.Joints[Head];
+	const FPose Level = Sample(TEXT("Crouch"), 1.);
+	FPose Low = Level;
 	Bend(Low, 0., 1., 0.);
-	TestTrue(TEXT("Low lean to the right"), Low.Joints[Head].Y > Level.Y + 15. && Low.Joints[Pelvis] == Rest(EStance::Crouch).Joints[Pelvis]);
-	FPose Strolling = Rest(EStance::Walk);
-	Bend(Strolling, 0., .8, 0.);
-	TestTrue(TEXT("A walking lean stays close to the standing one"),
-		FMath::Abs(Strolling.Joints[Head].Y - Rest(EStance::LeanRight).Joints[Head].Y) < 12.);
-	FPose High = Rest(EStance::Stand);
+	TestTrue(TEXT("Low lean to the right"), Low.Joints[Head].Y > Level.Joints[Head].Y + 15. && Low.Joints[LeftPelvis] == Level.Joints[LeftPelvis]);
+	TestTrue(TEXT("The head keeps its shape in a lean"), FMath::IsNearlyEqual(FVector::Dist(Low.Joints[Head], Low.Joints[Jaw]),
+		FVector::Dist(Level.Joints[Head], Level.Joints[Jaw]), 1.e-6));
+	FPose High = Sample(TEXT("Idle"), 0.);
+	const double Hands = High.Joints[RightHand].Z;
 	Bend(High, 40., 0., 0.);
-	TestTrue(TEXT("Looking up lifts the hands"), High.Joints[RightHand].Z > Upright.Joints[RightHand].Z + 10.);
+	TestTrue(TEXT("Looking up lifts the hands"), High.Joints[RightHand].Z > Hands + 10.);
 	TestEqual(TEXT("Standing pitch limit"), ClampPitch(300., false), -45.);
 	TestEqual(TEXT("Prone pitch limit"), ClampPitch(80., true), 35.);
 
+	using EMode = FFieldGait::EMode;
+	constexpr double Tick = 1. / 120.;
+	auto Play = [&](FMotion& Motion, const FFieldGait& Gait, double Seconds, double Aiming = 0., double Yaw = 0.)
+	{
+		for (double Time = 0.; Time < Seconds - 1.e-6; Time += Tick) Motion.Advance(Gait, Yaw, Aiming, Tick);
+		return Motion.Get();
+	};
+	FFieldGait Gait;
 	FMotion Motion;
-	Motion.Advance(EStance::Crouch, .135);
-	const double Middle = Motion.Get().Joints[Head].Z;
-	TestTrue(TEXT("Stance changes over time"), Middle < Upright.Joints[Head].Z - 10. && Middle > Level.Z + 10.);
-	Motion.Advance(EStance::Crouch, .2);
-	TestTrue(TEXT("Stance settles"), Motion.Get().Joints[Head].Equals(Level, 1.e-6));
-	Motion.Advance(EStance::Stand, .1);
-	TestTrue(TEXT("Rising takes as long as the visible body"), Motion.Get().Joints[Head].Z < Upright.Joints[Head].Z - 20.);
-	Motion.Advance(EStance::Stand, .11);
-	TestTrue(TEXT("Risen"), Motion.Get().Joints[Head].Equals(Upright.Joints[Head], 1.e-6));
+	const FVector Rested = Play(Motion, Gait, .5).Joints[Head];
+	const double Lowered = Level.Joints[Head].Z;
+	Gait.Mode = EMode::Crouch;
+	const double Middle = Play(Motion, Gait, .14).Joints[Head].Z;
+	TestTrue(TEXT("Stance changes over time"), Middle < Rested.Z - 10. && Middle > Lowered + 10.);
+	TestTrue(TEXT("Stance settles"), Play(Motion, Gait, .3).Joints[Head].Equals(Level.Joints[Head], .2));
+	Gait.Mode = EMode::Stand;
+	TestTrue(TEXT("Rising takes as long as the visible body"), Play(Motion, Gait, .1).Joints[Head].Z < Rested.Z - 20.);
+	TestTrue(TEXT("Risen"), Play(Motion, Gait, .2).Joints[Head].Equals(Rested, .2));
+
+	const FVector Sights = Play(Motion, Gait, .4, 1.).Joints[Head];
+	TestTrue(TEXT("The head comes to the sights"), Sights.X > Rested.X + 4. && Sights.Z < Rested.Z - 1.);
+	Play(Motion, Gait, .4);
+	Play(Motion, Gait, Tick, 0., 30.);
+	TestTrue(TEXT("The boots stay in place while the view turns"), Motion.Get().Joints[LeftToe].Equals(
+		FRotator(0., -30., 0.).RotateVector(Sample(TEXT("Idle"), 0.).Joints[LeftToe]), 3.));
+
+	// Both legs swing past each other in one stride.
+	FMotion Walking;
+	Gait.Velocity = FVector(400., 0., 0.);
+	double Ahead = -1000., Behind = 1000.;
+	for (double Time = 0.; Time < 1.2; Time += Tick)
+	{
+		const FPose Step = Play(Walking, Gait, Tick);
+		if (Time < .3) continue;
+		const double Gap = Step.Joints[LeftAnkle].X - Step.Joints[RightAnkle].X;
+		Ahead = FMath::Max(Ahead, Gap);
+		Behind = FMath::Min(Behind, Gap);
+	}
+	TestTrue(TEXT("The legs follow the stride"), Ahead > 40. && Behind < -40.);
+
+	for (const bool bOver : { false, true })
+	{
+		// At the speed of a real climb, from 145 cm below the edge.
+		FMotion Climb;
+		FFieldGait Climber;
+		Play(Climb, Climber, .5);
+		Climber.Mode = EMode::Mantle;
+		Climber.bOver = bOver;
+		Climber.Edge = 145.;
+		double Lowest = 1000., Last = 0.;
+		for (double Time = 0.; Time < (bOver ? .9 : .82); Time += Tick)
+		{
+			if (Climber.Height < Climber.Edge) Climber.Height += 2.;
+			else Climber.Velocity = FVector(340., 0., 0.);
+			Last = Play(Climb, Climber, Tick).Joints[Head].Z;
+			Lowest = FMath::Min(Lowest, Last);
+		}
+		TestTrue(TEXT("The body folds over the edge"), bOver ? Lowest < 100. : Lowest > 95. && Lowest < 125.);
+		TestTrue(TEXT("The body rises again behind it"), Last > 130.);
+	}
 
 	// Eight centimetres per frame at 60 fps.
 	FHistory History;
-	FPose Live = Rest(EStance::Walk);
+	FPose Live = Sample(TEXT("Walk"), 0.);
 	constexpr double Frame = 1. / 60.;
 	for (int32 I = 0; I < 30; ++I)
 	{

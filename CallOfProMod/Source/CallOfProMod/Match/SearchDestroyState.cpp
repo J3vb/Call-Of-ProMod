@@ -1,6 +1,8 @@
 #include "Match/SearchDestroyState.h"
 
 #include "Diagnostics/ProModMatchLog.h"
+#include "Effects/MapMood.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/FieldTuning.h"
 #include "GameFramework/Pawn.h"
@@ -11,6 +13,7 @@
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/RespawnRules.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/ProModDemos.h"
 
 using namespace ProMod;
 
@@ -37,6 +40,7 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bProMod);
 	DOREPLIFETIME(ASearchDestroyGameState, Mode);
 	DOREPLIFETIME(ASearchDestroyGameState, Pairing);
+	DOREPLIFETIME(ASearchDestroyGameState, Weather);
 	DOREPLIFETIME(ASearchDestroyGameState, StartsAt);
 	DOREPLIFETIME(ASearchDestroyGameState, bPaused);
 	DOREPLIFETIME(ASearchDestroyGameState, TimeoutEnds);
@@ -45,6 +49,22 @@ void ASearchDestroyGameState::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ASearchDestroyGameState, bDropped);
 	DOREPLIFETIME(ASearchDestroyGameState, CaseLocation);
 	DOREPLIFETIME(ASearchDestroyGameState, Kills);
+}
+
+void ASearchDestroyGameState::OnRep_Weather()
+{
+	if (auto* Mood = GetWorld()->GetSubsystem<UMapMood>()) Mood->Choose();
+}
+
+double ASearchDestroyGameState::GetServerWorldTimeSeconds() const
+{
+	const UWorld* World = GetWorld();
+	if (World && World->IsPlayingReplay())
+	{
+		const auto* Demos = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UProModDemos>() : nullptr;
+		if (Demos) return Demos->GetServerTime();
+	}
+	return Super::GetServerWorldTimeSeconds();
 }
 
 void ASearchDestroyGameState::AddKill(const ASearchDestroyPlayerState* Killer, const ASearchDestroyPlayerState& Victim, uint8 Cause)
@@ -70,7 +90,8 @@ void ASearchDestroyGameState::Publish(const FMatchSnapshot& View, FVector CaseFl
 	if (Status.Phase != uint8(View.Phase) || Status.Round != View.Round)
 	{
 		Status.Deadline = GetServerWorldTimeSeconds() +
-			(View.Phase == EMatchPhase::RoundOver ? IntermissionSeconds : View.RemainingMs * .001);
+			(IsSideChoice(View) ? FMatchRules::SideMs * .001 : View.Phase == EMatchPhase::RoundOver ? IntermissionSeconds :
+				View.RemainingMs * .001);
 	}
 	Status.Round = uint8(View.Round);
 	Status.Phase = uint8(View.Phase);
@@ -135,14 +156,18 @@ bool ASearchDestroyGameState::IsBetweenRounds() const
 
 int32 ASearchDestroyGameState::SecondsToStart() const
 {
-	const auto Limit = bPaused ? FReadyUpRules::CountdownMs :
-		EMatchPhase(Status.Phase) == EMatchPhase::MatchOver ? FLobbyRules::ResultMs : FLobbyRules::CountdownMs;
+	const auto Limit = bPaused ? FReadyUpRules::CountdownMs : FLobbyRules::ResultMs;
 	return StartsAt > 0. ? SecondsUntil(*this, StartsAt, Limit) : INDEX_NONE;
 }
 
 int32 ASearchDestroyGameState::TimeoutSeconds() const
 {
 	return TimeoutEnds > 0. ? SecondsUntil(*this, TimeoutEnds, FReadyUpRules::TimeoutMs) : 0;
+}
+
+int32 ASearchDestroyGameState::SideSeconds() const
+{
+	return SecondsUntil(*this, Status.Deadline, FMatchRules::SideMs);
 }
 
 FMatchSnapshot ASearchDestroyGameState::Snapshot() const
@@ -161,11 +186,12 @@ FMatchSnapshot ASearchDestroyGameState::Snapshot() const
 	View.Attackers = ETeam(Status.Attackers);
 	View.BlueScore = Status.BlueScore;
 	View.OrangeScore = Status.OrangeScore;
-	if (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted || View.Phase == EMatchPhase::Strategy)
+	if (View.Phase == EMatchPhase::Live || View.Phase == EMatchPhase::Planted || View.Phase == EMatchPhase::Strategy ||
+		View.Phase == EMatchPhase::Knife)
 	{
 		const auto Limit = Mode != EFieldMode::SearchDestroy ? FRespawnRules::DurationMs :
 			View.Phase == EMatchPhase::Strategy ? CompetitiveFormat.StrategyMs :
-			View.Phase == EMatchPhase::Live ? FMatchRules::RoundMs : FMatchRules::PlantedMs;
+			View.Phase == EMatchPhase::Planted ? FMatchRules::PlantedMs : FMatchRules::RoundMs;
 		View.RemainingMs = uint32(FMath::Clamp((Status.Deadline - GetServerWorldTimeSeconds()) * 1000., 0., double(Limit)));
 	}
 	for (uint32 I = 0; I < View.Players.size(); ++I)
@@ -189,6 +215,26 @@ bool ASearchDestroyGameState::CanSeeCarrier(const APawn* Observer, const APawn* 
 	return !GetWorld()->LineTraceTestByChannel(Eye, Floor + FVector(0,0,15), ECC_Visibility, Query);
 }
 
+bool ASearchDestroyGameState::CanSeeWorker(const APawn* Observer, const APawn* Worker) const
+{
+	if (!IsValid(Observer) || !IsValid(Worker) || Worker->IsHidden()) return false;
+	if (Observer == Worker) return true;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(SearchDestroyWorkSight), true, Observer);
+	Query.AddIgnoredActor(Worker);
+	const FVector Eye = Observer->GetPawnViewLocation();
+	const FVector Center = Worker->GetActorLocation();
+	const FVector Side = FVector::CrossProduct((Center - Eye).GetSafeNormal2D(), FVector::UpVector) * 30.;
+	const double Half = Worker->GetSimpleCollisionHalfHeight();
+	for (const double Up : { .75 * Half, 0., -.75 * Half })
+	{
+		for (const double Along : { 0., 1., -1. })
+		{
+			if (!GetWorld()->LineTraceTestByChannel(Eye, Center + Side * Along + FVector(0, 0, Up), ECC_Visibility, Query)) return true;
+		}
+	}
+	return false;
+}
+
 bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float Radius) const
 {
 	if (!IsValid(Pawn)) return false;
@@ -198,9 +244,33 @@ bool ASearchDestroyGameState::CanReach(const APawn* Pawn, FVector Floor, float R
 		ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(SearchDestroyReach), true, Pawn));
 }
 
+bool ASearchDestroyGameState::FindCaseWork(const APawn& Pawn, FVector& Floor) const
+{
+	const auto* Worker = Pawn.GetPlayerState<ASearchDestroyPlayerState>();
+	if (Mode != EFieldMode::SearchDestroy || !Worker || !Worker->Slot) return false;
+	// The server knows who holds. A client only knows what its own player can see.
+	const auto* PC = GetWorld()->GetFirstPlayerController();
+	const auto* Viewer = HasAuthority() ? Worker : PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
+	if (!Viewer || (HasAuthority() && !Worker->bHolding)) return false;
+	const auto Phase = EMatchPhase(Status.Phase);
+	if (Phase == EMatchPhase::Planted)
+	{
+		Floor = CaseLocation;
+	}
+	else if (Phase == EMatchPhase::Live)
+	{
+		const FVector At = Pawn.GetActorLocation();
+		Floor = FVector::DistSquared(At, SiteA) < FVector::DistSquared(At, SiteB) ? SiteA : SiteB;
+	}
+	else return false;
+	return HasAuthority() || Viewer->VisibleWorker == Worker->Slot;
+}
+
 void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// An account id never belongs in a demo file.
+	ResetReplicatedLifetimeProperty(StaticClass(), APlayerState::StaticClass(), FName(TEXT("UniqueId")), COND_SkipReplay, OutLifetimeProps);
 	DOREPLIFETIME(ASearchDestroyPlayerState, Slot);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bPickTeam, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, RefusedTeam, COND_OwnerOnly);
@@ -214,6 +284,7 @@ void ASearchDestroyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, Popup, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, PlacementSite, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, VisibleWorker, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bCarrier, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, bHolding, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(ASearchDestroyPlayerState, HoldStart, COND_OwnerOnly);
@@ -301,9 +372,10 @@ bool ASearchDestroyPlayerState::ClassAvailable(uint8 Id)
 bool ASearchDestroyPlayerState::CanSelectClass(uint8 Id) const
 {
 	const auto* GS = GetWorld()->GetGameState<ASearchDestroyGameState>();
-	if (!GS || !GS->bProMod || !Slot || SelectedClass == Id) return false;
+	if (!GS || !Slot || SelectedClass == Id) return false;
 	if (!ClassAvailable(Id)) return false;
-	return !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
+	// Standard play lets everybody carry any weapon, so its classes have no team limit.
+	return !GS->bProMod || !GS->HasTeams() || ClassCount(Id) < TeamLimit(Id);
 }
 
 uint8 ASearchDestroyPlayerState::ClassArm(uint8 Id) const
@@ -337,7 +409,10 @@ void ASearchDestroyPlayerState::RequestLoadout_Implementation(uint8 Weapon, uint
 	if (!GS || GS->bProMod || !Slot || !FieldTuning::IsWeapon(Weapon) || Outfit > 1) return;
 	NextWeapon = Weapon;
 	NextOutfit = Outfit;
+	SelectedClass = 255;
+	bClassRejected = false;
 	LoadoutDeadline = 0.;
+	ForceNetUpdate();
 }
 
 void ASearchDestroyPlayerState::RequestTeam_Implementation(uint8 Team)

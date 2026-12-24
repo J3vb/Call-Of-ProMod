@@ -3,10 +3,14 @@
 #include "Algo/Contains.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Equipment/FieldHandling.h"
 #include "Equipment/FieldHitbox.h"
+#include "Equipment/FieldPracticeTarget.h"
+#include "Equipment/FieldSmoke.h"
 #include "Equipment/FieldTuning.h"
 #include "Equipment/PracticeEquipment.h"
 #include "GameFramework/Character.h"
@@ -47,13 +51,13 @@ namespace FieldShot
 			!Impact.ImpactPoint.ContainsNaN() && IsValid(Impact.GetComponent());
 	}
 
-	/** Other players as this shooter saw them. Their capsules only block movement. */
+	/** Other players as this shooter saw them, or the targets of the range. Their capsules take no direct hits. */
 	struct FBodies
 	{
 		struct FBody
 		{
-			APawn* Pawn;
-			UCapsuleComponent* Capsule;
+			AActor* Actor;
+			UPrimitiveComponent* Capsule;
 			FieldHitbox::FPose Pose;
 		};
 		TArray<FBody, TInlineAllocator<10>> All;
@@ -72,6 +76,17 @@ namespace FieldShot
 			}
 		}
 
+		FBodies(const UWorld& World, FCollisionQueryParams& Query)
+		{
+			for (TActorIterator<AFieldPracticeTarget> It(&World); It; ++It)
+			{
+				FieldHitbox::FPose Pose;
+				if (!It->GetHitPose(Pose)) continue;
+				Query.AddIgnoredActor(*It);
+				All.Add({ *It, It->FindComponentByClass<UCapsuleComponent>(), Pose });
+			}
+		}
+
 		bool Hit(const FVector& Eye, const FVector& Direction, double Reach, FHitResult& Out) const
 		{
 			const FBody* Nearest = nullptr;
@@ -84,7 +99,7 @@ namespace FieldShot
 				Impact = Next;
 			}
 			if (!Nearest) return false;
-			Out = FHitResult(Nearest->Pawn, Nearest->Capsule, Eye + Direction * Impact.Distance, -Direction);
+			Out = FHitResult(Nearest->Actor, Nearest->Capsule, Eye + Direction * Impact.Distance, -Direction);
 			Out.bBlockingHit = true;
 			Out.Distance = float(Impact.Distance);
 			Out.Time = float(Impact.Distance / Range);
@@ -104,22 +119,25 @@ namespace FieldShot
 		Direction.Normalize();
 
 		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldShot), false, &Shooter);
-		TOptional<FBodies> Bodies;
-		if (const auto* Match = World->GetGameState<ASearchDestroyGameState>()) Bodies.Emplace(*Match, Shooter, Query);
+		const auto* Match = World->GetGameState<ASearchDestroyGameState>();
+		const FBodies Bodies = Match ? FBodies(*Match, Shooter, Query) : FBodies(*World, Query);
 		if (World->LineTraceTestByChannel(Shooter.GetActorLocation(), Eye, ECC_Visibility, Query)) return Result;
 		const FVector End = Eye + Direction * Range;
 		const bool bScenery = World->LineTraceSingleByChannel(Result.Contact, Eye, End, ECC_Visibility, Query);
 		if (bScenery && !ValidImpact(Result.Contact)) return Result;
-		if (Bodies)
+		FHitResult Body;
+		if (Bodies.Hit(Eye, Direction, bScenery ? Result.Contact.Distance : Range, Body))
 		{
-			FHitResult Body;
-			if (Bodies->Hit(Eye, Direction, bScenery ? Result.Contact.Distance : Range, Body))
-			{
-				Result.Contact = Result.Hit = Body;
-				return Result;
-			}
+			Result.Contact = Result.Hit = Body;
+			return Result;
 		}
-		if (!bScenery) return Result;
+		if (!bScenery)
+		{
+			// A clear path to the sky still has an end, for the smoke on its way.
+			Result.Contact.TraceStart = Eye;
+			Result.Contact.TraceEnd = End;
+			return Result;
+		}
 		auto* First = Result.Contact.GetComponent();
 		if (First->IsA<UCapsuleComponent>())
 		{
@@ -135,12 +153,9 @@ namespace FieldShot
 		FHitResult Next;
 		const bool bBehind = World->LineTraceSingleByChannel(Next, Eye, End, ECC_Visibility, Behind);
 		if (bBehind && !ValidImpact(Next)) return Result;
-		if (Bodies)
-		{
-			const double Reach = bBehind ? Next.Distance : Range;
-			if (!Bodies->Hit(Eye, Direction, Reach, Next)) return Result;
-		}
-		else if (!bBehind || !Next.GetComponent()->IsA<UCapsuleComponent>()) return Result;
+		const double Reach = bBehind ? Next.Distance : Range;
+		if (!Bodies.Hit(Eye, Direction, Reach, Next) &&
+			(Match || !bBehind || !Next.GetComponent()->IsA<UCapsuleComponent>())) return Result;
 
 		// Confirm a distinct exit before the receiver. Reject embedded capsules and deep diagonals.
 		Query.AddIgnoredComponent(Next.GetComponent());
@@ -157,6 +172,37 @@ namespace FieldShot
 		return Trace(Shooter, Shooter.GetPawnViewLocation(), Direction);
 	}
 
+	static void Ring(APawn& Shooter, const FVector& Direction, int32 Pellets, TArray<FResult, TInlineAllocator<8>>& Out)
+	{
+		Out.Add(Resolve(Shooter, Direction));
+		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
+		FVector Right, Up;
+		Direction.FindBestAxisVectors(Right, Up);
+		for (int32 I = 1; I < Pellets; ++I)
+		{
+			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
+			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
+			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
+		}
+	}
+
+	/** A blocked muzzle leaves the smoke alone. The pellets of a shotgun share one wide tunnel. */
+	static void PierceSmoke(const APawn& Shooter, const FVector& Direction, TConstArrayView<FResult> Shots)
+	{
+		const FVector Eye = Shooter.GetPawnViewLocation();
+		FVector End = Eye;
+		for (const FResult& Shot : Shots)
+		{
+			const FHitResult& Last = Shot.Hit.bBlockingHit ? Shot.Hit : Shot.Contact;
+			if (!Last.bBlockingHit && Last.TraceStart == Last.TraceEnd) continue;
+			const FVector Point = Last.bBlockingHit ? FVector(Last.ImpactPoint) : FVector(Last.TraceEnd);
+			if (FVector::DistSquared(Eye, Point) > FVector::DistSquared(Eye, End)) End = Point;
+		}
+		const bool bPellets = Shots.Num() > 1;
+		if (bPellets) End = Eye + Direction * FVector::Dist(Eye, End);
+		FieldSmoke::Pierce(*Shooter.GetWorld(), Eye, End, bPellets ? FieldSmoke::ECut::Pellets : FieldSmoke::ECut::Bullet);
+	}
+
 	void Fire(APawn& Shooter, const FVector& Direction, int32 Slot, TArray<FResult, TInlineAllocator<8>>& Out, float Cone)
 	{
 		const int32 Pellets = FieldTuning::Weapon(Slot).Pellets;
@@ -169,18 +215,11 @@ namespace FieldShot
 			{
 				Out.Add(Resolve(Shooter, FieldTuning::Scatter(Direction, Cone, FMath::FRand(), FMath::FRand())));
 			}
-			return;
 		}
-		Out.Add(Resolve(Shooter, Direction));
-		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
-		FVector Right, Up;
-		Direction.FindBestAxisVectors(Right, Up);
-		for (int32 I = 1; I < Pellets; ++I)
-		{
-			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
-			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
-			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
-		}
+		else Ring(Shooter, Direction, Pellets, Out);
+		PierceSmoke(Shooter, Direction, Out);
+		// Only a real shot breaks things. Glass never changes where it ends.
+		for (const FResult& Result : Out) AFieldBreakables::Shot(Shooter.GetWorld(), Result.Contact);
 	}
 
 	int32 FResult::Damage(int32 Slot, bool bProMod) const

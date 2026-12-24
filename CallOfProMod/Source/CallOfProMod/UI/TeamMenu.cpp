@@ -33,7 +33,8 @@ bool AProModHUD::RefreshTeam(const ASearchDestroyGameState& Rules, const ASearch
 		for (const APlayerState* Other : Rules.PlayerArray)
 		{
 			const auto* Seat = Cast<ASearchDestroyPlayerState>(Other);
-			if (IsValid(Seat) && Seat->Slot) Seats.Add(Seat);
+			// A bot gives its seat to a player, so it never makes a team full.
+			if (IsValid(Seat) && Seat->Slot && !Seat->IsABot()) Seats.Add(Seat);
 		}
 		Seats.Sort([](const ASearchDestroyPlayerState& A, const ASearchDestroyPlayerState& B) { return A.Slot < B.Slot; });
 		for (const auto* Seat : Seats) State.Names[Seat->IsBlue() ? 0 : 1].Add(Seat->GetPlayerName());

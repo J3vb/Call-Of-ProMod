@@ -18,6 +18,7 @@
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 #include "Tests/AutomationEditorCommon.h"
@@ -69,6 +70,8 @@ class FDrill final : public IAutomationLatentCommand
 	TWeakObjectPtr<AActor> Obstruction;
 	double Deadline = FPlatformTime::Seconds() + 150;
 	double Next = 0;
+	// The server ignores presses that follow each other too fast in world time, which stands still during a hitch.
+	double WorldNext = 0;
 	int32 Step = 0;
 
 	void Shot(const TCHAR* Name)
@@ -99,18 +102,39 @@ public:
 		if (Step == 0)
 		{
 			Test.TestFalse(TEXT("Training has no case"), bool(TActorIterator<AObjectiveCase>(World)));
-			Tap(PC, EKeys::Right);
+			Tap(PC, EKeys::Two);
 			if (!Test.TestTrue(TEXT("Multiplayer menu"), HUD->GetPage() == EFrontPage::SearchDestroy)) return true;
 			Test.TestFalse(TEXT("Normal profile by default"), HUD->IsProModHostSelected());
+			for (int32 I = 0; I < FieldWeather::Count; ++I)
+			{
+				Test.TestEqual(TEXT("Day, sunrise, night and rain"), HUD->GetHostWeather(), I);
+				Tap(PC, EKeys::W);
+			}
+			Test.TestEqual(TEXT("The weather wraps around"), HUD->GetHostWeather(), FieldWeather::Day);
 			Tap(PC, EKeys::Right);
 			Test.TestTrue(TEXT("Host can enable ProMod"), HUD->IsProModHostSelected());
+			Tap(PC, EKeys::W);
+			Test.TestEqual(TEXT("No weather to choose in ProMod"), HUD->GetHostWeather(), FieldWeather::Day);
+			Test.TestTrue(TEXT("Knife round by default"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestFalse(TEXT("Host can skip the knife round"), HUD->IsKnifeHostSelected());
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("Host can bring it back"), HUD->IsKnifeHostSelected());
 			Tap(PC, EKeys::Left);
+			Tap(PC, EKeys::K);
+			Test.TestTrue(TEXT("No knife round to switch without ProMod"), HUD->IsKnifeHostSelected());
 			Test.TestFalse(TEXT("Host can return to normal"), HUD->IsProModHostSelected());
 			Test.TestEqual(TEXT("Marines and OpFor by default"), HUD->GetHostTeams(), 0);
 			Tap(PC, EKeys::T);
 			Test.TestEqual(TEXT("Host can choose other teams"), HUD->GetHostTeams(), FieldFaction::Next(0, 1));
 			for (int32 I = 0; I < FieldFaction::PairingCount && HUD->GetHostTeams(); ++I) Tap(PC, EKeys::T);
 			Test.TestEqual(TEXT("The teams wrap around"), HUD->GetHostTeams(), 0);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Test.TestEqual(TEXT("Bots off, easy, normal and hard"), HUD->GetHostBots(), I);
+				Tap(PC, EKeys::B);
+			}
+			Test.TestEqual(TEXT("The bots wrap around"), HUD->GetHostBots(), 0);
 			for (int32 I = 0; I < (bCrash ? 5 : 4); ++I) Tap(PC, EKeys::Down);
 			Shot(TEXT("Routes"));
 			++Step;
@@ -129,6 +153,8 @@ public:
 		const auto View = GS->Snapshot();
 		const FVector Site = bCrash ? GS->SiteB : GS->SiteA;
 		const FVector Offset = bCrash ? FVector(0, -135, 105) : FVector(-135, 0, 105);
+		if (World->GetTimeSeconds() < WorldNext) return false;
+		WorldNext = World->GetTimeSeconds() + .1;
 		APawn* Pawn = PC->GetPawn();
 		auto Move = [&](FVector Floor, FVector Delta)
 		{

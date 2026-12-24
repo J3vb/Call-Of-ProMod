@@ -92,6 +92,14 @@ void UFieldPoseDriver::ApplyStrike()
 			if (Index == Joint || Rig.BoneIsChildOf(Index, Joint)) Pose[Index] *= Delta;
 		}
 	};
+	if (bSlash)
+	{
+		// The hand crosses the view of its owner. The chest turns along, so that others see a wide slash too.
+		const double Yaw = 28. * SlashTurn * FMath::Min(1.f, 4.f * Strike);
+		Move(TEXT("spine_01"), FRotator(-12. * Strike, Yaw, 0.));
+		Move(TEXT("neck_01"), FRotator(9. * Strike, -.9 * Yaw, 0.));
+		return;
+	}
 	Move(TEXT("spine_01"), FRotator(-14. * Strike, -38. * Strike, 0.));
 	Move(TEXT("neck_01"), FRotator(9. * Strike, 44. * Strike, 0.));
 }

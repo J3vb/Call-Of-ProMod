@@ -31,8 +31,16 @@ LOOPS.update({"Crouch" + key: 20 for key in COMPASS})
 LOOPS.update({"Crawl" + key: 24 for key in ("F", "L", "B", "R")})
 LOOPS["Dash"] = 16
 LOOPS["Climb"] = 24
+LOOPS["Kneel"] = 60
 FALLS = {"FallBack": 30, "FallFront": 30, "FallLeft": 30, "FallRight": 30, "FallProne": 18}
-DURATIONS = {**LOOPS, **FALLS}
+# Pulling up onto a ledge and swinging over a thin wall. The first part follows the height that is left to the
+# edge, the second the distance across it.
+LEDGES = {"Mantle": 40, "Vault": 40}
+EDGE = 145
+ACROSS = {"Mantle": 75, "Vault": 95}
+RISE = .6
+WALL = 35
+DURATIONS = {**LOOPS, **FALLS, **LEDGES}
 CLIPS = tuple(DURATIONS)
 
 
@@ -344,6 +352,113 @@ def climb(name, t, rest):
     return arms(deltas, rest, gun, {1: (-.5, .9, -1), -1: (-.5, -.9, -1)}, free, fingers=fingers)
 
 
+def kneel(name, t, rest):
+    """On one knee, with both hands at work on the case in front of the feet."""
+    phase = tau * t
+    pelvis = Vector((-14 + .6 * sin(phase), -2, 47.8 + .4 * cos(phase)))
+    deltas = trunk(rest, pelvis, (2, 30, -6), (sin(phase), 54 + 1.2 * cos(phase - .5), -3 + 1.5 * sin(phase - .4)),
+                   (3 * sin(phase - .8), 46 + 3 * cos(phase - .8), 2), reach=(6, 6), lift=(-4, -4))
+    feet = {1: (Vector((17, 15, 9)), (0, 0, 8)), -1: (Vector((-43, -15, 21.7)), (0, 62, -4))}
+    legs(deltas, rest, feet, {1: (1, .22, .3), -1: (1, -.25, -.5)})
+    free, fingers = {}, {}
+    for side in (1, -1):
+        # The right hand works the keypad, the left one steadies the case.
+        tap = sum(pulse(t, start, start + .05, start + .08, start + .14) for start in (.06, .24, .4, .62, .8)) if side < 0 else 0
+        shift = Vector((2.5 * sin(2 * phase), 2.5 * sin(phase), 0)) if side < 0 else Vector()
+        wrist = Vector((34, 12 * side, 21)) + shift - Vector((0, 0, 3 * tap))
+        free[side] = palm(rest, side, wrist, (1, -.3 * side, -.42), (-.25, side, 0))
+        fingers[side] = digits.mix(digits.POSES["flat"], digits.POSES["open"], .5)
+    gun = deltas["spine_03"] @ at((-27, -9, 137), (90, 58, 90), GRIP + Vector((8, 0, 4)))
+    return arms(deltas, rest, gun, {1: (-.5, .9, -.5), -1: (-.5, -.9, -.5)}, free, fingers=fingers)
+
+
+# ---------------------------------------------------------------- obstacles
+
+def track(keys, s):
+    """Smooth curve through keys of (s, value, value, ...)."""
+    keys = [(k[0], Vector(k[1:])) for k in keys]
+    if s <= keys[0][0]:
+        return keys[0][1]
+    if s >= keys[-1][0]:
+        return keys[-1][1]
+    i = next(i for i in range(len(keys) - 1) if s <= keys[i + 1][0])
+
+    def slope(j):
+        if j in (0, len(keys) - 1):
+            return keys[j][1] * 0
+        return (keys[j + 1][1] - keys[j - 1][1]) / (keys[j + 1][0] - keys[j - 1][0])
+    (a, p), (b, q) = keys[i], keys[i + 1]
+    u, h = (s - a) / (b - a), b - a
+    return (p * (2 * u ** 3 - 3 * u ** 2 + 1) + slope(i) * h * (u ** 3 - 2 * u ** 2 + u)
+            + q * (3 * u ** 2 - 2 * u ** 3) + slope(i + 1) * h * (u ** 3 - u ** 2))
+
+
+# Keys by the centimetres travelled: 0 with the edge 145 cm above the feet, 145 at the edge, then across it.
+# Angles are (roll, pitch, yaw), positions from the feet. The wall is 35 cm ahead until the edge is reached.
+OBSTACLES = {
+    "Mantle": dict(
+        pelvis=((0, -6, -1, 87), (45, -10, -1, 87), (85, -8, -2, 82), (115, 1, -3, 71), (145, 9, -4, 63),
+                (180, 7, -3, 71), (220, 3, -1, 83)),
+        hip=((0, 0, 3, -4), (45, 2, 7, -6), (85, 4, 20, -8), (115, 5, 38, -6), (145, 3, 36, 2), (180, 0, 24, 2), (220, 0, 9, -4)),
+        chest=((0, 0, 4, -14), (45, -3, 12, -16), (85, -7, 40, -14), (115, -7, 62, -8), (145, -2, 58, -4), (180, 0, 38, -8), (220, 0, 13, -16)),
+        head=((0, 0, -12, 0), (45, 0, -6, 0), (85, 0, 6, 0), (115, 0, 14, 0), (145, 0, 14, 0), (180, 0, 10, 0), (220, 0, 7, 0)),
+        right=((0, 3, -13, 10, 14), (45, 8, -13, 17, 26), (85, 11, -14, 40, 24), (112, 14, -15, 52, 6), (130, 27, -15, 38, -4), (145, 38, -15, 9, 0)),
+        left=((0, -7, 12, 10, 22), (45, -9, 12, 6, 38), (85, -9, 13, 7, 44), (115, -14, 13, 11, 52), (145, -20, 13, 17, 58),
+              (172, -16, 13, 33, 48), (198, 13, 13, 24, 6), (220, 25, 13, 9, 0)),
+        hand=(122, 150)),
+    "Vault": dict(
+        pelvis=((0, -6, -1, 87), (45, -10, -1, 87), (85, -9, -6, 79), (115, -4, -11, 62), (145, 2, -14, 46),
+                (172, 1, -14, 46), (215, 2, -4, 70), (240, 0, 0, 82)),
+        hip=((0, 0, 3, -4), (45, -3, 7, -6), (85, -14, 18, 2), (115, -30, 26, 14), (145, -40, 22, 20), (185, -36, 8, 14), (215, -14, 6, 2), (240, 0, 8, -4)),
+        chest=((0, 0, 4, -14), (45, -4, 12, -14), (85, -12, 36, -8), (115, -24, 60, -2), (145, -36, 70, 6), (170, -34, 60, 4), (215, -8, 22, -10), (240, 0, 13, -16)),
+        head=((0, 0, -12, 0), (45, 0, -6, 0), (85, -3, 4, 0), (115, -6, 12, 0), (145, -12, 24, 0), (175, -10, 20, 0), (215, -2, 9, 0), (240, 0, 7, 0)),
+        right=((0, 3, -13, 10, 14), (45, 6, -16, 18, 26), (85, 2, -34, 38, 30), (115, 8, -52, 40, 18), (145, 28, -54, 36, 6),
+               (185, 42, -36, 28, 0), (215, 34, -18, 12, 4), (240, 22, -13, 12, 6)),
+        left=((0, -7, 12, 10, 22), (45, -9, 8, 9, 38), (85, -14, -8, 24, 46), (115, -8, -28, 36, 40), (145, 6, -34, 32, 24),
+              (185, 22, -14, 24, 14), (215, 2, 8, 20, 18), (240, -12, 12, 19, 24)),
+        hand=(168, 200)),
+}
+
+
+def obstacle_at(name, t):
+    """Height left to the edge and distance across it."""
+    if t < RISE:
+        return EDGE * (1 - t / RISE), 0
+    return 0, ACROSS[name] * (t - RISE) / (1 - RISE)
+
+
+def obstacle(name, t, rest):
+    """The left hand carries the body over the edge while the right keeps the rifle against the chest."""
+    key = OBSTACLES[name]
+    left, across = obstacle_at(name, t)
+    s = EDGE - left + across
+    deltas = trunk(rest, track(key["pelvis"], s), track(key["hip"], s), track(key["chest"], s), track(key["head"], s),
+                   shrug=3 * ease(s, 20, 90) * (1 - ease(s, 160, 215)), reach=(4, 2))
+    feet = {}
+    for side, foot in ((1, "left"), (-1, "right")):
+        x, y, z, pitch = track(key[foot], s)
+        if name == "Mantle" and side < 0:
+            # The boot stands on the ledge while the body moves on.
+            heel = ease(across, 42, 75)
+            x, z, pitch = x - across + 4 * heel, z + 9 * heel, pitch + 34 * heel
+        feet[side] = Vector((x, y, z)), (0, pitch, 9 * side)
+    out = {1: (1, .16, .1), -1: (1, -.2, .1)}
+    if name == "Vault":
+        swing = ease(s, 60, 110) * (1 - ease(s, 190, 232))
+        out = {side: Vector(out[side]).lerp(Vector((.8, -.25, .75)), swing) for side in out}
+    legs(deltas, rest, feet, out)
+    spot = deltas["spine_03"] @ Vector((21, -9.5, 121))
+    gun = translate(spot) @ deltas["spine_03"].to_3x3().to_4x4() @ at((0, 0, 0), (18, -34, 50 + 24 * (1 - ease(s, 0, 40))), GRIP)
+    stay, go = key["hand"]
+    wrist = Vector((WALL + 4 - across, 21, left + 6))
+    flat = palm(rest, 1, wrist, (1, .12, -.02), (-.12, 1, 0))
+    free = blend(flat, gun @ HOLD[1][0], ease(s, stay, go), rest["hand_l"].translation)
+    # The elbow starts above the edge and turns down as the shoulder comes over it.
+    elbow = Vector((-.2, 1, .5)).lerp(Vector((-.5, .8, -.4)), ease(s, 25, 80))
+    return arms(deltas, rest, gun, {1: elbow, -1: (-.5, -.8, -.8)}, {1: free},
+                fingers={1: digits.mix(digits.POSES["flat"], HOLD[1][1], ease(s, stay, go))})
+
+
 # ---------------------------------------------------------------- falls
 
 # Final rest of each fall. Angles are (roll, pitch, yaw), positions from the feet.
@@ -480,6 +595,10 @@ def pose(name, t, rest):
         return dash(name, t, rest)
     if name == "Climb":
         return climb(name, t, rest)
+    if name == "Kneel":
+        return kneel(name, t, rest)
+    if name in LEDGES:
+        return obstacle(name, t, rest)
     for prefix, build in (("Walk", walk), ("Crouch", crouch_walk), ("Crawl", crawl), ("Fall", fall)):
         if name.startswith(prefix):
             deltas = build(name, t, rest)

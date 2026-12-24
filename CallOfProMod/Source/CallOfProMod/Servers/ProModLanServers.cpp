@@ -17,6 +17,7 @@
 #include "HAL/IConsoleManager.h"
 #include "IPAddress.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/Weather.h"
 #include "Misc/NetworkVersion.h"
 #include "Misc/PackageName.h"
 #include "Online/LANBeacon.h"
@@ -68,15 +69,18 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs HostCommand(TEXT("ProMod.Host"),
-		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF] [teams 1-5]"),
+		TEXT("Host a LAN match: ProMod.Host Wawa DM [ON|OFF] or ProMod.Host Crash SD|TDM|DM [ON|OFF] [teams 1-5] [KNIFE] [bots 0-3] [weather 0-3]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
-		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 4) return;
+		if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.Num() < 2 || Args.Num() > 7) return;
 		if (Args.Num() > 2 && Args[2] != TEXT("ON") && Args[2] != TEXT("OFF")) return;
 		if (auto* Browser = World->GetGameInstance()->GetSubsystem<UProModLanServers>())
 		{
+			const bool bKnife = Args.Num() > 4 && Args[4] == TEXT("KNIFE");
+			const int32 Last = bKnife ? 5 : 4;
 			Browser->Host(Args[0], Args[1], Args.Num() > 2 && Args[2] == TEXT("ON"),
-				Args.Num() > 3 ? FCString::Atoi(*Args[3]) - 1 : 0);
+				Args.Num() > 3 ? FCString::Atoi(*Args[3]) - 1 : 0, bKnife, Args.Num() > Last ? FCString::Atoi(*Args[Last]) : 0,
+				Args.Num() > Last + 1 ? FCString::Atoi(*Args[Last + 1]) : 0);
 		}
 	}));
 
@@ -111,10 +115,13 @@ namespace
 		return (Ip >> 16) == 0xA9FE ? 1 : 0;
 	}
 
-	FString HostOptions(const FHostPreset& Match, bool bProMod, int32 Pairing)
+	FString HostOptions(const FHostPreset& Match, bool bProMod, int32 Pairing, bool bKnife, int32 Bots, int32 Weather)
 	{
 		FString Options = FString::Printf(TEXT("listen?LAN?ProModMode=%s?MaxPlayers=%u?MaxSpectators=0?ProModRules=%d?ProModTeams=%d"),
 			Match.Mode, Match.Capacity, bProMod ? 1 : 0, Pairing);
+		if (bKnife && bProMod && !FCString::Strcmp(Match.Mode, TEXT("SD"))) Options += TEXT("?ProModKnife=1");
+		if (Bots > 0) Options += FString::Printf(TEXT("?ProModBots=%d"), Bots);
+		if (Weather && !bProMod && !FCString::Strcmp(Match.Map, TEXT("Crash"))) Options += FString::Printf(TEXT("?ProModWeather=%d"), Weather);
 		// The competitive mode is integrated separately. Its native class is registered at module load.
 		if (FindObject<UClass>(nullptr, CompetitiveMode)) Options += FString(TEXT("?game=")) + CompetitiveMode;
 		return Options;
@@ -304,7 +311,7 @@ FString UProModLanServers::GetStatus() const
 	uint32 Players = 0;
 	for (const APlayerState* Player : State->PlayerArray)
 	{
-		if (IsValid(Player) && !Player->IsOnlyASpectator()) ++Players;
+		if (IsValid(Player) && !Player->IsOnlyASpectator() && !Player->IsABot()) ++Players;
 	}
 	return Summary(*Match, Players, Lobby->Preset) + TEXT("   ") + Status;
 }
@@ -315,7 +322,7 @@ void UProModLanServers::Host()
 	Host(bWawa ? TEXT("Wawa") : TEXT("Crash"), bWawa ? TEXT("DM") : TEXT("SD"));
 }
 
-void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProMod, int32 Pairing)
+void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProMod, int32 Pairing, bool bKnife, int32 Bots, int32 Weather)
 {
 	if (!CanStart()) return;
 	for (uint32 Id = 1; Id <= UE_ARRAY_COUNT(Presets); ++Id)
@@ -335,8 +342,11 @@ void UProModLanServers::Host(const FString& Map, const FString& Mode, bool bProM
 		Travel = ETravel::Hosting;
 		HostPreset = Id | (bProMod ? ProModFlag : 0u);
 		HostPairing = Pairing;
+		bHostKnife = bKnife;
+		HostBots = FMath::Clamp(Bots, 0, 3);
+		HostWeather = FieldWeather::Clean(Weather);
 		Status = TEXT("Starting LAN server...");
-		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, HostOptions(Match, bProMod, Pairing));
+		UGameplayStatics::OpenLevel(GetGameInstance(), FName(Match.Package), true, HostOptions(Match, bProMod, Pairing, bHostKnife, HostBots, HostWeather));
 		return;
 	}
 	Status = TEXT("Choose Wawa DM or Crash SD, TDM or DM.");
@@ -360,7 +370,7 @@ bool UProModLanServers::OpenNextMap()
 	const uint32 Id = Others[FMath::RandHelper(Others.Num())];
 	const FHostPreset& Next = Presets[Id - 1];
 	// Connected players follow to the same address.
-	if (!World->ServerTravel(FString(Next.Package) + TEXT("?") + HostOptions(Next, Rules != 0, HostPairing), true)) return false;
+	if (!World->ServerTravel(FString(Next.Package) + TEXT("?") + HostOptions(Next, Rules != 0, HostPairing, bHostKnife, HostBots, HostWeather), true)) return false;
 	Travel = ETravel::Hosting;
 	HostPreset = Id | Rules;
 	Status = TEXT("Loading the next map...");

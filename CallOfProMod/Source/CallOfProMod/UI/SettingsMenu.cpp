@@ -79,6 +79,12 @@ void AProModHUD::ActivateSetting(int32 Direction)
 	}
 	if (Page == EFrontPage::Settings)
 	{
+		if (Selection == 1)
+		{
+			Page = EFrontPage::Crosshair;
+			Selection = 0;
+			return;
+		}
 		if (Selection >= 3 && Selection <= 5)
 		{
 			if (Selection == 5) Video.Begin();
@@ -87,7 +93,6 @@ void AProModHUD::ActivateSetting(int32 Direction)
 			return;
 		}
 		if (Selection == 0) Preferences.ScaleIndex = (Preferences.ScaleIndex + Direction + 3) % 3;
-		if (Selection == 1) Preferences.Crosshair = (Preferences.Crosshair + Direction + 3) % 3;
 		if (Selection == 2) Preferences.bRain = !Preferences.bRain;
 		if (Selection == 6)
 		{
@@ -109,12 +114,22 @@ void AProModHUD::ActivateSetting(int32 Direction)
 	{
 		if (Selection == 0) Keys.Sensitivity = FMath::Clamp(Keys.Sensitivity + Direction * 5, 5, 400);
 		if (Selection == 1) Keys.AdsSensitivity = FMath::Clamp(Keys.AdsSensitivity + Direction * 5, 5, 200);
-		if (Selection == 2) Keys.bInvertY = !Keys.bInvertY;
-		if (Selection == 3)
+		if (Selection == 2) Keys.ScopeSensitivity = FMath::Clamp(Keys.ScopeSensitivity + Direction * 5, 5, 400);
+		if (Selection == 3) Keys.bInvertY = !Keys.bInvertY;
+		if (Selection == 4)
 		{
-			Keys.Sensitivity = Keys.AdsSensitivity = 100;
+			Keys.Sensitivity = Keys.AdsSensitivity = Keys.ScopeSensitivity = 100;
 			Keys.bInvertY = false;
 			SetNotice(TEXT("Mouse defaults restored"));
+		}
+	}
+	else if (Page == EFrontPage::Crosshair)
+	{
+		if (Selection < ProMod::FCrosshair::Count) Preferences.Crosshair.Change(Selection, Direction);
+		else
+		{
+			Preferences.Crosshair.Reset();
+			SetNotice(TEXT("Default crosshair restored"));
 		}
 	}
 	else if (Page == EFrontPage::Video)
@@ -146,11 +161,12 @@ bool AProModHUD::SetSlider(const FVector2D& Pointer, bool bDrag)
 		Preferences.Volume = FMath::RoundToInt(Fraction * 100);
 		ApplyVolume();
 	}
+	else if (Page == EFrontPage::Crosshair) Preferences.Crosshair.Slide(Selection, Fraction);
 	else
 	{
 		auto& Keys = Preferences.Desktop;
-		int32& Value = Selection == 0 ? Keys.Sensitivity : Keys.AdsSensitivity;
-		Value = 5 + FMath::RoundToInt(Fraction * (Selection == 0 ? 395 : 195));
+		int32& Value = Selection == 0 ? Keys.Sensitivity : Selection == 1 ? Keys.AdsSensitivity : Keys.ScopeSensitivity;
+		Value = 5 + FMath::RoundToInt(Fraction * (Selection == 1 ? 195 : 395));
 	}
 	Notice.Reset();
 	bDragging = true;
@@ -208,7 +224,7 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		else if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
 			const int32 Split = FSettingsLayout::ColumnSplit(ItemCount());
-			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 1 : 2);
+			if (Selection >= ItemCount() - 2) Selection = ItemCount() - (bRight ? 2 : 1);
 			else if (bRight && Selection < Split) Selection = FMath::Min(Selection + Split, ItemCount() - 3);
 			else if (bLeft && Selection >= Split) Selection = FMath::Min(Selection - Split, Split - 1);
 		}
@@ -225,11 +241,11 @@ bool AProModHUD::HandleSettingInput(const FInputKeyEventArgs& Input)
 		FVector2D Position;
 		if (!PC->GetMousePosition(Position.X, Position.Y)) return true;
 		const FVector2D Local = FSettingsLayout(W, H).Local(Position);
-		if (SetSlider(Local, false)) return true;
+		if (SetSlider(Local, false) || FSettingsLayout::HasSlider(Page, Selection)) return true;
 		const auto Row = FSettingsLayout::Row(Page, Selection, ItemCount());
-		const float Dec = FSettingsLayout::DecrementX(Page, Selection, Row);
+		const float Dec = Row.Min.X + FSettingsLayout::PreviousX;
 		const bool bDecrease = FSettingsLayout::Adjustable(Page, Selection, ItemCount()) &&
-			Local.X >= Dec - 19 && Local.X <= Dec + 19;
+			FMath::Abs(Local.X - Dec) <= 23;
 		ActivateSetting(bDecrease ? -1 : 1);
 		return true;
 	}

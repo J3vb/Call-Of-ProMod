@@ -15,10 +15,6 @@ import body_motion as body
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ArtSource" / "Characters"
 OUTFITS = sorted((p.stem for p in SOURCE.glob("Field*.blend")), key=lambda name: (name != "FieldModern", name))
-# Head, chest and pelvis of FieldHitbox.cpp, with Y flipped to this left-positive frame.
-SHAPES = {"Walk": ((15, -3, 154), (6, -1, 121), (0, 0, 84)), "Dash": ((24, -5, 150), (12, -3, 118), (0, 0, 82)),
-          "Crouch": ((22, -8, 98), (5, -1, 69), (-11, 2, 36)), "Crawl": ((17, -5, 55), (-2, 0, 32), (-37, 0, 17)),
-          "Climb": ((17, -4, 159), (8, -1, 126), (2, 2, 89))}
 errors = []
 
 
@@ -50,8 +46,7 @@ def tracks(rest):
 
 def check_motion(rest):
     for name, frames, poses in tracks(rest):
-        key = next((k for k in SHAPES if name.startswith(k)), None)
-        if not name.startswith("Fall"):
+        if name in body.LOOPS:
             for bone in poses[0]:
                 gap = max(abs(a - b) for x, y in zip(poses[0][bone], poses[-1][bone]) for a, b in zip(x, y))
                 expect(gap < .01, f"{name} loop seam at {bone}: {gap:.3f}")
@@ -59,13 +54,6 @@ def check_motion(rest):
             for bone in ("hand_l", "hand_r", "foot_l", "foot_r", "head"):
                 hop = ((poses[i + 1][bone] @ rest[bone].translation) - (poses[i][bone] @ rest[bone].translation)).length
                 expect(hop < 36, f"{name} {bone} jumps {hop:.1f} cm at frame {i + 1}")
-        if key:
-            means = []
-            for bone, point, shape in (("head", (0, 0, 164), 0), ("spine_03", (0, 0, 130), 1), ("pelvis", (0, 0, 94), 2)):
-                mean = sum(((p[bone] @ Vector(point)) for p in poses[:-1]), Vector()) / frames
-                worst = max(((p[bone] @ Vector(point)) - Vector(SHAPES[key][shape])).length for p in poses)
-                means.append(f"{tuple(round(v) for v in mean)} off {worst:.0f}")
-            print(f"{name:9s} head {means[0]}  chest {means[1]}  pelvis {means[2]}")
         if name.startswith(("Walk", "Crouch", "Dash")):
             angle = radians(body.COMPASS[name[4 if name[0] in "WD" else 6:] or "F"])
             go = Vector((cos(angle), sin(angle), 0))
@@ -100,6 +88,31 @@ def soft_points(obj):
     return SOFT[key]
 
 
+def check_obstacle(name, clip, frames, poses, rig, rest, modules):
+    """Boots, knees and gear stay out of the wall, and the left hand stays in place on its edge."""
+    worst, held = (0, 0, ""), []
+    for i in range(frames + 1):
+        left, across = body.obstacle_at(clip, i / frames)
+        apply(rig, rest, poses[i])
+        graph = bpy.context.evaluated_depsgraph_get()
+        for obj in modules:
+            data = obj.evaluated_get(graph).data
+            points = np.empty(3 * len(data.vertices), dtype=np.float32)
+            data.vertices.foreach_get("co", points)
+            inside = np.minimum(points[0::3] - (body.WALL - across), left - points[2::3])
+            if inside.max() > worst[0]:
+                at = int(inside.argmax())
+                near = obj.data.vertices[at].groups if len(obj.data.vertices) == len(data.vertices) else ()
+                worst = float(inside.max()), i, "+".join(obj.vertex_groups[g.group].name for g in near)
+        hand = poses[i]["hand_l"] @ rest["hand_l"].translation
+        if body.EDGE - left + across <= body.OBSTACLES[clip]["hand"][0]:
+            held.append(hand + Vector((across, 0, -left)))
+    slide = max((a - held[0]).length for a in held)
+    print(f"{name} {clip:9s} {worst[0]:.2f} cm into the wall ({worst[2]}, frame {worst[1]}), hand moves {slide:.2f} cm", flush=True)
+    expect(worst[0] < 1.5, f"{name} {clip} {worst[2]} {worst[0]:.2f} cm into the wall at {worst[1]}")
+    expect(slide < .5, f"{name} {clip} hand moves {slide:.2f} cm on the edge")
+
+
 def check_surface(name):
     bpy.ops.wm.open_mainfile(filepath=str(SOURCE / f"{name}.blend"), load_ui=False, use_scripts=False)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -111,6 +124,9 @@ def check_surface(name):
     modules = [o for o in bpy.data.objects if o.type == 'MESH']
     for clip, frames, poses in tracks(rest):
         if clip == "Climb":
+            continue
+        if clip in body.LEDGES:
+            check_obstacle(name, clip, frames, poses, rig, rest, modules)
             continue
         low = {}
         for i in range(0, frames + 1, 1 if clip.startswith("Crawl") else 2):

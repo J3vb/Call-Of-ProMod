@@ -190,6 +190,17 @@ struct THudInk
 	{
 		return Draw(X, Y, MaxWidth, Size, Color, Text, true);
 	}
+	// Centered text over the open world, with a dark edge all around for a bright sky.
+	float Outline(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
+	{
+		constexpr float Edge[][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-.7f, -.7f}, {.7f, -.7f}, {-.7f, .7f}, {.7f, .7f}};
+		for (const auto& Way : Edge)
+		{
+			Painter.Label((X + Way[0] * 1.75f) * Scale, (Y + Way[1] * 1.75f) * Scale, MaxWidth * Scale, Size * Scale,
+				Shadow(Color), Text, true, true);
+		}
+		return Painter.Label(X * Scale, Y * Scale, MaxWidth * Scale, Size * Scale, Color, Text, true, true) / Scale;
+	}
 	float Right(float X, float Y, float MaxWidth, float Size, unsigned Color, std::string_view Text) const
 	{
 		const float Drop = 1.5f * Scale;
@@ -288,6 +299,40 @@ void RenderGear(TPainter& Painter, float Width, float Height, float Scale, const
 	if (!Gear.Note.empty()) Ink.Right(W - 28, Y + 601, 260, 17, Gear.bWarning ? C::Warning : C::Muted, Gear.Note);
 }
 
+// The server confirmed a hit. Feedback runs from 1 to 0. A kill differs in shape as well as color.
+// X and Y are screen pixels, so the marker stays on the crosshair at every HUD scale.
+template<class TPainter>
+void RenderHitMarker(TPainter& Painter, float X, float Y, float Scale, float Feedback, bool bKill)
+{
+	namespace C = HudColor;
+	if (!(Feedback > 0.f)) return;
+	const float Alpha = (std::min)(1.f, Feedback / .6f);
+	const float Inner = 6 * Scale;
+	const float Outer = (bKill ? 18 : 13) * Scale;
+	const float Wide = (bKill ? 3.f : 2.f) * Scale;
+	const auto Cross = [&](float From, float To, float Thickness, unsigned Color)
+	{
+		for (float DX : {-1.f, 1.f})
+		{
+			for (float DY : {-1.f, 1.f}) Painter.Line(X + DX * From, Y + DY * From, X + DX * To, Y + DY * To, Thickness, Color);
+		}
+	};
+	// The dark edge keeps it visible against a bright sky.
+	Cross(Inner - .8f * Scale, Outer + .8f * Scale, Wide + 2 * Scale, C::WithAlpha(0x05080A, Alpha * .7f));
+	Cross(Inner, Outer, Wide, C::WithAlpha(bKill ? C::Enemy : C::Ink, Alpha));
+}
+
+// Whose eyes a dead player looks through, and the weapon in those hands. Below the banner.
+template<class TPainter>
+void RenderWatched(TPainter& Painter, float Width, float Height, float Scale, std::string_view Name, std::string_view Weapon)
+{
+	namespace C = HudColor;
+	const THudInk<TPainter> Ink{Painter, Scale};
+	const float X = Width / Scale * .5f, Y = Height / Scale;
+	Ink.Outline(X, Y - 116, 340, 25, C::Friend, Name);
+	Ink.Outline(X, Y - 91, 300, 17, C::Ink, Weapon);
+}
+
 template<class TPainter>
 void RenderKills(TPainter& Painter, float Height, float Scale, const FHudModel& Model)
 {
@@ -377,7 +422,7 @@ void RenderHud(TPainter& Painter, float Width, float Height, const FHudModel& Mo
 		X += Ink.Left(X, Y + 657, 200, 62, HurryColor(Model.Hurry), Model.PlayClock) + 16;
 	}
 	Ink.Left(X, Y + 646, 190, 18, C::Ink, Model.Caption());
-	const bool bRole = bSearch && Model.Phase == EHudPhase::Live && Model.LocalTeam != EHudSide::Unassigned;
+	const bool bRole = bSearch && !Model.bKnife && Model.Phase == EHudPhase::Live && Model.LocalTeam != EHudSide::Unassigned;
 	const bool bAttacking = Model.LocalTeam == EHudSide::Blue ? Model.Blue.bAttacking : Model.Orange.bAttacking;
 	Ink.Left(X, Y + 670, 210, 18, Model.Phase == EHudPhase::Planted ? C::Signal : C::Muted,
 		bRole ? std::string_view(bAttacking ? "ATTACK" : "DEFEND") : std::string_view(Model.Objective));

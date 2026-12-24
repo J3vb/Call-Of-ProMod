@@ -1,27 +1,18 @@
 #pragma once
 
+#include "UI/MenuLayout.h"
 #include "UI/ProModHUD.h"
 
 namespace ProMod
 {
-// All coordinates in this panel share a centred 1280 x 720 canvas, including hit tests.
-struct FSettingsLayout
+struct FSettingsLayout : FMenuLayout
 {
-	float Scale;
-	FVector2D Origin;
-
-	FSettingsLayout(float Width, float Height)
-	{
-		Scale = FMath::Max(.01f, FMath::Min(Width / 1280.f, Height / 720.f));
-		Origin = FVector2D(Width / Scale - 1280, Height / Scale - 720) * .5;
-	}
-
-	FVector2D Local(FVector2D Point) const { return Point / Scale - Origin; }
+	using FMenuLayout::FMenuLayout;
 
 	static bool IsSettings(EFrontPage Page)
 	{
 		return Page == EFrontPage::Settings || Page == EFrontPage::Controls || Page == EFrontPage::Mouse ||
-			Page == EFrontPage::Video || Page == EFrontPage::ConfirmVideo || Page == EFrontPage::ResetBindings;
+			Page == EFrontPage::Video || Page == EFrontPage::Crosshair || Page == EFrontPage::ConfirmVideo || Page == EFrontPage::ResetBindings;
 	}
 
 	static bool IsModal(EFrontPage Page)
@@ -31,13 +22,15 @@ struct FSettingsLayout
 
 	static bool HasSlider(EFrontPage Page, int32 I)
 	{
-		return (Page == EFrontPage::Mouse && I < 2) || (Page == EFrontPage::Settings && I == 6);
+		return (Page == EFrontPage::Mouse && I < 3) || (Page == EFrontPage::Settings && I == 6) ||
+			(Page == EFrontPage::Crosshair && I < FCrosshair::Count && FCrosshair::IsSize(I));
 	}
 
 	static bool Adjustable(EFrontPage Page, int32 I, int32 Count)
 	{
 		if (Page == EFrontPage::Video) return I < Count - 2;
-		return ((Page == EFrontPage::Settings || Page == EFrontPage::Mouse) && I < 3) || HasSlider(Page, I);
+		if (Page == EFrontPage::Crosshair) return I < FCrosshair::Count;
+		return (Page == EFrontPage::Settings && (I == 0 || I == 2)) || (Page == EFrontPage::Mouse && I < 4) || HasSlider(Page, I);
 	}
 
 	static int32 ColumnSplit(int32 Count)
@@ -48,27 +41,24 @@ struct FSettingsLayout
 
 	static FBox2D Row(EFrontPage Page, int32 I, int32 Count)
 	{
-		const auto Box = [](int X, int Y, int Width, int Height)
-		{
-			return FBox2D(FVector2D(X, Y), FVector2D(X + Width, Y + Height));
-		};
-		if (IsModal(Page)) return Box(354 + 296 * I, 385, 276, 54);
+		if (IsModal(Page)) return Box(80, 157 + 54 * I, 500, 46);
+		if (I == Count - 1) return BackRow();
 		if (Page == EFrontPage::Controls || Page == EFrontPage::Video)
 		{
-			if (I >= Count - 2) return Box(I == Count - 1 ? 896 : 108, 553, 276, 45);
+			if (I == Count - 2) return Box(660, 566, 260, 40);
 			const int32 Split = ColumnSplit(Count);
 			const bool bRight = I >= Split;
-			const int32 Step = Page == EFrontPage::Controls ? 30 : 38;
-			return Box(bRight ? 654 : 108, 162 + Step * (bRight ? I - Split : I), 518, Step - 3);
+			const int32 Step = Page == EFrontPage::Controls ? 30 : 36;
+			return Box(bRight ? 660 : 80, 162 + Step * (bRight ? I - Split : I), 500, Step - 4);
 		}
-		return Box(108, 166 + (Page == EFrontPage::Mouse ? 72 : 54) * I, 536, Page == EFrontPage::Mouse ? 62 : 48);
+		if (Page == EFrontPage::Crosshair)
+		{
+			return I == Count - 2 ? Box(660, 566, 260, 40) : Box(80, 157 + 44 * I, 500, 40);
+		}
+		return Box(80, 157 + 54 * I, 500, 46);
 	}
 
-	static constexpr float SliderStart = 346;
-	static constexpr float SliderEnd = 523;
-	static float DecrementX(EFrontPage Page, int32 I, const FBox2D& Bounds)
-	{
-		return HasSlider(Page, I) ? SliderStart - 24.f : Bounds.Max.X - 207.f;
-	}
+	static constexpr float SliderStart = 352;
+	static constexpr float SliderEnd = 502;
 };
 }
