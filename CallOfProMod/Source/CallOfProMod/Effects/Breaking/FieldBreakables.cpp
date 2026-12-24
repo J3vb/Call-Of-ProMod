@@ -155,6 +155,8 @@ void AFieldBreakables::BeginPlay()
 			Glass->SetNumCustomDataFloats(FieldBreaking::PaneData);
 			// Under smoke, fire and dust, which draw over what lies inside them.
 			Glass->SetTranslucentSortPriority(-3);
+			// Further away nobody sees it, but it still costs time.
+			Glass->SetCullDistances(4500, 5000);
 			Glass->RegisterComponent();
 			TArray<FTransform> Frames;
 			for (const auto& Pane : Panes)
@@ -274,11 +276,17 @@ void AFieldBreakables::Tick(float DeltaSeconds)
 		const FVector From = Last ? *Last : Now;
 		for (int32 I = 0; I < Panes.Num(); ++I)
 		{
-			if (Items[I].Stage > 1 || FVector::DistSquared(Panes[I].Middle, Now) > FMath::Square(450.)) continue;
+			if (FVector::DistSquared(Panes[I].Middle, Now) > FMath::Square(450.)) continue;
 			FVector2D Place;
 			const FVector Arm = Now - Panes[I].Middle;
 			if (HalfHeight > 0. ? !FieldBreaking::Touches(Panes[I], From, Now, HalfHeight) :
 				!FieldBreaking::Crosses(Panes[I], From, Now, Place)) continue;
+			if (Items[I].Stage > 1)
+			{
+				// Practice does not repair a window with somebody in it.
+				BrokenAt = GetWorld()->GetTimeSeconds();
+				continue;
+			}
 			if (HalfHeight > 0.) Place = FVector2D(FVector::DotProduct(Arm, Panes[I].Along), Arm.Z);
 			const FVector Normal = Panes[I].Normal();
 			Hit(I, 2, Place, FVector::DotProduct(Now - From, Normal) > 0.);

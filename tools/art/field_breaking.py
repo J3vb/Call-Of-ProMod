@@ -77,7 +77,7 @@ float Cover = .13f + .3f * pow(1.f - saturate(Facing), 3.f) + .4f * Rim;
 return float2(Rim, saturate(Inside / Pixel) * Cover);
 """
 
-# A ragged bare spot. Bricks lie level, because the texture runs along the height of the wall.
+# A ragged bare spot with the sand coloured blocks of the houses. They lie level, because the texture runs along the height of the wall.
 SCAR = """
 float2 P = (UV - .5f) * 2.f;
 float Seed = Look.x * 40.f + Look.y * 9.f;
@@ -86,15 +86,15 @@ float A = atan2(P.y, P.x);
 float Bite = .74f + .1f * sin(A * 3.f + Seed) + .07f * sin(A * 7.f - Seed * 2.f) + .045f * sin(A * 17.f + Seed * 3.f);
 float Depth = Bite - R;
 float2 Wall = float2(P.y, P.x) * Look.z + Seed;
-float Row = floor(Wall.y / .075f);
-float2 Brick = float2(Wall.x / .21f + .5f * fmod(abs(Row), 2.f), Wall.y / .075f);
+float Row = floor(Wall.y / .21f);
+float2 Brick = float2(Wall.x / .42f + .5f * fmod(abs(Row), 2.f), Wall.y / .21f);
 float2 F = frac(Brick);
-float Joint = max(step(F.x, .055f), step(F.y, .15f));
+float Joint = 1.f - smoothstep(.004f, .013f, min(min(F.x, 1.f - F.x) * .42f, min(F.y, 1.f - F.y) * .21f));
 float Tone = frac(sin(dot(floor(Brick), float2(12.9898f, 78.233f))) * 43758.5453f);
 float Grit = frac(sin(dot(floor(Wall * 420.f), float2(39.3468f, 11.135f))) * 24634.6345f);
-float3 Clay = lerp(float3(.2f, .105f, .065f), float3(.29f, .165f, .1f), Tone);
-float3 Color = lerp(Clay, float3(.3f, .27f, .22f), Joint) * (.78f + .4f * Grit);
-// Plaster is thick, so its upper edge shades the bricks and its lower edge shows broken and pale.
+float3 Block = lerp(float3(.2f, .17f, .12f), float3(.31f, .27f, .195f), Tone);
+float3 Color = lerp(Block, float3(.1f, .085f, .06f), Joint) * (.78f + .4f * Grit);
+// Plaster is thick, so its upper edge shades the blocks and its lower edge shows broken and pale.
 float Lip = 1.f - smoothstep(.03f, .13f, Depth);
 Color = lerp(Color, lerp(float3(.52f, .49f, .43f) * (.8f + .3f * Grit), Color * .3f, smoothstep(-.35f, .25f, P.x)), Lip);
 return float4(Color, smoothstep(0.f, .03f, Depth));
@@ -176,11 +176,13 @@ def author():
             return result
 
     def clear(name):
-        # Lit like dust, so glass in a dark room stays dark.
+        # The cheapest light that still leaves glass in a dark room dark.
         sheet = Sheet(name)
         sheet.mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
         sheet.mat.set_editor_property("translucency_lighting_mode",
-                                      ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+                                      ue.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+        # Straight into the scene saves a layer over the whole screen. Smoke and dust still draw over it.
+        sheet.mat.set_editor_property("translucency_pass", ue.MaterialTranslucencyPass.MTP_BEFORE_DOF)
         # How straight the camera looks at it, whatever the side.
         facing = sheet.node("DotProduct", -1080, 700)
         sheet.wire(sheet.node("VertexNormalWS", -1300, 660), facing, "A")

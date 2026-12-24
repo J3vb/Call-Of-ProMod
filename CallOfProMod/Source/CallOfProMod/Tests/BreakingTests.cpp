@@ -28,16 +28,16 @@
 namespace BreakingTests
 {
 	/** A level shot through the middle of a pane, from this side. */
-	FHitResult Through(const UWorld& World, const FVector& Eye, const FVector& Direction)
+	FHitResult Through(const UWorld& World, const FVector& Eye, const FVector& Direction, const AActor* Shooter = nullptr)
 	{
 		FHitResult Hit;
-		World.LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility);
+		World.LineTraceSingleByChannel(Hit, Eye, Eye + Direction * 10000., ECC_Visibility, FCollisionQueryParams(NAME_None, false, Shooter));
 		return Hit;
 	}
 
-	bool IsClear(const UWorld& World, const FVector& From, const FVector& To)
+	bool IsClear(const UWorld& World, const FVector& From, const FVector& To, const AActor* Shooter = nullptr)
 	{
-		return !World.LineTraceTestByChannel(From, To, ECC_Visibility);
+		return !World.LineTraceTestByChannel(From, To, ECC_Visibility, FCollisionQueryParams(NAME_None, false, Shooter));
 	}
 
 	/** The host breaks things in every way, and the client has to show the same. */
@@ -48,6 +48,7 @@ namespace BreakingTests
 		double Next = 0.;
 		int32 Step = 0;
 		int32 Prop = INDEX_NONE;
+		FVector Start = FVector::ZeroVector;
 
 		bool Same(const AFieldBreakables& Host, const AFieldBreakables& Client) const
 		{
@@ -116,8 +117,9 @@ namespace BreakingTests
 					}
 				}
 				if (!Test.TestTrue(TEXT("A window with a view"), Pane != INDEX_NONE)) return true;
+				Start = Pawn->GetActorLocation();
 				Pawn->SetActorLocation(Eye + Pawn->GetActorLocation() - Pawn->GetPawnViewLocation(), false, nullptr, ETeleportType::TeleportPhysics);
-				const FHitResult Before = Through(*World, Eye, Direction);
+				const FHitResult Before = Through(*World, Eye, Direction, Pawn);
 				TArray<FieldShot::FResult, TInlineAllocator<8>> Shots;
 				FieldShot::Fire(*Pawn, Direction, 0, Shots);
 				Test.TestEqual(TEXT("The first bullet cracks the glass"), int32(Host->GetItems()[Pane].Stage), 1);
@@ -125,7 +127,7 @@ namespace BreakingTests
 					FVector::Dist(Shots[0].Contact.ImpactPoint, Before.ImpactPoint) < 1.);
 				FieldShot::Fire(*Pawn, Direction, 0, Shots);
 				Test.TestEqual(TEXT("The second one breaks it"), int32(Host->GetItems()[Pane].Stage), 2);
-				Test.TestTrue(TEXT("Glass never collides"), IsClear(*World, Eye, Panes[Pane].Middle + Direction * 20.));
+				Test.TestTrue(TEXT("Glass never collides"), IsClear(*World, Eye, Panes[Pane].Middle + Direction * 20., Pawn));
 				// Somebody climbs through another window.
 				const int32 Other = Panes.Num() - 1;
 				Pawn->SetActorLocation(Panes[Other].Middle, false, nullptr, ETeleportType::TeleportPhysics);
@@ -158,6 +160,8 @@ namespace BreakingTests
 				break;
 			case 2:
 				CheckProp(*Client, TEXT("The client"), false);
+				// Nobody stands in a window when a round starts. A body there breaks it again.
+				Pawn->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
 				AFieldBreakables::Restore(World);
 				break;
 			case 3:
