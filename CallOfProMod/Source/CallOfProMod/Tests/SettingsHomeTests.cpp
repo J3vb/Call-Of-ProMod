@@ -66,6 +66,42 @@ bool FSettingsHomeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A version unpacked over an older one"), FSettingsHome::TakeOver(Current, Home));
 	TestEqual(TEXT("Its own folder counts as an earlier build"), Read(), FString(Later));
 
+	// A new player who saves a name or a key, but never the graphics settings.
+	const FString Version = TEXT("[/Script/Engine.GameUserSettings]") LINE_TERMINATOR TEXT("Version=5") LINE_TERMINATOR;
+	auto Save = [this, &Home](const FString& Text)
+	{
+		TestTrue(TEXT("Write saved settings"), FFileHelper::SaveStringToFile(Text, *Home));
+	};
+	Save(Own);
+	TestTrue(TEXT("A profile without graphics settings gets the engine's version"), FSettingsHome::KeepProfile(Home));
+	TestEqual(TEXT("The profile itself stays complete"), Read(), FString(Own) + LINE_TERMINATOR + Version);
+	TestFalse(TEXT("The version is added once"), FSettingsHome::KeepProfile(Home));
+
+	Save(FString(Empty) + Own);
+	TestTrue(TEXT("Graphics settings without a version get one too"), FSettingsHome::KeepProfile(Home));
+	TestTrue(TEXT("It stands in the engine's section"), Read().StartsWith(Version.LeftChop(FCString::Strlen(LINE_TERMINATOR))));
+	TestTrue(TEXT("Both sections stay complete"), Read().Contains(TEXT("\nResolutionSizeX=1920\n")) && Read().EndsWith(Own));
+
+	const FString Other = FString(Own) + TEXT("Version=2\n") + Empty;
+	Save(Other);
+	TestTrue(TEXT("A version in another section doesn't count"), FSettingsHome::KeepProfile(Home));
+
+	const FString Accents = TEXT("[CallOfProMod.LocalPlayer]\nName=Ren\u00e9\n");
+	TestTrue(TEXT("Write a name with an accent"), FFileHelper::SaveStringToFile(Accents, *Home, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	TestTrue(TEXT("A profile with an accent is kept too"), FSettingsHome::KeepProfile(Home));
+	TestTrue(TEXT("The accent stays right"), Read().StartsWith(Accents));
+
+	const FString Complete = FString(Empty) + TEXT("Version=4\n") + Own;
+	Save(Complete);
+	TestFalse(TEXT("A version that is there is left alone"), FSettingsHome::KeepProfile(Home));
+	TestEqual(TEXT("Complete settings stay the same"), Read(), Complete);
+
+	Save(Empty);
+	TestFalse(TEXT("Files without a profile are the engine's own business"), FSettingsHome::KeepProfile(Home));
+	Files.Delete(*Home);
+	TestFalse(TEXT("No file is made for a new player"), FSettingsHome::KeepProfile(Home) || Files.FileExists(*Home));
+	TestFalse(TEXT("No temporary file is left"), Files.FileExists(*(Home + TEXT(".new"))));
+
 	Files.DeleteDirectory(*Base, false, true);
 	return true;
 }

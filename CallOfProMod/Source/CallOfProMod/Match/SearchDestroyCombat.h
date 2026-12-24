@@ -255,6 +255,7 @@ private:
 	// Server only.
 	uint8 IssuedWeapon = FieldWeapon::Kestrel;
 	uint8 IssuedSidearm = FieldWeapon::Harrier;
+	bool bClassKit = false; // Server only. The number keys hold the two weapons of a class.
 	uint32 TriggerRound = 0;
 	FSearchDestroyTrigger Trigger;
 	bool bAimHeld = false;
@@ -293,6 +294,8 @@ private:
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
 	bool bOwnFall = false;
+	bool bLimpTried = false;
+	bool bLimp = false;
 	// The local player is dead and looks through the eyes of this soldier.
 	bool bWatched = false;
 	FFieldGait LastGait;

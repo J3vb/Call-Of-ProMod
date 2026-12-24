@@ -38,7 +38,9 @@ after it selects the [factions](../match/README.md#factions), such as
 `ProMod.Host Crash SD ON 3`. Add `KNIFE` after that number for a
 [knife round](../match/README.md#promod-rules). A last number from 1 to 3 adds
 [bots](../match/README.md#bots), such as `ProMod.Host Crash SD ON 1 KNIFE 2`
-or, without a knife round, `ProMod.Host Crash SD ON 1 2`. `ON` and `OFF` select
+or, without a knife round, `ProMod.Host Crash SD ON 1 2`. Without ProMod one more
+number sets the [weather](../../ArtSource/Environments/Crash/README.md#weather) of
+Crash: 1 sunrise, 2 night, 3 rain, such as `ProMod.Host Crash SD OFF 1 0 2`. `ON` and `OFF` select
 the server rules profile independently of the mode. The lobby opens on the
 playable map. The competitive game mode controls when the round begins.
 

@@ -11,17 +11,24 @@ import wave
 ROOT = Path(__file__).resolve().parents[2]
 RATE = 48000
 PROFILES = ("fire", "handling", "step", "heavy", "soft", "objective", "ambience", "menu", "impact", "tail",
-            "passby", "bounce", "body")
+            "passby", "bounce", "body", "blaze")
+
+
+COVERS = ("open", "edge", "wall", "deep")
+
+
+def build(folder):
+    exe = Path(folder) / ("mix.exe" if sys.platform == "win32" else "mix")
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                    "-I", ROOT / "CallOfProMod/Source/CallOfProMod", Path(__file__).with_name("MixTests.cpp"),
+                    "-o", exe], check=True, timeout=90)
+    return exe
 
 
 def policy():
     """Exercise the portable C++ policy and use its actual settings."""
     with tempfile.TemporaryDirectory() as folder:
-        exe = Path(folder) / ("mix.exe" if sys.platform == "win32" else "mix")
-        subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                        "-I", ROOT / "CallOfProMod/Source/CallOfProMod", Path(__file__).with_name("MixTests.cpp"),
-                        "-o", exe], check=True, timeout=90)
-        lines = subprocess.check_output([exe], text=True, timeout=15).splitlines()
+        lines = subprocess.check_output([build(folder)], text=True, timeout=15).splitlines()
     return [float(v) for v in lines[0].split()], dict(zip(
         PROFILES, [tuple(map(float, row.split())) for row in lines[1:]], strict=True))
 
@@ -37,10 +44,16 @@ def pcm(cue, frames):
 class Scene:
     def __init__(self, seconds, settings):
         self.samples = array("d", [0.]) * (seconds * RATE * 2)
-        self.constants, self.profiles = settings
+        constants, self.profiles = settings
+        self.constants = constants[:4]
+        self.covers = dict(zip(COVERS, zip(constants[4::2], constants[5::2]), strict=True))
 
     def add(self, time, samples, channels, profile, cm=None, pan=0., blocked=False):
+        """Blocked is the plain wall. A name from COVERS picks another kind of cover."""
         omni, directional, muffle, hz = self.constants
+        if isinstance(blocked, str):
+            muffle, hz = self.covers[blocked]
+            blocked = hz > 0
         _, inner, outer, gain, *_ = self.profiles[profile]
         if cm is not None:
             if channels != 1 or outer <= inner:
@@ -137,3 +150,30 @@ def render(cues, out):
     place(6.7, "Shots.Kestrel.World04", "fire", 3200, -.7, True)
     place(8.2, "Shots.Kestrel.World05", "fire", 3200, -.7)
     scene.save(out / "Courtyard.wav")
+
+
+def rooms(cues, out):
+    """The same steps and shots twice: first as a ProMod match plays them, then with corners, thick walls and rooms."""
+    settings = policy()
+    # Each place: distance, side, what the straight line meets, what stands there, and the width of the room.
+    places = ((500, -.5, False, "open", 7.), (700, .6, True, "edge", 7.), (700, .6, True, "wall", 5.), (900, -.6, True, "deep", 5.))
+    scene = Scene(33, settings)
+    with tempfile.TemporaryDirectory() as folder:
+        exe = build(folder)
+
+        def ring(samples, metres):
+            text = "\n".join(str(v / 32768) for v in samples)
+            lines = subprocess.check_output([exe, "room", str(metres)], input=text, text=True, timeout=30)
+            return array("d", [float(v) * 32768 for v in lines.split()])
+
+        for pas, start in ((False, .3), (True, 17.)):
+            for number, (cm, pan, blocked, cover, metres) in enumerate(places):
+                way = cover if pas else blocked
+                for step in range(5):
+                    samples = pcm(cues[f"Movement.Concrete.Walk0{1 + step % 4}"], RATE)
+                    scene.add(start + number * 2.2 + step / 3, ring(samples, metres) if pas else samples, 1, "step", cm, pan, way)
+                for shot in range(3):
+                    scene.add(start + 9 + number * 1.7 + shot * .1, pcm(cues[f"Shots.Kestrel.World0{shot + 1}"], RATE * 3), 1,
+                              "fire", cm, pan, way)
+                scene.add(start + 9.2 + number * 1.7, pcm(cues["Shots.TailCarbine.Indoor01"], RATE * 2), 1, "tail", cm, pan, way)
+    scene.save(out / "Rooms.wav")

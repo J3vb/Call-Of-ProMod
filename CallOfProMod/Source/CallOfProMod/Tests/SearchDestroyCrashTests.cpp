@@ -3,6 +3,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Effects/MapMood.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Objective/ObjectiveCase.h"
@@ -14,8 +15,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyGameMode.h"
 #include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/ProModHUD.h"
 
@@ -63,7 +66,7 @@ class FSession final : public IAutomationLatentCommand
 		for (const APlayerState* Player : GS->PlayerArray)
 		{
 			const auto* PS = Cast<ASearchDestroyPlayerState>(Player);
-			if (!PS || !PS->Slot || PS->SelectedClass != 255 || PS->CanSelectClass(0) ||
+			if (!PS || !PS->Slot || PS->SelectedClass != 255 || !PS->CanSelectClass(0) || !PS->CanSelectClass(3) ||
 				PS->Kills != (PS->Slot == 1 ? Score : 0) || PS->Deaths != (PS->Slot == Victim ? Score : 0)) return false;
 		}
 		return true;
@@ -148,7 +151,9 @@ public:
 			auto* PC = World->GetFirstPlayerController();
 			auto* PS = PC ? PC->GetPlayerState<ASearchDestroyPlayerState>() : nullptr;
 			if (PS && PS->bPickTeam) PS->RequestTeam(0);
-			if (PS && PS->Slot && PC->IsLocalPlayerController()) Clients.Add(PS->Slot, World);
+			if (!PS || !PS->Slot || !PC->IsLocalPlayerController()) continue;
+			ChooseOwnLoadout(*PC);
+			Clients.Add(PS->Slot, World);
 		}
 		if (FPlatformTime::Seconds() > Deadline)
 		{
@@ -269,6 +274,9 @@ public:
 		for (const auto& Client : Clients)
 		{
 			Test.TestFalse(TEXT("No objective on clients"), bool(TActorIterator<AObjectiveCase>(Client.Value)));
+			const auto* Mood = Client.Value->GetSubsystem<UMapMood>();
+			Test.TestTrue(TEXT("Every client has the weather of the match"), Mood &&
+				Mood->GetIndex() == UMapMood::ForWeather(bFFA ? FieldWeather::Night : FieldWeather::Day));
 		}
 		for (const auto& Player : Pawns)
 		{
@@ -342,7 +350,7 @@ bool Start(FAutomationTestBase& Test, bool bFFA)
 	P.EditorPlaySettings->bLaunchSeparateServer = false;
 	P.EditorPlaySettings->NewWindowWidth = 480;
 	P.EditorPlaySettings->NewWindowHeight = 270;
-	P.AdditionalUrlOptions = bFFA ? TEXT("?ProModMode=DM") : TEXT("?ProModMode=TDM");
+	P.AdditionalUrlOptions = bFFA ? TEXT("?ProModMode=DM?ProModWeather=2") : TEXT("?ProModMode=TDM");
 	P.GameModeOverride = ASearchDestroyGameMode::StaticClass();
 	GEditor->RequestPlaySession(P);
 	ADD_LATENT_AUTOMATION_COMMAND(FSession(Test, bFFA));

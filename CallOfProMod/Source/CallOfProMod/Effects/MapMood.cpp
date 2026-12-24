@@ -4,6 +4,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Effects/MapWeather.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
@@ -12,12 +13,16 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/SearchDestroyState.h"
+#include "Match/Weather.h"
 
 namespace
 {
-	// 0 is the level file. 1 keeps its cool, dusty look and adds depth. 2 is a warm, low sun.
-	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), 2,
-		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm. Read when the map starts."), ECVF_Cheat);
+	// 0 is the level file. 1 keeps its cool, dusty look and adds depth. 2 is a warm, low sun. The others are weather.
+	constexpr int32 Standard = 2;
+	TAutoConsoleVariable<int32> CVarMood(TEXT("promod.Mood"), Standard,
+		TEXT("Light and colour of Crash. 0: as saved in the level, 1: clear, 2: warm, 3: sunrise, 4: night, 5: rain. ")
+		TEXT("Read when the map starts, not in online matches."), ECVF_Cheat);
 
 	const FMapMood Moods[] = {
 		{
@@ -39,8 +44,52 @@ namespace
 			.Contrast = 1.06f, .Saturation = .97f,
 			.Gain = FLinearColor(1.04f, 1.f, .93f), .Shadow = FLinearColor(.97f, 1.f, 1.03f),
 			.Bloom = .5f
+		},
+		{
+			// The light comes from the side of the map, so neither team looks into it.
+			.Name = TEXT("Sunrise"),
+			.Sun = 5.4f, .SunColor = FLinearColor(1.f, .58f, .3f), .SunSize = 1.2f,
+			.Sky = 1.f, .SkyColor = FLinearColor(.86f, .88f, 1.f),
+			.Haze = .044f, .HazeColor = FLinearColor(.78f, .5f, .38f),
+			.bRays = true, .RayLight = 2.4f,
+			.Contrast = 1.04f, .Saturation = 1.f,
+			.Gain = FLinearColor(1.04f, 1.f, .95f), .Shadow = FLinearColor(.99f, .98f, 1.05f),
+			.Bloom = .6f,
+			.Turn = FRotator(-17.f, 78.f, 0.f),
+			.bOwnSky = true, .Zenith = FLinearColor(.4f, .56f, .86f), .Horizon = FLinearColor(1.75f, 1.02f, .66f),
+			.Glow = FLinearColor(2.6f, 1.1f, .4f), .Clouds = .45f
+		},
+		{
+			// Bright for a night. A soldier in the shade has to stand out without a lamp.
+			.Name = TEXT("Night"),
+			.Sun = 2.f, .SunColor = FLinearColor(.56f, .74f, 1.f), .SunSize = 1.f,
+			.Sky = 5.f, .SkyColor = FLinearColor(.95f, .97f, 1.f),
+			.Haze = .03f, .HazeColor = FLinearColor(.06f, .085f, .14f),
+			.bRays = true, .RayLight = 1.f,
+			.Contrast = 1.f, .Saturation = .85f,
+			.Gain = FLinearColor(1.f, 1.f, 1.04f), .Shadow = FLinearColor(1.08f, 1.1f, 1.16f),
+			.Bloom = .6f, .Daylight = .3f,
+			.Turn = FRotator(-46.f, -62.f, 0.f),
+			.bOwnSky = true, .Zenith = FLinearColor(.022f, .04f, .095f), .Horizon = FLinearColor(.12f, .17f, .28f),
+			.Glow = FLinearColor(.16f, .21f, .3f), .Clouds = .2f, .Stars = 1.f,
+			.bLamps = true
+		},
+		{
+			.Name = TEXT("Rain"),
+			.Sun = .9f, .SunColor = FLinearColor(.86f, .94f, 1.f), .SunSize = 9.f,
+			.Sky = 1.1f, .SkyColor = FLinearColor(.88f, .95f, 1.f),
+			.Haze = .05f, .HazeColor = FLinearColor(.4f, .46f, .5f),
+			.bRays = false, .RayLight = 1.f,
+			.Contrast = 1.04f, .Saturation = .85f,
+			.Gain = FLinearColor(.98f, 1.f, 1.02f), .Shadow = FLinearColor(1.f, 1.f, 1.02f),
+			.Bloom = .3f, .Daylight = .85f,
+			.Turn = FRotator(-62.f, 48.f, 0.f),
+			.bOwnSky = true, .Zenith = FLinearColor(.6f, .68f, .76f), .Horizon = FLinearColor(.95f, 1.02f, 1.06f),
+			.Clouds = 1.f,
+			.bRain = true
 		}
 	};
+	static_assert(UE_ARRAY_COUNT(Moods) == Standard + FieldWeather::Count - 1);
 
 	template<class T>
 	T* Only(UWorld* World)
@@ -68,6 +117,11 @@ const FMapMood& UMapMood::Get(int32 Index) const
 const TCHAR* UMapMood::GetName() const
 {
 	return Get(Current).Name;
+}
+
+float UMapMood::GetDaylight() const
+{
+	return Get(Current).Daylight;
 }
 
 float UMapMood::ClearView(int32 Index, float Centimetres) const
@@ -107,10 +161,38 @@ void UMapMood::OnWorldBeginPlay(UWorld& World)
 	Level.Contrast = Colour->Settings.ColorContrast.W;
 	Level.Saturation = Colour->Settings.ColorSaturation.W;
 	Level.Bloom = Colour->Settings.BloomIntensity;
+	Level.Turn = Sun->GetActorRotation();
 
-	int32 Index = CVarMood.GetValueOnGameThread();
-	FParse::Value(FCommandLine::Get(), TEXT("Mood="), Index);
-	Apply(FMath::Clamp(Index, 0, Count() - 1));
+	Choose();
+}
+
+int32 UMapMood::ForWeather(int32 Row)
+{
+	return Standard + FieldWeather::Clean(Row);
+}
+
+const AMapWeather* UMapMood::GetWeather() const
+{
+	return Weather;
+}
+
+void UMapMood::Choose()
+{
+	if (!Sun) return;
+	// A client gets the game state after the map has started. Until then it shows the day.
+	const auto* Match = GetWorld()->GetGameState<ASearchDestroyGameState>();
+	int32 Index = ForWeather(Match ? Match->Weather : FieldWeather::Day);
+	if (Index == Standard && GetWorld()->GetNetMode() == NM_Standalone)
+	{
+		Index = CVarMood.GetValueOnGameThread();
+		FParse::Value(FCommandLine::Get(), TEXT("Mood="), Index);
+		Index = FMath::Clamp(Index, 0, Count() - 1);
+	}
+	// Put it back if it was removed, for example by a jump in a demo.
+	const FMapMood& Mood = Get(Index);
+	const bool bLost = !IsValid(Weather) && (Mood.bOwnSky || Mood.bLamps || Mood.bRain);
+	if (Index == Current && !bLost) return;
+	Apply(Index);
 	UE_LOG(LogCallOfProMod, Log, TEXT("Map mood: %s"), GetName());
 }
 
@@ -124,6 +206,23 @@ bool UMapMood::Apply(int32 Index)
 	Beam->SetLightColor(Mood.SunColor);
 	Beam->SetLightSourceAngle(Mood.SunSize);
 	Beam->SetVolumetricScatteringIntensity(Mood.RayLight);
+
+	// Clear and Warm keep the direction of the level.
+	const FRotator Turn = Mood.Turn.IsZero() ? Level.Turn : Mood.Turn;
+	Sun->SetActorRotation(Turn);
+
+	if (!IsValid(Weather) && (Mood.bOwnSky || Mood.bLamps || Mood.bRain))
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.ObjectFlags |= RF_Transient;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Weather = GetWorld()->SpawnActor<AMapWeather>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+		if (Weather && !Weather->IsReady())
+		{
+			UE_LOG(LogCallOfProMod, Warning, TEXT("No rain, lamps or other sky without the materials of tools/art/field_weather.py"));
+		}
+	}
+	if (IsValid(Weather)) Weather->Show(Mood, -Turn.Vector());
 
 	auto* Dome = Sky->GetLightComponent();
 	Dome->SetIntensity(Mood.Sky);

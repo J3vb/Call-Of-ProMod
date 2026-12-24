@@ -5,6 +5,7 @@
 #include "CallOfProModCharacter.h"
 #include "CallOfProModPlayerController.h"
 #include "Diagnostics/ProModMatchLog.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/FieldFaction.h"
@@ -18,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Match/SearchDestroyState.h"
 #include "Match/SearchDestroyCombat.h"
+#include "Match/Weather.h"
 #include "Replays/ProModDemoController.h"
 #include "Servers/ProModLanServers.h"
 #include "UObject/ConstructorHelpers.h"
@@ -76,6 +78,9 @@ void ASearchDestroyGameMode::InitGameState()
 	GS->bProMod = UGameplayStatics::ParseOption(OptionsString, TEXT("ProModRules")) == TEXT("1");
 	const int32 Pairing = UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModTeams"), 0);
 	GS->Pairing = uint8(FieldFaction::IsInstalled(Pairing) ? Pairing : 0);
+	// Other light changes what you see, so ProMod keeps the day.
+	GS->Weather = uint8(GS->bProMod ? FieldWeather::Day :
+		FieldWeather::Clean(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModWeather"), FieldWeather::Day)));
 	bSolo = GS->bPractice && GetNetMode() == NM_Standalone;
 	bCompetitive = bObjectiveMode && GS->bProMod && !GS->bPractice;
 	BotLevel = GS->bPractice ? 0 : FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString, TEXT("ProModBots"), 0), 0, AProModBot::Levels);
@@ -355,8 +360,8 @@ void ASearchDestroyGameMode::TakeSeat(AController& PC, ASearchDestroyPlayerState
 	PS.ResetStandings();
 	PS.NextOutfit = PS.IsBlue() ? 0 : 1;
 	UProModMatchLog::Note(this, TEXT("team"), UProModMatchLog::Describe(&PS) + TEXT(" takes a seat"));
-	// Give the joining HUD time to submit its validated first-life preset.
-	if (!State()->bProMod) PS.LoadoutDeadline = GetWorld()->GetTimeSeconds() + 3.;
+	// A standard match waits for a class or loadout as long as ProMod does. The solo drill submits its preset by itself.
+	if (!State()->bProMod) PS.LoadoutDeadline = GetWorld()->GetTimeSeconds() + (State()->bPractice ? 3. : FLobbyRules::PickMs * .001);
 	Publish();
 }
 
@@ -414,13 +419,14 @@ bool ASearchDestroyGameMode::SelectClass(ASearchDestroyPlayerState* PS, uint8 Id
 	UProModMatchLog::Note(this, TEXT("class"), UProModMatchLog::Describe(PS) + TEXT(" picks ") + UProModMatchLog::ClassLabel(Id));
 	PS->NextWeapon = PS->ClassArm(Id);
 	PS->NextOutfit = PS->IsBlue() ? 0 : 1;
+	PS->LoadoutDeadline = 0.;
 	EquipEarly(*PS);
 	return true;
 }
 
 void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool bSmoke)
 {
-	if (!PS || !State()->bProMod) return;
+	if (!PS) return;
 	PS->bNextSmoke = bSmoke;
 	// Same rule as a class: at once during strategy time, otherwise with the next life.
 	const APawn* Pawn = PS->GetPawn();
@@ -430,7 +436,7 @@ void ASearchDestroyGameMode::SelectSpecial(ASearchDestroyPlayerState* PS, bool b
 
 void ASearchDestroyGameMode::SelectArms(ASearchDestroyPlayerState& PS, uint8 Id, uint8 Weapon, uint8 Sidearm)
 {
-	if (!State()->bProMod || !FieldTuning::IsClassWeapon(Id, Weapon) || !FieldTuning::IsClassSidearm(Sidearm)) return;
+	if (!FieldTuning::IsClassWeapon(Id, Weapon) || !FieldTuning::IsClassSidearm(Sidearm)) return;
 	PS.ClassArms[Id] = Weapon;
 	PS.NextSidearm = Sidearm;
 	if (PS.SelectedClass != Id) return;
@@ -643,6 +649,7 @@ void ASearchDestroyGameMode::StartIfReady()
 	{
 		if (Seat.IsValid() && Seat->GetPawn()) Seat->GetPawn()->Destroy();
 	}
+	AFieldBreakables::Restore(GetWorld());
 	NextRoundAt = 0.;
 	bExploded = false;
 	if (bCompetitive) CaseFloor = CaseStart();
@@ -683,6 +690,7 @@ void ASearchDestroyGameMode::PickSide(const ASearchDestroyPlayerState& PS, bool 
 
 void ASearchDestroyGameMode::ResetMatch()
 {
+	AFieldBreakables::Restore(GetWorld());
 	OpenRules();
 	Respawn = FRespawnRules{};
 	Wounds = {};
@@ -1112,6 +1120,7 @@ void ASearchDestroyGameMode::Explode()
 		}
 		Fall(*Pawn);
 	}
+	AFieldBreakables::Blast(GetWorld(), Origin, FieldBreaking::CaseGlass, FieldBreaking::CaseProps);
 	RefreshSpectators();
 }
 

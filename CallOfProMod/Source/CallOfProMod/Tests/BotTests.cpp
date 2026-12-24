@@ -16,6 +16,7 @@
 #include "Match/SearchDestroyState.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
+#include "Tests/OwnLoadoutChoice.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "UI/PlayerPreferences.h"
 
@@ -180,6 +181,7 @@ public:
 			++Step;
 			return false;
 		case 1:
+			if (bDuel) ChooseOwnLoadout(*PC);
 			if (!IsFull(*State) || !Own->bReadyForSpawn) return false;
 			if (!bDuel)
 			{
