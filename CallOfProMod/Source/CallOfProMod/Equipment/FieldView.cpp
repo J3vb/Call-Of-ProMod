@@ -127,6 +127,14 @@ namespace FieldPose
 			const float Lift = FMath::SmoothStep(0.f, .22f, Phase) - FMath::SmoothStep(.73f, 1.f, Phase);
 			return FTransform(ToRig.RotateVector(FVector(0, 3.0 * Lift, 0)));
 		}
+		if (Clip == TEXT("Walk")) return FTransform(ToRig.RotateVector(FVector(0, 0, 4)));
+		if (Clip == TEXT("Sprint"))
+		{
+			// The clip lowers the weapon out of the view. Bring it back, low and across the body.
+			const FVector Pivot = ToRig.RotateVector(FVector(40,11,148));
+			const FQuat Turn = ToRig * FRotator(15, -10, 0).Quaternion() * Alignment;
+			return FTransform(Turn, Pivot - Turn.RotateVector(Pivot) + ToRig.RotateVector(FVector(0, 0, 13)));
+		}
 		if (Clip == LeanLeft || Clip == LeanRight)
 		{
 			const double Side = Clip == LeanLeft ? Weight : -Weight;
@@ -725,6 +733,8 @@ void UFieldView::Update(float DeltaSeconds, int32 Slot, float Aim, float Reload,
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FieldTuning::Closer(Mounted, AimWeight, Rest) * Shared));
 		const auto& Row = FieldTuning::Weapon(Rigs[Mounted].Weapon);
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., Row.CarryRight, -Row.CarryDown) * Low));
+		const double Run = ActiveClip == TEXT("Sprint") ? 1. : ActiveClip == TEXT("Walk") ? .5 : 0.;
+		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(0., 0., -Run * FieldTuning::RunDown(Rigs[Mounted].Weapon)) * Low));
 		Adjustment.AddToTranslation(Alignment.UnrotateVector(FVector(Reach, -Sight.Y * AimWeight, ClipSight - Sight.Z) * Shared));
 		// Only the owner sees through the optic. Leave world shadows and the external
 		// visibility flag (objective interactions) independent of the HUD's scope mask.
