@@ -4,6 +4,15 @@ An original competitive first-person shooter built on Unreal Engine 5.9 for Wind
 
 **Sprint 1** — Play [classic movement](docs/movement.md) on the default first-person character in `Lvl_FirstPerson`. The included Shooter and Horror variants remain examples. The [start menu](docs/ui/front-end.md) hosts [Search and Destroy, Team Deathmatch and Deathmatch](docs/match/README.md) on a [private LAN](docs/multiplayer/README.md) and selects local equipment. In [Training, Crash and Wawa solo practice](docs/art/FieldPractice.md), test all six weapons against three stationary targets. Internet matchmaking and dedicated servers remain future work.
 
+## Download and play
+
+For 64-bit Windows. Get the files from the [latest release](https://github.com/J3vb/Call-Of-ProMod/releases/latest). No release is published yet until that page shows one.
+
+- **With the launcher:** unpack `CallOfProMod-Launcher.zip` and start `CallOfProMod.Launcher.exe`. It installs the game, asks where it may go and keeps it up to date.
+- **Without it:** unpack `CallOfProMod-<version>.zip` and start `CallOfProMod.exe`. This copy does not update itself.
+
+The files have no code signing certificate, so Windows may warn about an unknown publisher. Only run files from this repository's release page. The game needs the Microsoft Visual C++ runtime 14.44 or newer. For a match over the internet, the host forwards UDP port 7777 and the others use Direct Connect. Playing means accepting the [notices and terms](NOTICE.md).
+
 ## Start on Windows
 
 Install Git with Git LFS, Python 3.11 or newer, Unreal Engine 5.9 with C++ support, and Visual Studio 2022 Build Tools 17.14 with MSVC 14.44 x64, Windows SDK 10.0.26100.0 and **.NET Framework 4.8 SDK**. The last component supplies the headers and libraries Unreal checks for SwarmInterface. VS Code is optional.
