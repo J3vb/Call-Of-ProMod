@@ -830,6 +830,8 @@ void USearchDestroyCombat::PlayShot(ACallOfProModCharacter& Shooter, int32 Slot)
 		if (!Shooter.HasAuthority()) Spread.Shot(FieldTuning::Spread(Slot, bProMod));
 	}
 	if (!FApp::CanEverRender()) return;
+	const auto* State = Shooter.GetPlayerState<ASearchDestroyPlayerState>();
+	if (auto* Track = State ? UKillcam::Track(this, State->Slot) : nullptr) Track->Fire(GetWorld()->GetTimeSeconds());
 	Kick = 1.f;
 	if (!Flash)
 	{

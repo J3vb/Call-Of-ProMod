@@ -53,6 +53,10 @@ struct CALLOFPROMOD_API FKillcamTrack
 
 	/** Another life drops everything before it. A stall of this PC does not, and the picture glides over it. */
 	void Add(const FKillcamMoment& Moment);
+	/** A shot keeps its own time: it can come after the last pose of the victim, or between two poses. */
+	void Fire(double Time) { Shots.Add(Time); }
+	/** The last shot up to that time, or below zero. */
+	double LastShot(double Until) const;
 	bool IsDue(double Now) const { return Moments.IsEmpty() || Now < Moments.Last().Time || Now - Moments.Last().Time >= Step * .9; }
 	/** The pose at that time, held at both ends. False while empty. */
 	bool Read(double Time, FKillcamMoment& Out) const;
@@ -63,6 +67,7 @@ struct CALLOFPROMOD_API FKillcamTrack
 
 private:
 	TArray<FKillcamMoment> Moments;
+	TArray<double> Shots;
 };
 }
 
@@ -86,7 +91,9 @@ public:
 	static UKillcam* Showing(const UObject* Context);
 	/** How many seconds the picture lags behind the match, or zero without a killcam. */
 	static double Lag(const UObject* Context);
-	/** Where to record this player now, or null. */
+	/** The record of this player, or null where nothing is recorded. */
+	static ProMod::FKillcamTrack* Track(const UObject* Context, uint32 Slot);
+	/** Where to record the pose of this player now, or null. */
 	static ProMod::FKillcamTrack* Recorder(const UObject* Context, uint32 Slot);
 
 	void Skip() { Stop(); }
@@ -108,6 +115,7 @@ private:
 	void FindDeath(const ASearchDestroyGameState& State, APlayerController& PC, bool bAlive);
 	bool Begin(const ASearchDestroyGameState& State, APlayerController& PC);
 	void Advance(APlayerController& PC, float DeltaSeconds);
+	void Shoot();
 	void HideLive(APlayerController& PC);
 	void ShowLive();
 	void Stop();
@@ -127,6 +135,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Stage;
 
+	TWeakObjectPtr<class UFieldFlash> Flash; // On the weapon of the arms.
+
 	TWeakObjectPtr<APlayerController> Viewer;
 	TArray<TWeakObjectPtr<AActor>> Hidden; // Actors of this PC alone, to show again afterwards.
 	FString KillerName;
@@ -136,6 +146,7 @@ private:
 	double HandledAt = -1.; // Server time of the last own death that was looked at.
 	double DiedAt = -1.; // Local time of a death that still waits for its killcam.
 	double Playhead = 0.;
+	double ShownShot = 0.; // The time of the last shot that the picture showed.
 	double End = 0.;
 	double EyeLift = 0.;
 	float LensScale = 1.f;
