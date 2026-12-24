@@ -314,7 +314,12 @@ void AFieldBreakables::Present()
 	if (Items.IsEmpty() || Items.Num() != Panes.Num() + Props.Num()) return;
 	const auto* Demo = GetWorld()->GetDemoNetDriver();
 	const bool bLive = Shown.Num() == Items.Num() && !(Demo && Demo->IsFastForwarding());
-	if (!bLive) Shown.SetNum(Items.Num());
+	if (!bLive)
+	{
+		Shown.SetNum(Items.Num());
+		// Pieces from before a jump in a demo belong to another moment.
+		if (auto* Pieces = GetWorld()->GetSubsystem<UFieldFragments>()) Pieces->Clear();
+	}
 	bool bWhole = true;
 	bool bFresh = false;
 	for (int32 I = 0; I < Items.Num(); ++I)

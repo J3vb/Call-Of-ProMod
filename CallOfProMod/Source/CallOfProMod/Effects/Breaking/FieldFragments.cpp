@@ -88,6 +88,8 @@ void UFieldFragments::OnWorldBeginPlay(UWorld& World)
 	Params.ObjectFlags |= RF_Transient;
 	Holder = World.SpawnActor<AActor>(Params);
 	if (!Holder) return;
+	// A jump in a demo removes other actors that this PC made itself.
+	Holder->bReplayRewindable = true;
 	for (int32 Kind = 0; Kind < int32(EFieldFragment::Count); ++Kind)
 	{
 		Fields.Add(nullptr);
