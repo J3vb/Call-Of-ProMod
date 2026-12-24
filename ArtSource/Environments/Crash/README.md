@@ -38,7 +38,7 @@ This script needs the full editor, a `-run=pythonscript` commandlet has no stati
 
 ## Furniture and litter
 
-`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. Everything is placed after the rest of the district, so older actors keep their names.
+`furniture.py` builds the furniture, shop stock and ground litter from the materials the map already has. `dressing.py` places them. Rooms are listed by hand per building. Drifts of soil, gravel, leaves and trash are scattered over the street with a fixed seed. Furniture blocks players and bullets. The `Litter` group, rugs and cushions have no collision. The `Loose` group, cans and bottles on the furniture, is movable and [flies away when it is hit](../../../docs/match/Combat.md#falling-bodies-and-loose-things). Everything is placed after the rest of the district, so older actors keep their names.
 
 `verify.py` fails when a piece stands in a wall or another piece, floats, cuts off or narrows a route, blocks a window or a start, stands where a player plants or defuses at site A, or gives a way up to a new roof.
 
@@ -92,6 +92,10 @@ The haze and colours are the same on every quality level, and no mood has denser
 ```powershell
 & $editor $project -unattended -NoSound -NoSplash -NoP4 -NoLiveCoding -RenderOffscreen -MoodScreens -stdout "-ExecCmds=Automation RunTests CallOfProMod.Crash.Mood;Quit"
 ```
+
+## Glass in the windows
+
+The open windows of the houses hold glass that can break. The houses are single meshes, so the glass is not in them or in the level. After moving a house or an opening, run `python -B ArtSource/Environments/Crash/panes.py`. It writes the place of every pane for the game. A repository check fails when that list is old. [Impacts](../../../docs/impacts.md#things-that-break) explains how things break. `ProduceCrates` and `Cartons` are found by the name of their mesh, so nothing should depend on them for support.
 
 ## Fire at the wreck
 

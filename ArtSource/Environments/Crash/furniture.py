@@ -41,6 +41,22 @@ def bottle(g, mat, x, y, z, h=.24, r=.034):
     g.cyl(mat, (x, y, z+h*.75), (x, y, z+h), r*.4, 7)
 
 
+def loose(g):
+    """Small things that fly away when they are hit. No colliders: unreal_dress.py gives them a shape of their own."""
+    for name, paint in (("CanRed", "red"), ("CanBlue", "drumblue")):
+        g.asset(name)
+        g.cyl("tinplate", (0, 0, 0), (0, 0, .008), .026, 12, .033)
+        g.cyl(paint, (0, 0, .008), (0, 0, .107), .033, 12)
+        g.cyl("tinplate", (0, 0, .107), (0, 0, .116), .033, 12, .028)
+    for name, mat in (("BottleGreen", "firpaint"), ("BottleClear", "glass")):
+        g.asset(name)
+        bottle(g, mat, 0, 0, 0, .25, .034)
+        g.box("paper", (0, -.0335, .08), (.036, .003, .05))
+    g.asset("FoodTin")
+    g.cyl("tinplate", (0, 0, 0), (0, 0, .11), .041, 12)
+    g.cyl("cream", (0, 0, .015), (0, 0, .095), .0418, 12)
+
+
 def seating(g):
     for name, cloth in (("SofaRed", "red"), ("SofaGreen", "leaf")):
         g.asset(name)
@@ -640,3 +656,5 @@ def build(g):
     office(g)
     g.group = "Litter"
     ground(g)
+    g.group = "Loose"
+    loose(g)

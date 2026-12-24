@@ -293,6 +293,8 @@ private:
 	// Local to this viewer and life, retained when the dying pawn loses its player state.
 	bool bShowingFall = false;
 	bool bOwnFall = false;
+	bool bLimpTried = false;
+	bool bLimp = false;
 	// The local player is dead and looks through the eyes of this soldier.
 	bool bWatched = false;
 	FFieldGait LastGait;
