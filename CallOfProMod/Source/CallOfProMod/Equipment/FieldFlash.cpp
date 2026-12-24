@@ -8,6 +8,7 @@
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
+#include "Replays/Killcam.h"
 
 namespace FieldFlash
 {
@@ -109,7 +110,8 @@ void UFieldFlash::Show(float Amount)
 	Strength = Amount;
 	Look->SetScalarParameterValue(TEXT("Strength"), Strength);
 	if (Strength <= 0.f) SetRelativeScale3D(FVector(.001));
-	if (Light) Light->SetIntensity(FieldFlash::LightCandela * Strength * Dim);
+	// A killcam hides the live soldiers, but not their lights.
+	if (Light) Light->SetIntensity(UKillcam::Showing(this) ? 0.f : FieldFlash::LightCandela * Strength * Dim);
 }
 
 void UFieldFlash::PlaceLight()

@@ -13,6 +13,7 @@
 #include "Match/SearchDestroyState.h"
 #include "Misc/App.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "Replays/Killcam.h"
 
 const FName UFieldPhysics::LooseTag(TEXT("FieldLoose"));
 
@@ -174,7 +175,8 @@ void UFieldPhysics::Blast(const FVector& At)
 void UFieldPhysics::Kick(FLoose& Thing, const FVector& Speed)
 {
 	auto* Mesh = Thing.Mesh.Get();
-	if (!Mesh) return;
+	// A can that flies off would tell somebody who watches a killcam where the fight is now.
+	if (!Mesh || UKillcam::Showing(this)) return;
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!Thing.bMoving)
 	{

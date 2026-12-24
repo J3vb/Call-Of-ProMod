@@ -20,6 +20,7 @@
 #include "Misc/App.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
+#include "Replays/Killcam.h"
 #include "TimerManager.h"
 
 namespace FieldBreaking
@@ -232,6 +233,11 @@ void AFieldBreakables::Restore(const UWorld* World)
 	Self->Changed();
 }
 
+void AFieldBreakables::CatchUp(const UWorld* World)
+{
+	if (auto* Self = Find(World)) Self->Present(true);
+}
+
 void AFieldBreakables::Hit(int32 Index, uint8 Stage, const FVector2D& Place, bool bForward)
 {
 	auto& Item = Items[Index];
@@ -311,7 +317,7 @@ void AFieldBreakables::OnRep_Items()
 	if (HasActorBegunPlay()) Present();
 }
 
-void AFieldBreakables::Present()
+void AFieldBreakables::Present(bool bQuiet)
 {
 	// Another number of things means another map or version. Leave the map as it is.
 	if (GetNetMode() == NM_DedicatedServer && Items.Num() == Panes.Num() + Props.Num())
@@ -320,6 +326,12 @@ void AFieldBreakables::Present()
 		return;
 	}
 	if (Items.IsEmpty() || Items.Num() != Panes.Num() + Props.Num()) return;
+	if (UKillcam::Showing(this))
+	{
+		// The picture is about the past. Only the way for bodies and bullets, which the host decides, changes now.
+		for (int32 I = 0; I < Props.Num(); ++I) BlockProp(I, Items[Panes.Num() + I].Stage == 0);
+		return;
+	}
 	const auto* Demo = GetWorld()->GetDemoNetDriver();
 	const bool bLive = Shown.Num() == Items.Num() && !(Demo && Demo->IsFastForwarding());
 	if (!bLive)
@@ -338,7 +350,7 @@ void AFieldBreakables::Present()
 		if (Old.Stage == New.Stage) continue;
 		bFresh |= New.Stage < Old.Stage;
 		Shown[I] = New;
-		const bool bBreaks = bLive && New.Stage > Old.Stage;
+		const bool bBreaks = bLive && !bQuiet && New.Stage > Old.Stage;
 		if (I < Panes.Num())
 		{
 			DrawPane(I);
@@ -372,9 +384,14 @@ void AFieldBreakables::DrawPane(int32 Index)
 void AFieldBreakables::ShowProp(int32 Index, bool bWhole)
 {
 	auto* Prop = Props[Index].Get();
-	if (!Prop || Prop->IsHidden() == !bWhole) return;
-	Prop->SetActorHiddenInGame(!bWhole);
-	Prop->SetActorEnableCollision(bWhole);
+	if (Prop && Prop->IsHidden() == bWhole) Prop->SetActorHiddenInGame(!bWhole);
+	BlockProp(Index, bWhole);
+}
+
+void AFieldBreakables::BlockProp(int32 Index, bool bWhole)
+{
+	auto* Prop = Props[Index].Get();
+	if (Prop && Prop->GetActorEnableCollision() != bWhole) Prop->SetActorEnableCollision(bWhole);
 }
 
 void AFieldBreakables::BurstPane(const FieldBreaking::FPane& Pane, const FFieldBreak& State)
