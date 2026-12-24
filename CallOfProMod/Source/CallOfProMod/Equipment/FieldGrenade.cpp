@@ -4,6 +4,7 @@
 #include "CallOfProModCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Effects/Breaking/FieldBreakables.h"
 #include "Effects/Physics/FieldPhysics.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -276,6 +277,9 @@ void AFieldGrenade::Detonate()
 		}
 		else if (auto* Range = Shooter->GetController()->FindComponentByClass<UPracticeEquipment>()) Range->ConfirmHit(*Shooter, Report);
 	}
+	// After the victims, who still had this cover.
+	AFieldBreakables::Blast(GetWorld(), GetActorLocation(), bFrag ? FieldBreaking::FragGlass : FieldBreaking::FlashGlass,
+		bFrag ? FieldBreaking::FragProps : 0.);
 	bBurst = true;
 	ForceNetUpdate();
 	OnRep_Burst();
