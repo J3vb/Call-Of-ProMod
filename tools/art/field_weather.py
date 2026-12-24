@@ -89,6 +89,9 @@ for (int L = 0; L < 4; ++L)
 return saturate(Sum) * .4f * smoothstep(.1f, .3f, Flat);
 """
 
+# How much of the sky a puddle mirrors. Real water gives back a tenth here, which looks the same as the wet street.
+MIRROR = .3
+
 # Slope of the ripples in xy, opacity in z and puddle in w. The opacity darkens the ground and makes it shine.
 # The decal also reaches the ceilings under a roof. Those are the only flat parts above the eye.
 # Slack is the same number as in Effects/MapWeather.cpp.
@@ -105,8 +108,9 @@ float2 Spot = Place.xy + (float2(Rough, .5f + .4f * sin(Place.x / 19.f + Rough *
 float Roof = Texture2DSampleLevel(Roofs, RoofsSampler, (Spot - Corner.xy) / Size.xy, 0).r;
 float Open = step(Roof - 35.f, Place.z) * step(Place.z, Eye.z);
 float Wet = Open * smoothstep(.45f, .8f, Up) * (.82f + .36f * Rough);
-// The slope comes from the depth picture, which is rough on the street. A stricter limit left no puddles at all.
-float Puddle = Open * smoothstep(.86f, .93f, Up) * smoothstep(.6f, .66f, Lump + .05f * Rough);
+float Puddle = Open * smoothstep(.985f, .998f, Up) * smoothstep(.6f, .66f, Lump + .05f * Rough);
+// Soaked and darker around a puddle.
+float Soaked = smoothstep(.46f, .6f, Lump + .05f * Rough);
 float2 Slope = float2(0.f, 0.f);
 float Fine = saturate(1.f - max(length(Dx), length(Dy)) / 3.f);
 if (Puddle * Fine > .01f)
@@ -124,7 +128,7 @@ if (Puddle * Fine > .01f)
 		Slope += Way / max(length(Way), .01f) * sin(Off * 60.f) * exp(-abs(Off) * 26.f) * (1.f - Age) * .4f;
 	}
 }
-return float4(Slope * Fine * Puddle, lerp(saturate(Wet * .7f), .88f, Puddle), Puddle);
+return float4(Slope * Fine * Puddle, lerp(saturate(Wet * lerp(.66f, .9f, Soaked)), .97f, Puddle), Puddle);
 """.replace("@Lump@", noise("Place.xy / 330.f", 3, "Lump")).replace("@Rough@", noise("Place.xy / 31.f", 2, "Rough"))
 
 
@@ -242,10 +246,17 @@ def author():
     normal = node(mat, "AppendVector", 0, 200)
     wire(mask(mat, ground, -150, 200, "rg"), normal, "A")
     wire(node(mat, "Constant", -150, 320, r=1.), normal, "B")
-    finish(node(mat, "Constant3Vector", 0, -200, constant=ue.LinearColor(.018, .018, .017, 1)), prop.MP_BASE_COLOR)
+    puddle = mask(mat, ground, -150, 0, "a")
+    colour = node(mat, "LinearInterpolate", 0, -200)
+    wire(node(mat, "Constant3Vector", -150, -300, constant=ue.LinearColor(.018, .018, .017, 1)), colour, "A")
+    wire(node(mat, "Constant3Vector", -150, -200, constant=ue.LinearColor(MIRROR * .95, MIRROR * .98, MIRROR, 1)), colour, "B")
+    wire(puddle, colour, "Alpha")
+    finish(colour, prop.MP_BASE_COLOR)
+    # As a metal the colour is the strength of the mirror.
+    finish(puddle, prop.MP_METALLIC)
     # Mirror-smooth in a puddle only. Elsewhere the ground stays above .4, where Lumen would start to trace reflections.
-    smooth = node(mat, "LinearInterpolate", 0, 0, const_a=.35, const_b=.04)
-    wire(mask(mat, ground, -150, 0, "a"), smooth, "Alpha")
+    smooth = node(mat, "LinearInterpolate", 0, 0, const_a=.4, const_b=.04)
+    wire(puddle, smooth, "Alpha")
     finish(smooth, prop.MP_ROUGHNESS)
     finish(normal, prop.MP_NORMAL)
     finish(mask(mat, ground, -150, 100, "b"), prop.MP_OPACITY)
