@@ -45,7 +45,7 @@ STEPS = ("Spelen via het menu en Direct Connect", "Team kiezen", "Class kiezen",
          "Klaar melden", KNIFE_ROUND, "Alle wapens",
          *BASICS, DEFUSE["a"], "Bom laten ontploffen", DEFUSE["b"], SHOOTING, "Weggaan en opnieuw meedoen", "Uitvallen en opnieuw meedoen",
          "Time-out", "Van kant wisselen", "Match uitspelen", "Volgende match laden", "Netjes afsluiten")
-PROMOD_ONLY = {"Class kiezen", KNIFE_ROUND, "Time-out"}
+PROMOD_ONLY = {KNIFE_ROUND, "Time-out"}
 
 
 class Stop(Exception):
@@ -251,7 +251,7 @@ class PlayTest:
             if me["name"] != player.name and self.machine.now() - named > 5:
                 named = self.machine.now()
                 player.send("name", player.name)
-            if match["promod"] and me["class"] == NO_CLASS:
+            if me["class"] == NO_CLASS and (match["promod"] or not me["spawns"]):
                 yield from self.pick_class(player)
             elif match["paused"] and me["spawns"] and not me["ready"]:
                 if match["phase"] == WARM_UP:
@@ -318,18 +318,22 @@ class PlayTest:
             self.step("Team kiezen", False)
             self.problem(f"koos {TEAMS[player.team]}, maar zit in het andere team.", player)
 
+    def chosen(self, player):
+        return lambda: player.me.get("class", NO_CLASS) != NO_CLASS if self.promod else bool(player.me.get("spawns"))
+
     def pick_class(self, player):
-        chosen = lambda: player.me.get("class", NO_CLASS) != NO_CLASS
+        # A standard match offers the own loadout on key five, with every weapon.
+        chosen = self.chosen(player)
         opened = yield from self.until(lambda: player.state["page"] == "classes" or chosen(), 8)
         if not opened:
             self.problem("het scherm om een class te kiezen verschijnt niet.", player)
         yield from self.pause(.5)
-        player.key("Enter")
+        player.key("Enter" if self.promod else "Five")
         good = yield from self.until(chosen, 6)
         self.step("Class kiezen", opened and good)
         if not good:
             self.problem("een class kiezen in het menu werkt niet.", player)
-            player.send("class", 0)
+            player.send(*("class", 0) if self.promod else ("loadout", 0, 0))
             yield from self.until(chosen, 6)
 
     # Rounds
@@ -849,7 +853,7 @@ class PlayTest:
         if not (yield from self.until(lambda: all(player.match for player in self.players), 240)):
             self.problem("niet iedereen is na 4 minuten op de server.")
         self.gathering = False
-        ready = lambda player: player.slot and (not self.promod or player.me.get("class", NO_CLASS) != NO_CLASS)
+        ready = lambda player: player.slot and self.chosen(player)()
         if not (yield from self.until(lambda: all(map(ready, self.players)), 40)):
             self.problem("niet iedereen heeft na 40 seconden een team en een class.")
         self.share_guns()

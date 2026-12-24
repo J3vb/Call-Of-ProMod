@@ -25,7 +25,7 @@ inline constexpr FHomeItem HomeItems[] = {
 };
 
 // Multiplayer and solo map travel are hidden online. The kit row opens the preset
-// editor in standard matches and the server class list with ProMod on.
+// editor in solo practice and the class page in a match.
 // Demos only stand on the title menu, which has nothing to leave yet. So there are never more than nine rows.
 inline constexpr bool ShowsHomeItem(EFrontPage Page, bool bSolo, bool bTitle)
 {

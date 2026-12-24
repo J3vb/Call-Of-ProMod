@@ -400,6 +400,44 @@ namespace LoadoutTests
 				OpenLoadouts(*PC, true);
 				Check(EPage::Classes, 0);
 				Capture(TEXT("Duel.png"));
+				Step = 30;
+				break;
+			case 30:
+				ClassState.bOwn = true;
+				ClassState.Confirmed = FClassMenu::Own;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				for (int32 I = 0; I < FClassMenu::Count; ++I) Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Own);
+				Press(EKeys::Right);
+				Check(EPage::Loadout, Slots.Active);
+				Press(EKeys::BackSpace);
+				Check(EPage::Classes, FClassMenu::Own);
+				Capture(TEXT("StandardClasses.png"));
+				break;
+			case 31:
+				Press(EKeys::Down);
+				Check(EPage::Classes, FClassMenu::Sidearm);
+				Press(EKeys::Two);
+				Test.TestEqual(TEXT("A standard match requests a class"), FLoadoutTestAccess::Pending(*HUD), 1);
+				ClassState.Confirmed = 1;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Play);
+				Test.TestEqual(TEXT("Remember the class for the next match"), Slots.Kit, 1);
+				Press(EKeys::M);
+				OpenLoadouts(*PC, true);
+				Check(EPage::Classes, 1);
+				Press(EKeys::Five);
+				Test.TestEqual(TEXT("Five requests the own loadout"), FLoadoutTestAccess::Pending(*HUD), int32(FClassMenu::Own));
+				ClassState.Confirmed = FClassMenu::Own;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Check(EPage::Play);
+				ClassState.bOwn = false;
+				ClassState.Confirmed = 0;
+				FLoadoutTestAccess::Present(*HUD, ClassState);
+				Press(EKeys::M);
+				OpenLoadouts(*PC, true);
+				Check(EPage::Classes, 0);
+				Step = 16;
 				break;
 			case 16:
 				CheckSlots(Test, Slots);
@@ -592,6 +630,22 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The flash and smoke row has no arrows"), !Layout::ArmsStep(FClassMenu::Special, Special.Min + FVector2D(Layout::SidearmPreviousX, 24)));
 	TestTrue(TEXT("Digits follow the order of the classes"), FClassMenu::FromKey(EKeys::One) == 0 &&
 		FClassMenu::FromKey(EKeys::Four) == 3 && FClassMenu::FromKey(EKeys::Five) == INDEX_NONE);
+	TestTrue(TEXT("Only a standard match has the own loadout on five"), FClassMenu::FromKey(EKeys::Five, true) == FClassMenu::Own &&
+		FClassMenu::FromKey(EKeys::Four, true) == 3);
+	constexpr int32 Rows = FClassMenu::Own + 2;
+	TestTrue(TEXT("The own loadout follows the classes"), FClassMenu::Neighbor(3, 1, Rows, true) == FClassMenu::Own &&
+		FClassMenu::Neighbor(FClassMenu::Own, 1, Rows, true) == FClassMenu::Sidearm &&
+		FClassMenu::Neighbor(FClassMenu::Sidearm, -1, Rows, true) == FClassMenu::Own && FClassMenu::Neighbor(0, -1, Rows, true) == Rows - 1);
+	for (int32 I = 0; I < Rows; ++I)
+	{
+		for (int32 Other = 0; Other < I; ++Other)
+		{
+			TestFalse(TEXT("Rows of a standard match stay clear of each other"), Layout::Row(true, I, true).Intersect(Layout::Row(true, Other, true)));
+		}
+	}
+	TestTrue(TEXT("The own loadout opens with its right arrow"),
+		Layout::ArmsStep(FClassMenu::Own, Layout::Row(true, FClassMenu::Own, true).Min + FVector2D(Layout::ClassNextX, 34), true) == 1 &&
+		!Layout::ArmsStep(FClassMenu::Own, Layout::Row(true, FClassMenu::Own, true).Min + FVector2D(Layout::ClassPreviousX, 34), true));
 	for (int32 I = 0; I < FClassMenu::Items; ++I)
 	{
 		TestFalse(TEXT("Class rows stay clear of each other"), Layout::Row(true, I).Intersect(Layout::Row(true, I + 1)));
@@ -659,11 +713,13 @@ bool FLoadoutTest::RunTest(const FString& Parameters)
 		Arms.Sidearm = FieldWeapon::Wren;
 		Preferences.Loadouts.Arms = Arms;
 		Preferences.Loadouts.bSmoke = true;
+		Preferences.Loadouts.Kit = 2;
 		Preferences.SaveLoadouts();
 		Preferences.Loadouts = {};
 		Preferences.Load();
 		TestTrue(TEXT("Class weapons and sidearm saved"), Preferences.Loadouts.Arms == Arms);
 		TestTrue(TEXT("Smoke is remembered"), Preferences.Loadouts.bSmoke);
+		TestEqual(TEXT("The class of a standard match is remembered"), Preferences.Loadouts.Kit, 2);
 		Preferences.Loadouts = {};
 		Preferences.SaveLoadouts();
 		GConfig->Flush(true, Ini);
