@@ -64,6 +64,8 @@ The project team generated the [Zandstad](ArtSource/Environments/Zandstad/README
 
 Document author, source, applicable license, permitted redistribution, modifications and required attribution in this file or a referenced notice before committing assets. Keep restricted marketplace files, personal libraries and other games' content out of the public tree. Third-party material remains subject to its own terms.
 
+The [Flats](ArtSource/Environments/Flats/README.md) model set is original procedural work made for this project with Claude Code. No outside models, photos or game files are used. The [MIT license](LICENSE) covers it.
+
 ## Project audio
 
 [Audio provenance](docs/audio/README.md#provenance) identifies the original project banks and their per-bank source records. The Shots bank is built from CC0 1.0 recordings. The Movement, Environment, Match and Interface banks are built from recordings that their source library lists as CC0 1.0; the original pages have not all been opened to confirm it. The `Sources.csv` or `README.md` of each bank lists the maker and page of every recording. Other external samples, sounds of other games and Epic template sounds are excluded. This reference grants no additional rights.
