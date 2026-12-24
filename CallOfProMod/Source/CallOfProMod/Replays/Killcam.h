@@ -65,9 +65,9 @@ private:
 
 /**
  * Shows a dead player the last seconds through the eyes of the killer. Standard rules only.
- * The picture has two figures, the killer's arms and the victim. It stops at the death, and the live
- * players, grenades, explosions and case stay hidden, so it tells nothing about what happens now. The sound
- * and the view that the server knows stay those of the live spectator.
+ * The picture has two figures, the killer's arms and the victim. It stops at the death. Everything that came
+ * into the map during the match stays hidden, so it tells nothing about what happens now. The sound and the
+ * view that the server knows stay those of the live spectator.
  */
 UCLASS()
 class UKillcam final : public UTickableWorldSubsystem
@@ -104,7 +104,7 @@ private:
 	bool Begin(const ASearchDestroyGameState& State, APlayerController& PC);
 	void Advance(APlayerController& PC, float DeltaSeconds);
 	void HideLive(APlayerController& PC);
-	void HideBlasts(bool bHide);
+	void ShowLive();
 	void Stop();
 
 	ProMod::FKillcamTrack Tracks[10];
@@ -123,6 +123,7 @@ private:
 	TObjectPtr<AActor> Stage;
 
 	TWeakObjectPtr<APlayerController> Viewer;
+	TArray<TWeakObjectPtr<AActor>> Hidden; // Actors of this PC alone, to show again afterwards.
 	FString KillerName;
 	uint32 KillerSlot = 0;
 	uint32 VictimSlot = 0;

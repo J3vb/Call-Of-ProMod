@@ -7,15 +7,14 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Equipment/FieldBlast.h"
-#include "Equipment/FieldGrenade.h"
 #include "Equipment/FieldMelee.h"
 #include "Equipment/FieldView.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Info.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 #include "Misc/App.h"
-#include "Objective/ObjectiveCase.h"
 
 using namespace ProMod;
 
@@ -262,19 +261,29 @@ void UKillcam::Advance(APlayerController& PC, float DeltaSeconds)
 
 void UKillcam::HideLive(APlayerController& PC)
 {
-	// Only in the picture of this player. Hiding an actor itself would reach everybody on a host.
+	// Players, grenades, explosions, the case and whatever a later version adds. The map itself stays, and so does
+	// lasting scenery that a PC made, which carries the mark that also keeps it after a jump in a demo.
 	PC.HiddenActors.Reset();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
-		if (It->IsA<ACallOfProModCharacter>() || It->IsA<AFieldGrenade>() || It->IsA<AObjectiveCase>()) PC.HiddenActors.Add(*It);
+		if (*It == Stage || It->IsNetStartupActor() || It->bReplayRewindable || It->IsA<AInfo>() || It->IsA<AController>() ||
+			It->IsA<APlayerCameraManager>() || It->IsA<AHUD>()) continue;
+		PC.HiddenActors.Add(*It);
+		// That list leaves lights and decals. Hiding an actor itself takes them along, but on a host it would reach
+		// everybody if the actor is replicated.
+		if (It->GetIsReplicated() || It->IsHidden()) continue;
+		It->SetActorHiddenInGame(true);
+		Hidden.Add(*It);
 	}
-	HideBlasts(true);
 }
 
-void UKillcam::HideBlasts(bool bHide)
+void UKillcam::ShowLive()
 {
-	// HiddenActors leaves the light and the burnt spot. Every PC makes its own burst, so this one can be hidden itself.
-	for (TActorIterator<AFieldBlast> It(GetWorld()); It; ++It) It->SetActorHiddenInGame(bHide);
+	for (const auto& Entry : Hidden)
+	{
+		if (AActor* Actor = Entry.Get()) Actor->SetActorHiddenInGame(false);
+	}
+	Hidden.Reset();
 }
 
 void UKillcam::ApplyCamera(FMinimalViewInfo& View)
@@ -312,7 +321,7 @@ void UKillcam::Stop()
 	Victim = nullptr;
 	if (IsValid(Stage) && !GetWorld()->bIsTearingDown) Stage->Destroy();
 	Stage = nullptr;
-	if (bWasPlaying && !GetWorld()->bIsTearingDown) HideBlasts(false);
+	if (!GetWorld()->bIsTearingDown) ShowLive();
 	if (bWasPlaying && Viewer.IsValid())
 	{
 		Viewer->HiddenActors.Reset();
