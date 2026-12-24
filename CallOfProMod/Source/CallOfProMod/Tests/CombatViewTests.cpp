@@ -257,18 +257,23 @@ public:
 			if (!Test.TestEqual(TEXT("Replicated reduced damage"), Health->GetHealth(), 72.f)) return true;
 			for (auto* PC : Client)
 			{
-				int32 Count = 0;
+				// The shot runs along +X. A mark projects into its face.
+				int32 In = 0, Out = 0, Count = 0;
 				for (TActorIterator<AActor> It(PC->GetWorld()); It; ++It)
 				{
 					for (const auto* Mark : TInlineComponentArray<UDecalComponent*>(*It))
 					{
-						if (Mark->GetDecalMaterial() && Mark->GetDecalMaterial()->GetFName() == TEXT("M_FieldImpacts")) ++Count;
+						if (!Mark->GetDecalMaterial() || Mark->GetDecalMaterial()->GetFName() != TEXT("M_FieldImpacts")) continue;
+						++Count;
+						In += Mark->GetForwardVector().X > .9;
+						Out += Mark->GetForwardVector().X < -.9;
 					}
 				}
 				if (Count == 0) return false;
-				if (!Test.TestEqual(TEXT("One impact each on observer and shooter"), Count, 1)) return true;
+				if (!Test.TestTrue(TEXT("One way in and one way out on observer and shooter"),
+					Count == 2 && In == 1 && Out == 1)) return true;
 			}
-			Test.AddInfo(TEXT("Both clients received one pine impact. Victim has 72 HP without a ProMod marker."));
+			Test.AddInfo(TEXT("Both clients received the way in and out of the pine. Victim has 72 HP without a ProMod marker."));
 			Capture(Client[0], TEXT("00_FirstContact.png"));
 			Next = Now + .4;
 			Step = 14;
@@ -282,7 +287,7 @@ public:
 				{
 					const auto& Started = Client[I]->GetWorld()->GetSubsystem<UGameAudio>()->Started;
 					Test.TestEqual(TEXT("One report across pine"), Started.FindRef(Report + TEXT(".World")), 1);
-					Test.TestEqual(TEXT("One audible public wood impact"), Started.FindRef(TEXT("Environment.Wood.Impact")), 1);
+					Test.TestEqual(TEXT("The public wood impact, in and out"), Started.FindRef(TEXT("Environment.Wood.Impact")), 2);
 					Test.TestEqual(TEXT("Mechanism stays private"), Started.FindRef(Report + TEXT(".Local")), int32(I == 0));
 					Test.TestEqual(TEXT("No audible ProMod hit through wood"), Started.FindRef(TEXT("Match.Combat.Hit")), 0);
 					Test.TestEqual(TEXT("Only victim receives injury cue"), Started.FindRef(TEXT("Match.Combat.Damage")), I);

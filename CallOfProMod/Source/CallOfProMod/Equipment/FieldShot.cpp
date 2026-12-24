@@ -1,6 +1,6 @@
 #include "Equipment/FieldShot.h"
 
-#include "Algo/Contains.h"
+#include "Audio/Footsteps.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Effects/Breaking/FieldBreakables.h"
@@ -19,30 +19,53 @@
 #include "Match/SearchDestroyCombat.h"
 #include "Match/SearchDestroyState.h"
 #include "PhysicsEngine/BodySetup.h"
-#include "UObject/TopLevelAssetPath.h"
 
 namespace FieldShot
 {
 	constexpr double Range = 10000.;
-	constexpr double MaxWoodDepth = 220.;
 	constexpr int32 MaxCoveredDamage = 80;
+	/** Bodies one bullet can reach. */
+	constexpr int32 MaxBodies = 3;
 
-	static bool IsThinWood(const UPrimitiveComponent* Component)
+	EPower Power(int32 Slot)
 	{
-		// Exact asset identities are the material opt-in for these existing single-box props.
-		// An instanced component or multi-shape mesh could hide a second layer when ignored.
-		if (!Component || Component->GetClass() != UStaticMeshComponent::StaticClass()) return false;
-		const UStaticMesh* Mesh = CastChecked<UStaticMeshComponent>(Component)->GetStaticMesh();
-		if (!Mesh) return false;
-		static const FTopLevelAssetPath Wood[] = {
-			FTopLevelAssetPath(TEXT("/Game/ProMod/Maps/Wawa/Meshes/SM_PineCrate.SM_PineCrate")),
-			FTopLevelAssetPath(TEXT("/Game/ProMod/Maps/Wawa/Meshes/SM_PineStep.SM_PineStep")),
-			FTopLevelAssetPath(TEXT("/Game/ProMod/Maps/Crash/Meshes/SM_Pallets.SM_Pallets"))
-		};
-		if (!Algo::Contains(Wood, FTopLevelAssetPath(Mesh))) return false;
-		const UBodySetup* Body = Mesh->GetBodySetup();
-		return Body && Body->GetCollisionTraceFlag() != CTF_UseComplexAsSimple &&
-			Body->AggGeom.BoxElems.Num() == 1 && Body->AggGeom.GetElementCount() == 1;
+		if (!FieldTuning::IsWeapon(Slot)) return EPower::None;
+		const auto& Weapon = FieldTuning::Weapon(Slot);
+		if (Weapon.Pellets > 1) return EPower::None;
+		if (Weapon.bScope || Weapon.Action == FieldTuning::EAction::Bolt) return EPower::Sniper;
+		const FAnsiStringView Type(Weapon.Type);
+		return Type == "SMG" || Type == "PISTOL" || Type == "REVOLVER" ? EPower::Light : EPower::Rifle;
+	}
+
+	/** The longest way through one wall or prop, in centimetres. Zero stops every bullet. */
+	static double MaxDepth(const UPrimitiveComponent& Component, const FHitResult& Impact, const FVector& Direction,
+		EPower Power, const APawn& Shooter)
+	{
+		// Only single static meshes with simple shapes have an exit that can be measured.
+		if (Component.GetClass() != UStaticMeshComponent::StaticClass()) return 0.;
+		const UStaticMesh* Mesh = CastChecked<UStaticMeshComponent>(&Component)->GetStaticMesh();
+		const UBodySetup* Body = Mesh ? Mesh->GetBodySetup() : nullptr;
+		if (!Body || Body->GetCollisionTraceFlag() == CTF_UseComplexAsSimple) return 0.;
+		const FName Name = Mesh->GetFName();
+		if (Name == TEXT("SM_Sacks") || Name == TEXT("SM_SandBasket")) return 0.;
+		// Hollow boards, modelled as one solid box. Every weapon gets through them.
+		if (Name == TEXT("SM_PineCrate") || Name == TEXT("SM_PineStep") || Name == TEXT("SM_Pallets")) return 220.;
+
+		// The box knows no material. Look at the triangle under the contact.
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(FieldShotSurface), true, &Shooter);
+		Query.bReturnFaceIndex = true;
+		FHitResult Face;
+		const bool bFace = Shooter.GetWorld()->LineTraceSingleByChannel(Face, Impact.ImpactPoint - Direction * 4.,
+			Impact.ImpactPoint + Direction * 12., ECC_Visibility, Query) && Face.GetComponent() == &Component;
+		const FString Surface = ProMod::FieldAudio::StepSurface(bFace ? Face : Impact);
+		// None, light, rifle, sniper.
+		// The material is that of the outer face. A short limit keeps what may hide behind it thin.
+		static constexpr double Wood[] = { 0., 20., 40., 60. };
+		static constexpr double Metal[] = { 0., 3., 8., 12. };
+		static constexpr double Stone[] = { 0., 10., 30., 40. };
+		if (Surface == TEXT("Wood")) return Wood[int32(Power)];
+		if (Surface == TEXT("Metal")) return Metal[int32(Power)];
+		return Surface == TEXT("Concrete") ? Stone[int32(Power)] : 0.;
 	}
 
 	static bool ValidImpact(const FHitResult& Impact)
@@ -87,12 +110,15 @@ namespace FieldShot
 			}
 		}
 
-		bool Hit(const FVector& Eye, const FVector& Direction, double Reach, FHitResult& Out) const
+		/** The nearest body on the line that is not in Passed yet. */
+		bool Hit(const FVector& Eye, const FVector& Direction, double Reach, FHitResult& Out,
+			TConstArrayView<const AActor*> Passed) const
 		{
 			const FBody* Nearest = nullptr;
 			FieldHitbox::FImpact Impact;
 			for (const FBody& Body : All)
 			{
+				if (Passed.Contains(Body.Actor)) continue;
 				FieldHitbox::FImpact Next;
 				if (!FieldHitbox::Trace(Body.Pose, Eye, Direction, Nearest ? Impact.Distance : Reach, Next)) continue;
 				Nearest = &Body;
@@ -110,7 +136,34 @@ namespace FieldShot
 		}
 	};
 
-	static FResult Trace(const APawn& Shooter, const FVector& Eye, FVector Direction)
+	static int32 HeldSlot(const APawn& Shooter)
+	{
+		if (Shooter.GetWorld()->GetGameState<ASearchDestroyGameState>())
+		{
+			const auto* Combat = Shooter.FindComponentByClass<USearchDestroyCombat>();
+			return Combat ? Combat->GetWeaponIndex() : INDEX_NONE;
+		}
+		const auto* Controller = Shooter.GetController();
+		const auto* Kit = Controller ? Controller->FindComponentByClass<UPracticeEquipment>() : nullptr;
+		return Kit ? Kit->GetEquippedIndex() : INDEX_NONE;
+	}
+
+	/** Where the bullet leaves the component, if the way through is short enough and holds nothing else. */
+	static bool FindExit(const UWorld& World, UPrimitiveComponent& Component, const FVector& Entry,
+		const FVector& Direction, double Depth, const FCollisionQueryParams& Query, FHitResult& Back)
+	{
+		const FVector Far = Entry + Direction * (Depth + 1.);
+		if (!Component.LineTraceComponent(Back, Far, Entry, FCollisionQueryParams(SCENE_QUERY_STAT(FieldShotExit), false)) ||
+			Back.bStartPenetrating) return false;
+		const FVector Exit = Back.ImpactPoint;
+		const double Way = FVector::DotProduct(Exit - Entry, Direction);
+		if (Way <= UE_KINDA_SMALL_NUMBER || Way > Depth) return false;
+		FCollisionQueryParams Inside = Query;
+		Inside.AddIgnoredComponent(&Component);
+		return !World.LineTraceTestByChannel(Entry, Exit, ECC_Visibility, Inside);
+	}
+
+	static FResult Trace(const APawn& Shooter, const FVector& Eye, FVector Direction, int32 Slot)
 	{
 		FResult Result;
 		const UWorld* World = Shooter.GetWorld();
@@ -122,59 +175,90 @@ namespace FieldShot
 		const auto* Match = World->GetGameState<ASearchDestroyGameState>();
 		const FBodies Bodies = Match ? FBodies(*Match, Shooter, Query) : FBodies(*World, Query);
 		if (World->LineTraceTestByChannel(Shooter.GetActorLocation(), Eye, ECC_Visibility, Query)) return Result;
+		const EPower Strength = Power(Slot == INDEX_NONE ? HeldSlot(Shooter) : Slot);
 		const FVector End = Eye + Direction * Range;
-		const bool bScenery = World->LineTraceSingleByChannel(Result.Contact, Eye, End, ECC_Visibility, Query);
-		if (bScenery && !ValidImpact(Result.Contact)) return Result;
-		FHitResult Body;
-		if (Bodies.Hit(Eye, Direction, bScenery ? Result.Contact.Distance : Range, Body))
+
+		FHitResult Scenery;
+		bool bScenery = World->LineTraceSingleByChannel(Scenery, Eye, End, ECC_Visibility, Query);
+		if (bScenery && !ValidImpact(Scenery)) return Result;
+		Result.Contact = Scenery;
+
+		TArray<const AActor*, TInlineAllocator<MaxBodies>> Passed;
+		bool bWall = false;
+		// The wall that was passed ends here. A body that starts inside it is not reached.
+		double Out = 0.;
+		float Keep = 1.f;
+		auto Add = [&](const FHitResult& Body)
 		{
-			Result.Contact = Result.Hit = Body;
-			return Result;
+			if (Passed.IsEmpty())
+			{
+				Result.Hit = Body;
+				Result.bCover = bWall;
+			}
+			else Result.Behind.Add({ Body, bWall, Keep });
+			Passed.Add(Body.GetActor());
+			if (Strength != EPower::Sniper) Keep = .5f;
+		};
+		while (Passed.Num() < MaxBodies)
+		{
+			FHitResult Body;
+			if (Bodies.Hit(Eye, Direction, bScenery ? Scenery.Distance : Range, Body, Passed))
+			{
+				if (Body.Distance < Out) break;
+				if (Passed.IsEmpty() && !bWall) Result.Contact = Body;
+				Add(Body);
+				if (Strength < EPower::Rifle) break;
+				continue;
+			}
+			if (!bScenery) break;
+			auto* Component = Scenery.GetComponent();
+			if (Component->IsA<UCapsuleComponent>())
+			{
+				if (Passed.IsEmpty() && (!bWall || !Match)) Add(Scenery);
+				break;
+			}
+			FHitResult Back;
+			const double Depth = bWall ? 0. : MaxDepth(*Component, Scenery, Direction, Strength, Shooter);
+			if (Depth <= 0. || !FindExit(*World, *Component, Scenery.ImpactPoint, Direction, Depth, Query, Back)) break;
+			const FVector Exit = Back.ImpactPoint;
+			if (Passed.IsEmpty())
+			{
+				// For the mark on the far side, as if something hit that face from behind.
+				Result.Leaves = Back;
+				Result.Leaves.bBlockingHit = true;
+				Result.Leaves.TraceStart = Exit + Direction * 100.;
+				Result.Leaves.TraceEnd = Exit - Direction;
+			}
+			bWall = true;
+			Out = FVector::DotProduct(Exit - Eye, Direction);
+			// Distance stays the way from the eye, for the falloff.
+			const FVector From = Exit + Direction * .1;
+			bScenery = World->LineTraceSingleByChannel(Scenery, From, End, ECC_Visibility, Query);
+			if (bScenery)
+			{
+				if (Scenery.bStartPenetrating) break;
+				Scenery.Distance += float(Out + .1);
+				Scenery.TraceStart = Eye;
+				if (!ValidImpact(Scenery)) break;
+			}
 		}
-		if (!bScenery)
+		if (!Result.Contact.bBlockingHit)
 		{
 			// A clear path to the sky still has an end, for the smoke on its way.
 			Result.Contact.TraceStart = Eye;
 			Result.Contact.TraceEnd = End;
-			return Result;
 		}
-		auto* First = Result.Contact.GetComponent();
-		if (First->IsA<UCapsuleComponent>())
-		{
-			Result.Hit = Result.Contact;
-			return Result;
-		}
-		if (!IsThinWood(First)) return Result;
-
-		// Repeat the entire original segment, ignoring only the first component. This preserves
-		// falloff and catches even an overlapping wall or a second component on the same actor.
-		FCollisionQueryParams Behind = Query;
-		Behind.AddIgnoredComponent(First);
-		FHitResult Next;
-		const bool bBehind = World->LineTraceSingleByChannel(Next, Eye, End, ECC_Visibility, Behind);
-		if (bBehind && !ValidImpact(Next)) return Result;
-		const double Reach = bBehind ? Next.Distance : Range;
-		if (!Bodies.Hit(Eye, Direction, Reach, Next) &&
-			(Match || !bBehind || !Next.GetComponent()->IsA<UCapsuleComponent>())) return Result;
-
-		// Confirm a distinct exit before the receiver. Reject embedded capsules and deep diagonals.
-		Query.AddIgnoredComponent(Next.GetComponent());
-		FHitResult Exit;
-		if (!World->LineTraceSingleByChannel(Exit, Next.ImpactPoint, Eye, ECC_Visibility, Query) ||
-			!ValidImpact(Exit) || Exit.GetComponent() != First) return Result;
-		const double Depth = FVector::DotProduct(Exit.ImpactPoint - Result.Contact.ImpactPoint, Direction);
-		if (Depth > UE_KINDA_SMALL_NUMBER && Depth <= MaxWoodDepth) Result.Hit = Next;
 		return Result;
 	}
 
-	FResult Resolve(const APawn& Shooter, const FVector& Direction)
+	FResult Resolve(const APawn& Shooter, const FVector& Direction, int32 Slot)
 	{
-		return Trace(Shooter, Shooter.GetPawnViewLocation(), Direction);
+		return Trace(Shooter, Shooter.GetPawnViewLocation(), Direction, Slot);
 	}
 
-	static void Ring(APawn& Shooter, const FVector& Direction, int32 Pellets, TArray<FResult, TInlineAllocator<8>>& Out)
+	static void Ring(APawn& Shooter, const FVector& Direction, int32 Pellets, int32 Slot, TArray<FResult, TInlineAllocator<8>>& Out)
 	{
-		Out.Add(Resolve(Shooter, Direction));
+		Out.Add(Resolve(Shooter, Direction, Slot));
 		// One central ray and the other pellets in a ring around it. The server owns the entire pattern.
 		FVector Right, Up;
 		Direction.FindBestAxisVectors(Right, Up);
@@ -182,7 +266,7 @@ namespace FieldShot
 		{
 			const double Angle = (I - 1) * (2. * UE_DOUBLE_PI / (Pellets - 1));
 			const FVector Offset = (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * .037;
-			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal()));
+			Out.Add(Resolve(Shooter, (Direction + Offset).GetSafeNormal(), Slot));
 		}
 	}
 
@@ -193,7 +277,7 @@ namespace FieldShot
 		FVector End = Eye;
 		for (const FResult& Shot : Shots)
 		{
-			const FHitResult& Last = Shot.Hit.bBlockingHit ? Shot.Hit : Shot.Contact;
+			const FHitResult& Last = Shot.Behind.Num() ? Shot.Behind.Last().Hit : Shot.Hit.bBlockingHit ? Shot.Hit : Shot.Contact;
 			if (!Last.bBlockingHit && Last.TraceStart == Last.TraceEnd) continue;
 			const FVector Point = Last.bBlockingHit ? FVector(Last.ImpactPoint) : FVector(Last.TraceEnd);
 			if (FVector::DistSquared(Eye, Point) > FVector::DistSquared(Eye, End)) End = Point;
@@ -213,38 +297,41 @@ namespace FieldShot
 		{
 			for (int32 I = 0; I < Pellets; ++I)
 			{
-				Out.Add(Resolve(Shooter, FieldTuning::Scatter(Direction, Cone, FMath::FRand(), FMath::FRand())));
+				Out.Add(Resolve(Shooter, FieldTuning::Scatter(Direction, Cone, FMath::FRand(), FMath::FRand()), Slot));
 			}
 		}
-		else Ring(Shooter, Direction, Pellets, Out);
+		else Ring(Shooter, Direction, Pellets, Slot, Out);
 		PierceSmoke(Shooter, Direction, Out);
 		// Only a real shot breaks things. Glass never changes where it ends.
 		for (const FResult& Result : Out) AFieldBreakables::Shot(Shooter.GetWorld(), Result.Contact);
 	}
 
-	int32 FResult::Damage(int32 Slot, bool bProMod) const
+	int32 FStrike::Damage(int32 Slot, bool bProMod) const
 	{
 		if (!Hit.bBlockingHit) return 0;
 		const int32 Direct = FieldTuning::BulletDamage(Slot, Hit.Distance, FieldTuning::HitZone(Hit), bProMod);
-		return ThroughCover() ? FMath::Min(Direct / 2, MaxCoveredDamage) : Direct;
+		return int32((ThroughCover() ? FMath::Min(Direct / 2, MaxCoveredDamage) : Direct) * Keep);
 	}
 
 	bool Revalidate(const APawn& Shooter, const UPrimitiveComponent& Component, const FVector& Point, float Damage)
 	{
 		if (Point.ContainsNaN() || !FMath::IsFinite(Damage) || Damage <= 0.f) return false;
 		const FVector Eye = Shooter.GetPawnViewLocation();
-		const FResult Result = Trace(Shooter, Eye, (Point - Eye).GetSafeNormal());
-		if (Result.Hit.GetComponent() != &Component || !Result.Hit.ImpactPoint.Equals(Point, .5)) return false;
-		if (!Result.ThroughCover()) return true;
+		const int32 Slot = HeldSlot(Shooter);
+		const FResult Result = Trace(Shooter, Eye, (Point - Eye).GetSafeNormal(), Slot);
+		const FStrike* Strike = Result.Hit.GetComponent() == &Component ? static_cast<const FStrike*>(&Result) :
+			Result.Behind.FindByPredicate([&](const FStrike& Next) { return Next.Hit.GetComponent() == &Component; });
+		if (!Strike || !Strike->Hit.ImpactPoint.Equals(Point, .5)) return false;
+		if (!Strike->bCover && Strike->Keep == 1.f) return true;
 
-		// A stale direct hit must never carry its original damage through newly inserted wood.
-		if (const auto* Match = Shooter.GetWorld()->GetGameState<ASearchDestroyGameState>())
+		// A stale direct hit must never carry its original damage through newly inserted cover.
+		const auto* Match = Shooter.GetWorld()->GetGameState<ASearchDestroyGameState>();
+		if (!Match)
 		{
-			const auto* Combat = Shooter.FindComponentByClass<USearchDestroyCombat>();
-			return Combat && Damage == Result.Damage(Combat->GetWeaponIndex(), Match->bProMod);
+			const auto* Controller = Shooter.GetController();
+			const auto* Kit = Controller ? Controller->FindComponentByClass<UPracticeEquipment>() : nullptr;
+			if (!Kit || !Kit->IsFieldRange()) return false;
 		}
-		const auto* Controller = Shooter.GetController();
-		const auto* Kit = Controller ? Controller->FindComponentByClass<UPracticeEquipment>() : nullptr;
-		return Kit && Kit->IsFieldRange() && Damage == Result.Damage(Kit->GetEquippedIndex());
+		return Damage == Strike->Damage(Slot, Match && Match->bProMod);
 	}
 }

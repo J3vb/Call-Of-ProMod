@@ -91,6 +91,18 @@ FHitResult FSearchDestroyImpact::ToHit() const
 	return Hit;
 }
 
+FHitResult FSearchDestroyImpact::ToExit() const
+{
+	FHitResult Hit = ToHit();
+	Hit.bBlockingHit = bThrough && Surface;
+	Hit.ImpactPoint = Exit;
+	// Seen from behind, so the mark faces away from the wall.
+	Hit.TraceStart = Exit + Direction * 32.;
+	Hit.TraceEnd = Exit;
+	Hit.Item = INDEX_NONE;
+	return Hit;
+}
+
 bool FSearchDestroyTrigger::Press(double Now)
 {
 	if (bDown) return false;
@@ -543,6 +555,8 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 		Impact.Point = Contact.ImpactPoint;
 		Impact.Direction = (Contact.ImpactPoint - Contact.TraceStart).GetSafeNormal();
 		Impact.Item = Contact.Item;
+		Impact.bThrough = Shot.Leaves.bBlockingHit;
+		Impact.Exit = Shot.Leaves.ImpactPoint;
 		break;
 	}
 	MulticastShot(Impact, uint8(Pose.Slot));
@@ -551,15 +565,21 @@ void USearchDestroyCombat::TraceShot(ACallOfProModCharacter& Shooter, ASearchDes
 	{
 		// Each pellet needs its own range, zone and cover revalidation. A lethal
 		// hit ends that life synchronously before another pellet can score.
-		const auto& Hit = Shot.Hit;
-		auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
-		if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) continue;
-		const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
-		if (!Health || !Health->IsAlive()) continue;
-		const float Before = Health->GetHealth();
-		const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
-		UGameplayStatics::ApplyPointDamage(Target, Shot.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
-		if (State && Shot.AllowsMarker(State->bProMod)) Report.Add(*Health, Before);
+		auto Apply = [&](const FieldShot::FStrike& Strike)
+		{
+			const auto& Hit = Strike.Hit;
+			auto* Target = Cast<ACallOfProModCharacter>(Hit.GetActor());
+			if (!Target || Target->GetCapsuleComponent() != Hit.GetComponent() || !Mode.CanDamage(&Shooter, Target)) return;
+			const auto* Health = Target->FindComponentByClass<UFieldHealthComponent>();
+			if (!Health || !Health->IsAlive()) return;
+			const float Before = Health->GetHealth();
+			const FVector Ray = (Hit.ImpactPoint - Hit.TraceStart).GetSafeNormal();
+			UGameplayStatics::ApplyPointDamage(Target, Strike.Damage(Pose.Slot, Pose.bProMod), Ray, Hit, Shooter.GetController(), &Shooter, nullptr);
+			if (State && Strike.AllowsMarker(State->bProMod)) Report.Add(*Health, Before);
+		};
+		// The farthest body first, so the bodies in front still stand when the server checks the line.
+		for (int32 I = Shot.Behind.Num() - 1; I >= 0; --I) Apply(Shot.Behind[I]);
+		Apply(Shot);
 	}
 	ConfirmHit(Report);
 }
@@ -797,6 +817,7 @@ void USearchDestroyCombat::MulticastShot_Implementation(const FSearchDestroyImpa
 	}
 	// A killcam shows the past, so new holes in the walls stay out of it.
 	if (!UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToHit());
+	if (Impact.bThrough && !UKillcam::Showing(this)) UFieldImpactSubsystem::Show(Impact.ToExit());
 	if (auto* Physics = UFieldPhysics::Find(this); Physics && Impact.Surface) Physics->Shot(Shooter.GetPawnViewLocation(), Impact.Point);
 	if (auto* Audio = GetWorld()->GetSubsystem<UGameAudio>())
 	{

@@ -22,7 +22,18 @@ The owner sees a running sum for quick events within 1.05 seconds of the previou
 
 ## Server rules and tuning
 
-- [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** opted-in single-box wooden prop. The current set is Wawa's pine crate and step plus Crash's pallets. A measured path of up to 220 cm halves damage, rounded down, capped at 80. Other props, unknown materials, stacked layers and walls block. Direct hits confirm with a marker. A covered hit confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores.
+- [Shots](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldShot.cpp) can pass through **one** wall or prop and, with a rifle or sniper rifle, through up to two bodies to reach a third. The longest way through, in cm:
+
+  | Weapon | Wood | Stone, plaster, brick | Metal |
+  | --- | --- | --- | --- |
+  | Sniper and bolt-action rifles | 60 | 40 | 12 |
+  | Other rifles and machine guns | 40 | 30 | 8 |
+  | SMGs and pistols | 20 | 10 | 3 |
+  | Shotguns | 0 | 0 | 0 |
+
+  The pine crate, pine step and pallets are hollow: every weapon gets through them, up to 220 cm. A bullet that comes out of a wall leaves a mark and dust on the far side.
+
+  Sand, earth, gravel, snow and sandbags stop everything. A wall halves the damage, rounded down, capped at 80. A sniper or bolt-action bullet keeps full damage behind a body, another rifle half. SMG, pistol and shotgun bullets stop in the first body. Window glass stops nothing. Direct hits confirm with a marker. A hit through a wall confirms in Standard and on the range. ProMod hides that marker. A confirmed kill still scores. The depths are a first guess, not measured in CoD4.
 - [Throws](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldGrenadeTuning.h) leave the hand like in CoD4 in both modes, with the CoD4 speed and gravity: up to about 35 m to the first landing on flat ground. Holding the key does not throw further. The fuses of the standard game are a first tuning pass, ProMod uses [its own values](#promod-values). The server validates timing, inventory, spawn, stance and action state and simulates flight and bounce. In a standard match and on the range the [surface decides](#bounce-and-roll) how far a grenade bounces and rolls. A client draws an even flight between the positions it receives, up to 40 ms behind the server. A frag bursts after 2.15 s, a flash after 1.45 s. New throws are blocked during sprint, reload, case interaction and the 0.6 s throw interval. An active throw expires if its owner dies, disconnects or changes round. A ProMod throw stays live when its owner dies and only ends with the round or the connection. A subsequent case interaction leaves an existing fuse active.
 - World geometry blocks blasts, including penetrable wood. Characters do not shield others. Standard frags damage enemies and solo targets, never the thrower or an ally. ProMod frags hurt everybody in range, including the thrower. A kill on an enemy still scores after the thrower died, a kill on yourself or an ally never does. Flash strength uses view direction, distance and cover and is [the same in both modes](#flash-burst). The server sends flash exposure, charge counts, score popups and injury direction only to the owner.
 - [Feedback](../../CallOfProMod/Source/CallOfProMod/Equipment/FieldFeedback.cpp) synthesizes breathing locally. No hand animation, stun or controller throw binding is included.
