@@ -22,11 +22,14 @@ if (Stage > 1.5f)
 	float High = .015f + .2f * pow(HASH(Cell * 1.7f + Side), 3.f) * Tooth;
 	float Depth = High - min(Rim.x, Rim.y);
 	float Edge = 1.f - smoothstep(0.f, .004f + Pixel, Depth);
-	return float2(Edge, Depth > 0.f ? .16f + .5f * Edge : 0.f);
+	float Back = 1.f - smoothstep(.014f, .014f + Pixel, Depth);
+	return float2(Edge, Depth > 0.f ? .16f + .55f * Back : 0.f);
 }
 float2 D = P - Hit;
 float R = length(D);
 float Line = 0.f;
+// A dark edge along the light lines keeps them visible against a bright sky.
+float Shade = 0.f;
 float Hole = 0.f;
 if (Stage > .5f)
 {
@@ -43,6 +46,7 @@ if (Stage > .5f)
 		float Reach = .18f + 1.5f * pow(HASH(Id + 31.f), 2.f);
 		float Wide = .0035f * saturate(1.3f - R / Reach);
 		Line = max(Line, (1.f - smoothstep(Wide, Wide + Pixel, Off)) * step(R, Reach));
+		Shade = max(Shade, (1.f - smoothstep(Wide * 2.6f, Wide * 2.6f + Pixel, Off)) * step(R, Reach));
 	}
 	for (int J = 0; J < 4; ++J)
 	{
@@ -51,16 +55,19 @@ if (Stage > .5f)
 		float Ring = (.045f + .055f * J + .03f * J * J) * (.93f + .14f * Bend);
 		float There = step(.3f + .12f * J, HASH(floor(Around) + 17.f * J));
 		Line = max(Line, (1.f - smoothstep(.002f, .002f + Pixel, abs(R - Ring))) * There);
+		Shade = max(Shade, (1.f - smoothstep(.0055f, .0055f + Pixel, abs(R - Ring))) * There);
 	}
 	Hole = step(R, .011f + .006f * sin(atan2(D.y, D.x) * 5.f + Seed));
 	// Crushed glass around the hit shows a crack from across the street, also against a bright sky.
 	float Crush = HASH(floor(P.x * 140.f) + floor(P.y * 140.f) * 57.f);
-	Line = max(Line, (.55f + .45f * Crush) * (1.f - smoothstep(.02f, .13f, R)));
+	float Patch = 1.f - smoothstep(.04f, .17f, R);
+	Line = max(Line, Patch * step(.45f, Crush));
+	Shade = max(Shade, Patch);
 }
 // Dirt gathers along the frame.
 float Dirt = .1f * (1.f - smoothstep(0.f, .09f, min(Rim.x, Rim.y)));
 float Sheen = .055f + .3f * pow(1.f - saturate(Facing), 4.f);
-return float2(max(Line, Dirt), (1.f - Hole) * max(Line * .9f, Sheen + Dirt * .5f));
+return float2(max(Line, Dirt), (1.f - Hole) * max(max(Line * .9f, Shade * .75f), Sheen + Dirt * .5f));
 """
 
 # Cuts a rectangle down to a piece with four to six straight sides.
@@ -75,7 +82,8 @@ for (int I = 0; I < 5; ++I)
 }
 float Pixel = max(fwidth(Inside), .01f);
 float Rim = 1.f - smoothstep(.05f, .05f + Pixel * 2.f, Inside);
-float Cover = .13f + .3f * pow(1.f - saturate(Facing), 3.f) + .4f * Rim;
+float Back = 1.f - smoothstep(.12f, .12f + Pixel * 2.f, Inside);
+float Cover = .13f + .3f * pow(1.f - saturate(Facing), 3.f) + .5f * Back;
 return float2(Rim, saturate(Inside / Pixel) * Cover);
 """
 
