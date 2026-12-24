@@ -20,6 +20,7 @@ REQUIRED_TESTS = {
     "CallOfProMod.Audio.Footsteps",
     "CallOfProMod.Audio.Network",
     "CallOfProMod.Audio.Presentation",
+    "CallOfProMod.Audio.Rooms",
     "CallOfProMod.FirstPerson.StartupMap",
     "CallOfProMod.FirstPerson.DesktopInput",
     "CallOfProMod.Impacts.Crash",
